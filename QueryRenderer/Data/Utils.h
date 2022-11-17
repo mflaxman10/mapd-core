@@ -20,10 +20,15 @@ constexpr char kDbNameProp[] = "dbTableName";
 
 // "line" format type
 constexpr char kCoordsProp[] = "coords";
-constexpr char kXProp[] = "x";
-constexpr char kYProp[] = "y";
+constexpr char kXCoordProp[] = "x";
+constexpr char kYCoordProp[] = "y";
+constexpr char kZCoordProp[] = "z";
 constexpr char kLayoutProp[] = "layout";
 constexpr char kFromProp[] = "from";
+
+// cross_section2d format type
+constexpr char kXYCrossSectionProp[] = "xy_cross_section";
+constexpr char kCrossSectionDimensionProp[] = "cross_section_dimension";
 
 // "polys" format type
 constexpr char kPolysKeyProp[] = "polysKey";

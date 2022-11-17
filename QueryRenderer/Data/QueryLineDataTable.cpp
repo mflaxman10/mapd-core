@@ -307,8 +307,8 @@ SqlQueryLineJSONParser::SetVertexQueryTargets(
   }
 
   const auto coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
-  const auto x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXProp);
-  const auto y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYProp);
+  const auto x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXCoordProp);
+  const auto y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYCoordProp);
 
   for (size_t i = 0; i < x_loc.size(); ++i) {
     auto x_item_loc = x_loc[i];
@@ -657,7 +657,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
                               "\" must contain a \"coords\" property "
                               "and it must be an object"));
 
-    const auto x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXProp);
+    const auto x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXCoordProp);
     RUNTIME_EX_ASSERT(x_loc.isValid() && x_loc.isArray(),
                       RapidJSONUtils::createJsonParseError(
                           x_loc.isValid() ? x_loc : coords_loc,
@@ -665,7 +665,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
                               "\" must contain a coords object consisting of arrays of x "
                               "and y indices."));
 
-    const auto y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYProp);
+    const auto y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYCoordProp);
     RUNTIME_EX_ASSERT(y_loc.isValid() && y_loc.isArray(),
                       RapidJSONUtils::createJsonParseError(
                           y_loc.isValid() ? y_loc : coords_loc,

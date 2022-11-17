@@ -1,6 +1,7 @@
 #pragma once
 
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/Enums/MeshFormatType.h"
 #include "QueryRenderer/PerGpuData.h"
 
 namespace QueryRenderer {
@@ -67,9 +68,6 @@ class SqlQueryMeshDataTableJSON : public BaseQueryMeshDataTable,
   int numRows(const GpuId gpu_id) final;
 
  private:
-  enum class MeshFormatType { kRasterMesh2d, kUnknown };
-  static std::string to_string(const MeshFormatType mesh_format_type);
-
   MeshFormatType mesh_format_type_;
 
   void updateFromJSONObjInternal(const JSONLocation& json_loc,

@@ -47,6 +47,13 @@ struct RenderResultProcessor {
       const RasterMeshMetadata& raster_mesh_metadata,
       const JSONLocation& data_loc,
       RenderInfo& render_info);
+
+  static uint64_t processCrossSectionNonInsitu(
+      QueryRenderManager& render_manager,
+      const ExecutionResult& results,
+      const CrossSectionMetadata& cross_section_metadata,
+      const JSONLocation& data_loc,
+      RenderInfo& render_info);
 };
 
 }  // namespace QueryRenderer

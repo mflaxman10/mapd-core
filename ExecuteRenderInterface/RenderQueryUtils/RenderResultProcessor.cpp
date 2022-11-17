@@ -2,6 +2,10 @@
 
 #include <numeric>
 
+#include <glm/geometric.hpp>
+#include <glm/gtx/string_cast.hpp>
+#include <glm/vec2.hpp>
+
 #include "CudaMgr/CudaMgr.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustGeo.h"
 #include "Geospatial/Transforms.h"
@@ -3194,15 +3198,11 @@ uint64_t RenderResultProcessor::processRasterMeshNonInsitu(
   auto const row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
   const bool force_singlethreaded = entry_count > row_count;
 
-  auto const raster_width = raster_mesh_metadata.getWidth();
-  auto const raster_height = raster_mesh_metadata.getHeight();
+  auto const raster_width = raster_mesh_metadata.width;
+  auto const raster_height = raster_mesh_metadata.height;
 
   CHECK_EQ(raster_width * raster_height, row_count)
       << raster_width << "x" << raster_height << " != " << row_count;
-
-  if (row_count == 0) {
-    return row_count;
-  }
 
   const auto& result_targets = results.getTargetsMeta();
   const auto rowid_status = get_rowid_status(result_targets, render_info);
@@ -3221,93 +3221,718 @@ uint64_t RenderResultProcessor::processRasterMeshNonInsitu(
       true,   // uses a result set
       true);  // allocate local row data buffer
 
-  std::function<void(std::vector<TargetValue>&&, const size_t, const size_t)> do_work;
-  if (force_singlethreaded) {
-    do_work = [&](std::vector<TargetValue>&& crt_row,
-                  const size_t row_idx,
-                  const size_t resultrow_entry_idx) {
-      setNonInSituRenderDataEntry(data_query_result,
-                                  crt_row,
-                                  result_targets,
-                                  row_idx,
-                                  resultrow_entry_idx,
-                                  rowid_status,
-                                  data_query_result.align_bytes);
-    };
+  if (row_count > 0) {
+    std::function<void(std::vector<TargetValue>&&, const size_t, const size_t)> do_work;
+    if (force_singlethreaded) {
+      do_work = [&](std::vector<TargetValue>&& crt_row,
+                    const size_t row_idx,
+                    const size_t resultrow_entry_idx) {
+        setNonInSituRenderDataEntry(data_query_result,
+                                    crt_row,
+                                    result_targets,
+                                    row_idx,
+                                    resultrow_entry_idx,
+                                    rowid_status,
+                                    data_query_result.align_bytes);
+      };
+    } else {
+      do_work = [&](std::vector<TargetValue>&& crt_row,
+                    const size_t row_idx,
+                    const size_t resultrow_entry_idx) {
+        // we know that resultrow_entry_idx is the row index of the result set
+        setNonInSituRenderDataEntry(data_query_result,
+                                    crt_row,
+                                    result_targets,
+                                    resultrow_entry_idx,
+                                    resultrow_entry_idx,
+                                    rowid_status,
+                                    data_query_result.align_bytes);
+      };
+    }
+
+    ExecutorProcessResultRows(*rows, do_work, force_singlethreaded);
+
+    // Since we know that the input raster result set is in row-major order,
+    // and we know the dimensions, the indices for triangulating the mesh will be in a
+    // very predictable form and can be generated on its own.
+
+    // TODO(croot): multithread this, and/or, generate it in parallel while building the
+    // vbo above
+    auto const num_triangles = (raster_width - 1) * (raster_height - 1) * 2;
+    std::vector<uint32_t> indices(num_triangles * 3);
+
+    uint32_t index_buffer_idx = 0;
+    for (uint32_t y = 0; y < raster_height - 1; ++y) {
+      auto const y_offset = y * raster_width;
+      for (uint32_t x = 0; x < raster_width - 1; ++x) {
+        auto const lower_left_idx = y_offset + x;
+        auto const lower_right_idx = lower_left_idx + 1;
+        auto const upper_left_idx = lower_left_idx + raster_width;
+        auto const upper_right_idx = upper_left_idx + 1;
+        indices[index_buffer_idx++] = lower_left_idx;
+        indices[index_buffer_idx++] = lower_right_idx;
+        indices[index_buffer_idx++] = upper_left_idx;
+        indices[index_buffer_idx++] = upper_left_idx;
+        indices[index_buffer_idx++] = lower_right_idx;
+        indices[index_buffer_idx++] = upper_right_idx;
+      }
+    }
+
+    // create the in-situ buffers
+    auto& raster_mesh_mgr = render_manager.getRasterMeshMgr();
+    auto buffer_ptrs = raster_mesh_mgr.createRasterMeshBuffers(
+        name_loc.getString(),
+        gpu_idx,
+        {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
+
+    auto interop_handles = raster_mesh_mgr.getCudaHandles(buffer_ptrs, gpu_idx);
+
+#ifdef HAVE_CUDA
+    auto const* cuda_mgr = render_manager.getCudaMgr();
+    cuda_mgr->setContext(gpu_idx);
+    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
+                 data_query_result.data.get(),
+                 interop_handles.vbo_handle.num_bytes);
+
+    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.ibo_handle.handle),
+                 indices.data(),
+                 interop_handles.ibo_handle.num_bytes);
+#else   // !HAVE_CUDA
+    std::memcpy(interop_handles.vbo_handle.handle,
+                data_query_result.data.get(),
+                interop_handles.vbo_handle.num_bytes);
+
+    std::memcpy(interop_handles.ibo_handle.handle,
+                indices.data(),
+                interop_handles.ibo_handle.num_bytes);
+#endif  // HAVE_CUDA
+
+    buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,
+                                        data_query_result.num_data_bytes);
   } else {
-    do_work = [&](std::vector<TargetValue>&& crt_row,
-                  const size_t row_idx,
-                  const size_t resultrow_entry_idx) {
-      // we know that resultrow_entry_idx is the row index of the result set
-      setNonInSituRenderDataEntry(data_query_result,
-                                  crt_row,
-                                  result_targets,
-                                  resultrow_entry_idx,
-                                  resultrow_entry_idx,
-                                  rowid_status,
-                                  data_query_result.align_bytes);
-    };
+    data_query_result.render_data_layout->convertToBufferLayout();
   }
 
-  ExecutorProcessResultRows(*rows, do_work, force_singlethreaded);
+  render_info.setQueryVboLayout(data_query_result.render_data_layout);
 
-  // Since we know that the input raster result set is in row-major order,
-  // and we know the dimensions, the indices for triangulating the mesh will be in a very
-  // predictable form and can be generated on its own.
+  return row_count;
+}
 
-  // TODO(croot): multithread this, and/or, generate it in parallel while building the vbo
-  // above
-  auto const num_triangles = (raster_width - 1) * (raster_height - 1) * 2;
-  std::vector<uint32_t> indices(num_triangles * 3);
+namespace {
 
-  uint32_t index_buffer_idx = 0;
-  for (uint32_t y = 0; y < raster_height - 1; ++y) {
-    auto const y_offset = y * raster_width;
-    for (uint32_t x = 0; x < raster_width - 1; ++x) {
-      auto const lower_left_idx = y_offset + x;
-      auto const lower_right_idx = lower_left_idx + 1;
-      auto const upper_left_idx = lower_left_idx + raster_width;
-      auto const upper_right_idx = upper_left_idx + 1;
-      indices[index_buffer_idx++] = lower_left_idx;
-      indices[index_buffer_idx++] = lower_right_idx;
-      indices[index_buffer_idx++] = upper_left_idx;
-      indices[index_buffer_idx++] = upper_left_idx;
-      indices[index_buffer_idx++] = lower_right_idx;
-      indices[index_buffer_idx++] = upper_right_idx;
+// TODO(croot): this is duplicated from RenderQueryRunner, it's worth consolidating, or
+// better yet, find already defined utilities for extracting this data elsewhere. There
+// must be some.
+template <typename T>
+T get_numeric_column(const TargetValue& value) {
+  auto const* scalar_value = boost::get<ScalarTargetValue>(&value);
+  CHECK(scalar_value != nullptr);
+  return boost::apply_visitor(
+      [](auto&& val) {
+        using ValType = std::decay_t<decltype(val)>;
+        if constexpr (std::is_same_v<ValType, NullableString>) {
+          CHECK(false);
+          return T{0};
+        } else {
+          // TODO(croot): do bounds checking?
+          return static_cast<T>(val);
+        }
+      },
+      *scalar_value);
+}
+
+/**
+ * Baseline metadata used to define the structure of each slice of the raster volume going
+ * up in z
+ */
+struct RegularRasterMetadata {
+  const glm::uvec2 dimensions;  // size of x/y
+  const glm::dvec2 origin;      // origin of x/y
+  const glm::dvec2 spacing;     // spacing between each grid cell in x/y
+
+  uint32_t getWidth() const { return dimensions[0]; }
+  uint32_t getHeight() const { return dimensions[1]; }
+};
+
+/**
+ * Basic abstract sampler class that will be used to sample an xy slice of the
+ * raster volume
+ */
+class Sampler {
+ public:
+  Sampler(const RegularRasterMetadata raster_metadata)
+      : raster_metadata_(std::move(raster_metadata)) {}
+
+  virtual ~Sampler() = default;
+
+  virtual void sample(std::vector<TargetValue>& row, const glm::dvec2& pos) const = 0;
+
+  /**
+   * used to set the pixels of the current x/y slice of the raster volume
+   */
+  void setPixel(const glm::dvec2& pos, std::vector<TargetValue> values) {
+    auto idx = getPositionIndex(pos);
+
+    std::lock_guard lock{pixels_mutex_};
+    sparse_pixels_.insert_or_assign(idx, std::move(values));
+  }
+
+ protected:
+  RegularRasterMetadata raster_metadata_;
+
+  mutable std::mutex pixels_mutex_;
+  std::map<uint32_t, std::vector<TargetValue>> sparse_pixels_;
+
+  /**
+   * Gets the flattened index (y*width + x) of the current grid cell according to the
+   * regular grid defined by a RegularRasterMetadata instance
+   * @param pos 2d position of the current grid cell
+   * @return flattened index (y*width + x) of the pos
+   */
+  inline uint32_t getPositionIndex(const glm::dvec2& pos) const {
+    auto const indices =
+        glm::floor((pos - raster_metadata_.origin) / raster_metadata_.spacing);
+    // TODO(croot): bounds/range checking?
+    return static_cast<uint32_t>(indices.y) * raster_metadata_.getWidth() +
+           static_cast<uint32_t>(indices.x);
+  }
+
+  /**
+   * Returns the grid-cell position of a flattened index of the grid
+   * This is the inverse of getPositionIndex() above
+   * @param idx flattened index (y*width + x) to convert to a 2d position
+   * @return 2d position of the grid cell defined by idx
+   */
+  inline glm::dvec2 getPositionFromIndex(const uint32_t idx) const {
+    uint32_t y_idx = idx / raster_metadata_.getWidth();
+    uint32_t x_idx = idx % raster_metadata_.getWidth();
+    return raster_metadata_.origin + glm::dvec2(x_idx, y_idx) * raster_metadata_.spacing;
+  }
+};
+
+/**
+ * BilinearSampler deriviation. Only works on numeric columns.
+ */
+class BilinearSampler : public Sampler {
+ public:
+  BilinearSampler(const RegularRasterMetadata raster_metadata,
+                  const std::vector<TargetMetaInfo>& targets_meta)
+      : Sampler(std::move(raster_metadata)) {
+    for (auto const& target_meta : targets_meta) {
+      RUNTIME_EX_ASSERT(
+          IS_NUMBER(target_meta.get_type_info()),
+          "Invalid cross-section query with bilinear interpolation. The column '" +
+              target_meta.get_resname() + "' is of type " +
+              target_meta.get_type_info().get_type_name() +
+              ". Only numeric types are supported with bilinear interpolation.");
     }
   }
 
-  // create the in-situ buffers
-  auto& raster_mesh_mgr = render_manager.getRasterMeshMgr();
-  auto buffer_ptrs = raster_mesh_mgr.createRasterMeshBuffers(
-      name_loc.getString(),
-      gpu_idx,
-      {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
+  ~BilinearSampler() override = default;
 
-  auto interop_handles = raster_mesh_mgr.getCudaHandles(buffer_ptrs, gpu_idx);
+  static constexpr double epsilon = 0.000001;
+
+  /**
+   * Bilinearly samples the neighborhood around pos to generate values to append to the
+   * input row
+   * @param row Defines the result set row for the current cross section sample.
+   *            Bilinearly interpolated values will be appended to this vector
+   * @param pos The position of the sample in the x/y plane of the current slice of the
+   *            raster volume to interpolate from
+   */
+  void sample(std::vector<TargetValue>& row, const glm::dvec2& pos) const final {
+    auto const index = getPositionIndex(pos);
+
+    CacheItem* cache_item{nullptr};
+    {
+      std::lock_guard<std::mutex> cache_lock{cache_mutex_};
+
+      // stores the weights of the neighborhood of the index in a cache since the weights
+      // will be the same for each vertical slize of the raster volume in z
+      auto itr = weight_cache_.find(index);
+      if (itr == weight_cache_.end()) {
+        auto const width = raster_metadata_.getWidth();
+
+        // find the 4-index neighborhood. Note there is no bounds checking as weights
+        // should be zeroed out for out-of-bounds neighbors
+        std::array<uint32_t, 4> neighbor_idxs = {
+            index, index + 1, index + width, index + width + 1};
+
+        // compute the neighborhood weights
+        auto const denom = raster_metadata_.spacing.x * raster_metadata_.spacing.y;
+        CHECK_GT(denom, 0l);
+        auto const diff_x1 =
+            std::fmod(pos.x - raster_metadata_.origin.x, raster_metadata_.spacing.x);
+        auto const diff_x2 = raster_metadata_.spacing.x - diff_x1;
+        auto const diff_y1 =
+            std::fmod(pos.y - raster_metadata_.origin.y, raster_metadata_.spacing.y);
+        auto const diff_y2 = raster_metadata_.spacing.y - diff_y1;
+        std::array<double, 4> weights = {diff_x2 * diff_y2 / denom,
+                                         diff_x1 * diff_y2 / denom,
+                                         diff_x2 * diff_y1 / denom,
+                                         diff_x1 * diff_y1 / denom};
+
+        itr =
+            weight_cache_.try_emplace(index, std::move(neighbor_idxs), std::move(weights))
+                .first;
+      }
+      cache_item = &(itr->second);
+    }
+
+    CHECK(cache_item) << glm::to_string(pos) << " - " << index;
+
+    auto const& neighbor_idxs = cache_item->neighbor_idxs;
+    auto const& weights = cache_item->weights;
+
+    std::vector<double> interp_vals;
+    {
+      // perform the bilinear interpolation for all columns
+      std::lock_guard<std::mutex> pixel_lock(pixels_mutex_);
+      if (sparse_pixels_.size()) {
+        interp_vals.resize(sparse_pixels_.begin()->second.size(), 0.0l);
+        for (auto i = 0u; i < neighbor_idxs.size(); ++i) {
+          // only apply if weight is valid
+          if (weights[i] > epsilon) {
+            auto itr = sparse_pixels_.find(neighbor_idxs[i]);
+
+            // validate the neighbor exists and is aligned
+            CHECK(itr != sparse_pixels_.end())
+                << glm::to_string(pos) << "|" << i << "|" << neighbor_idxs[i] << "|"
+                << weights[i] << "|"
+                << glm::to_string(getPositionFromIndex(neighbor_idxs[i]));
+            CHECK_EQ(interp_vals.size(), itr->second.size())
+                << glm::to_string(pos) << "|" << i << "|" << neighbor_idxs[i] << "|"
+                << weights[i] << "|"
+                << glm::to_string(getPositionFromIndex(neighbor_idxs[i]));
+
+            for (auto j = 0u; j < interp_vals.size(); ++j) {
+              interp_vals[j] += weights[i] * get_numeric_column<double>(itr->second[j]);
+            }
+          }
+        }
+      }
+    }
+
+    // append the interpolated results back to the row
+    std::transform(interp_vals.begin(),
+                   interp_vals.end(),
+                   std::back_inserter(row),
+                   [](auto const& val) { return val; });
+  }
+
+ private:
+  // cache item to store the neighborhood/weights of a sample in the x/y slice of the
+  // cross section
+  struct CacheItem {
+    using NeighborIdxs = std::array<uint32_t, 4>;
+    using Weights = std::array<double, 4>;
+    NeighborIdxs neighbor_idxs = {0, 0, 0, 0};
+    Weights weights = {0, 0, 0, 0};
+
+    CacheItem(NeighborIdxs in_neighbor_idxs, Weights in_weights)
+        : neighbor_idxs{std::move(in_neighbor_idxs)}, weights{std::move(in_weights)} {}
+  };
+
+  mutable std::mutex cache_mutex_;
+  mutable std::unordered_map<uint32_t, CacheItem> weight_cache_;
+};
+
+}  // namespace
+
+namespace {
+
+// Cohen–Sutherland axis-aligned bbox intersection test algorithm from
+// https://en.wikipedia.org/wiki/Cohen%E2%80%93Sutherland_algorithm
+
+enum AABBoxLocality {
+  kInside = 0,
+  kLeft = 1 << 0,
+  kRight = 1 << 1,
+  kBottom = 1 << 2,
+  kTop = 1 << 3
+};
+
+enum BoundsIdx { kXMin = 0, kYMin = 1, kXMax = 2, kYMax = 3 };
+
+// Determines the positional status for a point (x, y) relative to an axis-aligned
+// bounding box: [xmin, ymin, xmax, ymax]
+AABBoxLocality get_aabbox_locality(const glm::dvec4& bounds, const glm::dvec2& pt) {
+  auto check = AABBoxLocality ::kInside;  // initialized as being inside of bounds
+
+  if (pt.x < bounds[kXMin]) {  // to the left of AABB
+    check = static_cast<AABBoxLocality>(check | AABBoxLocality::kLeft);
+  } else if (pt.x > bounds[kXMax]) {  // to the right of bounds
+    check = static_cast<AABBoxLocality>(check | AABBoxLocality::kRight);
+  }
+
+  if (pt.y < bounds[kYMin]) {  // below the clip window
+    check = static_cast<AABBoxLocality>(check | AABBoxLocality::kBottom);
+  } else if (pt.y > bounds[kYMax]) {  // above the bounds
+    check = static_cast<AABBoxLocality>(check | AABBoxLocality::kTop);
+  }
+
+  return check;
+}
+
+// Cohen–Sutherland clipping algorithm clips a line from
+// pt0 = (x0, y0) to pt1 = (x1, y1) against an axis-aligned bounding box
+// [xmin, ymin, xmax, ymax]
+// Returns true if the intersects or is fully contained within the bounds
+// Returns false if the line does not intersect.
+// if pt0 and/or pt1 lie outside the bounds but the line that they defined
+// does intersect the bounds, then p0 &/ p1 will be modified in place to be
+// the intersection point of that line with the bounding box.
+bool cohen_sutherland_bounds_check(const glm::dvec4& bounds,
+                                   glm::dvec2& pt0,
+                                   glm::dvec2& pt1) {
+  // get locality of start/end pt against bounds, and whatever point lies
+  // outside the bounds
+  auto locality_pt0 = get_aabbox_locality(bounds, pt0);
+  auto locality_pt1 = get_aabbox_locality(bounds, pt1);
+  bool intersects_bounds = false;
+
+  while (true) {
+    if (!(locality_pt0 | locality_pt1)) {
+      // both points inside bounds
+      intersects_bounds = true;
+      break;
+    } else if (locality_pt0 & locality_pt1) {
+      // both points share the same outside locality (left, right, top, or
+      // or bottom), so both points are outside the bounds in the same general direction
+      // and therefore will not intersect the bounds
+      break;
+    } else {
+      // adjust the an endpoint of a line that is outside the bounds to an intersection
+      // with a 'clip edge' A 'clip edge' is one of the bounds' extrema that goes to
+      // infinity.
+      double x{0}, y{0};
+
+      // At least one endpoint is outside the clip rectangle; pick it.
+      auto const adjust_locality =
+          locality_pt1 > locality_pt0 ? locality_pt1 : locality_pt0;
+
+      // Now find the intersection point;
+      // use formulas:
+      //   slope = (y1 - y0) / (x1 - x0)
+      //   x = x0 + (1 / slope) * (ym - y0), where ym is ymin or ymax
+      //   y = y0 + slope * (xm - x0), where xm is xmin or xmax
+      // No need to worry about divide-by-zero because, in each case, the
+      // locality bit being tested guarantees the denominator is non-zero
+      if (adjust_locality & AABBoxLocality::kTop) {
+        // point is above the clip window
+        x = pt0.x + (pt1.x - pt0.x) * (bounds[kYMax] - pt0.y) / (pt1.y - pt0.y);
+        y = bounds[kYMax];
+      } else if (adjust_locality & AABBoxLocality::kBottom) {
+        // point is below the clip window
+        x = pt0.x + (pt1.x - pt0.x) * (bounds[kYMin] - pt0.y) / (pt1.y - pt0.y);
+        y = bounds[kYMin];
+      } else if (adjust_locality & AABBoxLocality::kRight) {
+        // point is to the right of clip window
+        y = pt0.y + (pt1.y - pt0.y) * (bounds[kXMax] - pt0.x) / (pt1.x - pt0.x);
+        x = bounds[kXMax];
+      } else if (adjust_locality & AABBoxLocality::kLeft) {
+        // point is to the left of clip window
+        y = pt0.y + (pt1.y - pt0.y) * (bounds[kXMin] - pt0.x) / (pt1.x - pt0.x);
+        x = bounds[kXMin];
+      }
+
+      // Now we move point to intersection point with a bounds clip-edge and test again.
+      if (adjust_locality == locality_pt0) {
+        pt0.x = x;
+        pt0.y = y;
+        locality_pt0 = get_aabbox_locality(bounds, pt0);
+      } else {
+        pt1.x = x;
+        pt1.y = y;
+        locality_pt1 = get_aabbox_locality(bounds, pt1);
+      }
+    }
+  }
+
+  return intersects_bounds;
+}
+
+}  // namespace
+
+uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
+    QueryRenderManager& render_manager,
+    const ExecutionResult& results,
+    const CrossSectionMetadata& cross_section_metadata,
+    const JSONLocation& data_loc,
+    RenderInfo& render_info) {
+  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which
+  // gpu to use
+  const int gpu_idx = 0;
+
+  const auto name_loc = data_loc.getMember(JSONSchema_v1::Data::kNameProp);
+  CHECK(name_loc.isString());
+
+  auto const& rows = results.getRows();
+  auto const entry_count = rows->entryCount();
+  auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
+
+  CHECK_EQ(row_count % cross_section_metadata.depth, 0u)
+      << row_count << "|" << cross_section_metadata.depth;
+
+  // number of rows from the result set in each x/y slice of the raster volume.
+  // There should be an equal number of rows per slice, so it's just a simple division by
+  // the size of the vertical dimension (z/depth)
+  auto const num_rows_per_slice = row_count / cross_section_metadata.depth;
+
+  RegularRasterMetadata regular_raster_metadata = {
+      {cross_section_metadata.width, cross_section_metadata.height},
+      {cross_section_metadata.origin_x, cross_section_metadata.origin_y},
+      {cross_section_metadata.spacing_x, cross_section_metadata.spacing_y}};
+
+  glm::dvec4 bounds(
+      regular_raster_metadata.origin,
+      regular_raster_metadata.origin +
+          regular_raster_metadata.spacing *
+              glm::dvec2(regular_raster_metadata.dimensions - glm::uvec2(1)));
+
+  glm::dvec2 orig_start_pt(cross_section_metadata.linestring[0][0],
+                           cross_section_metadata.linestring[0][1]);
+  glm::dvec2 orig_end_pt(cross_section_metadata.linestring[1][0],
+                         cross_section_metadata.linestring[1][1]);
+
+  auto const orig_line_segment_length = glm::length(orig_end_pt - orig_start_pt);
+
+  auto start_pt = orig_start_pt;
+  auto end_pt = orig_end_pt;
+
+  // now clip the line to the bounds
+  if (row_count && !cohen_sutherland_bounds_check(bounds, start_pt, end_pt)) {
+    // reset the start/end as they may have changed in the above bounds check
+    start_pt = orig_start_pt;
+    end_pt = orig_end_pt;
+    row_count = 0;
+  }
+
+  // determine a ratio determining how much of the line was clipped in the above call
+  // This ratio will be used to adjust the normalized distance when sampling across the
+  // length of the clipped line
+  auto const line_segment_dir = end_pt - start_pt;
+  auto const line_segment_length = glm::length(line_segment_dir);
+
+  auto const orig_line_segment_ratio = line_segment_length / orig_line_segment_length;
+  auto const orig_line_segment_offset =
+      glm::length(start_pt - orig_start_pt) / orig_line_segment_length;
+
+  auto const line_length_cell_size_ratio =
+      line_segment_length /
+      std::min(cross_section_metadata.spacing_x, cross_section_metadata.spacing_y);
+
+  // automatically determine the number of samples along the length of the cross section
+  // line
+  uint32_t num_samples{0}, raster_width{0}, raster_height{0};
+  double normalized_sample_dist{1.0l};
+  if (row_count > 0) {
+    num_samples =
+        std::max(static_cast<uint32_t>(std::ceil(line_length_cell_size_ratio)), 1u);
+    normalized_sample_dist = 1.0 / static_cast<double>(num_samples);
+
+    raster_width = num_samples + 1;
+    raster_height = cross_section_metadata.depth;
+  }
+
+  // need to transform the targets as they will be different after the cross-section
+  // build. We need to replace the x/y targets with a new target defining the dimension
+  // defined by the slice in x/y.
+
+  // First find the x/y/z/ column indices.
+  const auto& orig_result_targets = results.getTargetsMeta();
+  auto const col_size = static_cast<uint32_t>(orig_result_targets.size());
+  std::array<uint32_t, 3> xyz_cols = {col_size, col_size, col_size};
+  for (auto i = 0u; i < col_size; ++i) {
+    auto const& column_name = orig_result_targets[i].get_resname();
+    if (column_name == cross_section_metadata.x_coord_name) {
+      xyz_cols[0] = i;
+    } else if (column_name == cross_section_metadata.y_coord_name) {
+      xyz_cols[1] = i;
+    } else if (column_name == cross_section_metadata.z_coord_name) {
+      xyz_cols[2] = i;
+    }
+  }
+  CHECK_LT(xyz_cols[0], col_size);
+  CHECK_LT(xyz_cols[1], col_size);
+  CHECK_LT(xyz_cols[2], col_size);
+
+  // make sure the x/y targets are of the same type (for collapsing)
+  auto const& x_type_info = orig_result_targets[xyz_cols[0]].get_type_info();
+  auto const& y_type_info = orig_result_targets[xyz_cols[1]].get_type_info();
+  RUNTIME_EX_ASSERT(x_type_info == y_type_info,
+                    "Invalid raster volume. The '" + cross_section_metadata.x_coord_name +
+                        "' and '" + cross_section_metadata.y_coord_name +
+                        "' columns defining the x/y plane of the volume need to be of "
+                        "the same type. (" +
+                        x_type_info.to_string() + " != " + y_type_info.to_string() + ")");
+
+  // start defining the new result targets, starting with the new xy dimnsion as a double
+  // followed by the vertical (z) dimension
+  std::vector<TargetMetaInfo> result_targets = {
+      {cross_section_metadata.cross_section_dimension, SQLTypeInfo(kDOUBLE)},
+      std::move(orig_result_targets[xyz_cols[2]])};
+
+  // now append all the other non-dimension targets
+  for (auto i = 0u; i < orig_result_targets.size(); ++i) {
+    if (i != xyz_cols[0] && i != xyz_cols[1] && i != xyz_cols[2]) {
+      result_targets.push_back(std::move(orig_result_targets[i]));
+    }
+  }
+
+  const auto rowid_status = get_rowid_status(result_targets, render_info);
+  std::vector<unsigned int> target_column_indices(result_targets.size());
+  std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+
+  // build out the layout for the vbo
+  auto data_query_result = getRenderDataTemplate(result_targets,
+                                                 {},
+                                                 target_column_indices,
+                                                 {},  // targert columns to ignore
+                                                 {},  // extra target aliases
+                                                 raster_width * raster_height,
+                                                 rowid_status,
+                                                 true,   // uses a result set
+                                                 true);  // allocate local row data buffer
+
+  std::vector<uint32_t> indices;
+  if (row_count > 0) {
+    BilinearSampler sampler(std::move(regular_raster_metadata), result_targets);
+
+    TargetValue z_row_value;
+
+    auto write_slice = [&](size_t result_row_idx) {
+      uint32_t z_idx = result_row_idx / num_rows_per_slice - 1;
+      double curr_dist = 0.0;
+      uint64_t rowid = z_idx * raster_width;
+      for (auto i = 0u; i <= num_samples;
+           ++i, curr_dist += normalized_sample_dist, ++rowid) {
+        auto const sample_pt = start_pt + curr_dist * line_segment_dir;
+
+        // write out the normalized distance of the current sample (according to the
+        // original line) and the current z value first
+        std::vector<TargetValue> row{
+            orig_line_segment_offset + curr_dist * orig_line_segment_ratio, z_row_value};
+
+        // now interpolate the rest of the columns
+        sampler.sample(row, sample_pt);
+
+        // write out the row
+        setNonInSituRenderDataEntry(data_query_result,
+                                    row,
+                                    result_targets,
+                                    rowid,
+                                    rowid,
+                                    rowid_status,
+                                    data_query_result.align_bytes);
+      }
+    };
+
+    // iterate the rows of the result
+    ExecutorProcessResultRows(
+        *rows,
+        [&](std::vector<TargetValue>&& crt_row,
+            const size_t row_idx,
+            const size_t resultrow_entry_idx) {
+          if (row_idx % num_rows_per_slice == 0) {
+            if (row_idx > 0) {
+              write_slice(row_idx);
+            }
+
+            // get the current value of the slice in z
+            z_row_value = crt_row[xyz_cols[2]];
+          }
+
+          // get the position in the x/y plane of the current raster volume grid cell
+          glm::dvec2 pos(get_numeric_column<double>(crt_row[xyz_cols[0]]),
+                         get_numeric_column<double>(crt_row[xyz_cols[1]]));
+
+          // rebuild the row of only the columns that are to be interpolated
+          // i.e. mask out the x/y/z columns.
+          std::vector<TargetValue> transformed_row;
+          for (auto i = 0u; i < crt_row.size(); ++i) {
+            if (i != xyz_cols[0] && i != xyz_cols[1] && i != xyz_cols[2]) {
+              transformed_row.emplace_back(std::move(crt_row[i]));
+            }
+          }
+          sampler.setPixel(pos, std::move(transformed_row));
+        },
+        true);  // force single-threaded
+
+    // write the remainder slice
+    write_slice(row_count);
+
+    // duplicates code in RenderResultProcessor::processRasterMeshNonInsitu
+    // TODO(croot): refactor into a utility, or move the above raster build into a table
+    // function
+
+    // Since we know that the input raster result set is in row-major order,
+    // and we know the dimensions, the indices for triangulating the mesh will be in a
+    // very predictable form and can be generated on its own.
+
+    // TODO(croot): multithread this, and/or, generate it in parallel while building the
+    // vbo above
+
+    auto const num_triangles = (raster_width - 1) * (raster_height - 1) * 2;
+    indices.resize(num_triangles * 3);
+
+    uint32_t index_buffer_idx = 0;
+    for (uint32_t y = 0; y < raster_height - 1; ++y) {
+      auto const y_offset = y * raster_width;
+      for (uint32_t x = 0; x < raster_width - 1; ++x) {
+        auto const lower_left_idx = y_offset + x;
+        auto const lower_right_idx = lower_left_idx + 1;
+        auto const upper_left_idx = lower_left_idx + raster_width;
+        auto const upper_right_idx = upper_left_idx + 1;
+        indices[index_buffer_idx++] = lower_left_idx;
+        indices[index_buffer_idx++] = lower_right_idx;
+        indices[index_buffer_idx++] = upper_left_idx;
+        indices[index_buffer_idx++] = upper_left_idx;
+        indices[index_buffer_idx++] = lower_right_idx;
+        indices[index_buffer_idx++] = upper_right_idx;
+      }
+    }
+
+    // create the in-situ buffers
+    auto& raster_mesh_mgr = render_manager.getRasterMeshMgr();
+    auto buffer_ptrs = raster_mesh_mgr.createRasterMeshBuffers(
+        name_loc.getString(),
+        gpu_idx,
+        {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
+
+    CHECK(buffer_ptrs.vbo);
+    CHECK(buffer_ptrs.ibo);
+
+    auto interop_handles = raster_mesh_mgr.getCudaHandles(buffer_ptrs, gpu_idx);
 
 #ifdef HAVE_CUDA
-  auto const* cuda_mgr = render_manager.getCudaMgr();
-  cuda_mgr->setContext(gpu_idx);
-  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
-               data_query_result.data.get(),
-               interop_handles.vbo_handle.num_bytes);
+    auto const* cuda_mgr = render_manager.getCudaMgr();
+    cuda_mgr->setContext(gpu_idx);
+    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
+                 data_query_result.data.get(),
+                 interop_handles.vbo_handle.num_bytes);
 
-  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.ibo_handle.handle),
-               indices.data(),
-               interop_handles.ibo_handle.num_bytes);
+    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.ibo_handle.handle),
+                 indices.data(),
+                 interop_handles.ibo_handle.num_bytes);
 #else   // !HAVE_CUDA
-  std::memcpy(interop_handles.vbo_handle.handle,
-              data_query_result.data.get(),
-              interop_handles.vbo_handle.num_bytes);
+    std::memcpy(interop_handles.vbo_handle.handle,
+                data_query_result.data.get(),
+                interop_handles.vbo_handle.num_bytes);
 
-  std::memcpy(interop_handles.ibo_handle.handle,
-              indices.data(),
-              interop_handles.ibo_handle.num_bytes);
+    std::memcpy(interop_handles.ibo_handle.handle,
+                indices.data(),
+                interop_handles.ibo_handle.num_bytes);
 #endif  // HAVE_CUDA
 
-  buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,
-                                      data_query_result.num_data_bytes);
+    buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,
+                                        data_query_result.num_data_bytes);
+  } else {
+    // make sure the buffer layout is converted before exiting.
+    // In the case where there is data, this is done in the above setQueryDataLayout()
+    // call
+    data_query_result.render_data_layout->convertToBufferLayout();
+  }
 
   render_info.setQueryVboLayout(data_query_result.render_data_layout);
 

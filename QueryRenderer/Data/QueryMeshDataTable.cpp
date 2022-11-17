@@ -9,17 +9,6 @@
 
 namespace QueryRenderer {
 
-std::string SqlQueryMeshDataTableJSON::to_string(const MeshFormatType mesh_format_type) {
-  switch (mesh_format_type) {
-    case MeshFormatType::kRasterMesh2d:
-      return "raster_mesh2d";
-    case MeshFormatType::kUnknown:
-      return "unknown";
-  }
-  UNREACHABLE();
-  return "";
-}
-
 BaseQueryMeshDataTable::PerGpuData::PerGpuData(RootPerGpuData& root_data,
                                                QueryVertexBufferShPtr in_vbo,
                                                QueryIndexBufferShPtr in_ibo)
@@ -268,12 +257,8 @@ void SqlQueryMeshDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
 
   auto const format_type = to_lower(format_type_loc.getString());
 
-  if (format_type == "raster_mesh2d") {
-    mesh_format_type_ = MeshFormatType::kRasterMesh2d;
-  } else {
-    // NOTE: format_type should've already been validated
-    CHECK(false);
-  }
+  mesh_format_type_ = get_mesh_format_from_string(format_type);
+  CHECK(mesh_format_type_ != MeshFormatType::kUnknown);
 
   const auto coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
   RUNTIME_EX_ASSERT(
@@ -284,25 +269,78 @@ void SqlQueryMeshDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
               "' property of mesh data object '" + name_ + "' with mesh type " +
               to_string(mesh_format_type_) + " must exist and be an object."));
 
-  const auto x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXProp);
-  RUNTIME_EX_ASSERT(
-      x_loc.isValid() && x_loc.isString(),
-      RapidJSONUtils::createJsonParseError(
-          x_loc.isValid() ? x_loc : coords_loc,
-          "Mesh data object '" + name_ + "' with mesh type " +
-              to_string(mesh_format_type_) +
-              " must contain a coords object consisting of a string property '" +
-              std::string(JSONSchema_v1::Data::kXProp) + "'"));
+  auto parse_coordinate_prop = [&](const JSONLocation& parent_coords_loc,
+                                   const char* prop_name) {
+    const auto coordinate_loc = parent_coords_loc.getMember(prop_name);
+    RUNTIME_EX_ASSERT(
+        coordinate_loc.isValid() && coordinate_loc.isString(),
+        RapidJSONUtils::createJsonParseError(
+            coordinate_loc.isValid() ? coordinate_loc : parent_coords_loc,
+            "Mesh data object '" + name_ + "' with mesh type " +
+                to_string(mesh_format_type_) +
+                " must contain a coords object consisting of a string property '" +
+                std::string(prop_name) + "'"));
+  };
 
-  const auto y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYProp);
-  RUNTIME_EX_ASSERT(
-      y_loc.isValid() && y_loc.isString(),
-      RapidJSONUtils::createJsonParseError(
-          y_loc.isValid() ? y_loc : coords_loc,
-          "Mesh data object '" + name_ + "' with mesh type " +
-              to_string(mesh_format_type_) +
-              " must contain a coords object consisting of a string property '" +
-              std::string(JSONSchema_v1::Data::kYProp) + "'"));
+  parse_coordinate_prop(coords_loc, JSONSchema_v1::Data::kXCoordProp);
+  parse_coordinate_prop(coords_loc, JSONSchema_v1::Data::kYCoordProp);
+
+  if (mesh_format_type_ == MeshFormatType::kCrossSection2d) {
+    parse_coordinate_prop(coords_loc, JSONSchema_v1::Data::kZCoordProp);
+
+    const auto xy_section_loc =
+        format_loc.getMember(JSONSchema_v1::Data::kXYCrossSectionProp);
+
+    RUNTIME_EX_ASSERT(xy_section_loc.isValid() && xy_section_loc.isArray(),
+                      RapidJSONUtils::createJsonParseError(
+                          xy_section_loc.isValid() ? xy_section_loc : format_loc,
+                          "Mesh data object '" + name_ + "' with mesh type " +
+                              to_string(mesh_format_type_) + " must contain a " +
+                              std::string(JSONSchema_v1::Data::kXYCrossSectionProp) +
+                              " array property"));
+
+    RUNTIME_EX_ASSERT(
+        xy_section_loc.size() == 2,
+        RapidJSONUtils::createJsonParseError(
+            xy_section_loc,
+            "The '" + std::string(JSONSchema_v1::Data::kXYCrossSectionProp) +
+                "' property for " + to_string(mesh_format_type_) +
+                " mesh data objects must be an array of size 2. It is of size " +
+                std::to_string(xy_section_loc.size())));
+
+    for (auto i = 0u; i < xy_section_loc.size(); ++i) {
+      auto const xy_section_item_loc =
+          xy_section_loc.getArrayMember(i, JSONValueType::kArray);
+      RUNTIME_EX_ASSERT(
+          xy_section_item_loc.size() == 2,
+          RapidJSONUtils::createJsonParseError(
+              xy_section_item_loc,
+              "The elements of the '" +
+                  std::string(JSONSchema_v1::Data::kXYCrossSectionProp) + "' array for " +
+                  to_string(mesh_format_type_) +
+                  " mesh data objects must be an array of 2 floating-pt values."));
+
+      for (auto j = 0u; j < xy_section_item_loc.size(); ++j) {
+        // NOTE: the getArrayMember() method below handles the validation for us with the
+        // kNumber argument, so we do not need to validate that it's numeric
+        auto const cross_section_coord_value_loc =
+            xy_section_item_loc.getArrayMember(j, JSONValueType::kNumber);
+        CHECK(cross_section_coord_value_loc.isNumber());
+      }
+    }
+
+    const auto dimension_loc =
+        format_loc.getMember(JSONSchema_v1::Data::kCrossSectionDimensionProp);
+
+    RUNTIME_EX_ASSERT(
+        dimension_loc.isValid() && dimension_loc.isString(),
+        RapidJSONUtils::createJsonParseError(
+            dimension_loc.isValid() ? dimension_loc : format_loc,
+            "Mesh data object '" + name_ + "' with mesh type " +
+                to_string(mesh_format_type_) + " must contain a " +
+                std::string(JSONSchema_v1::Data::kCrossSectionDimensionProp) +
+                " string property."));
+  }
 
   RENDER_LOG() << "** running query **";
   runQueryAndInitResources(ctx_.getGlobalContext(), true, json_loc);

@@ -31,6 +31,8 @@ set(QUERY_RENDERER_SOURCES
   Cache/ResultCache.cpp
   Cache/RowIdHitTestOffsetData.cpp
 
+  Data/Enums/MeshFormatType.cpp
+
   Data/BaseQueryDataTable.cpp
   Data/QueryDataTable.cpp
   Data/QueryPolyDataTable.cpp

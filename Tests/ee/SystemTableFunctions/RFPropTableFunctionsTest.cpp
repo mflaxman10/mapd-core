@@ -234,6 +234,7 @@ enum RFPropFunctionType {
   RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ,
   RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS,
   RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION,
+  RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY,
   RF_PROP_TOP_K
 };
 
@@ -246,6 +247,9 @@ std::string get_rf_prop_function_name(const RFPropFunctionType rf_prop_function_
     case RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS:
       return "tf_rf_prop_max_signal";
     case RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION:
+      return "tf_rf_prop_max_signal";
+    case RFPropFunctionType::
+        RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY:
       return "tf_rf_prop_max_signal";
     case RFPropFunctionType::RF_PROP_TOP_K:
       return "tf_rf_prop";
@@ -265,7 +269,11 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
                  " CAST(z AS FLOAT) AS z_ground";
   //  FROM (VALUES ";
   if (rf_prop_function_type ==
-      RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+          RFPropFunctionType::
+              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION ||
+      rf_prop_function_type ==
+          RFPropFunctionType::
+              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY) {
     terrain_oss
         << ", CAST(z AS FLOAT) AS z_terrain, CAST(0.0 AS FLOAT) AS terrain_attenuation";
   }
@@ -287,27 +295,42 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
   const auto terrain_cursor = terrain_oss.str();
 
   std::ostringstream repeaters_oss;
-  repeaters_oss
-      << "CURSOR(SELECT CAST(id AS INTEGER) AS id, CAST(x AS DOUBLE) AS x, CAST(y AS "
-         "DOUBLE) AS y, CAST(z AS FLOAT) AS z";
-  if (rf_prop_function_type == RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ ||
-      rf_prop_function_type ==
-          RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
-      rf_prop_function_type ==
-          RFPropFunctionType::
-              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
-    repeaters_oss << ", CAST(tx_power_watts AS DOUBLE) AS tx_power_watts, "
-                     "CAST(tx_freq_mhz AS DOUBLE) AS tx_freq_mhz";
-  }
+
   if (rf_prop_function_type ==
-          RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
-      rf_prop_function_type ==
-          RFPropFunctionType::
-              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+      RFPropFunctionType::
+          RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY) {
     repeaters_oss
-        << ", CAST(antenna_azimuth_degrees AS DOUBLE) AS antenna_azimuth_degrees, "
-           "CAST(antenna_downtilt_degrees AS DOUBLE) AS antenna_downtilt_degrees, "
-           "antenna_type";
+        << "CURSOR(SELECT ARRAY[CAST(id AS INTEGER)] AS id, CAST(x AS DOUBLE) AS x, "
+           "CAST(y AS "
+           "DOUBLE) AS y, CAST(z AS FLOAT) AS z, ARRAY[CAST(tx_power_watts AS DOUBLE)] "
+           "AS tx_power_watts, "
+           "ARRAY[CAST(tx_freq_mhz AS DOUBLE)] AS tx_freq_mhz, "
+           "ARRAY[CAST(antenna_azimuth_degrees AS DOUBLE)] AS antenna_azimuth_degrees, "
+           "ARRAY[CAST(antenna_downtilt_degrees AS DOUBLE)] AS antenna_downtilt_degrees, "
+           "ARRAY[CAST(antenna_type AS TEXT)] AS antenna_type";
+  } else {
+    repeaters_oss
+        << "CURSOR(SELECT CAST(id AS INTEGER) AS id, CAST(x AS DOUBLE) AS x, CAST(y AS "
+           "DOUBLE) AS y, CAST(z AS FLOAT) AS z";
+    if (rf_prop_function_type == RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ ||
+        rf_prop_function_type ==
+            RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
+        rf_prop_function_type ==
+            RFPropFunctionType::
+                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+      repeaters_oss << ", CAST(tx_power_watts AS DOUBLE) AS tx_power_watts, "
+                       "CAST(tx_freq_mhz AS DOUBLE) AS tx_freq_mhz";
+    }
+    if (rf_prop_function_type ==
+            RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
+        rf_prop_function_type ==
+            RFPropFunctionType::
+                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+      repeaters_oss
+          << ", CAST(antenna_azimuth_degrees AS DOUBLE) AS antenna_azimuth_degrees, "
+             "CAST(antenna_downtilt_degrees AS DOUBLE) AS antenna_downtilt_degrees, "
+             "antenna_type";
+    }
   }
 
   repeaters_oss << " FROM (VALUES ";
@@ -322,7 +345,10 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
             RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
         rf_prop_function_type ==
             RFPropFunctionType::
-                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION ||
+        rf_prop_function_type ==
+            RFPropFunctionType::
+                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY) {
       repeaters_oss << ", " << tx_power_watts << ", "
                     << rf_prop_params.repeater_frequency_mhz;
     }
@@ -330,7 +356,10 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
             RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
         rf_prop_function_type ==
             RFPropFunctionType::
-                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION ||
+        rf_prop_function_type ==
+            RFPropFunctionType::
+                RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY) {
       repeaters_oss << ", " << rf_prop_params.repeater_antenna_azimuth_degrees << ", "
                     << rf_prop_params.repeater_antenna_downtilt_degrees << ", "
                     << "CAST('" << rf_prop_params.repeater_antenna_type << "' AS TEXT)";
@@ -346,14 +375,20 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
           RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
       rf_prop_function_type ==
           RFPropFunctionType::
-              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION ||
+      rf_prop_function_type ==
+          RFPropFunctionType::
+              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY) {
     repeaters_oss << ", tx_power_watts, tx_freq_mhz";
   }
   if (rf_prop_function_type ==
           RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS ||
       rf_prop_function_type ==
           RFPropFunctionType::
-              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION) {
+              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION ||
+      rf_prop_function_type ==
+          RFPropFunctionType::
+              RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY) {
     repeaters_oss << ", antenna_azimuth_degrees, antenna_downtilt_degrees, antenna_type";
   }
   // Add an id >= 0 filter to allow us to construct empty cursors
@@ -455,7 +490,9 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
       }
       case RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS:
       case RFPropFunctionType::
-          RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION: {
+          RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION:
+      case RFPropFunctionType::
+          RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY: {
         query_oss << "SELECT * FROM TABLE(" << function_name << "("
                   << "rf_sources => " << repeaters_cursor << ", terrain_elevations => "
                   << terrain_cursor << ", antenna_patterns => " << antenna_cursor
@@ -520,8 +557,9 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
       break;
     }
     case RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS:
+    case RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION:
     case RFPropFunctionType::
-        RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION: {
+        RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY: {
       query_oss << "SELECT * FROM TABLE(" << function_name << "(" << repeaters_cursor
                 << ", " << terrain_cursor << ", " << antenna_cursor << ", "
                 << rf_source_z_is_relative << ", " << geo_coords << ", "
@@ -841,9 +879,10 @@ void run_rf_prop_max_signal_test(const RFPropParams& rf_prop_params,
        {RFPropFunctionType::RF_PROP_MAX_SIGNAL,
         RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ,
         RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS,
+        RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION,
         RFPropFunctionType::
-            RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION}) {
-    for (bool use_named_args : {false, true}) {
+            RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY}) {
+    for (bool use_named_args : {true, false}) {
       const auto query =
           generate_rf_prop_query(rf_prop_params, rf_prop_function_type, use_named_args);
       const auto results = run_multiple_agg(query, dt);
@@ -856,7 +895,7 @@ void run_rf_prop_max_signal_test(const RFPropParams& rf_prop_params,
 void run_rf_prop_top_k_test(const RFPropParams& rf_prop_params,
                             const double signal_strength_epsilon,
                             const ExecutorDeviceType dt) {
-  for (bool use_named_args : {false, true}) {
+  for (bool use_named_args : {true, false}) {
     const auto query = generate_rf_prop_query(
         rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
     const auto results = run_multiple_agg(query, dt);
@@ -878,7 +917,7 @@ void compare_rf_prop_max_signal_dbm(const RFPropParams& rf_prop_params_1,
                                     const RFPropParams& rf_prop_params_2,
                                     const ComparisonType comparison_type,
                                     const ExecutorDeviceType dt) {
-  for (bool use_named_args : {false, true}) {
+  for (bool use_named_args : {true, false}) {
     const auto rf_query_1 = generate_rf_prop_query(
         rf_prop_params_1, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
     const auto rf_results_1 = run_multiple_agg(rf_query_1, dt);
@@ -982,7 +1021,7 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // test arg = 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = 0.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -994,7 +1033,7 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // test arg < 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = -10.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1005,7 +1044,7 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // tf_rf_prop_max_signal requires bin_dim_meters to be > 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.bin_dim_meters = 0.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1018,7 +1057,7 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.assumed_source_height_above_ground = -1.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1031,7 +1070,7 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.loop_grain_size = 0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1515,7 +1554,7 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // test arg = 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = 0.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1527,7 +1566,7 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // test arg < 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = -10.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1538,7 +1577,7 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // tf_rf_prop requires bin_dim_meters to be > 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.bin_dim_meters = 0.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1550,7 +1589,7 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // Note: argument only can be specified with long form of tf_rf_prop function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.assumed_source_height_above_ground = -1.0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1562,7 +1601,7 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // Note: argument only can be specified with long form of tf_rf_prop function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.loop_grain_size = 0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
@@ -1574,7 +1613,7 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // all results
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.num_top_sources_per_terrain_bin = 0;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
         EXPECT_NO_THROW(run_multiple_agg(query, dt));
@@ -1586,7 +1625,7 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // all results
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.num_top_sources_per_terrain_bin = -1;
-      for (bool use_named_args : {false, true}) {
+      for (bool use_named_args : {true, false}) {
         const auto query = generate_rf_prop_query(
             rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
         EXPECT_NO_THROW(run_multiple_agg(query, dt));

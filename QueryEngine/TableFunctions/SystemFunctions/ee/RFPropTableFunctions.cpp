@@ -1490,6 +1490,259 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
   }
 }
 
+template <typename S, typename T1, typename Z1>
+struct FlattenedAntennaParams {
+  FlattenedAntennaParams(
+      TableFunctionManager& mgr,
+      const Column<Array<S>>& rf_source_id,
+      const Column<Array<TextEncodingDict>>& rf_source_antenna_type,
+      std::vector<S>& rf_source_id_exploded_vec,
+      std::vector<T1>& rf_source_x_exploded_vec,
+      std::vector<T1>& rf_source_y_exploded_vec,
+      std::vector<Z1>& rf_source_z_exploded_vec,
+      std::vector<T1>& rf_source_power_watts_exploded_vec,
+      std::vector<T1>& rf_source_freq_mhz_exploded_vec,
+      std::vector<T1>& rf_source_antenna_azimuth_degrees_exploded_vec,
+      std::vector<T1>& rf_source_antenna_downtilt_degrees_exploded_vec,
+      std::vector<TextEncodingDict>& rf_source_antenna_type_exploded_vec)
+      : rf_source_id_exploded(rf_source_id_exploded_vec)
+      , rf_source_x_exploded(rf_source_x_exploded_vec)
+      , rf_source_y_exploded(rf_source_y_exploded_vec)
+      , rf_source_z_exploded(rf_source_z_exploded_vec)
+      , rf_source_power_watts_exploded(rf_source_power_watts_exploded_vec)
+      , rf_source_freq_mhz_exploded(rf_source_freq_mhz_exploded_vec)
+      , rf_source_antenna_azimuth_degrees_exploded(
+            rf_source_antenna_azimuth_degrees_exploded_vec)
+      , rf_source_antenna_downtilt_degrees_exploded(
+            rf_source_antenna_downtilt_degrees_exploded_vec)
+      , rf_source_antenna_type_exploded(rf_source_antenna_type_exploded_vec) {
+    if constexpr (std::is_same<S, TextEncodingDict>::value) {
+      // If S is of type TextEncodingDict, we need to copy over the string
+      // dictionary proxy pointer to the new synthesized column
+      const auto dict_db_id = rf_source_id.getDictDbId();
+      const auto dict_id = rf_source_id.getDictId();
+      rf_source_id_exploded.string_dict_proxy_ =
+          mgr.getStringDictionaryProxy(dict_db_id, dict_id);
+    }
+    const auto antenna_type_dict_db_id = rf_source_antenna_type.getDictDbId();
+    const auto antenna_type_dict_id = rf_source_antenna_type.getDictId();
+    rf_source_antenna_type_exploded.string_dict_proxy_ =
+        mgr.getStringDictionaryProxy(antenna_type_dict_db_id, antenna_type_dict_id);
+  }
+
+  Column<S> rf_source_id_exploded;
+  Column<T1> rf_source_x_exploded;
+  Column<T1> rf_source_y_exploded;
+  Column<Z1> rf_source_z_exploded;
+  Column<T1> rf_source_power_watts_exploded;
+  Column<T1> rf_source_freq_mhz_exploded;
+  Column<T1> rf_source_antenna_azimuth_degrees_exploded;
+  Column<T1> rf_source_antenna_downtilt_degrees_exploded;
+  Column<TextEncodingDict> rf_source_antenna_type_exploded;
+};
+
+template <typename S, typename T1, typename Z1>
+class AntennaArrayFlattener {
+ public:
+  AntennaArrayFlattener(const Column<Array<S>>& rf_source_id,
+                        const Column<T1>& rf_source_x,
+                        const Column<T1>& rf_source_y,
+                        const Column<Z1>& rf_source_z,
+                        const Column<Array<T1>>& rf_source_power_watts,
+                        const Column<Array<T1>>& rf_source_freq_mhz,
+                        const Column<Array<T1>>& rf_source_antenna_azimuth_degrees,
+                        const Column<Array<T1>>& rf_source_antenna_downtilt_degrees,
+                        const Column<Array<TextEncodingDict>>& rf_source_antenna_type) {
+    const int64_t num_towers = rf_source_id.size();
+    CHECK_EQ(num_towers, rf_source_antenna_azimuth_degrees.size());
+
+    std::vector<int64_t> tower_antennas_prefix_sum(num_towers + 1);
+    tower_antennas_prefix_sum[0] = 0;
+
+    for (int64_t tower_idx = 0; tower_idx < num_towers; ++tower_idx) {
+      const int64_t tower_num_antennas = rf_source_id[tower_idx].getSize();
+
+      if (tower_num_antennas != rf_source_power_watts[tower_idx].getSize() ||
+          tower_num_antennas != rf_source_freq_mhz[tower_idx].getSize() ||
+          tower_num_antennas != rf_source_antenna_azimuth_degrees[tower_idx].getSize() ||
+          tower_num_antennas != rf_source_antenna_downtilt_degrees[tower_idx].getSize() ||
+          tower_num_antennas != rf_source_antenna_type[tower_idx].getSize()) {
+        throw std::runtime_error("Tower antenna arrays not equal in length");
+      }
+      tower_antennas_prefix_sum[tower_idx + 1] =
+          tower_antennas_prefix_sum[tower_idx] + tower_num_antennas;
+    }
+    const int64_t num_antennas = tower_antennas_prefix_sum[num_towers];
+    rf_source_id_exploded_vec_.resize(num_antennas);
+    rf_source_x_exploded_vec_.resize(num_antennas);
+    rf_source_y_exploded_vec_.resize(num_antennas);
+    rf_source_z_exploded_vec_.resize(num_antennas);
+    rf_source_power_watts_exploded_vec_.resize(num_antennas);
+    rf_source_freq_mhz_exploded_vec_.resize(num_antennas);
+    rf_source_antenna_azimuth_degrees_exploded_vec_.resize(num_antennas);
+    rf_source_antenna_downtilt_degrees_exploded_vec_.resize(num_antennas);
+    rf_source_antenna_type_exploded_vec_.resize(num_antennas);
+    tbb::parallel_for(
+        tbb::blocked_range<int64_t>(0, num_towers),
+        [&](const tbb::blocked_range<int64_t>& r) {
+          const auto start_tower_idx = r.begin();
+          const auto end_tower_idx = r.end();
+          for (int64_t tower_idx = start_tower_idx; tower_idx < end_tower_idx;
+               ++tower_idx) {
+            const int64_t start_antenna_idx = tower_antennas_prefix_sum[tower_idx];
+            const int64_t end_antenna_idx = tower_antennas_prefix_sum[tower_idx + 1];
+            for (int64_t antenna_idx = start_antenna_idx; antenna_idx < end_antenna_idx;
+                 ++antenna_idx) {
+              rf_source_id_exploded_vec_[antenna_idx] =
+                  rf_source_id[tower_idx][antenna_idx - start_antenna_idx];
+              rf_source_x_exploded_vec_[antenna_idx] = rf_source_x[tower_idx];
+              rf_source_y_exploded_vec_[antenna_idx] = rf_source_y[tower_idx];
+              rf_source_z_exploded_vec_[antenna_idx] = rf_source_z[tower_idx];
+              rf_source_power_watts_exploded_vec_[antenna_idx] =
+                  rf_source_power_watts[tower_idx][antenna_idx - start_antenna_idx];
+              rf_source_freq_mhz_exploded_vec_[antenna_idx] =
+                  rf_source_freq_mhz[tower_idx][antenna_idx - start_antenna_idx];
+              rf_source_antenna_azimuth_degrees_exploded_vec_[antenna_idx] =
+                  rf_source_antenna_azimuth_degrees[tower_idx]
+                                                   [antenna_idx - start_antenna_idx];
+              rf_source_antenna_downtilt_degrees_exploded_vec_[antenna_idx] =
+                  rf_source_antenna_downtilt_degrees[tower_idx]
+                                                    [antenna_idx - start_antenna_idx];
+              rf_source_antenna_type_exploded_vec_[antenna_idx] =
+                  rf_source_antenna_type[tower_idx][antenna_idx - start_antenna_idx];
+            }
+          }
+        });
+  }
+
+  FlattenedAntennaParams<S, T1, Z1> getFlattenedAntennaParams(
+      TableFunctionManager& mgr,
+      const Column<Array<S>>& rf_source_id,
+      const Column<Array<TextEncodingDict>>& rf_source_antenna_type) {
+    return FlattenedAntennaParams(mgr,
+                                  rf_source_id,
+                                  rf_source_antenna_type,
+                                  rf_source_id_exploded_vec_,
+                                  rf_source_x_exploded_vec_,
+                                  rf_source_y_exploded_vec_,
+                                  rf_source_z_exploded_vec_,
+                                  rf_source_power_watts_exploded_vec_,
+                                  rf_source_freq_mhz_exploded_vec_,
+                                  rf_source_antenna_azimuth_degrees_exploded_vec_,
+                                  rf_source_antenna_downtilt_degrees_exploded_vec_,
+                                  rf_source_antenna_type_exploded_vec_);
+  }
+
+ private:
+  std::vector<S> rf_source_id_exploded_vec_;
+  std::vector<T1> rf_source_x_exploded_vec_;
+  std::vector<T1> rf_source_y_exploded_vec_;
+  std::vector<Z1> rf_source_z_exploded_vec_;
+  std::vector<T1> rf_source_power_watts_exploded_vec_;
+  std::vector<T1> rf_source_freq_mhz_exploded_vec_;
+  std::vector<T1> rf_source_antenna_azimuth_degrees_exploded_vec_;
+  std::vector<T1> rf_source_antenna_downtilt_degrees_exploded_vec_;
+  std::vector<TextEncodingDict> rf_source_antenna_type_exploded_vec_;
+};
+
+template <typename S, typename T1, typename Z1, typename T2, typename Z2, typename T3>
+TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
+    TableFunctionManager& mgr,
+    const Column<Array<S>>& rf_source_id,
+    const Column<T1>& rf_source_x,
+    const Column<T1>& rf_source_y,
+    const Column<Z1>& rf_source_z,
+    const Column<Array<T1>>& rf_source_power_watts,
+    const Column<Array<T1>>& rf_source_freq_mhz,
+    const Column<Array<T1>>& rf_source_antenna_azimuth_degrees,
+    const Column<Array<T1>>& rf_source_antenna_downtilt_degrees,
+    const Column<Array<TextEncodingDict>>& rf_source_antenna_type,
+    const Column<T2>& terrain_x,
+    const Column<T2>& terrain_y,
+    const Column<Z2>& ground_z,
+    const Column<Z2>& terrain_z,
+    const Column<Z2>& terrain_attenuation_dbm_per_meter,
+    const Column<TextEncodingDict>& antenna_type,
+    const Column<T3>& antenna_gain,
+    const Column<Array<T3>>& antenna_horizontal_degrees,
+    const Column<Array<T3>>& antenna_horizontal_attenuation,
+    const Column<Array<T3>>& antenna_vertical_degrees,
+    const Column<Array<T3>>& antenna_vertical_attenuation,
+    const bool rf_source_z_is_relative_to_terrain,
+    const bool geographic_coords,
+    const double bin_dim_meters,
+    const double assumed_receiver_height_agl,
+    const double max_ray_travel_meters,
+    const int64_t initial_rays_per_source,
+    const double rays_per_bin_autosplit_threshold,
+    const double min_receiver_signal_strength_dbm,
+    const double assumed_source_height_above_ground,
+    const double ray_step_bin_multiple,
+    const int64_t loop_grain_size,
+    Column<T1>& out_x,
+    Column<T1>& out_y,
+    Column<Z1>& out_max_z,
+    Column<S>& out_strongest_rf_source_id,
+    Column<T1>& out_max_rf_signal_strength_dbm) {
+  try {
+    AntennaArrayFlattener antenna_array_flattener(rf_source_id,
+                                                  rf_source_x,
+                                                  rf_source_y,
+                                                  rf_source_z,
+                                                  rf_source_power_watts,
+                                                  rf_source_freq_mhz,
+                                                  rf_source_antenna_azimuth_degrees,
+                                                  rf_source_antenna_downtilt_degrees,
+                                                  rf_source_antenna_type);
+    auto flattened_antenna_params = antenna_array_flattener.getFlattenedAntennaParams(
+        mgr, rf_source_id, rf_source_antenna_type);
+    return tf_rf_prop_max_signal__cpu_template(
+        mgr,
+        flattened_antenna_params.rf_source_id_exploded,
+        flattened_antenna_params.rf_source_x_exploded,
+        flattened_antenna_params.rf_source_y_exploded,
+        flattened_antenna_params.rf_source_z_exploded,
+        flattened_antenna_params.rf_source_power_watts_exploded,
+        flattened_antenna_params.rf_source_freq_mhz_exploded,
+        flattened_antenna_params.rf_source_antenna_azimuth_degrees_exploded,
+        flattened_antenna_params.rf_source_antenna_downtilt_degrees_exploded,
+        flattened_antenna_params.rf_source_antenna_type_exploded,
+        terrain_x,
+        terrain_y,
+        ground_z,
+        terrain_z,
+        terrain_attenuation_dbm_per_meter,
+        antenna_type,
+        antenna_gain,
+        antenna_horizontal_degrees,
+        antenna_horizontal_attenuation,
+        antenna_vertical_degrees,
+        antenna_vertical_attenuation,
+        rf_source_z_is_relative_to_terrain,
+        geographic_coords,
+        bin_dim_meters,
+        assumed_receiver_height_agl,
+        max_ray_travel_meters,
+        initial_rays_per_source,
+        rays_per_bin_autosplit_threshold,
+        min_receiver_signal_strength_dbm,
+        assumed_source_height_above_ground,
+        ray_step_bin_multiple,
+        loop_grain_size,
+        out_x,
+        out_y,
+        out_max_z,
+        out_strongest_rf_source_id,
+        out_max_rf_signal_strength_dbm);
+
+  } catch (std::exception& e) {
+    // We need to catch any exceptions and throw
+    // In particular, exceptions can be thrown
+    // building the antenna pattern map
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+}
+
 template <typename S, typename T1, typename Z1, typename T2, typename Z2, typename T3>
 TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
     TableFunctionManager& mgr,
@@ -1527,125 +1780,61 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
     Column<Z1>& out_max_z,
     Column<S>& out_strongest_rf_source_id,
     Column<T1>& out_max_rf_signal_strength_dbm) {
-  const int64_t num_towers = rf_source_id.size();
-  CHECK_EQ(num_towers, rf_source_antenna_azimuth_degrees.size());
-  std::vector<int64_t> tower_antennas_prefix_sum(num_towers + 1);
-  tower_antennas_prefix_sum[0] = 0;
-  for (int64_t tower_idx = 0; tower_idx < num_towers; ++tower_idx) {
-    const int64_t tower_num_antennas = rf_source_id[tower_idx].getSize();
+  try {
+    AntennaArrayFlattener antenna_array_flattener(rf_source_id,
+                                                  rf_source_x,
+                                                  rf_source_y,
+                                                  rf_source_z,
+                                                  rf_source_power_watts,
+                                                  rf_source_freq_mhz,
+                                                  rf_source_antenna_azimuth_degrees,
+                                                  rf_source_antenna_downtilt_degrees,
+                                                  rf_source_antenna_type);
+    auto flattened_antenna_params = antenna_array_flattener.getFlattenedAntennaParams(
+        mgr, rf_source_id, rf_source_antenna_type);
+    return tf_rf_prop_max_signal__cpu_template(
+        mgr,
+        flattened_antenna_params.rf_source_id_exploded,
+        flattened_antenna_params.rf_source_x_exploded,
+        flattened_antenna_params.rf_source_y_exploded,
+        flattened_antenna_params.rf_source_z_exploded,
+        flattened_antenna_params.rf_source_power_watts_exploded,
+        flattened_antenna_params.rf_source_freq_mhz_exploded,
+        flattened_antenna_params.rf_source_antenna_azimuth_degrees_exploded,
+        flattened_antenna_params.rf_source_antenna_downtilt_degrees_exploded,
+        flattened_antenna_params.rf_source_antenna_type_exploded,
+        terrain_x,
+        terrain_y,
+        terrain_z,
+        antenna_type,
+        antenna_gain,
+        antenna_horizontal_degrees,
+        antenna_horizontal_attenuation,
+        antenna_vertical_degrees,
+        antenna_vertical_attenuation,
+        rf_source_z_is_relative_to_terrain,
+        geographic_coords,
+        bin_dim_meters,
+        assumed_receiver_height_agl,
+        max_ray_travel_meters,
+        initial_rays_per_source,
+        rays_per_bin_autosplit_threshold,
+        min_receiver_signal_strength_dbm,
+        assumed_source_height_above_ground,
+        ray_step_bin_multiple,
+        loop_grain_size,
+        out_x,
+        out_y,
+        out_max_z,
+        out_strongest_rf_source_id,
+        out_max_rf_signal_strength_dbm);
 
-    if (tower_num_antennas != rf_source_power_watts[tower_idx].getSize() ||
-        tower_num_antennas != rf_source_freq_mhz[tower_idx].getSize() ||
-        tower_num_antennas != rf_source_antenna_azimuth_degrees[tower_idx].getSize() ||
-        tower_num_antennas != rf_source_antenna_downtilt_degrees[tower_idx].getSize() ||
-        tower_num_antennas != rf_source_antenna_type[tower_idx].getSize()) {
-      return mgr.ERROR_MESSAGE("Tower antenna arrays not equal in length");
-    }
-    tower_antennas_prefix_sum[tower_idx + 1] =
-        tower_antennas_prefix_sum[tower_idx] + tower_num_antennas;
+  } catch (std::exception& e) {
+    // We need to catch any exceptions and throw
+    // In particular, exceptions can be thrown
+    // building the antenna pattern map
+    return mgr.ERROR_MESSAGE(e.what());
   }
-  const int64_t num_antennas = tower_antennas_prefix_sum[num_towers];
-  std::vector<S> rf_source_id_exploded_vec(num_antennas);
-  std::vector<T1> rf_source_x_exploded_vec(num_antennas);
-  std::vector<T1> rf_source_y_exploded_vec(num_antennas);
-  std::vector<Z1> rf_source_z_exploded_vec(num_antennas);
-  std::vector<T1> rf_source_power_watts_exploded_vec(num_antennas);
-  std::vector<T1> rf_source_freq_mhz_exploded_vec(num_antennas);
-  std::vector<T1> rf_source_antenna_azimuth_degrees_exploded_vec(num_antennas);
-  std::vector<T1> rf_source_antenna_downtilt_degrees_exploded_vec(num_antennas);
-  std::vector<TextEncodingDict> rf_source_antenna_type_exploded_vec(num_antennas);
-  tbb::parallel_for(
-      tbb::blocked_range<int64_t>(0, num_towers),
-      [&](const tbb::blocked_range<int64_t>& r) {
-        const auto start_tower_idx = r.begin();
-        const auto end_tower_idx = r.end();
-        for (int64_t tower_idx = start_tower_idx; tower_idx < end_tower_idx;
-             ++tower_idx) {
-          const int64_t start_antenna_idx = tower_antennas_prefix_sum[tower_idx];
-          const int64_t end_antenna_idx = tower_antennas_prefix_sum[tower_idx + 1];
-          for (int64_t antenna_idx = start_antenna_idx; antenna_idx < end_antenna_idx;
-               ++antenna_idx) {
-            rf_source_id_exploded_vec[antenna_idx] =
-                rf_source_id[tower_idx][antenna_idx - start_antenna_idx];
-            rf_source_x_exploded_vec[antenna_idx] = rf_source_x[tower_idx];
-            rf_source_y_exploded_vec[antenna_idx] = rf_source_y[tower_idx];
-            rf_source_z_exploded_vec[antenna_idx] = rf_source_z[tower_idx];
-            rf_source_power_watts_exploded_vec[antenna_idx] =
-                rf_source_power_watts[tower_idx][antenna_idx - start_antenna_idx];
-            rf_source_freq_mhz_exploded_vec[antenna_idx] =
-                rf_source_freq_mhz[tower_idx][antenna_idx - start_antenna_idx];
-            rf_source_antenna_azimuth_degrees_exploded_vec[antenna_idx] =
-                rf_source_antenna_azimuth_degrees[tower_idx]
-                                                 [antenna_idx - start_antenna_idx];
-            rf_source_antenna_downtilt_degrees_exploded_vec[antenna_idx] =
-                rf_source_antenna_downtilt_degrees[tower_idx]
-                                                  [antenna_idx - start_antenna_idx];
-            rf_source_antenna_type_exploded_vec[antenna_idx] =
-                rf_source_antenna_type[tower_idx][antenna_idx - start_antenna_idx];
-          }
-        }
-      });
-  Column<S> rf_source_id_exploded(rf_source_id_exploded_vec);
-
-  if constexpr (std::is_same<S, TextEncodingDict>::value) {
-    // If S is of type TextEncodingDict, we need to copy over the string
-    // dictionary proxy pointer to the new synthesized column
-    const auto dict_db_id = rf_source_id.getDictDbId();
-    const auto dict_id = rf_source_id.getDictId();
-    rf_source_id_exploded.string_dict_proxy_ =
-        mgr.getStringDictionaryProxy(dict_db_id, dict_id);
-  }
-
-  Column<T1> rf_source_x_exploded(rf_source_x_exploded_vec);
-  Column<T1> rf_source_y_exploded(rf_source_y_exploded_vec);
-  Column<Z1> rf_source_z_exploded(rf_source_z_exploded_vec);
-  Column<T1> rf_source_power_watts_exploded(rf_source_power_watts_exploded_vec);
-  Column<T1> rf_source_freq_mhz_exploded(rf_source_freq_mhz_exploded_vec);
-  Column<T1> rf_source_antenna_azimuth_degrees_exploded(
-      rf_source_antenna_azimuth_degrees_exploded_vec);
-  Column<T1> rf_source_antenna_downtilt_degrees_exploded(
-      rf_source_antenna_downtilt_degrees_exploded_vec);
-  Column<TextEncodingDict> rf_source_antenna_type_exploded(
-      rf_source_antenna_type_exploded_vec);
-  const auto antenna_type_dict_db_id = rf_source_antenna_type.getDictDbId();
-  const auto antenna_type_dict_id = rf_source_antenna_type.getDictId();
-  rf_source_antenna_type_exploded.string_dict_proxy_ =
-      mgr.getStringDictionaryProxy(antenna_type_dict_db_id, antenna_type_dict_id);
-  return tf_rf_prop_max_signal__cpu_template(mgr,
-                                             rf_source_id_exploded,
-                                             rf_source_x_exploded,
-                                             rf_source_y_exploded,
-                                             rf_source_z_exploded,
-                                             rf_source_power_watts_exploded,
-                                             rf_source_freq_mhz_exploded,
-                                             rf_source_antenna_azimuth_degrees_exploded,
-                                             rf_source_antenna_downtilt_degrees_exploded,
-                                             rf_source_antenna_type_exploded,
-                                             terrain_x,
-                                             terrain_y,
-                                             terrain_z,
-                                             antenna_type,
-                                             antenna_gain,
-                                             antenna_horizontal_degrees,
-                                             antenna_horizontal_attenuation,
-                                             antenna_vertical_degrees,
-                                             antenna_vertical_attenuation,
-                                             rf_source_z_is_relative_to_terrain,
-                                             geographic_coords,
-                                             bin_dim_meters,
-                                             assumed_receiver_height_agl,
-                                             max_ray_travel_meters,
-                                             initial_rays_per_source,
-                                             rays_per_bin_autosplit_threshold,
-                                             min_receiver_signal_strength_dbm,
-                                             assumed_source_height_above_ground,
-                                             ray_step_bin_multiple,
-                                             loop_grain_size,
-                                             out_x,
-                                             out_y,
-                                             out_max_z,
-                                             out_strongest_rf_source_id,
-                                             out_max_rf_signal_strength_dbm);
 }
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>

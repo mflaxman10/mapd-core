@@ -325,13 +325,15 @@ std::string stringifyCatDescriptor(const ColumnDescriptor* const cd) {
       throw foreign_storage::ForeignStorageException(std::get<1>(odbc_status)); \
     }                                                                           \
   }
-#define VALIDATE_WITH_DETAIL(return_code, message, detail)     \
-  {                                                            \
-    if (!return_code) {                                        \
-      message += " .Extra details [" + detail + "]";           \
-      LOG(ERROR) << message;                                   \
-      throw foreign_storage::ForeignStorageException(message); \
-    }                                                          \
+#define VALIDATE_WITH_DETAIL(return_code, message, detail, disable_logging) \
+  {                                                                         \
+    if (!return_code) {                                                     \
+      message += " .Extra details [" + detail + "]";                        \
+      if (!disable_logging) {                                               \
+        LOG(ERROR) << message;                                              \
+      }                                                                     \
+      throw foreign_storage::ForeignStorageException(message);              \
+    }                                                                       \
   }
 /**
  *  Utility functions to process extract
@@ -578,15 +580,15 @@ class OdbcSelectHandle : public OdbcBaseHandle {
         SQLPrepare(getRawHandle(),
                    reinterpret_cast<SQLCHAR*>(const_cast<char*>(&sql_command[0])),
                    sql_command.length()));
-    VALIDATE_WITH_DETAIL(return_code, message, sql_command);
+    VALIDATE_WITH_DETAIL(return_code, message, sql_command, false);
   }
 
-  void execDirectSql(const std::string& sql_command) {
+  void execDirectSql(const std::string& sql_command, bool disable_logging = false) {
     auto [return_code, message] = sqlCallValidation(
         SQLExecDirect(getRawHandle(),
                       reinterpret_cast<SQLCHAR*>(const_cast<char*>(&sql_command[0])),
                       SQL_NTS));
-    VALIDATE_WITH_DETAIL(return_code, message, sql_command);
+    VALIDATE_WITH_DETAIL(return_code, message, sql_command, disable_logging);
   }
 
   void execSqlAllowSuccessWithInfo(const std::string& sql_command) {
@@ -838,7 +840,7 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
          {{SQL_NUMERIC},
           {
               {SQLTypes::kDECIMAL, 0, 0, "kDECIMAL"},
-              {SQLTypes::kTINYINT, 0, 1, "kTINYINT"},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT"},
               {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT"},
               {SQLTypes::kINT, 0, 0, "kINT"},
               {SQLTypes::kBIGINT, 0, 0, "kBIGINT"},
@@ -972,13 +974,11 @@ bool RemoteColumnDescription::isMappingAllowed(
         break;
     }
   }
-  if (decimal_digits > omnisci_typeinfo.get_dimension()) {
-    return false;
-  }
-  if (omnisci_typeinfo.is_decimal() &&
-      (omnisci_typeinfo.get_precision() != getDecimalPrecision() ||
-       omnisci_typeinfo.get_scale() != decimal_digits)) {
-    return false;
+  if (omnisci_typeinfo.is_decimal()) {
+    if (omnisci_typeinfo.get_precision() > getDecimalPrecision() ||
+        omnisci_typeinfo.get_scale() > decimal_digits) {
+      return false;
+    }
   }
   return true;
 }
@@ -1016,6 +1016,7 @@ class OdbcConnectionImpl : public OdbcConnection {
 
   // Used for testing to run arbitrary sql commands.
   void runSqlAllowSuccessWithInfo(const std::string& sql) override;
+  void runSql(const std::string& sql) override;
 
   ~OdbcConnectionImpl() override {}
 
@@ -1379,6 +1380,11 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
 void OdbcConnectionImpl::runSqlAllowSuccessWithInfo(const std::string& sql) {
   OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
   query_statement_handle.execSqlAllowSuccessWithInfo(sql);
+}
+
+void OdbcConnectionImpl::runSql(const std::string& sql) {
+  OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
+  query_statement_handle.execDirectSql(sql, true);
 }
 
 std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(

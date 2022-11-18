@@ -108,7 +108,8 @@ static const std::vector<WrapperType> csv_s3_wrappers{"csv", "csv_s3_select"};
 static const std::vector<WrapperType> odbc_wrappers{"snowflake",
                                                     "sqlite",
                                                     "postgres",
-                                                    "redshift"};
+                                                    "redshift",
+                                                    "bigquery"};
 
 static const std::string default_table_name = "test_foreign_table";
 static const std::string default_table_name_2 = "test_foreign_table_2";
@@ -527,19 +528,14 @@ class ForeignTableTest : public DBHandlerTestFixture {
       const foreign_storage::OptionsMap options = {},
       const std::string& table_name = default_table_name,
       const std::vector<NameTypePair>& db_specific_column_pairs = {},
-      const bool is_odbc_geo = false,
       const int order_by_column_index = 0) {
     std::stringstream ss;
-    ss << "CREATE FOREIGN TABLE " << table_name << " ";
-    std::string schema = DBHandlerTestFixture::createSchemaString(column_pairs);
-    ss << schema;
+    ss << "CREATE FOREIGN TABLE " << table_name << " (";
+    ss << column_pairs_to_schema_string(column_pairs) << ") ";
     const auto& stored_column_pairs =
         (db_specific_column_pairs.empty()) ? column_pairs : db_specific_column_pairs;
     if (isOdbc(data_wrapper_type)) {
-      std::string db_specific_schema = DBHandlerTestFixture::createSchemaString(
-          stored_column_pairs, data_wrapper_type);
-      createODBCSourceTable(
-          table_name, db_specific_schema, src_path, data_wrapper_type, is_odbc_geo);
+      createODBCSourceTable(table_name, stored_column_pairs, src_path, data_wrapper_type);
       ss << "SERVER temp_odbc WITH (";
     } else {
       ss << "SERVER " + get_default_server(data_wrapper_type);
@@ -663,19 +659,19 @@ class ForeignTableTest : public DBHandlerTestFixture {
     // clang-format off
     assertResultSetEqual({
       {
-        i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
-        "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+        i(1), "POINT (0 0)", "LINESTRING (0 0,1 1)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
+        "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2)))"
       },
       {
         i(2), Null, Null, Null, Null
       },
       {
         i(3), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-        "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+        "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2),(2.1 2.1,2.1 2.9,2.9 2.1,2.1 2.1)))"
       },
       {
         i(4), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-        "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+        "MULTIPOLYGON (((5 5,8 8,5 8,5 5)),((0 0,3 0,0 3,0 0)),((11 11,10 12,10 10,11 11)))"
       },
       {
         i(5), Null, Null, Null, Null
@@ -1286,6 +1282,9 @@ INSTANTIATE_TEST_SUITE_P(OdbcSelect,
                          [](const auto& info) { return info.param; });
 
 TEST_P(OdbcSelectTest, SelectCharColumn) {
+  if (wrapper_type_ == "bigquery") {
+    GTEST_SKIP() << "char data type not supported.";
+  }
   sql(createForeignTableQuery({{"c", "TEXT"}},
                               getDataFilesPath() + "a.csv",
                               GetParam(),
@@ -1335,10 +1334,11 @@ TEST_P(OdbcSelectTest, WithBufferSizeOption) {
   if (GetParam() == "snowflake") {
     GTEST_SKIP() << "Test expects INTEGER size of 4 rather than snowflake's 38";
   }
-  sql(createForeignTableQuery({{"i", "INT"}},
-                              getDataFilesPath() + "two_row_1_2.csv",
-                              GetParam(),
-                              {{"buffer_size", "4"}}));
+  sql(createForeignTableQuery(
+      {{"i", "INT"}},
+      getDataFilesPath() + "two_row_1_2.csv",
+      GetParam(),
+      {{"buffer_size", wrapper_type_ == "bigquery" ? "8" : "4"}}));
 
   TQueryResult result;
   sql(result, "SELECT i FROM " + default_table_name + " order by i;");
@@ -1359,11 +1359,16 @@ TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
                               GetParam(),
                               {{"buffer_size", "1"}}));
 
-  queryAndAssertException(
-      "SELECT i FROM " + default_table_name + " order by i;",
-      "`BUFFER_SIZE` specified is too small to fetch at "
-      "least one element of required size 4 bytes in HeavyDB column 'i', please specify "
-      "larger `BUFFER_SIZE` currently it is 1 bytes. Foreign table: test_foreign_table");
+  std::string exception_msg =
+      "`BUFFER_SIZE` specified is too small to fetch at least one element of required "
+      "size ";
+  exception_msg += wrapper_type_ == "bigquery" ? "8" : "4";
+  exception_msg +=
+      " bytes in HeavyDB column 'i', please specify larger `BUFFER_SIZE` currently it is "
+      "1 bytes. Foreign table: test_foreign_table";
+
+  queryAndAssertException("SELECT i FROM " + default_table_name + " order by i;",
+                          exception_msg);
 }
 
 TEST_P(OdbcSelectTest, WithBufferSizeOptionAndStringData) {
@@ -1447,7 +1452,13 @@ TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
       "Remote database column 'txt' mapped onto HeavyDB column 'i' not "
       "currently supported by ODBC foreign storage interface. Remote column type = "
       "[Column name [txt], dimension [0], type [";
-  msg += wrapper_type_ == "redshift" ? "-10" : "-1";
+  if (wrapper_type_ == "redshift") {
+    msg += "-10";
+  } else if (wrapper_type_ == "bigquery") {
+    msg += "12";
+  } else {
+    msg += "-1";
+  }
   msg +=
       "]] HeavyDB column type = [HeavyDB Catalog: column name [i], type [INTEGER], type "
       "code [INT], dimension [0]]";
@@ -1486,12 +1497,18 @@ TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
         "Details:\"[Amazon][Amazon Redshift] (30) Error occurred while trying to execute "
         "a query: [SQLState 42703] ERROR:  column \"invalid_column\" does not exist in " +
             table_name + "\n\"] .Extra details [select invalid_column from " +
-            getOdbcTableName(table_name, "redshift") + "]"}});
+            getOdbcTableName(table_name, "redshift") + "]"},
+       {"bigquery",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [42000]. Native Error Code = [70]. Details:\"[Simba][BigQuery] (70) "
+        "Invalid query: Unrecognized name: invalid_column at [1:8]\"] .Extra details "
+        "[select invalid_column from " +
+            getOdbcTableName(table_name, "bigquery") + "]"}});
 }
 
 TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
-  if (wrapper_type_ == "sqlite") {
-    GTEST_SKIP() << "User mapping not required to access sqlite contents";
+  if (wrapper_type_ == "sqlite" || wrapper_type_ == "bigquery") {
+    GTEST_SKIP() << "User mapping not required to access rdms";
   }
 
   sql(createForeignTableQuery(
@@ -2000,16 +2017,6 @@ class ThriftTest : public ForeignTableTest {
 
   void TearDown() override { ForeignTableTest::TearDown(); }
 
-  void createRemoteTable(const std::string& table_name,
-                         const std::vector<NameTypePair>& column_pairs,
-                         const std::string& data_wrapper_type,
-                         const std::string& file_path,
-                         bool is_odbc_geo = false) {
-    auto schema =
-        DBHandlerTestFixture::createSchemaString(column_pairs, data_wrapper_type);
-    createODBCSourceTable(table_name, schema, file_path, data_wrapper_type, is_odbc_geo);
-  }
-
   TDetectResult detect(const std::string& filename, const TCopyParams& copy_params) {
     auto [db_handler, session_id] = getDbHandlerAndSessionId();
     TDetectResult result;
@@ -2068,6 +2075,23 @@ class ThriftTest : public ForeignTableTest {
             << "At row: " << row_index << ", column: " << col_index;
       }
     }
+  }
+
+  static void assertExpectedSampleRowsUnordered(
+      const TDetectResult& result,
+      std::vector<std::vector<std::string>> expected_rows) {
+    // convert result into 2d matrix for sorting
+    std::vector<std::vector<std::string>> actual_rows;
+    for (const auto& t_row : result.row_set.rows) {
+      std::vector<std::string> row;
+      for (size_t column_index = 0; column_index < t_row.cols.size(); column_index++) {
+        row.emplace_back(t_row.cols[column_index].val.str_val);
+      }
+      actual_rows.emplace_back(row);
+    }
+    std::stable_sort(actual_rows.begin(), actual_rows.end());
+    std::stable_sort(expected_rows.begin(), expected_rows.end());
+    EXPECT_EQ(actual_rows, expected_rows);
   }
 
   SQLTypeInfo getSqlType(
@@ -2152,16 +2176,6 @@ class OdbcThriftTest : public ThriftTest {
     ThriftTest::TearDown();
   }
 
-  void createRemoteTable(const std::string& table_name,
-                         const std::vector<NameTypePair>& column_pairs,
-                         const std::string& data_wrapper_type,
-                         const std::string& file_path,
-                         bool is_odbc_geo = false) {
-    auto schema =
-        DBHandlerTestFixture::createSchemaString(column_pairs, data_wrapper_type);
-    createODBCSourceTable(table_name, schema, file_path, data_wrapper_type, is_odbc_geo);
-  }
-
   static TCopyParams getOdbcCopyParamsForDsn(const std::string& sql_select,
                                              const std::string& sql_order_by,
                                              const std::string& dsn_name) {
@@ -2186,12 +2200,12 @@ class OdbcThriftTest : public ThriftTest {
     // clang-format off
     return {
       {"b", "BOOLEAN"},
-      {"t", (dsn_ == "postgres" || dsn_ == "redshift") ? "SMALLINT" : "TINYINT"},
-      {"s", "SMALLINT"},
-      {"i", "INTEGER"},
+      {"t", ((dsn_ == "postgres" || dsn_ == "redshift") ? "SMALLINT" : (dsn_ == "bigquery" ? "BIGINT" : "TINYINT"))},
+      {"s", dsn_ == "bigquery" ? "BIGINT" : "SMALLINT"},
+      {"i", dsn_ == "bigquery" ? "BIGINT" : "INTEGER"},
       {"bi", "BIGINT"},
-      {"f", dsn_ == "sqlite" ? "DOUBLE" : "FLOAT"},
-      {"dc", dsn_ == "sqlite" ? "DOUBLE" : "DECIMAL(10, 5)"},
+      {"f", (dsn_ == "sqlite" || dsn_ == "bigquery") ? "DOUBLE" : "FLOAT"},
+      {"dc", (dsn_ == "sqlite") ? "DOUBLE" : (dsn_ == "bigquery") ? "DECIMAL(18, 9)" : "DECIMAL(10, 5)"},
       {"tm", "TIME"},
       {"tp", "TIMESTAMP"},
       {"d", "DATE"},
@@ -2205,16 +2219,15 @@ class OdbcThriftTest : public ThriftTest {
     // clang-format off
     return {
       {"true", "100", "30000", "2000000000", "9000000000000000000", "10.100000",
-       (dsn_ == "sqlite" ? "100.123400" : "100.12340"), "00:00:10",
+       dsn_ == "sqlite" ? "100.123400" : (dsn_ == "bigquery" ? "100.123400000" : "100.12340"), "00:00:10",
        "2000-01-01 00:00:59", "2000-01-01", "text_1","quoted text"},
       {"false", "110", "30500", "2000500000", "9000000050000000000",
-       (dsn_ == "sqlite" || dsn_ == "snowflake" ? "100.120000" : "100.120003"),
-       (dsn_ == "sqlite" ? "2.123400" : "2.12340"), "00:10:00",
+       (dsn_ == "bigquery" ? "100.120000" : (dsn_ == "sqlite" || dsn_ == "snowflake" ? "100.120000" : "100.120003")),
+       dsn_ == "sqlite" ? "2.123400" : (dsn_ == "bigquery" ? "2.123400000" : "2.12340"), "00:10:00",
        "2020-06-15 00:59:59", "2020-06-15", "text_2", "quoted text 2"},
       {"true", "120", "31000", "2100000000", "9100000000000000000",
-       (dsn_ == "sqlite" || dsn_ == "snowflake" ?
-         "1000.123000" : (dsn_ == "postgres" ? "1000.122986" : "1000.119995")),
-       (dsn_ == "sqlite" ? "100.100000" : "100.10000"), "10:00:00",
+       (dsn_ == "bigquery" ? "1000.123000" : (dsn_ == "sqlite" || dsn_ == "snowflake" ? "1000.123000" : (dsn_ == "postgres" ? "1000.122986" : "1000.119995"))),
+       dsn_ == "sqlite" ? "100.100000" : (dsn_ == "bigquery" ? "100.100000000" : "100.10000"), "10:00:00",
        "2500-12-31 23:59:59", "2500-12-31", "text_3", "quoted text 3"},
       {"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL",
        "NULL", "NULL", "NULL"}
@@ -2237,13 +2250,13 @@ class OdbcThriftTest : public ThriftTest {
   foreign_storage::SampleRows getGeoSampleRows() {
     // clang-format off
     return {
-      {"1", "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
-       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"},
+      {"1", "POINT (0 0)", "LINESTRING (0 0,1 1)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
+       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2)))"},
       {"2", "NULL", "NULL", "NULL", "NULL"},
       {"3", "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"},
+       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2),(2.1 2.1,2.1 2.9,2.9 2.1,2.1 2.1)))"},
       {"4", "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-       "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"},
+       "MULTIPOLYGON (((5 5,8 8,5 8,5 5)),((0 0,3 0,0 3,0 0)),((11 11,10 12,10 10,11 11)))"},
       {"5", "NULL", "NULL", "NULL", "NULL"}
     };
     // clang-format on
@@ -2288,6 +2301,7 @@ class OdbcThriftTest : public ThriftTest {
       {"TEXT", kTEXT},
       {"VARCHAR", kTEXT},
       {"WVARCHAR", kTEXT},
+      {"STRING", kTEXT},
       {"TIME", kTIME},
       {"TIMESTAMP", kTIMESTAMP},
       {"DATE", kDATE},
@@ -2429,39 +2443,6 @@ INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
                            return param_info.param ? "Detect" : "ImportTable";
                          });
 
-class OdbcDecimalDetectColumnTest : public OdbcThriftTest {
- protected:
-  void SetUp() override {
-    if (!g_run_odbc) {
-      GTEST_SKIP();
-    }
-    OdbcThriftTest::SetUp();
-    createODBCSchema(dsn_);
-  }
-
-  void TearDown() override {
-    if (!g_run_odbc) {
-      GTEST_SKIP();
-    }
-    dropODBCSchema(dsn_);
-    OdbcThriftTest::TearDown();
-  }
-
-  const std::string dsn_{"postgres"};
-};
-
-TEST_F(OdbcDecimalDetectColumnTest, UnsupportedDecimalRange) {
-  std::vector<NameTypePair> column_pairs{{"d", "DECIMAL(20, 5)"}};
-  createRemoteTable(default_table_name, column_pairs, dsn_, getDataFilesPath() + "0.csv");
-  auto copy_params = getOdbcCopyParamsForDsn(
-      "SELECT d FROM " + getOdbcTableName(default_table_name, dsn_) + ";", "d", dsn_);
-  copy_params.odbc_dsn = dsn_;
-  detectAndAssertException(
-      copy_params,
-      "detect_column_types error: Remote column \"d\" has decimal precision of 20, which "
-      "exceeds the maximum supported precision of 18.");
-}
-
 class OdbcDetectColumnTestParamaterized
     : public OdbcThriftTest,
       public testing::WithParamInterface<std::string> {
@@ -2484,6 +2465,7 @@ class OdbcDetectColumnTestParamaterized
   }
 
   bool isSnowflakeDsn() { return GetParam() == "snowflake"; }
+  bool isBigQueryDsn() { return GetParam() == "bigquery"; }
 
   std::vector<std::string> getColumnNames(const std::vector<NameTypePair>& column_types) {
     std::vector<std::string> column_names;
@@ -2516,6 +2498,12 @@ class OdbcDetectColumnTestParamaterized
         CHECK_EQ(var_match.size(), static_cast<size_t>(2));
         type_name = "VARCHAR";
       }
+      static std::regex string_regex{"STRING\\((\\d+)\\s*\\)"};
+      std::smatch str_match;
+      if (std::regex_match(type_name, str_match, string_regex)) {
+        CHECK_EQ(str_match.size(), static_cast<size_t>(2));
+        type_name = "STRING";
+      }
       auto it = sql_type_name_to_type_.find(type_name);
       CHECK(it != sql_type_name_to_type_.end()) << "Remote name [" << type_name << "]";
       SQLTypeInfo type_info{it->second};
@@ -2538,13 +2526,15 @@ class OdbcDetectColumnTestParamaterized
   }
 
   std::vector<SQLTypeInfo> getGeoColumnTypes() {
-    auto id_type = (isSnowflakeDsn() ? kBIGINT : kINT);
+    auto id_type = (isSnowflakeDsn() || isBigQueryDsn() ? kBIGINT : kINT);
     return {{id_type},
             getGeoColumnType(kPOINT),
             getGeoColumnType(kLINESTRING),
             getGeoColumnType(kPOLYGON),
             getGeoColumnType(kMULTIPOLYGON)};
   }
+
+  const std::vector<NameTypePair> default_decimal_type_{{"d", "DECIMAL(18,9)"}};
 };
 
 TEST_P(OdbcDetectColumnTestParamaterized, VariableLengthCharacterColumn) {
@@ -2570,11 +2560,13 @@ TEST_P(OdbcDetectColumnTestParamaterized, VariableLengthCharacterColumn) {
     // In this case the code odbc_driver will correct the detected width of 12600 and
     // 'narrow' it to the actual max width of the columns - 12505.
     remote_column_pairs = {{"txt_1", "VARCHAR(12600)"}, {"txt_2", "VARCHAR(12600)"}};
+  } else if (wrapper_type_ == "bigquery") {
+    remote_column_pairs = {{"txt_1", "STRING"}, {"txt_2", "STRING(12600)"}};
   }
-  createRemoteTable(default_table_name,
-                    remote_column_pairs,
-                    dsn_,
-                    getDataFilesPath() + "oversized_char_field.csv");
+  createODBCSourceTable(default_table_name,
+                        remote_column_pairs,
+                        getDataFilesPath() + "oversized_char_field.csv",
+                        dsn_);
   auto q = getSqlSelectQuery(remote_column_pairs, dsn_);
 
   auto result = detect(getSqlSelectQuery(remote_column_pairs, dsn_), "txt_1", dsn_);
@@ -2599,33 +2591,30 @@ TEST_P(OdbcDetectColumnTestParamaterized, VariableLengthCharacterColumn) {
 TEST_P(OdbcDetectColumnTestParamaterized, ScalarTypes) {
   auto dsn = GetParam();
   const auto column_pairs = getScalarColumnPairs();
-  createRemoteTable(
-      default_table_name, column_pairs, dsn, getDataFilesPath() + "scalar_types.csv");
+  createODBCSourceTable(
+      default_table_name, column_pairs, getDataFilesPath() + "scalar_types.csv", dsn);
   auto result = detect(getSqlSelectQuery(column_pairs, dsn), "t", dsn);
   assertExpectedColumns(
       result, getColumnNames(column_pairs), getColumnTypes(column_pairs));
-  assertExpectedSampleRows(result, getScalarSampleRows());
+  assertExpectedSampleRowsUnordered(result, getScalarSampleRows());
 }
 
 TEST_P(OdbcDetectColumnTestParamaterized, GeoTypes) {
   auto dsn = GetParam();
   const auto column_pairs = getGeoColumnPairs();
-  createRemoteTable(default_table_name,
-                    column_pairs,
-                    dsn,
-                    getDataFilesPath() + "geo_types_valid.csv",
-                    true);
+  createODBCSourceTable(
+      default_table_name, column_pairs, getDataFilesPath() + "geo_types_valid.csv", dsn);
   auto result = detect(getSqlSelectQuery(column_pairs, dsn), "id", dsn);
   assertExpectedColumns(result, getColumnNames(column_pairs), getGeoColumnTypes());
-  assertExpectedSampleRows(result, getGeoSampleRows());
+  assertExpectedSampleRowsUnordered(result, getGeoSampleRows());
 }
 
 TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
   auto dsn = GetParam();
   auto odbc_table_name = getOdbcTableName(default_table_name, dsn);
 
-  createRemoteTable(
-      default_table_name, {{"i", "INTEGER"}}, dsn, getDataFilesPath() + "1.csv");
+  createODBCSourceTable(
+      default_table_name, {{"i", "INTEGER"}}, getDataFilesPath() + "1.csv", dsn);
   auto copy_params =
       getOdbcCopyParams("SELECT i FROM " + odbc_table_name + ";", "i", "", "");
   if (dsn == "postgres") {
@@ -2633,7 +2622,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
     copy_params.odbc_credential_string = getODBCCredentialString("postgres");
   } else if (dsn == "sqlite") {
     copy_params.odbc_connection_string = getSqliteConnectionString();
-  } else if (dsn == "redshift" || dsn == "snowflake") {
+  } else if (dsn == "redshift" || dsn == "snowflake" || dsn == "bigquery") {
     GTEST_SKIP() << "Connection string test case skipped for cloud/custom endpoints";
   } else {
     FAIL() << "Unexpected DSN: " << dsn;
@@ -2645,15 +2634,18 @@ TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
 
 TEST_P(OdbcDetectColumnTestParamaterized, DecimalsWithZeroScale) {
   auto dsn = GetParam();
+  if (dsn == "bigquery") {
+    GTEST_SKIP() << "Data wrapper always returns maximum decimal scale.";
+  }
   std::vector<NameTypePair> column_pairs = {
       {"d1", dsn == "sqlite" ? "TINYINT" : "DECIMAL(2, 0)"},
       {"d2", dsn == "sqlite" ? "SMALLINT" : "DECIMAL(4, 0)"},
       {"d3", dsn == "sqlite" ? "INTEGER" : "DECIMAL(9, 0)"},
       {"d4", dsn == "sqlite" ? "BIGINT" : "DECIMAL(12, 0)"}};
-  createRemoteTable(default_table_name,
-                    column_pairs,
-                    dsn,
-                    getDataFilesPath() + "zero_scale_decimals.csv");
+  createODBCSourceTable(default_table_name,
+                        column_pairs,
+                        getDataFilesPath() + "zero_scale_decimals.csv",
+                        dsn);
   auto result = detect(getSqlSelectQuery(column_pairs, dsn), "d1", dsn);
 
   std::vector<SQLTypeInfo> expected_column_types{
@@ -2664,7 +2656,26 @@ TEST_P(OdbcDetectColumnTestParamaterized, DecimalsWithZeroScale) {
       {"50", "5000", "500000000", "5000000000"},
       {"99", "9999", "999999999", "999999999999"},
       {"7", "100", "10000", "1000000000"}};
-  assertExpectedSampleRows(result, expected_sample_rows);
+  assertExpectedSampleRowsUnordered(result, expected_sample_rows);
+}
+
+TEST_P(OdbcDetectColumnTestParamaterized, HighPrecisionDecimal) {
+  if (dsn_ == "sqlite") {
+    GTEST_SKIP() << "data wrapper doesn't have decimal data type.";
+  }
+  std::vector<NameTypePair> column_pairs{{"d", "DECIMAL(20, 5)"}};
+  createODBCSourceTable(
+      default_table_name, column_pairs, getDataFilesPath() + "decimal_20_5.csv", dsn_);
+  auto result = detect(getSqlSelectQuery(column_pairs, dsn_), "d", dsn_);
+  assertExpectedColumns(result,
+                        getColumnNames(default_decimal_type_),
+                        getColumnTypes(default_decimal_type_));
+  assertExpectedSampleRowsUnordered(
+      result,
+      {{dsn_ == "bigquery" ? "-123456789.234560000" : "-123456789.23456"},
+       {dsn_ == "bigquery" ? "-.123000000" : "-0.12300"},
+       {dsn_ == "bigquery" ? ".234560000" : "0.23456"},
+       {dsn_ == "bigquery" ? "123456789.123450000" : "123456789.12345"}});
 }
 
 INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
@@ -2705,8 +2716,8 @@ class OdbcImportTableTest : public OdbcThriftTest,
 
 TEST_P(OdbcImportTableTest, ScalarTypes) {
   const auto column_pairs = getScalarColumnPairs();
-  createRemoteTable(
-      default_table_name, column_pairs, dsn_, getDataFilesPath() + "scalar_types.csv");
+  createODBCSourceTable(
+      default_table_name, column_pairs, getDataFilesPath() + "scalar_types.csv", dsn_);
   sql("CREATE TABLE " + default_table_name +
       " (b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
       "dc " +
@@ -2719,11 +2730,8 @@ TEST_P(OdbcImportTableTest, ScalarTypes) {
 
 TEST_P(OdbcImportTableTest, GeoTypes) {
   const auto column_pairs = getGeoColumnPairs();
-  createRemoteTable(default_table_name,
-                    column_pairs,
-                    dsn_,
-                    getDataFilesPath() + "geo_types_valid.csv",
-                    true);
+  createODBCSourceTable(
+      default_table_name, column_pairs, getDataFilesPath() + "geo_types_valid.csv", dsn_);
   sql("CREATE TABLE " + default_table_name +
       " (id int, p POINT, l LINESTRING, poly POLYGON, multipoly MULTIPOLYGON);");
   import(getSqlSelectQuery(column_pairs, dsn_), "id");
@@ -2747,7 +2755,7 @@ class OdbcCoercionSelectTest : public SelectQueryTest,
 
 TEST_P(OdbcCoercionSelectTest, CoercionUnsignedIntegersToWiderInteger) {
   if (wrapper_type_ == "redshift" || wrapper_type_ == "postgres" ||
-      wrapper_type_ == "snowflake") {
+      wrapper_type_ == "snowflake" || wrapper_type_ == "bigquery") {
     GTEST_SKIP() << "Data wrapper does not support unsigned integers";
   }
 
@@ -2777,8 +2785,11 @@ TEST_P(OdbcCoercionSelectTest, CoercionDoubleToFloat) {
 }
 
 TEST_P(OdbcCoercionSelectTest, CoercionFloatToDouble) {
-  if (wrapper_type_ == "redshift" || wrapper_type_ == "postgres") {
-    GTEST_SKIP() << "Data wrapper does not map floating point to sql_float";
+  if (wrapper_type_ == "redshift" || wrapper_type_ == "postgres" ||
+      wrapper_type_ == "bigquery") {
+    GTEST_SKIP() << (wrapper_type_ == "bigquery"
+                         ? "Data wrapper does not have floating point"
+                         : "Data wrapper does not map floating point to sql_float");
   }
 
   sql(createForeignTableQuery({{"d", "DOUBLE"}},
@@ -2957,6 +2968,16 @@ class OdbcInvalidCoercionSelectTest
     if (shared::contains(no_tinyint_, wrapper_type_) && remote_column_type == "TINYINT") {
       return {true, "Data wrapper does not support tinyint."};
     }
+    if (shared::contains(no_smallint_, wrapper_type_) &&
+        remote_column_type == "SMALLINT") {
+      return {true, "Data wrapper does not support smallint."};
+    }
+    if (shared::contains(no_int_, wrapper_type_) && remote_column_type == "INTEGER") {
+      return {true, "Data wrapper does not support integer 32."};
+    }
+    if (shared::contains(no_float_, wrapper_type_) && remote_column_type == "FLOAT") {
+      return {true, "Data wrapper does not support float 32."};
+    }
     if (shared::contains(no_sqlreal_, wrapper_type_) && remote_column_type == "FLOAT") {
       return {true,
               "Data wrapper maps float columns to odbc sql_double/sql_float, this test "
@@ -3030,11 +3051,17 @@ class OdbcInvalidCoercionSelectTest
     return to_upper(column_type_str).find("DECIMAL") != std::string::npos;
   }
 
-  inline static const std::set<WrapperType> no_tinyint_ = {"postgres", "redshift"};
+  inline static const std::set<WrapperType> no_tinyint_ = {"postgres",
+                                                           "redshift",
+                                                           "bigquery"};
+  inline static const std::set<WrapperType> no_smallint_ = {"bigquery"};
+  inline static const std::set<WrapperType> no_int_ = {"bigquery"};
   inline static const std::set<WrapperType> no_sqlreal_ = {"sqlite", "snowflake"};
+  inline static const std::set<WrapperType> no_float_ = {"bigquery"};
   inline static const std::set<WrapperType> no_unsigned_ = {"postgres",
                                                             "redshift",
-                                                            "snowflake"};
+                                                            "snowflake",
+                                                            "bigquery"};
 };
 
 TEST_P(OdbcInvalidCoercionSelectTest, InvalidCoercion) {
@@ -3056,11 +3083,11 @@ TEST_P(OdbcInvalidCoercionSelectTest, InvalidCoercion) {
   std::string catalog_dimension_str;
   std::string remote_dimension_str;
   if (isDecimalType(test_param.column_type)) {
-    catalog_dimension_str = "5";
+    catalog_dimension_str = "11";
     if (wrapper_type_ == "sqlite") {
       remote_dimension_str = "0";
     } else {
-      remote_dimension_str = "10";
+      remote_dimension_str = "38";
     }
   } else {
     catalog_dimension_str = "0";
@@ -3091,7 +3118,7 @@ const std::vector<OdbcInvalidCoercionSelectTestParams> invalid_coercion_tests = 
     {"BIGINT UNSIGNED", "SMALLINT", "int16.csv"},
     {"BIGINT UNSIGNED", "TINYINT", "int8.csv"},
 
-    {"DECIMAL(10,2)", "DECIMAL(5,2)", "0.csv"}};
+    {"DECIMAL(38,9)", "DECIMAL(11,10)", "0.csv"}};
 
 INSTANTIATE_TEST_SUITE_P(OdbcCoercionSelect,
                          OdbcInvalidCoercionSelectTest,
@@ -3200,11 +3227,38 @@ class OdbcCoercionSelectTestRangeExceeded
         {{"COERCION_BIGINT16", "INTEGER"},
          "Integer 32768 exceeds maximum value for BIGINT(16)"},
         {{"COERCION_BIGINT8", "INTEGER"},
-         "Integer -128 exceeds minimum value for nullable BIGINT(8)"},
-    };
+         "Integer -128 exceeds minimum value for nullable BIGINT(8)"}};
+    std::map<std::pair<std::string, std::string>, std::string> bigquery_addendum{
+        {{"COERCION_BIGINT", "DECIMAL (38)"},
+         "Integer 9223372036854775808.00000000000000000000000000000000000000 is out of "
+         "range for BIGINT"},
+        {{"COERCION_BIGINT32", "DECIMAL (38)"},
+         "Integer -2147483648.00000000000000000000000000000000000000 exceeds minimum "
+         "value for nullable BIGINT(32)"},
+        {{"COERCION_BIGINT16", "DECIMAL (38)"},
+         "Integer 32768.00000000000000000000000000000000000000 exceeds maximum value for "
+         "BIGINT(16)"},
+        {{"COERCION_BIGINT8", "DECIMAL (38)"},
+         "Integer -128.00000000000000000000000000000000000000 exceeds minimum value for "
+         "nullable BIGINT(8)"},
+        {{"COERCION_INTEGER", "DECIMAL (38)"},
+         "Integer -2147483648.00000000000000000000000000000000000000 exceeds minimum "
+         "value for nullable INTEGER(32)"},
+        {{"COERCION_INTEGER16", "DECIMAL (38)"},
+         "Integer 32768.00000000000000000000000000000000000000 exceeds maximum value for "
+         "INTEGER(16)"},
+        {{"COERCION_INTEGER8", "DECIMAL (38)"},
+         "Integer -128.00000000000000000000000000000000000000 exceeds minimum value for "
+         "nullable INTEGER(8)"}};
     if (wrapper_type_ == "snowflake") {
       if (auto s_idx = snowflake_addendum.find({column_name, column_type});
           s_idx != snowflake_addendum.end()) {
+        idx = s_idx;
+      }
+    }
+    if (wrapper_type_ == "bigquery") {
+      if (auto s_idx = bigquery_addendum.find({column_name, column_type});
+          s_idx != bigquery_addendum.end()) {
         idx = s_idx;
       }
     }
@@ -4325,18 +4379,10 @@ class DataTypeFragmentSizeAndDataWrapperTest
     }
     test_chunk_metadata_map[{0, 8}] =
         createChunkMetadata<int64_t>(8, num_elems * 8, num_elems, 10, 10 * 60 * 60, true);
-    if (wrapper_type_ == "sqlite" && !data_loaded) {
-      // Sqlite seems to incorrectly calculate the max timestamp as the 2020
-      test_chunk_metadata_map[{0, 9}] = createChunkMetadata<int64_t>(
-          9, num_elems * 8, num_elems, 946684859, 1592182799, true);
-      test_chunk_metadata_map[{0, 10}] = createChunkMetadata<int64_t>(
-          10, num_elems * 4, num_elems, 946684800, 1592179200, true);
-    } else {
-      test_chunk_metadata_map[{0, 9}] = createChunkMetadata<int64_t>(
-          9, num_elems * 8, num_elems, 946684859, 16756761599, true);
-      test_chunk_metadata_map[{0, 10}] = createChunkMetadata<int64_t>(
-          10, num_elems * 4, num_elems, 946684800, 16756675200, true);
-    }
+    test_chunk_metadata_map[{0, 9}] = createChunkMetadata<int64_t>(
+        9, num_elems * 8, num_elems, 946684859, 16756761599, true);
+    test_chunk_metadata_map[{0, 10}] = createChunkMetadata<int64_t>(
+        10, num_elems * 4, num_elems, 946684800, 16756675200, true);
     // encoded string
     if (data_loaded) {
       test_chunk_metadata_map[{0, 11}] =
@@ -4586,7 +4632,8 @@ class ParquetDetectColumnTest : public ThriftTest,
 };
 
 TEST_P(ParquetDetectColumnTest, GeoTypes) {
-  auto result = detectParquet("geo_types.parquet");
+  auto result = detectParquet(GetParam() == "local" ? "geo_types_valid.parquet"
+                                                    : "geo_types_2.parquet");
 
   assertExpectedColumns(result,
                         {"index", "point_", "linestring_", "polygon_", "multipolygon_"},
@@ -4598,13 +4645,13 @@ TEST_P(ParquetDetectColumnTest, GeoTypes) {
   // clang-format off
   assertExpectedSampleRows(result,
     {
-      {"1", " POINT (0 0)", " LINESTRING (0 0,0 0)", " POLYGON ((0 0,1 0,0 1,1 1,0 0))",
-       " MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"},
+      {"1", " POINT (0 0)", " LINESTRING (0 0,1 1)", " POLYGON ((0 0,1 0,1 1,0 1,0 0))",
+       " MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2)))"},
       {"2", "NULL", "NULL", "NULL", "NULL"},
       {"3", " POINT (1 1)", " LINESTRING (1 1,2 2,3 3)", " POLYGON ((5 4,7 4,6 5,5 4))",
-       " MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"},
+       " MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2),(2.1 2.1,2.1 2.9,2.9 2.1,2.1 2.1)))"},
       {"4", " POINT (2 2)", " LINESTRING (2 2,3 3)", " POLYGON ((1 1,3 1,2 3,1 1))",
-       " MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"},
+       " MULTIPOLYGON (((5 5,8 8,5 8,5 5)),((0 0,3 0,0 3,0 0)),((11 11,10 12,10 10,11 11)))"},
       {"5", "NULL", "NULL", "NULL", "NULL"}
     }
     );
@@ -6426,10 +6473,8 @@ class RefreshTests : public ForeignTableTest, public TempDirManager {
                     bf::copy_option::overwrite_if_exists);
       if (isOdbc(wrapper_type_)) {
         // If we are in ODBC we need to recreate the ODBC table as well.
-        createODBCSourceTable(table_names_[i],
-                              DBHandlerTestFixture::createSchemaString(column_pairs),
-                              tmp_file_names_[i],
-                              wrapper_type_);
+        createODBCSourceTable(
+            table_names_[i], column_pairs, tmp_file_names_[i], wrapper_type_);
       }
     }
   }
@@ -7134,11 +7179,11 @@ class AppendRefreshBase : public RecoverCacheQueryTest, public TempDirManager {
     return (is_evict_) ? " WITH (evict = true)" : " WITH (evict = false)";
   }
 
-  void overwriteSourceDir(const std::string& table_schema) {
+  void overwriteSourceDir(const std::vector<ColumnPair>& column_pairs) {
     overwriteTempDir(getDataFilesPath() + "append_after");
     if (isOdbc(wrapper_type_)) {
       createODBCSourceTable(
-          table_name_, table_schema, test_temp_dir + file_name_, wrapper_type_);
+          table_name_, column_pairs, test_temp_dir + file_name_, wrapper_type_);
     }
   }
 
@@ -7208,7 +7253,6 @@ class FragmentSizesAppendRefreshTest
                                  {"REFRESH_UPDATE_TYPE", "APPEND"}},
                                 table_name_,
                                 {},
-                                false,
                                 0));
   }
 };
@@ -7309,7 +7353,7 @@ TEST_P(FragmentSizesAppendRefreshTest, AppendFrags) {
 
   // Overwrite source dir with append_after data and update odbc source table (if
   // necessary).
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
 
   recoverCacheIfSpecified();
 
@@ -7384,7 +7428,6 @@ class StringDictAppendTest
                                  {"REFRESH_UPDATE_TYPE", "APPEND"}},
                                 custom_table_name,
                                 {},
-                                false,
                                 0));
   }
 };
@@ -7459,7 +7502,7 @@ TEST_P(StringDictAppendTest, AppendStringDictFilter) {
   sqlAndCompareResult("SELECT count(txt) from " + table_name_ + " WHERE txt = 'a';",
                       {{i(1)}});
   recoverCacheIfSpecified();
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"txt", "TEXT"}}));
+  overwriteSourceDir({{"txt", "TEXT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + evictString() + ";");
   sqlAndCompareResult("SELECT count(txt) from " + table_name_ + " WHERE txt = 'aaaa';",
                       {{i(1)}});
@@ -7479,7 +7522,6 @@ TEST_P(StringDictAppendTest, AppendStringDictJoin) {
                                 options,
                                 name,
                                 {},
-                                false,
                                 0));
   }
 
@@ -7488,7 +7530,7 @@ TEST_P(StringDictAppendTest, AppendStringDictJoin) {
 
   sqlAndCompareResult(join, {{"a", "a"}, {"aa", "aa"}, {"aaa", "aaa"}});
   recoverCacheIfSpecified();
-  auto table_schema = DBHandlerTestFixture::createSchemaString({{"txt", "TEXT"}});
+  std::vector<ColumnPair> table_schema = {{"txt", "TEXT"}};
   overwriteSourceDir(table_schema);
   // Need an extra createODBCSourceTable() call as only the first table is handled by
   // overwriteSourceDir()
@@ -7538,7 +7580,6 @@ class DataWrapperAppendRefreshTest
                                 options,
                                 table_name_,
                                 {},
-                                false,
                                 0));
   }
 
@@ -7584,7 +7625,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRows) {
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
 
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
 
   // Refresh command
   if (isOdbc(wrapper_type_)) {
@@ -7607,7 +7648,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRowsEvict) {
   file_name_ = "single_file_delete_rows"s + wrapper_ext(wrapper_type_);
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + " WITH (evict=true); ");
   sqlAndCompareResult(select_query, {{i(1)}});
 }
@@ -7619,7 +7660,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingFile) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_missing_file";
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   queryAndAssertException("REFRESH FOREIGN TABLES " + table_name_ + ";",
                           getRemovedFileErrorMessage("one_row_2"));
 }
@@ -7631,7 +7672,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingFileAlterFromAppendToAll) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_missing_file";
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("ALTER FOREIGN TABLE " + table_name_ + " SET (REFRESH_UPDATE_TYPE = 'ALL');");
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}});
@@ -7646,7 +7687,7 @@ TEST_P(DataWrapperAppendRefreshTest, MultifileAppendtoFile) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_multi_bad_append";
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
 }
@@ -7659,7 +7700,7 @@ TEST_P(DataWrapperAppendRefreshTest, SortedFiles) {
   sqlCreateTestTable({{"FILE_SORT_ORDER_BY", "REGEX_NUMBER"},
                       {"FILE_SORT_REGEX", "[^-]+_[^-]+_(\\d+)_.*"}});
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}});
 }
@@ -7671,7 +7712,7 @@ TEST_P(DataWrapperAppendRefreshTest, FilteredFiles) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file";
   sqlCreateTestTable({{"REGEX_PATH_FILTER", ".*two.*"}});
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(4)}, {i(5)}});
 }
@@ -7684,7 +7725,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffOnly) {
   fragment_size_ = DEFAULT_FRAGMENT_ROWS;
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_file_roll_off_only");
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(3)}, {i(4)}});
@@ -7698,7 +7739,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffAppend) {
   fragment_size_ = DEFAULT_FRAGMENT_ROWS;
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_file_roll_off_append");
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(3)}, {i(4)}, {i(5)}});
@@ -7712,7 +7753,7 @@ TEST_P(DataWrapperAppendRefreshTest, AllFilesRolledOff) {
   fragment_size_ = DEFAULT_FRAGMENT_ROWS;
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameToEmptyDir();
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {});
@@ -7726,7 +7767,7 @@ TEST_P(DataWrapperAppendRefreshTest, AllFilesRolledOffAndNewFiles) {
   fragment_size_ = DEFAULT_FRAGMENT_ROWS;
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_file_roll_off_new_files");
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(7)}, {i(8)}});
@@ -7740,7 +7781,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffMultipleFragments) {
   fragment_size_ = 2;
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_file_roll_off_append");
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(3)}, {i(4)}, {i(5)}});
@@ -7754,7 +7795,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffOptionSetAndRegularAppend) {
   fragment_size_ = DEFAULT_FRAGMENT_ROWS;
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}});
 }
@@ -7766,7 +7807,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffOptionSetAndOldestFileNotRemoved
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_middle_file_roll_off");
   queryAndAssertException("REFRESH FOREIGN TABLES " + table_name_ + ";",
                           getRemovedFileErrorMessage("2"));
@@ -7779,7 +7820,7 @@ TEST_P(DataWrapperAppendRefreshTest, AlterAddFileRollOff) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_file_roll_off_only");
   queryAndAssertException("REFRESH FOREIGN TABLES " + table_name_ + ";",
                           getRemovedFileErrorMessage("1"));
@@ -7795,7 +7836,7 @@ TEST_P(DataWrapperAppendRefreshTest, AlterRemoveFileRollOff) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_file_roll_off_only");
   sql("ALTER FOREIGN TABLE " + table_name_ + " SET (allow_file_roll_off = 'false');");
   queryAndAssertException("REFRESH FOREIGN TABLES " + table_name_ + ";",
@@ -7810,7 +7851,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendToLastFile) {
   fragment_size_ = 2;
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}});
 }
@@ -7823,7 +7864,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileThatSpansMultipleFragments)
   fragment_size_ = 2;
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}, {i(6)}});
 }
@@ -7836,7 +7877,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileAndNewFileAdded) {
   fragment_size_ = 2;
   sqlCreateTestTable();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_last_file_append_new_file");
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}, {i(3)}, {i(4)}});
@@ -7850,7 +7891,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileAndRollOff) {
   fragment_size_ = 2;
   sqlCreateTestTableWithRollOffOption();
   sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
-  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir({{"i", "BIGINT"}});
   renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_last_file_append_roll_off");
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult(select_query, {{i(2)}, {i(3)}, {i(4)}});
@@ -7878,7 +7919,7 @@ class DistributedCacheConsistencyTest : public DataWrapperAppendRefreshTest {
   }
 
   void rollOffFileAndRefresh() {
-    overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+    overwriteSourceDir({{"i", "BIGINT"}});
     renameSourceDir(wrapper_file_type(wrapper_type_) + "_dir_file_roll_off_only");
     sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   }
@@ -8304,9 +8345,9 @@ TEST_F(SelectQueryTest, ParquetNullCompressedGeoTypes) {
       {
         i(1),
         "POINT (0 0)",
-        "LINESTRING (0 0,0 0)",
+        "LINESTRING (0 0,0.999999940861017 0.999999982770532)",
         "POLYGON ((0 0,0.999999940861017 0.0,0.999999940861017 0.999999982770532,0.0 0.999999982770532,0 0))",
-        "MULTIPOLYGON (((0 0,0.999999940861017 0.0,0.0 0.999999982770532,0 0)))"},
+        "MULTIPOLYGON (((0 0,0.999999940861017 0.0,0.0 0.999999982770532,0 0)),((1.99999996554106 1.99999996554106,2.99999999022111 1.99999996554106,1.99999996554106 2.99999999022111,1.99999996554106 1.99999996554106)))"},
       {
         i(2), Null, Null, Null, Null
       },
@@ -8318,8 +8359,7 @@ TEST_F(SelectQueryTest, ParquetNullCompressedGeoTypes) {
         "POLYGON ((4.99999995576218 3.99999997299165,6.99999992130324 "
         "3.99999997299165,5.99999998044223 4.99999999767169,4.99999995576218 "
         "3.99999997299165))",
-        "MULTIPOLYGON (((0 0,0.999999940861017 0.0,0.0 0.999999982770532,0 0)),((0 "
-        "0,1.99999996554106 0.0,0.0 1.99999996554106,0 0)))",
+        "MULTIPOLYGON (((0 0,0.999999940861017 0.0,0.0 0.999999982770532,0 0)),((1.99999996554106 1.99999996554106,2.99999999022111 1.99999996554106,1.99999996554106 2.99999999022111,1.99999996554106 1.99999996554106),(2.09999992609955 2.09999996800907,2.09999992609955 2.89999998775311,2.89999994584359 2.09999996800907,2.09999992609955 2.09999996800907)))",
       },
       {
         i(4),
@@ -8329,9 +8369,7 @@ TEST_F(SelectQueryTest, ParquetNullCompressedGeoTypes) {
         "POLYGON ((0.999999940861017 0.999999982770532,2.99999999022111 "
         "0.999999982770532,1.99999996554106 2.99999999022111,0.999999940861017 "
         "0.999999982770532))",
-        "MULTIPOLYGON (((0 0,2.99999999022111 0.0,0.0 2.99999999022111,0 0)),((0 "
-        "0,0.999999940861017 0.0,0.0 0.999999982770532,0 0)),((0 0,1.99999996554106 "
-        "0.0,0.0 1.99999996554106,0 0)))",
+        "MULTIPOLYGON (((4.99999995576218 4.99999999767169,7.99999994598329 7.99999998789281,4.99999995576218 7.99999998789281,4.99999995576218 4.99999999767169)),((0 0,2.99999999022111 0.0,0.0 2.99999999022111,0 0)),((10.9999999362044 10.9999999781139,9.99999999534339 11.9999999608845,9.99999999534339 9.99999999534339,10.9999999362044 10.9999999781139)))",
       },
       {
         i(5), Null, Null, Null, Null
@@ -8354,19 +8392,19 @@ TEST_F(SelectQueryTest, ParquetNullGeoTypes) {
   // clang-format off
   assertResultSetEqual({
     {
-      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+      i(1), "POINT (0 0)", "LINESTRING (0 0,1 1)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2)))"
     },
     {
       i(2), Null, Null, Null, Null
     },
     {
       i(3), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2),(2.1 2.1,2.1 2.9,2.9 2.1,2.1 2.1)))"
     },
     {
       i(4), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+      "MULTIPOLYGON (((5 5,8 8,5 8,5 5)),((0 0,3 0,0 3,0 0)),((11 11,10 12,10 10,11 11)))"
     },
     {
       i(5), Null, Null, Null, Null
@@ -8413,11 +8451,11 @@ TEST_F(SelectQueryTest, ParquetGeoTypesMetadata) {
       createChunkMetadata<int32_t>(11, 20, 5, -1, 0, false);  // adjust for RGs
   test_chunk_metadata_map[{0, 12}] = createChunkMetadata(12, 0, 5, true);
   test_chunk_metadata_map[{0, 13}] =
-      createChunkMetadata<int8_t>(13, 288, 5, -16, 64, true);
-  test_chunk_metadata_map[{0, 14}] = createChunkMetadata<int32_t>(14, 24, 5, 3, 3, true);
-  test_chunk_metadata_map[{0, 15}] = createChunkMetadata<int32_t>(15, 24, 5, 1, 1, true);
+      createChunkMetadata<int8_t>(13, 384, 5, -52, 64, true);
+  test_chunk_metadata_map[{0, 14}] = createChunkMetadata<int32_t>(14, 32, 5, 3, 3, true);
+  test_chunk_metadata_map[{0, 15}] = createChunkMetadata<int32_t>(15, 28, 5, 1, 2, true);
   test_chunk_metadata_map[{0, 16}] =
-      createChunkMetadata<double>(16, 160, 5, 0.000000, 3.000000, true);
+      createChunkMetadata<double>(16, 160, 5, 0.000000, 12.000000, true);
   test_chunk_metadata_map[{0, 17}] =
       createChunkMetadata<int32_t>(17, 20, 5, -1, 0, false);  // adjust for RGs
   assertExpectedChunkMetadata(test_chunk_metadata_map);
@@ -8684,19 +8722,19 @@ TEST_F(PostGisSelectQueryTest, GeometryFromPostGisAsText) {
   // clang-format off
   assertResultSetEqual({
     {
-      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+      i(1), "POINT (0 0)", "LINESTRING (0 0,1 1)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2)))"
     },
     {
       i(2), Null, Null, Null, Null
     },
     {
       i(3), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((2 2,3 2,2 3,2 2),(2.1 2.1,2.1 2.9,2.9 2.1,2.1 2.1)))"
     },
     {
       i(4), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+      "MULTIPOLYGON (((5 5,8 8,5 8,5 5)),((0 0,3 0,0 3,0 0)),((11 11,10 12,10 10,11 11)))"
     },
     {
       i(5), Null, Null, Null, Null
@@ -9224,7 +9262,6 @@ TEST_P(DataWrapperRecoverCacheQueryTest, AppendData) {
                                {"REFRESH_UPDATE_TYPE", "APPEND"}},
                               default_table_name,
                               {},
-                              false,
                               0));
 
   auto td = cat_->getMetadataForTable(default_table_name, false);
@@ -9248,11 +9285,7 @@ TEST_P(DataWrapperRecoverCacheQueryTest, AppendData) {
   // Recreate table for ODBC data wrappers
   if (isOdbc(wrapper_type_)) {
     createODBCSourceTable(
-        default_table_name,
-        DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}, wrapper_type_),
-        file_path,
-        wrapper_type_,
-        false);
+        default_table_name, {{"i", "BIGINT"}}, file_path, wrapper_type_);
   }
 
   // Refresh command
@@ -9798,7 +9831,7 @@ class SchemaMismatchTest : public ForeignTableTest,
 
   virtual void setTestFile(const std::string& file_name,
                            const std::string& ext,
-                           const std::string& table_schema) {
+                           const std::vector<ColumnPair>& table_schema) {
     bf::copy_file(getDataFilesPath() + file_name + ext,
                   test_temp_dir + TEMP_FILE + ext,
                   bf::copy_option::overwrite_if_exists);
@@ -9885,7 +9918,7 @@ TEST_P(SchemaMismatchTest, FileHasTooManyColumns_Refresh) {
   if (is_regex(wrapper_type_)) {
     options["LINE_REGEX"] = get_line_regex(2);
   }
-  setTestFile("0", ext_, DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  setTestFile("0", ext_, {{"i", "BIGINT"}});
   sql(createForeignTableQuery(
       {{"i", "BIGINT"}}, test_temp_dir + TEMP_FILE + ext_, wrapper_type_, options));
   sql("SELECT COUNT(*) FROM " + default_table_name + ";");
@@ -9893,8 +9926,7 @@ TEST_P(SchemaMismatchTest, FileHasTooManyColumns_Refresh) {
     // Mismatch between file content and regex should result in rows with all null values
     sqlAndCompareResult("SELECT * FROM " + default_table_name + ";", {{NULL_BIGINT}});
   }
-  setTestFile(
-      "two_col_1_2", ext_, DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  setTestFile("two_col_1_2", ext_, {{"i", "BIGINT"}});
   queryAndAssertException("REFRESH FOREIGN TABLES " + default_table_name + ";",
                           "Mismatched number of logical columns: (expected 1 "
                           "columns, has 2): in file '" +
@@ -9907,10 +9939,7 @@ TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Refresh) {
   if (is_regex(wrapper_type_)) {
     options["LINE_REGEX"] = get_line_regex(1);
   }
-  setTestFile(
-      "two_col_1_2",
-      ext_,
-      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
+  setTestFile("two_col_1_2", ext_, {{"i", "BIGINT"}, {"i2", "BIGINT"}});
   sql(createForeignTableQuery({{"i", "BIGINT"}, {"i2", "BIGINT"}},
                               test_temp_dir + TEMP_FILE + ext_,
                               wrapper_type_,
@@ -9921,10 +9950,7 @@ TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Refresh) {
     sqlAndCompareResult("SELECT * FROM " + default_table_name + ";",
                         {{NULL_BIGINT, NULL_BIGINT}});
   }
-  setTestFile(
-      "0",
-      ext_,
-      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
+  setTestFile("0", ext_, {{"i", "BIGINT"}, {"i2", "BIGINT"}});
   queryAndAssertException("REFRESH FOREIGN TABLES " + default_table_name + ";",
                           "Mismatched number of logical columns: (expected 2 "
                           "columns, has 1): in file '" +
@@ -9936,7 +9962,7 @@ class DifferentTableSchemaOdbcTest : public SchemaMismatchTest {
  protected:
   void setTestFile(const std::string& file_name,
                    const std::string& ext,
-                   const std::string& table_schema) override {
+                   const std::vector<ColumnPair>& table_schema) override {
     SchemaMismatchTest::setTestFile(file_name, ext, table_schema);
     if (isOdbc(GetParam())) {
       createODBCSourceTable(
@@ -9952,11 +9978,10 @@ INSTANTIATE_TEST_SUITE_P(DataWrapperParameterization,
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Create) {
   // This case is legal in odbc and illegal (currently) for csv/parquet.
-  createODBCSourceTable(
-      default_table_name,
-      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
-      getDataFilesPath() + "two_col_1_2" + ext_,
-      wrapper_type_);
+  createODBCSourceTable(default_table_name,
+                        {{"i", "BIGINT"}, {"i2", "BIGINT"}},
+                        getDataFilesPath() + "two_col_1_2" + ext_,
+                        wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
       getOdbcTableName(default_table_name, wrapper_type_) + "', sql_order_by = 'i');");
@@ -9969,7 +9994,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
   }
 
   createODBCSourceTable(default_table_name,
-                        DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}),
+                        {{"i", "BIGINT"}},
                         getDataFilesPath() + "0" + ext_,
                         wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
@@ -9998,19 +10023,21 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
             default_table_name +
             "\n\"] .Extra details "
             "[select i, i2 from " +
-            getOdbcTableName(default_table_name, "redshift") + "]"}});
+            getOdbcTableName(default_table_name, "redshift") + "]"},
+       {"bigquery",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [42000]. Native Error Code = [70]. Details:\"[Simba][BigQuery] (70) "
+        "Invalid query: Unrecognized name: i2 at [1:11]\"] .Extra details [select i, i2 "
+        "from " +
+            getOdbcTableName(default_table_name, "bigquery") + "]"}});
 }
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Refresh) {
-  setTestFile(
-      "two_col_1_2",
-      ext_,
-      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
-  createODBCSourceTable(
-      default_table_name,
-      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
-      test_temp_dir + TEMP_FILE + ext_,
-      wrapper_type_);
+  setTestFile("two_col_1_2", ext_, {{"i", "BIGINT"}, {"i2", "BIGINT"}});
+  createODBCSourceTable(default_table_name,
+                        {{"i", "BIGINT"}, {"i2", "BIGINT"}},
+                        test_temp_dir + TEMP_FILE + ext_,
+                        wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
       getOdbcTableName(default_table_name, GetParam()) + "', sql_order_by = 'i');");
@@ -10021,9 +10048,9 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
   if (GetParam() == "snowflake") {
     GTEST_SKIP() << "Test snowflake err required";
   }
-  setTestFile("0", ext_, DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
+  setTestFile("0", ext_, {{"i", "BIGINT"}});
   createODBCSourceTable(default_table_name,
-                        DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}),
+                        {{"i", "BIGINT"}},
                         test_temp_dir + TEMP_FILE + ext_,
                         wrapper_type_);
 
@@ -10054,7 +10081,13 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
             default_table_name +
             "\n\"] .Extra details "
             "[select i, i2 from " +
-            getOdbcTableName(default_table_name, "redshift") + "]"}});
+            getOdbcTableName(default_table_name, "redshift") + "]"},
+       {"bigquery",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [42000]. Native Error Code = [70]. Details:\"[Simba][BigQuery] (70) "
+        "Invalid query: Unrecognized name: i2 at [1:11]\"] .Extra details [select i, i2 "
+        "from " +
+            getOdbcTableName(default_table_name, "bigquery") + "]"}});
 }
 #endif
 
@@ -12027,8 +12060,10 @@ TEST_F(OdbcSkipMetadataTest, JoinOnNonDictColumnEmptyRefresh) {
       {{"SQL_SELECT", "select t, i, d from " + t2}, {"SQL_ORDER_BY", "i"}},
       t2));
   bf::ofstream(test_temp_dir + "/empty.csv");
-  createODBCSourceTable(
-      t1, "(t TEXT, i INTEGER, d DOUBLE)", test_temp_dir + "/empty.csv", wrapper_type_);
+  createODBCSourceTable(t1,
+                        {{"t", "TEXT"}, {"i", "INTEGER"}, {"d", "DOUBLE"}},
+                        test_temp_dir + "/empty.csv",
+                        wrapper_type_);
   sql("REFRESH FOREIGN TABLES " + t1 + " WITH (evict='true')");
   sqlAndCompareResult("SELECT " + t1 + ".i, " + t2 + ".i from " + t1 + ", " + t2 +
                           " WHERE " + t1 + ".i = " + t2 + ".i ORDER BY " + t1 + ".i",

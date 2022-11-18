@@ -1249,11 +1249,16 @@ DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
       if (scale == 0) {
         type_info = get_integer_type_for_precision(precision);
       } else if (precision > sql_constants::kMaxNumericPrecision) {
-        throw ForeignStorageException(
+        std::string warning_message{
             "Remote column \"" + remote_column_description.column_name +
             "\" has decimal precision of " + std::to_string(precision) +
-            ", which exceeds the maximum supported precision of " +
-            std::to_string(sql_constants::kMaxNumericPrecision) + ".");
+            " which exceeds the maximum supported decimal precision. Remote column "
+            "data will be coerced to the supported decimal precision of " +
+            std::to_string(sql_constants::kMaxNumericPrecision) +
+            " and decimal scale of " + std::to_string(9) + "."};
+        LOG(INFO) << warning_message;
+        type_info.set_precision(sql_constants::kMaxNumericPrecision);
+        type_info.set_scale(9);
       } else {
         type_info.set_precision(precision);
         type_info.set_scale(scale);

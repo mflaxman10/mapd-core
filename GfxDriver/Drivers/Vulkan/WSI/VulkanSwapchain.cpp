@@ -219,8 +219,9 @@ VkSurfaceFormatKHR VulkanSwapchain::chooseSwapSurfaceFormat() {
   // check if our desired format is available at all
   for (const auto& format : formats) {
     if (format.format == VK_FORMAT_B8G8R8A8_UNORM &&
-        format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+        format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
       return format;
+    }
   }
 
   // TODO: iterate and try to choose something decent. We probably won't have to worry

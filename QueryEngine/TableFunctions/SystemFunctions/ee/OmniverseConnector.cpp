@@ -19,7 +19,7 @@
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
 
-#include <assert.h>
+#include <cassert>
 
 #include <array>
 #include <chrono>

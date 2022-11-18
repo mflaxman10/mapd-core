@@ -120,23 +120,23 @@ class NonInsituClassifier : public RelRexDagVisitor {
     }
   }
 
-  void visit(const RelProject* node) {
+  void visit(const RelProject* node) override {
     CHECK_GE(current_node_idx_, 0);
     CHECK_LT(current_node_idx_, static_cast<int>(node->size()));
     RelRexDagVisitor::visit(node->getProjectAt(current_node_idx_));
   }
 
-  void visit(const RelFilter* node) {
+  void visit(const RelFilter* node) override {
     CHECK_EQ(node->inputCount(), 1u);
     visit(node->getInput(0));
   }
 
-  void visit(const RelSort* node) {
+  void visit(const RelSort* node) override {
     CHECK_EQ(node->inputCount(), 1u);
     visit(node->getInput(0));
   }
 
-  void visit(const RelJoin* node) {
+  void visit(const RelJoin* node) override {
     CHECK_EQ(node->inputCount(), 2u);
     auto const* lhs = node->getInput(0);
     auto const lhs_size = static_cast<int32_t>(lhs->size());
@@ -184,7 +184,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
     RelRexDagVisitor::visit(node->getTargetExpr(current_node_idx_));
   }
 
-  void visit(const RelTranslatedJoin*) {
+  void visit(const RelTranslatedJoin*) override {
     // As of 05/03/2022, RelTranslatedJoin is only created and used during execution of a
     // query, so we should be safe to ignore it here. Will throw an error tho just in
     // case.
@@ -192,7 +192,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
         "RelTranslatedJoin is not currently supported in render queries");
   }
 
-  void visit(const RelLeftDeepInnerJoin*) {
+  void visit(const RelLeftDeepInnerJoin*) override {
     // As of 05/03/2022, RelLeftDeepInnerJoin nodes are only created as part of the
     // optimize step, so as long as non-insitu classification is performed before
     // optimization, we should never reach here. Will throw an error just in case.
@@ -200,14 +200,14 @@ class NonInsituClassifier : public RelRexDagVisitor {
         "RelLeftDeepInnerJoin is not currently supported in render queries");
   }
 
-  void visit(const RelLogicalUnion* node) {
+  void visit(const RelLogicalUnion* node) override {
     // visit each input of a union. The current_node_idx_ can carry through to all
     for (auto i = 0u; i < node->inputCount(); ++i) {
       visit(node->getInput(i));
     }
   }
 
-  void visit(const RelLogicalValues* node) {
+  void visit(const RelLogicalValues* node) override {
     // will consider logical values as aggrgates for now as it's unclear how to handle
     // them at this point
     // TODO(croot): as it currently stands, this should only be reached if an output has a
@@ -218,7 +218,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
     return;
   }
 
-  void visit(const RexInput* rex_input) {
+  void visit(const RexInput* rex_input) override {
     auto const prev_node_idx = current_node_idx_;
     current_node_idx_ = rex_input->getIndex();
     visit(rex_input->getSourceNode());
@@ -258,9 +258,9 @@ class NonInsituClassifierDistributed : public RelRexDagVisitor {
   NonInsituClassifierDistributed(RenderInfo& render_info)
       : RelRexDagVisitor(), render_info_{render_info} {}
 
-  void visit(RelAggregate const*) { render_info_.forceNonInSitu(); }
+  void visit(RelAggregate const*) override { render_info_.forceNonInSitu(); }
 
-  void visit(RelCompound const* node) {
+  void visit(RelCompound const* node) override {
     if (node->isAggregate() || node->getAggExprSize()) {
       // if the visited compound is an aggregate, then we can stop traversal early.
       render_info_.forceNonInSitu();
@@ -269,9 +269,9 @@ class NonInsituClassifierDistributed : public RelRexDagVisitor {
     RelRexDagVisitor::visit(node);
   }
 
-  void visit(RexSubQuery const*) { render_info_.forceNonInSitu(); }
+  void visit(RexSubQuery const*) override { render_info_.forceNonInSitu(); }
 
-  virtual void visit(RexRef const*) {
+  void visit(RexRef const*) override {
     // I beleve a RexRef is only possible when referencing an aggregate expression of some
     // kind, so force non-insitu if we ever hit a RexRef
     // TODO(croot): verify that RexRefs are aggregate-only. It looks that way according to

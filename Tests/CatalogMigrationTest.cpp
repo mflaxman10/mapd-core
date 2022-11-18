@@ -222,7 +222,7 @@ class LogsSystemTableTest : public SysCatalogTest {
  public:
   bool old_logs_flag;
 
-  void SetUp() {
+  void SetUp() override {
     old_logs_flag = g_enable_logs_system_tables;
     // Temporarily instantiate the logs system table in the catalog/syscat.
     g_enable_logs_system_tables = true;
@@ -230,7 +230,7 @@ class LogsSystemTableTest : public SysCatalogTest {
     sql("SHOW TABLES;");
   }
 
-  void TearDown() {
+  void TearDown() override {
     Catalog_Namespace::DBMetadata temp_meta;
     SC::instance().getMetadataForDB("tempdb", temp_meta);
     SC::instance().dropDatabase(temp_meta);

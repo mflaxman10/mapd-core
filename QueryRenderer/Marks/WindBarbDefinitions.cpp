@@ -27,7 +27,7 @@ void init_wind_barb_defs(WindBarbDefinitions& barb_defs) {
     const float kPennantHeight = (kBarbDir * kBarbLen).y;
 
     auto add_vert = [&](const float x, const float y) {
-      barb_defs.verts.push_back(glm::vec2(x, y));
+      barb_defs.verts.emplace_back(x, y);
     };
 
     auto add_barb = [&](const float t, const float len) {

@@ -647,7 +647,8 @@ void propagate_ray_with_attenuation(
     const auto local_rf_signal_dbm =
         local_rf_signal_dbm_without_attenuation - receiver_attenuation_dbm;
 
-    if (local_rf_signal_dbm > local_max_signal_dbms[local_bin_idx]) {
+    if (local_rf_signal_dbm >= min_receiver_signal_strength_dbm &&
+        local_rf_signal_dbm > local_max_signal_dbms[local_bin_idx]) {
       local_max_signal_dbms[local_bin_idx] = local_rf_signal_dbm;
       local_max_signal_dbms_source_ids[local_bin_idx] = source_id;
     }

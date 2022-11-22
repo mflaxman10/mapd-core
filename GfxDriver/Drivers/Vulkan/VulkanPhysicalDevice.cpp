@@ -264,6 +264,11 @@ void VulkanPhysicalDevice::queryExternalObjectSupport() {
       VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT) {
     capability_bits_ |= DeviceCapabilityBits::kBufferMemoryExport;
   }
+  if (properties_.external_vertex_or_storage_buffer_props.externalMemoryProperties
+          .externalMemoryFeatures &
+      VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) {
+    capability_bits_ |= DeviceCapabilityBits::kBufferMemoryImport;
+  }
 
   // Images
   // Query all the required formats and generate homogenous ExternalMemoryFeatureFlags
@@ -308,6 +313,10 @@ void VulkanPhysicalDevice::queryExternalObjectSupport() {
       VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT) {
     capability_bits_ |= DeviceCapabilityBits::kImageMemoryExport;
   }
+  if (properties_.external_image_feature_flags &
+      VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) {
+    capability_bits_ |= DeviceCapabilityBits::kImageMemoryImport;
+  }
 
   // Semaphores
   VkPhysicalDeviceExternalSemaphoreInfo semaphore_info = {};
@@ -320,11 +329,16 @@ void VulkanPhysicalDevice::queryExternalObjectSupport() {
   vkGetPhysicalDeviceExternalSemaphoreProperties(
       vk_physical_device_, &semaphore_info, &semaphore_props);
 
-  if ((semaphore_props.externalSemaphoreFeatures &
-       VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) &&
-      (semaphore_props.compatibleHandleTypes &
-       VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT)) {
-    capability_bits_ |= DeviceCapabilityBits::kSemaphoreExport;
+  if (semaphore_props.compatibleHandleTypes &
+      VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT) {
+    if (semaphore_props.externalSemaphoreFeatures &
+        VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) {
+      capability_bits_ |= DeviceCapabilityBits::kSemaphoreExport;
+    }
+    if (semaphore_props.externalSemaphoreFeatures &
+        VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT) {
+      capability_bits_ |= DeviceCapabilityBits::kSemaphoreImport;
+    }
   }
 }
 

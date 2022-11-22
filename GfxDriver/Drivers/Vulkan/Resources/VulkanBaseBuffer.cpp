@@ -108,7 +108,7 @@ VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
     : Buffer(device_ctx, resource_tracking_string, create_info)
     , vk_memory_requirements_({}) {
   if (create_info.size > 0) {
-    createInternal(nullptr, create_info.size);
+    createInternal(nullptr, create_info.size, create_info.import_allocation_fd);
   }
 }
 
@@ -146,7 +146,7 @@ uint64_t VulkanBaseBuffer::getGpuAllocationSize() const {
 }
 
 void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
-  createInternal(data, num_bytes);
+  createInternal(data, num_bytes, -1);
 }
 
 void VulkanBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
@@ -154,7 +154,9 @@ void VulkanBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
   create(data, num_bytes);
 }
 
-void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
+void VulkanBaseBuffer::createInternal(const void* data,
+                                      uint64_t num_bytes,
+                                      int32_t import_allocation_fd) {
   if (getNumBytes() != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated VulkanBaseBuffer, use rebuild() "
@@ -175,10 +177,28 @@ void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
   buffer_info.usage = get_usage_bits_from_buffer_state(state_);
   buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-  VkExternalMemoryBufferCreateInfo external_memory_buffer_ci = {};
+  // determine if we need BDA and/or export
+  bool enable_buffer_device_address =
+      (buffer_info.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) != 0;
   bool enable_export = buffer_access_type_to_enable_export(state_.access_type);
+
+  // check that the device can do what is needed
+  if (enable_buffer_device_address) {
+    CHECK(any_bits_set(vk_device.getCapabilityBits() &
+                       DeviceCapabilityBits::kBufferDeviceAddress));
+  }
   if (enable_export) {
-    // chain struct for external memory config
+    CHECK(any_bits_set(vk_device.getCapabilityBits() &
+                       DeviceCapabilityBits::kBufferMemoryExport));
+  }
+  if (import_allocation_fd >= 0) {
+    CHECK(any_bits_set(vk_device.getCapabilityBits() &
+                       DeviceCapabilityBits::kBufferMemoryImport));
+  }
+
+  // import or export requires external memory config
+  VkExternalMemoryBufferCreateInfo external_memory_buffer_ci = {};
+  if (import_allocation_fd >= 0 || enable_export) {
     external_memory_buffer_ci.sType =
         VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO;
     external_memory_buffer_ci.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
@@ -207,7 +227,8 @@ void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
       vk_memory_requirements_,
       buffer_access_type_to_memory_properties_bits(access_type),
       enable_export,
-      buffer_info.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
+      enable_buffer_device_address,
+      import_allocation_fd);
 
   // bind memory to buffer
   CHECK_VKRESULT(vkBindBufferMemory(vk_device.getHandle(),

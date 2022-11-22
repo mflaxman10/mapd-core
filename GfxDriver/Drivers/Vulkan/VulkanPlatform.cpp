@@ -390,6 +390,9 @@ void VulkanPlatform::enumerateDevices(GfxUsage usage, VkSurfaceKHR surface) {
     capability_bits_ &= (~DeviceCapabilityBits::kBufferMemoryExport);
     capability_bits_ &= (~DeviceCapabilityBits::kImageMemoryExport);
     capability_bits_ &= (~DeviceCapabilityBits::kSemaphoreExport);
+    capability_bits_ &= (~DeviceCapabilityBits::kBufferMemoryImport);
+    capability_bits_ &= (~DeviceCapabilityBits::kImageMemoryImport);
+    capability_bits_ &= (~DeviceCapabilityBits::kSemaphoreImport);
   }
 
   // Enumerate the physical devices, sorting them into the persistent device map keyed by

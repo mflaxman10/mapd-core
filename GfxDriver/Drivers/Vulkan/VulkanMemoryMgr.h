@@ -28,7 +28,7 @@ class VulkanDeviceContext;
  * */
 struct VulkanAllocation {
  public:
-  enum class AllocationType { kGeneric, kExportable };
+  enum class AllocationType { kGeneric, kExportable, kImported };
 
   explicit VulkanAllocation(const VulkanDeviceContext& device_ctx,
                             uint64_t size,
@@ -65,6 +65,14 @@ struct VulkanExportableAllocation : public VulkanAllocation {
   int exportHandle();
 };
 
+struct VulkanImportedAllocation : public VulkanAllocation {
+ public:
+  explicit VulkanImportedAllocation(const VulkanDeviceContext& device_ctx,
+                                    uint64_t size,
+                                    VkDeviceMemory handle);
+  ~VulkanImportedAllocation() override = default;
+};
+
 class VulkanMemoryMgr {
  public:
   using allocation_ptr = sinked_ptr<VulkanAllocation, VulkanMemoryMgr>;
@@ -75,7 +83,8 @@ class VulkanMemoryMgr {
   allocation_ptr alloc(const VkMemoryRequirements& requirements,
                        VkMemoryPropertyFlags properties,
                        bool enable_export,
-                       bool enable_device_address = false);
+                       bool enable_device_address = false,
+                       int32_t import_allocation_fd = -1);
   void free(allocation_ptr allocation);
 
   uint64_t getPeakMemoryUsage() const;
@@ -86,6 +95,8 @@ class VulkanMemoryMgr {
   std::mutex allocation_lock_;
   uint64_t total_allocated_;
   uint64_t peak_total_allocated_;
+  uint64_t total_imported_;
+  uint64_t peak_total_imported_;
 
   uint32_t ext_mem_type_index_;
 

@@ -7,10 +7,12 @@
 namespace gfx {
 
 struct HostVisibleBufferCreateInfo : public BufferCreateInfo {
-  HostVisibleBufferCreateInfo(const BufferType buffer_type, const uint64_t size = 0)
+  HostVisibleBufferCreateInfo(const BufferType buffer_type,
+                              const uint64_t size,
+                              const BufferUsageBits usage_bits = BufferUsageBits::kNone)
       : BufferCreateInfo{buffer_type,
                          size,
-                         BufferUsageBits::kNone,
+                         usage_bits,
                          BufferAccessType::kHostVisible,
                          BufferAccessFreq::kDynamic} {}
 };

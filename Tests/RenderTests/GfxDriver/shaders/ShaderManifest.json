@@ -246,6 +246,13 @@
       "class": "compute"
     },
     {
+      "filename": "bdaTest.comp",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
       "filename": "initRenderBufferTest.comp",
       "file_path": ".",
       "internal_path": "RenderTests/",

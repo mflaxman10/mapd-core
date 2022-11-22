@@ -27,11 +27,40 @@ uint64_t VulkanAllocation::size() {
   return size_;
 }
 
+int VulkanExportableAllocation::exportHandle() {
+  int fd = 0;
+
+  VkMemoryGetFdInfoKHR vkMemoryGetFdInfoKHR = {};
+  vkMemoryGetFdInfoKHR.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
+  vkMemoryGetFdInfoKHR.pNext = NULL;
+  vkMemoryGetFdInfoKHR.memory = handle_;
+  vkMemoryGetFdInfoKHR.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT_KHR;
+
+  auto vkres = device_ctx_.getFunctions().vkGetMemoryFdKHR(
+      device_ctx_.getHandle(), &vkMemoryGetFdInfoKHR, &fd);
+  CHECK_VKRESULT(vkres, "Failed to export Vulkan memory handle.");
+
+  return fd;
+}
+
+VulkanExportableAllocation::VulkanExportableAllocation(
+    const VulkanDeviceContext& device_ctx,
+    uint64_t size,
+    VkDeviceMemory handle)
+    : VulkanAllocation(AllocationType::kExportable, device_ctx, size, handle) {}
+
+VulkanImportedAllocation::VulkanImportedAllocation(const VulkanDeviceContext& device_ctx,
+                                                   uint64_t size,
+                                                   VkDeviceMemory handle)
+    : VulkanAllocation(AllocationType::kImported, device_ctx, size, handle) {}
+
 VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
     : device_{device}
     , mem_properties_{}
     , total_allocated_{0ul}
     , peak_total_allocated_{0ul}
+    , total_imported_{0ul}
+    , peak_total_imported_{0ul}
     , ext_mem_type_index_{0} {
   vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
                                       &mem_properties_);
@@ -59,27 +88,6 @@ VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
   }
 }
 
-int VulkanExportableAllocation::exportHandle() {
-  int fd = 0;
-
-  VkMemoryGetFdInfoKHR vkMemoryGetFdInfoKHR = {};
-  vkMemoryGetFdInfoKHR.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
-  vkMemoryGetFdInfoKHR.pNext = NULL;
-  vkMemoryGetFdInfoKHR.memory = handle_;
-  vkMemoryGetFdInfoKHR.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT_KHR;
-
-  auto vkres = device_ctx_.getFunctions().vkGetMemoryFdKHR(
-      device_ctx_.getHandle(), &vkMemoryGetFdInfoKHR, &fd);
-  CHECK_VKRESULT(vkres, "Failed to export Vulkan memory handle.");
-
-  return fd;
-}
-VulkanExportableAllocation::VulkanExportableAllocation(
-    const VulkanDeviceContext& device_ctx,
-    uint64_t size,
-    VkDeviceMemory handle)
-    : VulkanAllocation(AllocationType::kExportable, device_ctx, size, handle) {}
-
 VulkanMemoryMgr::~VulkanMemoryMgr() {
   freeAllAllocations();
 }
@@ -88,10 +96,12 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
     const VkMemoryRequirements& requirements,
     VkMemoryPropertyFlags properties,
     bool enable_export,
-    bool enable_device_address) {
+    bool enable_device_address,
+    int32_t import_allocation_fd) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
 
-  VkDeviceMemory mem_handle;
+  CHECK(!(enable_export && import_allocation_fd >= 0))
+      << "Export and Import are mutually-exclusive";
 
 #if TEST_MEMORY_BUDGET_EXT
   if (enable_export) {
@@ -115,34 +125,54 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   alloc_info.allocationSize = requirements.size;
   alloc_info.memoryTypeIndex = findProperties(requirements.memoryTypeBits, properties);
 
-  VkExportMemoryAllocateInfo export_info = {};
-  if (enable_export) {
-    export_info.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
-    alloc_info_chain.add(VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, &export_info);
-  }
-
   VkMemoryAllocateFlagsInfo flags_info = {};
   if (enable_device_address) {
     flags_info.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
     alloc_info_chain.add(VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, &flags_info);
   }
 
+  VkExportMemoryAllocateInfo export_info = {};
+  VkImportMemoryFdInfoKHR import_info = {};
+  if (enable_export) {
+    export_info.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    alloc_info_chain.add(VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, &export_info);
+  } else if (import_allocation_fd >= 0) {
+    import_info.fd = import_allocation_fd;
+    import_info.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    alloc_info_chain.add(VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, &import_info);
+  }
+
+  VkDeviceMemory mem_handle;
   CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &mem_handle),
                  "Error allocating device memory");
 
-  auto [itr, inserted] = allocation_map_.try_emplace(
-      mem_handle,
-      enable_export
-          ? std::make_unique<VulkanExportableAllocation>(
-                device_, requirements.size, mem_handle)
-          : std::make_unique<VulkanAllocation>(device_, requirements.size, mem_handle));
+  std::unique_ptr<VulkanAllocation> allocation;
+  if (enable_export) {
+    allocation = std::make_unique<VulkanExportableAllocation>(
+        device_, requirements.size, mem_handle);
+  } else if (import_allocation_fd >= 0) {
+    allocation = std::make_unique<VulkanImportedAllocation>(
+        device_, requirements.size, mem_handle);
+  } else {
+    allocation =
+        std::make_unique<VulkanAllocation>(device_, requirements.size, mem_handle);
+  }
+
+  auto [itr, inserted] = allocation_map_.try_emplace(mem_handle, std::move(allocation));
 
   CHECK(inserted) << device_.getGpuId() << ':' << "0x" << std::hex << mem_handle << ":"
                   << std::dec << requirements.size;
 
-  total_allocated_ += itr->second->size();
-  if (total_allocated_ > peak_total_allocated_) {
-    peak_total_allocated_ = total_allocated_;
+  if (import_allocation_fd >= 0) {
+    total_imported_ += itr->second->size();
+    if (total_imported_ > peak_total_imported_) {
+      peak_total_imported_ = total_imported_;
+    }
+  } else {
+    total_allocated_ += itr->second->size();
+    if (total_allocated_ > peak_total_allocated_) {
+      peak_total_allocated_ = total_allocated_;
+    }
   }
 
   // The sinked ptr is what we hand out to callers. It does not own the allocation.
@@ -163,7 +193,12 @@ void VulkanMemoryMgr::free(allocation_ptr allocation) {
     auto it = allocation_map_.find(handle);
     if (it != allocation_map_.end()) {
       vkFreeMemory(device_.getHandle(), handle, nullptr);
-      total_allocated_ -= it->second->size();
+      if (it->second->getAllocationType() ==
+          VulkanAllocation::AllocationType::kImported) {
+        total_imported_ -= it->second->size();
+      } else {
+        total_allocated_ -= it->second->size();
+      }
       allocation_map_.erase(handle);
     } else {
       THROW_RUNTIME_EX("Failed to find allocation block in allocation map");
@@ -198,6 +233,7 @@ void VulkanMemoryMgr::freeAllAllocations() {
     vkFreeMemory(device_.getHandle(), allocation.first, nullptr);
   }
   total_allocated_ = 0ul;
+  total_imported_ = 0ul;
 
   // TODO: verify counts and sizes are zero!
   allocation_map_.clear();

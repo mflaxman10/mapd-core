@@ -40,7 +40,7 @@ class VulkanBaseBuffer : public Buffer {
 
   // Concrete implementation of the virtual `create()`, so we can safely call this from
   // the constructor (which is not true of virtual functions).
-  void createInternal(const void* data, uint64_t num_bytes);
+  void createInternal(const void* data, uint64_t num_bytes, int32_t import_allocation_fd);
 
   friend class VulkanHostVisibleBufferWrapper;
   friend struct VulkanBaseBufferInternalsAccessor;

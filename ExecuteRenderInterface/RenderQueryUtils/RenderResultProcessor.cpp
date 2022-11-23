@@ -3671,14 +3671,6 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
   auto const entry_count = rows->entryCount();
   auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
 
-  CHECK_EQ(row_count % cross_section_metadata.depth, 0u)
-      << row_count << "|" << cross_section_metadata.depth;
-
-  // number of rows from the result set in each x/y slice of the raster volume.
-  // There should be an equal number of rows per slice, so it's just a simple division by
-  // the size of the vertical dimension (z/depth)
-  auto const num_rows_per_slice = row_count / cross_section_metadata.depth;
-
   RegularRasterMetadata regular_raster_metadata = {
       {cross_section_metadata.width, cross_section_metadata.height},
       {cross_section_metadata.origin_x, cross_section_metadata.origin_y},
@@ -3718,15 +3710,15 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
   auto const orig_line_segment_offset =
       glm::length(start_pt - orig_start_pt) / orig_line_segment_length;
 
-  auto const line_length_cell_size_ratio =
-      line_segment_length /
-      std::min(cross_section_metadata.spacing_x, cross_section_metadata.spacing_y);
-
   // automatically determine the number of samples along the length of the cross section
   // line
   uint32_t num_samples{0}, raster_width{0}, raster_height{0};
   double normalized_sample_dist{1.0l};
   if (row_count > 0) {
+    auto const denom =
+        std::min(cross_section_metadata.spacing_x, cross_section_metadata.spacing_y);
+    auto const line_length_cell_size_ratio =
+        denom > BilinearSampler::epsilon ? (line_segment_length / denom) : 0.0l;
     num_samples =
         std::max(static_cast<uint32_t>(std::ceil(line_length_cell_size_ratio)), 1u);
     normalized_sample_dist = 1.0 / static_cast<double>(num_samples);
@@ -3797,6 +3789,15 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
 
   std::vector<uint32_t> indices;
   if (row_count > 0) {
+    CHECK_GT(cross_section_metadata.depth, 0u);
+    CHECK_EQ(row_count % cross_section_metadata.depth, 0u)
+        << row_count << "|" << cross_section_metadata.depth;
+
+    // number of rows from the result set in each x/y slice of the raster volume.
+    // There should be an equal number of rows per slice, so it's just a simple division
+    // by the size of the vertical dimension (z/depth)
+    auto const num_rows_per_slice = row_count / cross_section_metadata.depth;
+
     BilinearSampler sampler(std::move(regular_raster_metadata), result_targets);
 
     TargetValue z_row_value;

@@ -223,8 +223,10 @@ PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
 
 MaterialUqPtr VulkanResourceManager::createMaterial(
     std::string_view resource_tracking_string,
-    ShaderCacheShPtrVector& caches) const {
-  return std::make_unique<VulkanMaterial>(device_ctx_, resource_tracking_string, caches);
+    ShaderCacheShPtrVector& caches,
+    bool allow_duplicate_shader_stages) const {
+  return std::make_unique<VulkanMaterial>(
+      device_ctx_, resource_tracking_string, caches, allow_duplicate_shader_stages);
 }
 
 MaterialUqPtr VulkanResourceManager::cloneMaterial(

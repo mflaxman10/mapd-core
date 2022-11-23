@@ -11,10 +11,12 @@ namespace gfx {
 
 Material::Material(const DeviceContext& device_ctx,
                    std::string_view resource_tracking_string,
-                   ShaderCacheShPtrVector& shader_caches)
+                   ShaderCacheShPtrVector& shader_caches,
+                   bool allow_duplicate_shader_stages)
     : device_ctx_{device_ctx}
     , resource_tracking_string_{resource_tracking_string}
-    , shader_caches_{shader_caches} {
+    , shader_caches_{shader_caches}
+    , allow_duplicate_shader_stages_{allow_duplicate_shader_stages} {
   validateShaderCaches();
   createLocalUniformBuffers();
 }
@@ -23,7 +25,8 @@ Material::Material(const DeviceContext& device_ctx, const Material& material_to_
     : device_ctx_{device_ctx}
     , resource_tracking_string_{material_to_clone.resource_tracking_string_}
     , shader_caches_{material_to_clone.shader_caches_}
-    , external_uniform_buffer_names_{material_to_clone.external_uniform_buffer_names_} {
+    , external_uniform_buffer_names_{material_to_clone.external_uniform_buffer_names_}
+    , allow_duplicate_shader_stages_{material_to_clone.allow_duplicate_shader_stages_} {
   createLocalUniformBuffers();
 }
 
@@ -55,6 +58,7 @@ void Material::validateShaderCaches() const {
     stages.insert(cache->getShaderStage());
   }
 
+  // Standard graphics pipeline Material
   if (stages.count(ShaderStage::kVertex)) {
     RUNTIME_EX_ASSERT(stages.count(ShaderStage::kCompute) +
                               stages.count(ShaderStage::kMeshNV) +
@@ -62,6 +66,7 @@ void Material::validateShaderCaches() const {
                           0,
                       "Invalid ShaderStage combination in Material");
   }
+  // Compute Material
   if (stages.count(ShaderStage::kCompute)) {
     RUNTIME_EX_ASSERT(
         stages.count(ShaderStage::kGeometry) + stages.count(ShaderStage::kFragment) +
@@ -71,12 +76,24 @@ void Material::validateShaderCaches() const {
             0,
         "Invalid ShaderStage combination in Material");
   }
+  // Mesh / Task Material
   if (stages.count(ShaderStage::kMeshNV)) {
     RUNTIME_EX_ASSERT(stages.count(ShaderStage::kGeometry) +
                               stages.count(ShaderStage::kTessControl) +
                               stages.count(ShaderStage::kTessEval) ==
                           0,
                       "Invalid ShaderStage combination in Material");
+  }
+  // Raytracing Material
+  if (stages.count(ShaderStage::kRayGen)) {
+    RUNTIME_EX_ASSERT(
+        stages.count(ShaderStage::kCompute) + stages.count(ShaderStage::kGeometry) +
+                stages.count(ShaderStage::kFragment) +
+                stages.count(ShaderStage::kTessControl) +
+                stages.count(ShaderStage::kTessEval) +
+                stages.count(ShaderStage::kMeshNV) + stages.count(ShaderStage::kTaskNV) ==
+            0,
+        "Invalid ShaderStage combination in Material");
   }
 }
 

@@ -17,8 +17,12 @@ namespace gfx {
 
 VulkanMaterial::VulkanMaterial(const DeviceContext& device_ctx,
                                std::string_view resource_tracking_string,
-                               ShaderCacheShPtrVector& caches)
-    : Material(device_ctx, resource_tracking_string, caches)
+                               ShaderCacheShPtrVector& caches,
+                               bool allow_duplicate_shader_stages)
+    : Material(device_ctx,
+               resource_tracking_string,
+               caches,
+               allow_duplicate_shader_stages)
     , descriptor_set_layout_{VK_NULL_HANDLE}
     , descriptor_pool_{VK_NULL_HANDLE}
     , descriptor_set_{VK_NULL_HANDLE} {
@@ -43,17 +47,22 @@ VulkanMaterial::~VulkanMaterial() {
 }
 
 void VulkanMaterial::createShaderModules() {
-  auto& vk_rsrc_mgr =
+  auto& vk_resource_mgr =
       static_cast<VulkanResourceManager&>(device_ctx_.getResourceManager());
 
   for (auto& cache : shader_caches_) {
     auto shader_stage = cache->getShaderStage();
-    CHECK(shader_stage_modules_.find(shader_stage) == shader_stage_modules_.end())
-        << "Found duplicate ShaderStage (" << to_string(shader_stage) << ")";
+    if (!allow_duplicate_shader_stages_) {
+      CHECK(shader_stage_modules_.find(shader_stage) == shader_stage_modules_.end())
+          << "Found duplicate ShaderStage \'" << to_string(shader_stage)
+          << "\' in Material \'" << resource_tracking_string_ << "\'";
+    }
     auto shader_module_resource_tracking_string =
         resource_tracking_string_ + " (" + to_string(shader_stage) + ")";
-    shader_stage_modules_[shader_stage] =
-        vk_rsrc_mgr.createShaderModule(shader_module_resource_tracking_string, cache);
+    shader_stage_modules_.insert(std::pair<ShaderStage, resource_ptr<VulkanShaderModule>>{
+        shader_stage,
+        vk_resource_mgr.createShaderModule(shader_module_resource_tracking_string,
+                                           cache)});
   }
 }
 
@@ -379,16 +388,17 @@ void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
 void VulkanMaterial::setAccelerationStructureAttribute(
     std::string_view attr_name,
     const AccelerationStructure& accel_structure) {
+  bool found = false;
   for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getAccelerationStructureBinding(attr_name);
     if (binding >= 0) {
       setAccelerationStructureInfo(accel_structure, binding);
-      return;
+      found = true;
     }
   }
-  CHECK(false) << "Acceleration Structure '" << attr_name
-               << "' does not exist in shader '" << resource_tracking_string_ << "'.";
+  CHECK(found) << "Acceleration Structure '" << attr_name
+               << "' does not exist in Material '" << resource_tracking_string_ << "'.";
 }
 
 void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_name,
@@ -413,12 +423,19 @@ void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_nam
                << resource_tracking_string_ << "' or is not declared as external.";
 }
 
+const VulkanShaderModule& VulkanMaterial::getShaderModuleForStage(
+    ShaderStage shader_stage) const {
+  CHECK_EQ(shader_stage_modules_.count(shader_stage), 1U)
+      << "Multiple ShaderModules found for ShaderStage `" << to_string(shader_stage)
+      << "' in Material '" << resource_tracking_string_ << "'";
+  auto itr = shader_stage_modules_.find(shader_stage);
+  CHECK(itr != shader_stage_modules_.end());
+  return *itr->second;
+}
+
 VkShaderModule VulkanMaterial::getShaderModule(ShaderStage shader_stage) const {
-  auto const itr = shader_stage_modules_.find(shader_stage);
-  if (itr != shader_stage_modules_.end()) {
-    return reinterpret_cast<VkShaderModule>(itr->second->getResourceHandle());
-  }
-  return VK_NULL_HANDLE;
+  auto const& shader_module = getShaderModuleForStage(shader_stage);
+  return reinterpret_cast<VkShaderModule>(shader_module.getResourceHandle());
 }
 
 const VulkanMaterial::ShaderModuleMap& VulkanMaterial::getShaderModuleMap() const {
@@ -426,10 +443,9 @@ const VulkanMaterial::ShaderModuleMap& VulkanMaterial::getShaderModuleMap() cons
 }
 
 const char* VulkanMaterial::getEntryPoint(ShaderStage shader_stage) const {
-  auto const itr = shader_stage_modules_.find(shader_stage);
-  CHECK(itr != shader_stage_modules_.end());
-  CHECK(itr->second->cache_);
-  return itr->second->cache_->getEntryPoint().c_str();
+  auto const& shader_module = getShaderModuleForStage(shader_stage);
+  CHECK(shader_module.cache_);
+  return shader_module.cache_->getEntryPoint().c_str();
 }
 
 bool VulkanMaterial::hasFragmentShaderOutputLocation(int location) const {

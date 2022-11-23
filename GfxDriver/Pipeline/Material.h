@@ -14,7 +14,8 @@ class Material {
  public:
   explicit Material(const DeviceContext& device_ctx,
                     std::string_view resource_tracking_string,
-                    ShaderCacheShPtrVector& caches);
+                    ShaderCacheShPtrVector& caches,
+                    bool allow_duplicate_shader_stages);
   explicit Material(const DeviceContext& device_ctx, const Material& material_to_clone);
   Material() = delete;
   virtual ~Material();
@@ -82,6 +83,7 @@ class Material {
   std::unordered_map<int, BufferWrapperUqPtr> local_uniform_buffers_;
   ShaderCacheShPtrVector shader_caches_;
   std::set<std::string_view> external_uniform_buffer_names_;
+  bool allow_duplicate_shader_stages_;
 
   void setUniformBufferAttribute(const ShaderReflection::ItemInfo& ai,
                                  void* attr_value_bytes,

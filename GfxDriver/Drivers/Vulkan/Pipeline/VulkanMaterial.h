@@ -4,7 +4,7 @@
 
 #include <vulkan/vulkan.h>
 
-#include <deque>
+#include <map>
 #include <vector>
 
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -15,12 +15,12 @@ class VulkanShaderModule;
 
 class VulkanMaterial : public Material {
  public:
-  using ShaderModuleMap =
-      std::unordered_map<ShaderStage, resource_ptr<VulkanShaderModule>>;
+  using ShaderModuleMap = std::multimap<ShaderStage, resource_ptr<VulkanShaderModule>>;
 
   explicit VulkanMaterial(const DeviceContext& device_ctx,
                           std::string_view resource_tracking_string,
-                          ShaderCacheShPtrVector& shader_caches);
+                          ShaderCacheShPtrVector& shader_caches,
+                          bool allow_duplicate_shader_stages);
   explicit VulkanMaterial(const DeviceContext& device_ctx,
                           const Material& material_to_clone);
   VulkanMaterial() = delete;
@@ -95,6 +95,8 @@ class VulkanMaterial : public Material {
 
   void createShaderModules();
   void destroyShaderModules();
+
+  const VulkanShaderModule& getShaderModuleForStage(ShaderStage shader_stage) const;
 
   // layout, pool, and set
   void createDescriptorResources();

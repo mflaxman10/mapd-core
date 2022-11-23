@@ -104,7 +104,8 @@ class VulkanResourceManager : public ResourceManager {
       const IndexBuffer* instanced_ibo = nullptr) const final;
 
   MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
-                               ShaderCacheShPtrVector& caches) const final;
+                               ShaderCacheShPtrVector& caches,
+                               bool allow_duplicate_shader_stages = false) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
 
   resource_ptr<AccelerationStructure> createAccelerationStructure(

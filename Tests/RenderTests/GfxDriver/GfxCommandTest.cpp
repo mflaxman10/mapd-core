@@ -106,8 +106,13 @@ class FramebufferMock : public Framebuffer {
 //
 class MaterialMock : public Material {
  public:
-  explicit MaterialMock(const DeviceContext& device_ctx, ShaderCacheShPtrVector& caches)
-      : Material(device_ctx, "Simple Mock Material", caches) {}
+  explicit MaterialMock(const DeviceContext& device_ctx,
+                        ShaderCacheShPtrVector& caches,
+                        bool allow_duplicate_shader_stages)
+      : Material(device_ctx,
+                 "Simple Mock Material",
+                 caches,
+                 allow_duplicate_shader_stages) {}
   ~MaterialMock() override = default;
 
   void setSamplerAttribute(std::string_view attr_name,
@@ -237,7 +242,7 @@ class CommandListBuilder {
                                                       "Cache Test",
                                                       std::set<std::string_view>());
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
-    material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector);
+    material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector, false);
     pipeline_ = std::make_unique<PipelineMock>(device_ctx, *material_);
   }
 

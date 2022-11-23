@@ -19,6 +19,8 @@ class VulkanShaderModule : public Resource {
     return ResourceHandle(shader_module_);
   }
 
+  const char* getEntryPoint() const;
+
  private:
   ShaderCacheShPtr cache_;
   VkShaderModule shader_module_;

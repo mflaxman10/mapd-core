@@ -108,7 +108,7 @@ void VulkanRaytracingPipeline::create() {
     shader_stage_ci.stage = shader_stage_to_vk_shader_stage_flag(shader_stage);
     shader_stage_ci.module =
         reinterpret_cast<VkShaderModule>(shader_module->getResourceHandle());
-    shader_stage_ci.pName = vk_material.getEntryPoint(shader_stage);
+    shader_stage_ci.pName = shader_module->getEntryPoint();
     shader_stage_cis.push_back(shader_stage_ci);
 
     // ShaderGroup

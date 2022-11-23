@@ -58,4 +58,9 @@ void VulkanShaderModule::makeEmpty() {
   cache_ = nullptr;
 }
 
+const char* VulkanShaderModule::getEntryPoint() const {
+  CHECK(cache_);
+  return cache_->getEntryPoint().c_str();
+}
+
 }  // namespace gfx

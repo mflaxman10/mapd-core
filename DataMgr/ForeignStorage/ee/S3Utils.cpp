@@ -14,7 +14,7 @@
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/S3FilePathUtil.h"
-#include "DataMgr/OmniSciAwsSdk.h"
+#include "DataMgr/HeavyDbAwsSdk.h"
 
 extern bool g_allow_s3_server_privileges;
 
@@ -25,7 +25,7 @@ Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_optio
   s3_config.region =
       server_options->options.find(AbstractFileStorageDataWrapper::AWS_REGION_KEY)
           ->second;
-  auto ssl_config = omnisci_aws_sdk::get_ssl_config();
+  auto ssl_config = heavydb_aws_sdk::get_ssl_config();
   s3_config.caPath = ssl_config.ca_path;
   s3_config.caFile = ssl_config.ca_file;
 

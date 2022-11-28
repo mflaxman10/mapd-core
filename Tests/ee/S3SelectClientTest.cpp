@@ -17,7 +17,7 @@
 #include "Catalog/ForeignServer.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
-#include "DataMgr/OmniSciAwsSdk.h"
+#include "DataMgr/HeavyDbAwsSdk.h"
 #include "ImportExport/CopyParams.h"
 #include "Tests/AwsHelpers.h"
 
@@ -133,9 +133,9 @@ std::string get_column_stats(const std::vector<int> column_indexes) {
 
 class S3SelectTest : public testing::Test {
  public:
-  static void SetUpTestSuite() { omnisci_aws_sdk::init_sdk(); }
+  static void SetUpTestSuite() { heavydb_aws_sdk::init_sdk(); }
 
-  static void TearDownTestSuite() { omnisci_aws_sdk::shutdown_sdk(); }
+  static void TearDownTestSuite() { heavydb_aws_sdk::shutdown_sdk(); }
 };
 
 class S3PartitionedSelectTest : public S3SelectTest,

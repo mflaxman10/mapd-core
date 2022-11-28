@@ -42,7 +42,7 @@
 #include "Shared/ee/Encryption.h"
 #if defined(HAVE_AWS_S3)
 #include "AwsHelpers.h"
-#include "DataMgr/OmniSciAwsSdk.h"
+#include "DataMgr/HeavyDbAwsSdk.h"
 #endif  // defined(HAVE_AWS_S3)
 #endif  // defined(MAPD_EDITION_EE)
 #include "Geospatial/Types.h"
@@ -3330,9 +3330,9 @@ size_t regex_match_count(const std::string& line, const std::string& regex) {
 class S3QueryTest : public RecoverCacheQueryTest,
                     public ::testing::WithParamInterface<WrapperType> {
  protected:
-  static void SetUpTestSuite() { omnisci_aws_sdk::init_sdk(); }
+  static void SetUpTestSuite() { heavydb_aws_sdk::init_sdk(); }
 
-  static void TearDownTestSuite() { omnisci_aws_sdk::shutdown_sdk(); }
+  static void TearDownTestSuite() { heavydb_aws_sdk::shutdown_sdk(); }
 
   void SetUp() override {
     g_enable_s3_fsi = true;
@@ -4606,9 +4606,9 @@ class ParquetDetectColumnTest : public ThriftTest,
                                 public testing::WithParamInterface<std::string> {
  protected:
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  static void SetUpTestSuite() { omnisci_aws_sdk::init_sdk(); }
+  static void SetUpTestSuite() { heavydb_aws_sdk::init_sdk(); }
 
-  static void TearDownTestSuite() { omnisci_aws_sdk::shutdown_sdk(); }
+  static void TearDownTestSuite() { heavydb_aws_sdk::shutdown_sdk(); }
 #endif
 
   void SetUp() override { ThriftTest::SetUp(); }

@@ -35,8 +35,7 @@ const XformOp::OpResult DistinctHistogramOp::executeOp(
                                          getRenderContextNonConst(),
                                          evaluator_name,
                                          mapped_buffers,
-                                         dependency_results,
-                                         false);
+                                         dependency_results);
 }
 
 void DistinctHistogramOp::serializePropsFromJSONObj(std::stringstream& ss,

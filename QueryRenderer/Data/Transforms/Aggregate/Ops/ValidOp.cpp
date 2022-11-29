@@ -36,8 +36,7 @@ const XformOp::OpResult ValidOp::executeOp(
                                          getRenderContextNonConst(),
                                          evaluator_name,
                                          mapped_buffers,
-                                         dependency_results,
-                                         false);
+                                         dependency_results);
 }
 
 AggDataList ValidOp::createEmptyData(const QueryDataType data_type) {

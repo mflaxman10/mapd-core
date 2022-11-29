@@ -34,8 +34,7 @@ const XformOp::OpResult DistinctOp::executeOp(
                                          getRenderContextNonConst(),
                                          evaluator_name,
                                          mapped_buffers,
-                                         dependency_results,
-                                         false);
+                                         dependency_results);
 }
 
 AggDataList DistinctOp::createEmptyData(const QueryDataType data_type) {

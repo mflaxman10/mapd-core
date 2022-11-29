@@ -88,21 +88,15 @@ class XformOp {
         std::string(*this) +
             ": Cannot evaluate to a singular value. This op results in an vector.");
 
-    try {
-      auto eval_result = evaluate(evaluator_name, mapped_buffers);
-      if (!eval_result.is_execution_complete) {
-        return {false, T(0)};
-      }
-      auto const& data_results = eval_result.getDataResults();
-      CHECK_EQ(data_results.size(), 1u);
-      CHECK(data_results[0]);
-      CHECK(!data_results[0]->isVector());
-      return {eval_result.is_execution_complete, data_results[0]->getVal<T>()};
-    } catch (OpEmptyDataError& err) {
-      LOG(WARNING) << std::string(*this) << " " << err.what()
-                   << " Using a value of NULL.";
+    auto eval_result = evaluate(evaluator_name, mapped_buffers);
+    if (!eval_result.is_execution_complete) {
+      return {false, T(0)};
     }
-    return {true, getNullValue<T>()};
+    auto const& data_results = eval_result.getDataResults();
+    CHECK_EQ(data_results.size(), 1u);
+    CHECK(data_results[0]);
+    CHECK(!data_results[0]->isVector());
+    return {eval_result.is_execution_complete, data_results[0]->getVal<T>()};
   }
 
   template <
@@ -116,21 +110,15 @@ class XformOp {
         is_vector_,
         std::string(*this) +
             ": Cannot evaluate to an vector. This op results in singular value.");
-    try {
-      auto eval_result = evaluate(evaluator_name, mapped_buffers);
-      if (!eval_result.is_execution_complete) {
-        return {false, std::vector<T>()};
-      }
-      auto const& data_results = eval_result.getDataResults();
-      CHECK_EQ(data_results.size(), 1u);
-      CHECK(data_results[0]);
-      CHECK(data_results[0]->isVector());
-      return {eval_result.is_execution_complete, data_results[0]->getVectorVal<T>()};
-    } catch (OpEmptyDataError& err) {
-      LOG(WARNING) << std::string(*this) << " " << err.what()
-                   << " Using an empty vector.";
+    auto eval_result = evaluate(evaluator_name, mapped_buffers);
+    if (!eval_result.is_execution_complete) {
+      return {false, std::vector<T>()};
     }
-    return {true, std::vector<T>()};
+    auto const& data_results = eval_result.getDataResults();
+    CHECK_EQ(data_results.size(), 1u);
+    CHECK(data_results[0]);
+    CHECK(data_results[0]->isVector());
+    return {eval_result.is_execution_complete, data_results[0]->getVectorVal<T>()};
   }
 
   const OpResult evaluate(const std::string& evaluator_name,

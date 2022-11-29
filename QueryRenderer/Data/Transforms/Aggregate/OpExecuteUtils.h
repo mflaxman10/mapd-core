@@ -15,7 +15,6 @@ struct OpExecuteUtils {
       Data_Namespace::DataMgr& data_mgr,
       QueryRendererContext& ctx,
       const std::string& evaluator_name,
-      const bool must_have_data,
       const XformOp::DependencyOpResultsMap& dependency_results);
 
   static XformOp::OpResult executeThrustOp(
@@ -27,8 +26,7 @@ struct OpExecuteUtils {
       QueryRendererContext& ctx,
       const std::string& evaluator_name,
       InteropBufferMgr* mapped_buffers,
-      const XformOp::DependencyOpResultsMap& dependency_results,
-      const bool must_have_data);
+      const XformOp::DependencyOpResultsMap& dependency_results);
 
   static AggDataList mergeOpResults(const OpType op_type,
                                     std::vector<AggDataList>&& results_to_merge);

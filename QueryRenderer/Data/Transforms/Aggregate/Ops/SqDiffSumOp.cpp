@@ -38,8 +38,7 @@ const XformOp::OpResult SqDiffSumOp::executeOp(
                                          getRenderContextNonConst(),
                                          evaluator_name,
                                          mapped_buffers,
-                                         dependency_results,
-                                         false);
+                                         dependency_results);
 }
 
 AggDataList SqDiffSumOp::createEmptyData(const QueryDataType data_type) {

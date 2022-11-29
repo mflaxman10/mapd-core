@@ -127,7 +127,6 @@ XformOp::OpResult OpExecuteUtils::executeThrustDependencyOp(
     Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
-    const bool must_have_data,
     const XformOp::DependencyOpResultsMap& dependency_results) {
   CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
@@ -182,12 +181,9 @@ XformOp::OpResult OpExecuteUtils::executeThrustDependencyOp(
                              : QueryRendererContext::DistribDataAggMode::kPreAggregation);
           eval_result.is_execution_complete = ctx.isAggregatorRender();
         }
-      } else if (!must_have_data) {
+      } else {
         eval_result.op_results =
             create_empty_results_for_op(dep_op.getOpType(), *input_itr);
-      } else {
-        throw OpEmptyDataError("There is no data for operator " +
-                               to_string(dep_op.getOpType()) + ".");
       }
     }
   } catch (...) {
@@ -205,8 +201,7 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const XformOp::DependencyOpResultsMap& dependency_results,
-    const bool must_have_data) {
+    const XformOp::DependencyOpResultsMap& dependency_results) {
   CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
   auto const input_itr = inputs.begin();
@@ -277,11 +272,8 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
           } else {
             eval_result.op_results = do_work(*(itr->buffer_data_map.begin()));
           }
-        } else if (!must_have_data) {
-          eval_result.op_results = create_empty_results_for_op(agg_op.getOpType(), *itr);
         } else {
-          throw OpEmptyDataError("There is no data for operator " +
-                                 to_string(agg_op.getOpType()) + ".");
+          eval_result.op_results = create_empty_results_for_op(agg_op.getOpType(), *itr);
         }
 
         if (is_distrib_render) {
@@ -306,12 +298,9 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
                          serialized_op_str,
                          eval_result.op_results,
                          QueryRendererContext::DistribDataAggMode::kPreAggregation);
-        } else if (!must_have_data) {
+        } else {
           eval_result.op_results =
               create_empty_results_for_op(agg_op.getOpType(), *input_itr);
-        } else {
-          throw OpEmptyDataError("There is no data for operator " +
-                                 to_string(agg_op.getOpType()) + ".");
         }
       }
     }

@@ -25,9 +25,6 @@ inline void log_agg_info_and_throw(const AggOp& op,
   // rethrow.
   try {
     std::rethrow_exception(eptr);
-  } catch (OpEmptyDataError& err) {
-    // noop, we'll ignore this and allow exception handlers further up the chain to handle
-    // this exception
   } catch (std::exception& err) {
     LOG(ERROR) << std::string(op)
                << ": Got an error during operator execution: " << err.what() << " "

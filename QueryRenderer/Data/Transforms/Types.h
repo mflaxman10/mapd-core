@@ -1,14 +1,8 @@
 #pragma once
 
 #include <memory>
-#include <stdexcept>
 
 namespace QueryRenderer {
-
-class OpEmptyDataError : public std::runtime_error {
- public:
-  OpEmptyDataError(const std::string& details) : std::runtime_error(details) {}
-};
 
 class BaseXform;
 using XformShPtr = std::shared_ptr<BaseXform>;

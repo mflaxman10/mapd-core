@@ -25,8 +25,7 @@ const XformOp::OpResult SumOp::executeOp(
                                          getRenderContextNonConst(),
                                          evaluator_name,
                                          mapped_buffers,
-                                         dependency_results,
-                                         false);
+                                         dependency_results);
 }
 
 AggDataList SumOp::createEmptyData(const QueryDataType data_type) {

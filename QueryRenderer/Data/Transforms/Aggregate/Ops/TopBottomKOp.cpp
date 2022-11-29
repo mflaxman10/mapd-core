@@ -37,7 +37,6 @@ const XformOp::OpResult TopBottomKOp::executeOp(
                                                    getDataMgr(),
                                                    getRenderContextNonConst(),
                                                    evaluator_name,
-                                                   false,
                                                    dependency_results);
 }
 

@@ -24,8 +24,7 @@ const XformOp::OpResult MinOp::executeOp(
                                          getRenderContextNonConst(),
                                          evaluator_name,
                                          mapped_buffers,
-                                         dependency_results,
-                                         true);
+                                         dependency_results);
 }
 
 void MinOp::mergeResults(AggDataList& merged_results,
@@ -62,8 +61,7 @@ const XformOp::OpResult MaxOp::executeOp(
                                          getRenderContextNonConst(),
                                          evaluator_name,
                                          mapped_buffers,
-                                         dependency_results,
-                                         true);
+                                         dependency_results);
 }
 
 AggDataList MaxOp::createEmptyData(const QueryDataType data_type) {

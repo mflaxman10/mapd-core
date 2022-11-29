@@ -552,8 +552,6 @@ struct ImportCudaBufferTestExecutor {
       set_cuda_context_callback(*device);
 
       auto device_num = get_device_num_callback(*device);
-      std::cout << "DEBUG: device_num = " << device_num << std::endl;
-      std::cout << "DEBUG: getGpuId() = " << device->getGpuId() << std::endl;
 
       //
       // CUDA Stuff
@@ -603,10 +601,6 @@ struct ImportCudaBufferTestExecutor {
       auto const chunk =
           allocateCudaMemory(sizeof(chunk_values), granularity, device_num);
 
-      std::cout << "DEBUG: Chunk Device Ptr  : " << (void*)chunk.device_ptr << std::endl;
-      std::cout << "DEBUG: Chunk Padded Size : " << chunk.padded_size << std::endl;
-      std::cout << "DEBUG: Chunk FD          : " << chunk.fd << std::endl;
-
       checkError(cuMemcpyHtoD(chunk.device_ptr, &chunk_values, sizeof(chunk_values)));
 
       std::array<RowType, kNumRows> qob_values;
@@ -619,10 +613,6 @@ struct ImportCudaBufferTestExecutor {
       }
 
       auto const qob = allocateCudaMemory(sizeof(qob_values), granularity, device_num);
-
-      std::cout << "DEBUG: QOB Device Ptr    : " << (void*)qob.device_ptr << std::endl;
-      std::cout << "DEBUG: QOB Padded Size   : " << qob.padded_size << std::endl;
-      std::cout << "DEBUG: QOB FD            : " << qob.fd << std::endl;
 
       checkError(cuMemcpyHtoD(qob.device_ptr, &qob_values, sizeof(qob_values)));
 
@@ -735,13 +725,6 @@ struct ImportCudaBufferTestExecutor {
       push_constants.chunk_cuda = chunk.device_ptr;
       push_constants.chunk_vulkan = chunk_wrapper->getBuffer().getDeviceAddress();
       push_constants.qob_vulkan = qob_wrapper->getBuffer().getDeviceAddress();
-
-      std::cout << "DEBUG: Chunk (CUDA)   : " << (void*)push_constants.chunk_cuda
-                << std::endl;
-      std::cout << "DEBUG: Chunk (Vulkan) : " << (void*)push_constants.chunk_vulkan
-                << std::endl;
-      std::cout << "DEBUG: QOB (Vulkan)   : " << (void*)push_constants.qob_vulkan
-                << std::endl;
 
       // render via command list
       device->getCommandExecutor().setDefaultViewportAndRenderArea(

@@ -2585,7 +2585,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, VariableLengthCharacterColumn) {
       {long_text_1, "quoted text 2"},
       {"text1", long_quoted_text_2},
   };
-  assertExpectedSampleRows(result, reference_result);
+  assertExpectedSampleRowsUnordered(result, reference_result);
 }
 
 TEST_P(OdbcDetectColumnTestParamaterized, ScalarTypes) {

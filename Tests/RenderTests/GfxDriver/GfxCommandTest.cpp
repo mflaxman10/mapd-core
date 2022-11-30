@@ -460,6 +460,14 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
+  void traceRays(RaytracingPipeline& pipeline,
+                 const ShaderBindingTable& sbt,
+                 uint32_t width,
+                 uint32_t height,
+                 uint32_t depth) override {
+    maybe_throw();
+  }
+
   void insertLabel(const std::string_view name) override { maybe_throw(); }
   void pushLabel(const std::string_view name) override { maybe_throw(); }
   void popLabel() override { maybe_throw(); }

@@ -30,6 +30,7 @@ class HostVisibleBufferWrapper : boost::noncopyable {
   const BufferWrapper& getSourceBufferWrapper() const;
 
   virtual void map(void** data) = 0;
+  virtual void* map() = 0;
   virtual void unmap() = 0;
 
  protected:

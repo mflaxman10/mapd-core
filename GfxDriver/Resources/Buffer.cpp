@@ -24,6 +24,8 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
       return ResourceType::kShaderStorageBuffer;
     case BufferType::kAccelerationStructureBuffer:
       return ResourceType::kAccelerationStructureBuffer;
+    case BufferType::kShaderBindingTableBuffer:
+      return ResourceType::kShaderBindingTableBuffer;
     case BufferType::kUnspecified:
       return ResourceType::kBaseBuffer;
     case BufferType::kCOUNT:

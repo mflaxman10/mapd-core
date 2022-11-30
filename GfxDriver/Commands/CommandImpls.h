@@ -355,6 +355,21 @@ struct CmdBuildAccelerationStructure final
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdTraceRays final : public Command<CmdTraceRays> {
+  RaytracingPipeline& pipeline;
+  const ShaderBindingTable& sbt;
+  uint32_t width;
+  uint32_t height;
+  uint32_t depth;
+  CmdTraceRays(RaytracingPipeline& pipeline,
+               const ShaderBindingTable& sbt,
+               uint32_t width,
+               uint32_t height,
+               uint32_t depth)
+      : pipeline{pipeline}, sbt{sbt}, width{width}, height{height}, depth{depth} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdInsertLabel final : public Command<CmdInsertLabel> {
   const std::string_view name;
   CmdInsertLabel(const std::string_view name) : name{name} {}

@@ -5,6 +5,7 @@
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace gfx {
 
@@ -121,6 +122,15 @@ class ComputePipeline : public Pipeline {
 //
 class RaytracingPipeline : public Pipeline {
  public:
+  struct ShaderGroup {
+    enum class Type { kGeneral, kClosestHit, kAnyHit, kIntersection };
+    Type type{Type::kGeneral};
+    ShaderStage stage{ShaderStage::kRayGen};
+    std::vector<uint8_t> handle_data;
+
+    explicit ShaderGroup(Type type, ShaderStage stage) : type{type}, stage{stage} {}
+  };
+
   explicit RaytracingPipeline(const DeviceContext& device_ctx,
                               std::string_view resource_tracking_string,
                               const Material& material)
@@ -139,9 +149,8 @@ class RaytracingPipeline : public Pipeline {
   virtual void create() = 0;
 
   // Shader group access
-  // Functions valid only after calling create()
-  virtual uint32_t getNumShaderGroups() const = 0;
-  virtual const std::vector<ShaderGroupHandle>& getShaderGroupHandles() const = 0;
+  // valid only after calling create()
+  virtual const std::vector<ShaderGroup>& getShaderGroups() const = 0;
 };
 
 }  // namespace gfx

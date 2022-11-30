@@ -1,21 +1,21 @@
 {
   "sources": [
     {
-      "filename": "DrawOneTriangle.raygen",
+      "filename": "DrawOneSphere.raygen",
       "file_path": ".",
       "internal_path": "RaytracingTest/",
       "language": "glsl",
       "class": "ray_gen"
     },
     {
-      "filename": "DrawOneTriangle.closest",
+      "filename": "DrawOneSphere.closest",
       "file_path": ".",
       "internal_path": "RaytracingTest/",
       "language": "glsl",
       "class": "ray_closest_hit"
     },
     {
-      "filename": "DrawOneTriangle.miss",
+      "filename": "DrawOneSphere.miss",
       "file_path": ".",
       "internal_path": "RaytracingTest/",
       "language": "glsl",

@@ -61,6 +61,11 @@ VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
           << "Vulkan RayAccelerationStructureBuffers must also have DeviceAddress usage";
       flags |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
       break;
+    case BufferType::kShaderBindingTableBuffer:
+      CHECK(any_bits_set(state.usage & BufferUsageBits::kDeviceAddressBit))
+          << "Vulkan ShaderBindingBuffers must also have DeviceAddress usage";
+      flags |= VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
+      break;
     case BufferType::kUnspecified:
       // noop
       break;

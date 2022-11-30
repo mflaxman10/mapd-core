@@ -12,6 +12,7 @@ struct PrimitiveAssemblyAttrInfo;
 struct PushConstantRange;
 class PushConstantRanges;
 
-using ShaderGroupHandle = uint8_t;
+class ShaderBindingTable;
+using ShaderBindingTableUqPtr = std::unique_ptr<ShaderBindingTable>;
 
 }  // namespace gfx

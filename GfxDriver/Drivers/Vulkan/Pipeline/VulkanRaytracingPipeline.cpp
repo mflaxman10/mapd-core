@@ -100,6 +100,7 @@ void VulkanRaytracingPipeline::create() {
   std::vector<VkPipelineShaderStageCreateInfo> shader_stage_cis;
 
   auto const& shader_modules = vk_material.getShaderModuleMap();
+  bool found_raygen_shader = false;
   for (auto const& [shader_stage, shader_module] : shader_modules) {
     // ShaderStage
     VkPipelineShaderStageCreateInfo shader_stage_ci = {};
@@ -112,6 +113,7 @@ void VulkanRaytracingPipeline::create() {
 
     // ShaderGroup
     VkRayTracingShaderGroupCreateInfoKHR group{};
+    ShaderGroup::Type type{};
     group.sType = VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR;
     group.generalShader = VK_SHADER_UNUSED_KHR;
     group.closestHitShader = VK_SHADER_UNUSED_KHR;
@@ -120,39 +122,50 @@ void VulkanRaytracingPipeline::create() {
     uint32_t stage_index = shader_stage_cis.size() - 1;
     switch (shader_stage) {
       case ShaderStage::kRayGen:
+        found_raygen_shader = true;
+        [[fallthrough]];
       case ShaderStage::kMiss:
         group.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR;
         group.generalShader = stage_index;
+        type = ShaderGroup::Type::kGeneral;
         break;
       case ShaderStage::kClosestHit:
         group.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
         // TODO(scb): Procedural hit group (AABB geometries)
         // group.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR;
         group.closestHitShader = stage_index;
+        type = ShaderGroup::Type::kClosestHit;
         break;
       case ShaderStage::kAnyHit:
         group.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR;
         // TODO(scb): Procedural hit group (AABB geometries)
         // group.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR;
         group.anyHitShader = stage_index;
+        type = ShaderGroup::Type::kAnyHit;
         break;
       case ShaderStage::kIntersection:
         group.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR;
         group.intersectionShader = stage_index;
+        type = ShaderGroup::Type::kIntersection;
         break;
       default:
-        CHECK(false) << "Unsupported shader stage";
+        CHECK(false) << "Unsupported shader stage: " << to_string(shader_stage);
     }
-    shader_groups_.push_back(group);
+    vk_shader_groups_.push_back(group);
+    shader_groups_.emplace_back(ShaderGroup(type, shader_stage));
   }
+
+  // Ensure we at least have a raygen shader
+  // TODO(scb): we may want to enforce presence of at least 1 other stage
+  CHECK(found_raygen_shader) << "A raygen shader is required";
 
   // define pipeline
   VkRayTracingPipelineCreateInfoKHR pipeline_ci{};
   pipeline_ci.sType = VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_KHR;
   pipeline_ci.stageCount = static_cast<uint32_t>(shader_stage_cis.size());
   pipeline_ci.pStages = shader_stage_cis.data();
-  pipeline_ci.groupCount = static_cast<uint32_t>(shader_groups_.size());
-  pipeline_ci.pGroups = shader_groups_.data();
+  pipeline_ci.groupCount = static_cast<uint32_t>(vk_shader_groups_.size());
+  pipeline_ci.pGroups = vk_shader_groups_.data();
   pipeline_ci.maxPipelineRayRecursionDepth = 1;
   pipeline_ci.layout = pipeline_layout_;
 
@@ -185,21 +198,28 @@ void VulkanRaytracingPipeline::create() {
 
   // Get shader group handles, which ShaderBindingTable uses to retrieve the
   // required DeviceAddresses for passing to the traceRays command
-  auto const& limits = vk_device.getLimits();
-  const uint32_t handle_size_aligned =
-      (limits.shader_group_handle_size + limits.shader_group_handle_alignment - 1) &
-      ~(limits.shader_group_handle_alignment - 1);
-  const uint32_t sbt_size = shader_groups_.size() * handle_size_aligned;
+  auto const handle_size = vk_device.getLimits().shader_group_handle_size;
+  uint32_t num_groups = shader_groups_.size();
 
-  shader_group_handles_.resize(sbt_size);
-  CHECK_VKRESULT(
-      device_funcs.vkGetRayTracingShaderGroupHandlesKHR(vk_device.getHandle(),
-                                                        new_pipeline,
-                                                        0,
-                                                        shader_groups_.size(),
-                                                        sbt_size,
-                                                        shader_group_handles_.data()),
-      "getting shader group handles");
+  // All handles could be retrieved via a single call, but grabbing each individual handle
+  // simplifies storing the handle data in the ShaderGroup struct
+  for (uint32_t i = 0; i < num_groups; ++i) {
+    shader_groups_[i].handle_data.resize(handle_size);
+    CHECK_VKRESULT(device_funcs.vkGetRayTracingShaderGroupHandlesKHR(
+                       vk_device.getHandle(),
+                       new_pipeline,
+                       i,
+                       1,
+                       handle_size,
+                       shader_groups_[i].handle_data.data()),
+                   "getting shader group handles");
+  }
+}
+
+const std::vector<RaytracingPipeline::ShaderGroup>&
+VulkanRaytracingPipeline::getShaderGroups() const {
+  CHECK(isUsable()) << "create must be called before accessing ShaderGroups";
+  return shader_groups_;
 }
 
 }  // namespace gfx

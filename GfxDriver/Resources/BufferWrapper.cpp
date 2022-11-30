@@ -93,4 +93,9 @@ void BufferWrapper::getData(void* data, const uint64_t num_bytes) const {
   buffer_->getData(data, num_bytes);
 }
 
+DeviceAddress BufferWrapper::getDeviceAddress() const {
+  CHECK(buffer_);
+  return buffer_->getDeviceAddress();
+}
+
 }  // namespace gfx

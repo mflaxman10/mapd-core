@@ -46,6 +46,9 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
     case BufferType::kAccelerationStructureBuffer:
       buffer_wrapper = std::make_unique<BufferWrapper>(std::move(buffer));
       break;
+    case BufferType::kShaderBindingTableBuffer:
+      buffer_wrapper = std::make_unique<BufferWrapper>(std::move(buffer));
+      break;
     default:
       CHECK(false) << "Unsupported BufferType (" << create_info.buffer_type
                    << ") in createBuffer";
@@ -194,7 +197,8 @@ const ResourceManager::Stats ResourceManager::getStats() const {
         case ResourceType::kIndirectDrawVertexBuffer:
         case ResourceType::kIndirectDrawIndexBuffer:
         case ResourceType::kShaderStorageBuffer:
-        case ResourceType::kAccelerationStructureBuffer: {
+        case ResourceType::kAccelerationStructureBuffer:
+        case ResourceType::kShaderBindingTableBuffer: {
           auto const buffer = static_cast<Buffer*>(resource.get());
           auto const buffer_type_index = static_cast<int>(buffer->getType());
           stats.num_buffers[buffer_type_index]++;

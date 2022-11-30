@@ -160,6 +160,12 @@ class VulkanCommandExecutor : public CommandExecutor {
   void buildAccelerationStructure(const void* build_geometry_info,
                                   const void* build_ranges_info) final;
 
+  void traceRays(RaytracingPipeline& pipeline,
+                 const ShaderBindingTable& sbt,
+                 uint32_t width,
+                 uint32_t height,
+                 uint32_t depth) final;
+
   void insertLabel(const std::string_view name) final;
   void pushLabel(const std::string_view name) final;
   void popLabel() final;
@@ -182,6 +188,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   bool is_viewport_bound_;
   VkPipeline bound_graphics_pipeline_;
   VkPipeline bound_compute_pipeline_;
+  VkPipeline bound_raytracing_pipeline_;
   std::array<VkBuffer, 2> bound_vertex_buffers_;
   VkBuffer bound_index_buffer_;
 
@@ -200,6 +207,7 @@ class VulkanCommandExecutor : public CommandExecutor {
     is_viewport_bound_ = false;
     bound_graphics_pipeline_ = VK_NULL_HANDLE;
     bound_compute_pipeline_ = VK_NULL_HANDLE;
+    bound_raytracing_pipeline_ = VK_NULL_HANDLE;
     bound_vertex_buffers_ = {VK_NULL_HANDLE, VK_NULL_HANDLE};
     bound_index_buffer_ = VK_NULL_HANDLE;
     current_render_pass_ = nullptr;

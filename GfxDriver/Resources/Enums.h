@@ -27,7 +27,8 @@ enum class ResourceType : uint8_t {
   kPipeline,
   kRenderPass,
   kAccelerationStructureBuffer,
-  kAccelerationStructure
+  kAccelerationStructure,
+  kShaderBindingTableBuffer
 };
 
 /**
@@ -122,6 +123,7 @@ enum class BufferType : uint8_t {
   kIndirectDrawIndexBuffer,
   kShaderStorageBuffer,
   kAccelerationStructureBuffer,
+  kShaderBindingTableBuffer,
   kUnspecified,
   kCOUNT
 };

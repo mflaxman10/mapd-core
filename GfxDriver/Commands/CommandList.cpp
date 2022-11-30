@@ -380,6 +380,15 @@ CommandList& CommandList::buildAccelerationStructure(const void* build_geometry_
   return *this;
 }
 
+CommandList& CommandList::traceRays(RaytracingPipeline& pipeline,
+                                    const ShaderBindingTable& sbt,
+                                    uint32_t width,
+                                    uint32_t height,
+                                    uint32_t depth) {
+  addCommand<CmdTraceRays>(pipeline, sbt, width, height, depth);
+  return *this;
+}
+
 CommandList& CommandList::insertLabel(const std::string_view name) {
   if constexpr (kEnableCommandLabels) {
     addCommand<CmdInsertLabel>(name);

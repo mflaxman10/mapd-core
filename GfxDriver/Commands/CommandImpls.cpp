@@ -130,6 +130,10 @@ void CmdBuildAccelerationStructure::executeImpl(CommandExecutor& executor) {
   executor.buildAccelerationStructure(build_geometry_info, build_ranges_info);
 }
 
+void CmdTraceRays::executeImpl(CommandExecutor& executor) {
+  executor.traceRays(pipeline, sbt, width, height, depth);
+}
+
 void CmdInsertLabel::executeImpl(CommandExecutor& executor) {
   executor.insertLabel(name);
 }

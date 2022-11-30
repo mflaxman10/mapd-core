@@ -31,6 +31,7 @@ class BufferWrapper {
   bool isUsable() const;
 
   void getData(void* data, const uint64_t num_bytes) const;
+  DeviceAddress getDeviceAddress() const;
 
   virtual void create(const void* data, uint64_t num_bytes);
   virtual void markDirty();

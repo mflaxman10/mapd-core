@@ -11,9 +11,9 @@ namespace gfx {
 //
 // VulkanRaytracingPipeline
 //
-// Compiles and packages all the shaders that may be invoked by a VkTraceRaysKHR command
-// (primary and secondary rays). Handles to these shaders can be retrieved once create has
-// been called for use in ShaderBindingTable buffers
+// Compiles and packages all the shaders that may be invoked by a traceRays command
+// (primary and secondary rays)
+// ShaderGroups can be retrieved after create() has been called
 class VulkanRaytracingPipeline : public RaytracingPipeline {
  public:
   explicit VulkanRaytracingPipeline(const DeviceContext& device_ctx,
@@ -27,18 +27,14 @@ class VulkanRaytracingPipeline : public RaytracingPipeline {
 
   void create() final;
 
-  // Shader Groups
-  uint32_t getNumShaderGroups() const final { return shader_groups_.size(); }
-  const std::vector<ShaderGroupHandle>& getShaderGroupHandles() const final {
-    return shader_group_handles_;
-  }
+  const std::vector<ShaderGroup>& getShaderGroups() const final;
 
  private:
   std::unique_ptr<VulkanPipelineManager> pipeline_mgr_;
   VkPipelineLayout pipeline_layout_;
   PushConstantRanges push_constant_ranges_;
-  std::vector<VkRayTracingShaderGroupCreateInfoKHR> shader_groups_;
-  std::vector<ShaderGroupHandle> shader_group_handles_;
+  std::vector<VkRayTracingShaderGroupCreateInfoKHR> vk_shader_groups_;
+  std::vector<ShaderGroup> shader_groups_;
 
   void cleanupResourceBase() final;
   void makeEmpty() final;

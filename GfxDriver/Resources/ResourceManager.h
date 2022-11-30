@@ -198,6 +198,13 @@ class ResourceManager {
   virtual void destroyAccelerationStructure(resource_ptr<AccelerationStructure>) = 0;
 
   //
+  // Shader Binding Table
+  //
+
+  virtual ShaderBindingTableUqPtr createShaderBindingTable(
+      const RaytracingPipeline& pipeline) const = 0;
+
+  //
   // stats
   //
 

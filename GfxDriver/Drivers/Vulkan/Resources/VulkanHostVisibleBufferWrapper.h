@@ -12,6 +12,7 @@ class VulkanHostVisibleBufferWrapper : public HostVisibleBufferWrapper {
   ~VulkanHostVisibleBufferWrapper() override;
 
   void map(void** data) override;
+  void* map() override;
   void unmap() override;
 
   static void mapImpl(VulkanBaseBuffer& vk_buffer, void** data);

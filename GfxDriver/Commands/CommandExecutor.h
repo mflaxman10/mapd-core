@@ -161,6 +161,12 @@ class CommandExecutor : boost::noncopyable {
   virtual void buildAccelerationStructure(const void* build_geometry_info,
                                           const void* build_ranges_info) = 0;
 
+  virtual void traceRays(RaytracingPipeline& pipeline,
+                         const ShaderBindingTable& sbt,
+                         uint32_t width,
+                         uint32_t height,
+                         uint32_t depth) = 0;
+
   virtual void insertLabel(const std::string_view name) = 0;
   virtual void pushLabel(const std::string_view name) = 0;
   virtual void popLabel() = 0;

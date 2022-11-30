@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "GfxDriver/Commands/MemoryArena.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
+#include "GfxDriver/Pipeline/ShaderBindingTable.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/Resources/VertexBufferRef.h"
@@ -272,6 +274,12 @@ class CommandList : boost::noncopyable {
   //
   CommandList& buildAccelerationStructure(const void* build_geometry_info,
                                           const void* build_ranges_info);
+
+  CommandList& traceRays(RaytracingPipeline& pipeline,
+                         const ShaderBindingTable& sbt,
+                         uint32_t width,
+                         uint32_t height,
+                         uint32_t depth);
 
   //
   // Debug Labels (annotations)

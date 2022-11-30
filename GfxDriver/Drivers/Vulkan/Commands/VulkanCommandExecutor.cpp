@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanRaytracingPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
@@ -257,17 +258,24 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
       reinterpret_cast<VkPipeline>(pipeline.getPipelineHandle(specialization_id));
   CHECK(vk_pipeline != VK_NULL_HANDLE);
 
-  VkPipeline* current_bound_pipeline;
-  VkPipelineBindPoint bind_point;
-  if (type == Pipeline::Type::kCompute) {
-    current_bound_pipeline = &bound_compute_pipeline_;
-    bind_point = VK_PIPELINE_BIND_POINT_COMPUTE;
-  } else {
-    current_bound_pipeline = &bound_graphics_pipeline_;
-    bind_point = VK_PIPELINE_BIND_POINT_GRAPHICS;
+  VkPipeline* current_bound_pipeline{nullptr};
+  VkPipelineBindPoint bind_point{VK_PIPELINE_BIND_POINT_MAX_ENUM};
+  switch (type) {
+    case Pipeline::Type::kCompute:
+      current_bound_pipeline = &bound_compute_pipeline_;
+      bind_point = VK_PIPELINE_BIND_POINT_COMPUTE;
+      break;
+    case Pipeline::Type::kGraphics:
+      current_bound_pipeline = &bound_graphics_pipeline_;
+      bind_point = VK_PIPELINE_BIND_POINT_GRAPHICS;
+      break;
+    case Pipeline::Type::kRaytracing:
+      current_bound_pipeline = &bound_raytracing_pipeline_;
+      bind_point = VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR;
+      break;
   }
 
-  // check if already bound
+  // check if already bound foo
   if (vk_pipeline != *current_bound_pipeline) {
     // bind descriptor sets
     if (descriptor_set) {
@@ -833,6 +841,31 @@ void VulkanCommandExecutor::buildAccelerationStructure(const void* build_geometr
           build_geometry_info),
       static_cast<const VkAccelerationStructureBuildRangeInfoKHR* const*>(
           build_ranges_info));
+}
+
+void VulkanCommandExecutor::traceRays(RaytracingPipeline& pipeline,
+                                      const ShaderBindingTable& sbt,
+                                      uint32_t width,
+                                      uint32_t height,
+                                      uint32_t depth) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kRecording);
+
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kRaytracing, pipeline);
+  device_funcs_.vkCmdTraceRaysKHR(
+      vk_cmd_buffer,
+      reinterpret_cast<const VkStridedDeviceAddressRegionKHR*>(
+          &sbt.getRegion(ShaderBindingTable::Entry::kRayGen)),
+      reinterpret_cast<const VkStridedDeviceAddressRegionKHR*>(
+          &sbt.getRegion(ShaderBindingTable::Entry::kMiss)),
+      reinterpret_cast<const VkStridedDeviceAddressRegionKHR*>(
+          &sbt.getRegion(ShaderBindingTable::Entry::kHit)),
+      reinterpret_cast<const VkStridedDeviceAddressRegionKHR*>(
+          &sbt.getRegion(ShaderBindingTable::Entry::kCallable)),
+      width,
+      height,
+      depth);
 }
 
 void VulkanCommandExecutor::insertLabel(const std::string_view name) {

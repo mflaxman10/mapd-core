@@ -22,6 +22,12 @@ void VulkanHostVisibleBufferWrapper::map(void** data) {
   is_mapped_ = true;
 }
 
+void* VulkanHostVisibleBufferWrapper::map() {
+  void* data{nullptr};
+  map(&data);
+  return data;
+}
+
 void VulkanHostVisibleBufferWrapper::unmap() {
   CHECK(is_mapped_);
   unmapImpl(static_cast<VulkanBaseBuffer&>(getSourceBuffer()));

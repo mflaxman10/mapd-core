@@ -8,6 +8,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanRaytracingPipeline.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanShaderBindingTable.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanAccelerationStructure.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
@@ -269,6 +270,11 @@ void VulkanResourceManager::destroyAccelerationStructure(
     resource_ptr<AccelerationStructure> accel_structure) {
   removeResource(unlockResourcePtr(accel_structure),
                  ResourceType::kAccelerationStructure);
+}
+
+ShaderBindingTableUqPtr VulkanResourceManager::createShaderBindingTable(
+    const RaytracingPipeline& pipeline) const {
+  return std::make_unique<VulkanShaderBindingTable>(pipeline);
 }
 
 void VulkanResourceManager::logImageResourceDetails() {

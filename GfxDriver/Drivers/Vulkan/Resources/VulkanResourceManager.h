@@ -121,6 +121,9 @@ class VulkanResourceManager : public ResourceManager {
       const AccelerationStructure::Builder& builder) final;
   void destroyAccelerationStructure(resource_ptr<AccelerationStructure>) final;
 
+  ShaderBindingTableUqPtr createShaderBindingTable(
+      const RaytracingPipeline& pipeline) const final;
+
   void logImageResourceDetails() final;
 
  private:

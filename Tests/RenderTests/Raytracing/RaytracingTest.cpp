@@ -5,8 +5,11 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/ShaderBindingTable.h"
+#include "GfxDriver/Render/Camera.h"
 #include "GfxDriver/Resources/AccelerationStructure.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
@@ -88,12 +91,14 @@ TEST_F(RaytracingTest, DrawOneSphere) {
                                                    ImageUsageBits::kStorageBit,
                                                    default_texture_sampler_state_nearest);
 
+  output_texture->clearPixels();
+
   // Generate shader spir-v
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
   auto caches = shader_mgr.createCacheVectorFromTemplate(
-      {{"RaytracingTest/DrawOneTriangle.raygen"},
-       {"RaytracingTest/DrawOneTriangle.closest"},
-       {"RaytracingTest/DrawOneTriangle.miss"}});
+      {{"RaytracingTest/DrawOneSphere.raygen"},
+       {"RaytracingTest/DrawOneSphere.miss"},
+       {"RaytracingTest/DrawOneSphere.closest"}});
   ASSERT_TRUE(validate_shader_caches(caches));
 
   // Material
@@ -156,18 +161,33 @@ TEST_F(RaytracingTest, DrawOneSphere) {
   ASSERT_NO_THROW(tlas = resource_mgr.createTopLevelAccelerationStructure(
                       "Test TLAS", *accel_builder, *instances_buffer));
 
-  //
-  // Bind it to the material
-  //
+  // Camera
+  Camera camera(Camera::Projection::kPerspective, Camera::Type::kLookAt);
+  camera.setPerspectiveParams(
+      60.0f, (float)render_width / (float)render_height, 0.1f, 512.0f);
+  camera.setPosition({0.0f, 0.0f, 2.5f});
+  camera.setTarget(glm::vec3{0.0f});
+
+  material->setUniformAttribute("viewInverse", glm::inverse(camera.getViewTM()));
+  material->setUniformAttribute("projInverse", glm::inverse(camera.getProjectionTM()));
   ASSERT_NO_THROW(material->setAccelerationStructureAttribute("topLevelAS", *tlas));
-  material->setImageLoadStoreAttribute("image", *output_texture);
+  material->setImageLoadStoreAttribute("outputImage", *output_texture);
   material->updateDescriptorSets();
 
   auto pipeline = resource_mgr.createRaytracingPipeline("test", *material, {});
   pipeline->create();
 
-  auto const& shader_group_handles = pipeline->getShaderGroupHandles();
-  ASSERT_GT(shader_group_handles.size(), 0u);
+  auto const& shader_groups = pipeline->getShaderGroups();
+  ASSERT_GT(shader_groups.size(), 0u);
+
+  auto sbt = resource_mgr.createShaderBindingTable(*pipeline);
+
+  auto& cmd_list = device.getCommandList();
+  cmd_list.traceRays(*pipeline, *sbt, render_width, render_height, 1).flush("trace");
+
+  // Compare to golden image
+  EXPECT_TRUE(
+      this->golden_image_->compare(*output_texture, "rt_sphere_test", false, 3, 1));
 
   // Cleanup resources
   resource_mgr.destroyPipeline(std::move(pipeline));

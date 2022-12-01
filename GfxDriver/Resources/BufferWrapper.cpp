@@ -36,11 +36,6 @@ BufferAccessType BufferWrapper::getAccessType() const {
   return buffer_->getAccessType();
 }
 
-BufferAccessFreq BufferWrapper::getAccessFreq() const {
-  CHECK(buffer_);
-  return buffer_->getAccessFreq();
-}
-
 bool BufferWrapper::isMappable() const {
   CHECK(buffer_);
   return buffer_->isMappable();

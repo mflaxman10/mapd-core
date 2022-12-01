@@ -226,8 +226,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
                                  // because we'll be using the createWithLayout() method,
                                  // we need usage set to TransferDestBit.
                                  BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal,
-                                 BufferAccessFreq::kDynamic});
+                                 BufferAccessType::kDeviceLocal});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -327,8 +326,7 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
                                 {BufferType::kUniformBuffer,
                                  8,
                                  BufferUsageBits::kNone,
-                                 BufferAccessType::kHostVisible,
-                                 BufferAccessFreq::kDynamic});
+                                 BufferAccessType::kHostVisible});
 
   // material
   auto material1 = resource_mgr.createMaterial("Test1", caches1);
@@ -368,8 +366,7 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
                                  // because we'll be using the createWithLayout() method,
                                  // we need usage set to TransferDestBit.
                                  BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal,
-                                 BufferAccessFreq::kDynamic});
+                                 BufferAccessType::kDeviceLocal});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -503,8 +500,7 @@ TEST_F(RenderTest, PushConstantTest) {
                                  // because we'll be using the createWithLayout()
                                  // method, we need usage set to TransferDestBit.
                                  BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal,
-                                 BufferAccessFreq::kDynamic});
+                                 BufferAccessType::kDeviceLocal});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -1218,8 +1214,7 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
                                 {BufferType::kVertexBuffer,
                                  0,
                                  BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal,
-                                 BufferAccessFreq::kDynamic});
+                                 BufferAccessType::kDeviceLocal});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -1446,8 +1441,7 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
                                 {BufferType::kVertexBuffer,
                                  0,
                                  BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal,
-                                 BufferAccessFreq::kDynamic});
+                                 BufferAccessType::kDeviceLocal});
   CHECK(vertex_buffer_wrapper);
 
   // Generate spiral of vertices to use for points

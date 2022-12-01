@@ -104,8 +104,7 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
                                  {BufferType::kPixelBuffer,
                                   0,
                                   BufferUsageBits::kTransferDestBit,
-                                  BufferAccessType::kHostVisibleCached,
-                                  BufferAccessFreq::kDynamic});
+                                  BufferAccessType::kHostVisibleCached});
   auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, nullptr);
   CHECK(buffer_wrapper);
@@ -122,8 +121,7 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
                                  {BufferType::kPixelBuffer,
                                   0,
                                   BufferUsageBits::kTransferDestBit,
-                                  BufferAccessType::kHostVisibleCached,
-                                  BufferAccessFreq::kDynamic});
+                                  BufferAccessType::kHostVisibleCached});
   auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, pixel_data);
   CHECK(buffer_wrapper);

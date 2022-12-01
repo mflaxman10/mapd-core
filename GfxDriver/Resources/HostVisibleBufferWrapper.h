@@ -10,11 +10,7 @@ struct HostVisibleBufferCreateInfo : public BufferCreateInfo {
   HostVisibleBufferCreateInfo(const BufferType buffer_type,
                               const uint64_t size,
                               const BufferUsageBits usage_bits = BufferUsageBits::kNone)
-      : BufferCreateInfo{buffer_type,
-                         size,
-                         usage_bits,
-                         BufferAccessType::kHostVisible,
-                         BufferAccessFreq::kDynamic} {}
+      : BufferCreateInfo{buffer_type, size, usage_bits, BufferAccessType::kHostVisible} {}
 };
 
 class HostVisibleBufferWrapper : boost::noncopyable {

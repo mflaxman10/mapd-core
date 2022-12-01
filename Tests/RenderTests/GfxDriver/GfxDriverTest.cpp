@@ -230,8 +230,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
                                                   {BufferType::kVertexBuffer,
                                                    buffer_size,
                                                    BufferUsageBits::kNone,
-                                                   BufferAccessType::kDeviceLocal,
-                                                   BufferAccessFreq::kStatic}));
+                                                   BufferAccessType::kDeviceLocal}));
     ASSERT_NE(nullptr, vertex_buffer);
     EXPECT_EQ(vertex_buffer->getTrackingData().origin, tracking_string);
     EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(vertex_buffer)));
@@ -342,8 +341,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
                                                     {buffer_type,
                                                      buffer_size,
                                                      BufferUsageBits::kNone,
-                                                     BufferAccessType::kHostVisible,
-                                                     BufferAccessFreq::kDynamic}));
+                                                     BufferAccessType::kHostVisible}));
       ASSERT_NE(nullptr, buffer_wrapper);
       EXPECT_EQ(buffer_wrapper->getNumBytes(), buffer_size);
       EXPECT_EQ(buffer_wrapper->getAccessType(), BufferAccessType::kHostVisible);
@@ -420,8 +418,7 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
                                                     {buffer_type,
                                                      buffer_size,
                                                      BufferUsageBits::kNone,
-                                                     BufferAccessType::kDeviceLocal,
-                                                     BufferAccessFreq::kStatic}));
+                                                     BufferAccessType::kDeviceLocal}));
       ASSERT_NE(nullptr, buffer_wrapper);
       EXPECT_EQ(buffer_wrapper->getTrackingData().origin, tracking_string);
       EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(buffer_wrapper)));
@@ -445,8 +442,7 @@ TYPED_TEST(TypedDeviceContextTest, GetBufferDeviceAddressTest) {
                                                     {BufferType::kVertexBuffer,
                                                      kBufferSize,
                                                      BufferUsageBits::kDeviceAddressBit,
-                                                     BufferAccessType::kDeviceLocal,
-                                                     BufferAccessFreq::kStatic}));
+                                                     BufferAccessType::kDeviceLocal}));
       ASSERT_NE(nullptr, buffer);
       EXPECT_EQ(buffer->getTrackingData().origin, tracking_string);
       auto address = buffer->getBuffer().getDeviceAddress();
@@ -1597,8 +1593,7 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
                                                   {BufferType::kVertexBuffer,
                                                    buffer_size,
                                                    BufferUsageBits::kNone,
-                                                   BufferAccessType::kDeviceLocal,
-                                                   BufferAccessFreq::kDynamic});
+                                                   BufferAccessType::kDeviceLocal});
     buffer = nullptr;
     EXPECT_TRUE(log_capture.contains(compare_str));
   }

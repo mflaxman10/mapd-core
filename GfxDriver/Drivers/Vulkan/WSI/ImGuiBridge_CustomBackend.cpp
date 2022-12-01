@@ -62,8 +62,7 @@ void ImGuiBridge_CustomBackend::init(const RenderPass& render_pass,
                                 {BufferType::kVertexBuffer,
                                  0,
                                  BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kHostVisible,
-                                 BufferAccessFreq::kDynamic});
+                                 BufferAccessType::kHostVisible});
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   buffer_layout->addAttribute("aPos", BufferAttrType::kVec2f);

@@ -132,8 +132,7 @@ void Material::createLocalUniformBuffers() {
             buffer_resource_tracking_string,
             BufferCreateInfo{.buffer_type = BufferType::kUniformBuffer,
                              .size = required_buffer_size,
-                             .access_type = BufferAccessType::kHostVisible,
-                             .access_freq = BufferAccessFreq::kDynamic});
+                             .access_type = BufferAccessType::kHostVisible});
       }
     }
     // ensure we found all the expected external uniform buffers

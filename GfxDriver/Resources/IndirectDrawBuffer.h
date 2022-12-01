@@ -54,8 +54,7 @@ class BaseIndirectDrawTemplateBuffer : public BaseIndirectDrawBuffer {
 struct IndirectDrawVertexBufferCreateInfo : public BufferCreateInfo {
   IndirectDrawVertexBufferCreateInfo(
       const std::vector<IndirectDrawVertexData>& items,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal,
-      const BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
+      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
       : BufferCreateInfo{BufferType::kIndirectDrawVertexBuffer,
                          // setting size to 0 because the size is implied by
                          // 'items' and the buffer size won't be set until after the
@@ -63,8 +62,7 @@ struct IndirectDrawVertexBufferCreateInfo : public BufferCreateInfo {
                          0,
                          // setting transfer dest bit because 'items' will be transferred
                          BufferUsageBits::kTransferDestBit,
-                         access_type,
-                         access_freq}
+                         access_type}
       , items{items} {}
 
   const std::vector<IndirectDrawVertexData>& items;
@@ -84,8 +82,7 @@ class IndirectDrawVertexBuffer
 struct IndirectDrawIndexBufferCreateInfo : public BufferCreateInfo {
   IndirectDrawIndexBufferCreateInfo(
       const std::vector<IndirectDrawIndexData>& items,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal,
-      const BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
+      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
       : BufferCreateInfo{BufferType::kIndirectDrawIndexBuffer,
                          // setting size to 0 because the size is implied by
                          // 'items' and the buffer size won't be set until after the
@@ -93,8 +90,7 @@ struct IndirectDrawIndexBufferCreateInfo : public BufferCreateInfo {
                          0,
                          // setting transfer dest bit because 'items' will be transferred
                          BufferUsageBits::kTransferDestBit,
-                         access_type,
-                         access_freq}
+                         access_type}
       , items{items} {}
 
   const std::vector<IndirectDrawIndexData>& items;

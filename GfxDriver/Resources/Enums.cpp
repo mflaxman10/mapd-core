@@ -130,16 +130,6 @@ std::string to_string(const BufferAccessType value) {
   return "";
 }
 
-std::string to_string(const BufferAccessFreq value) {
-  switch (value) {
-    case BufferAccessFreq::kStatic:
-      return "Static";
-    case BufferAccessFreq::kDynamic:
-      return "Dynamic";
-  }
-  return "";
-}
-
 std::string to_string(const SamplerFilterMode value) {
   switch (value) {
     case SamplerFilterMode::kNearest:
@@ -468,11 +458,6 @@ std::ostream& operator<<(std::ostream& os, const ImageLayout value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const BufferAccessType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const BufferAccessFreq value) {
   os << to_string(value);
   return os;
 }

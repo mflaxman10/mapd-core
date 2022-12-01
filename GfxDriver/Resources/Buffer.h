@@ -20,7 +20,6 @@ class Buffer : public Resource {
   ResourceHandle getResourceHandle() const final { return resource_handle_; }
   BufferType getType() const { return state_.buffer_type; }
   BufferAccessType getAccessType() const { return state_.access_type; }
-  BufferAccessFreq getAccessFreq() const { return state_.access_freq; }
   inline bool isMappable() const {
     return state_.access_type == BufferAccessType::kHostVisible ||
            state_.access_type == BufferAccessType::kHostVisibleCached;

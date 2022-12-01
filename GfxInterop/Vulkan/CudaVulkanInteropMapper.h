@@ -16,7 +16,6 @@ class CudaVulkanInteropMapper : public InteropMapper,
 
   static constexpr void modifySourceBufferCreateInfo(BufferCreateInfo& create_info) {
     create_info.access_type = BufferAccessType::kExternalApi;
-    create_info.access_freq = BufferAccessFreq::kDynamic;
   }
 
  private:

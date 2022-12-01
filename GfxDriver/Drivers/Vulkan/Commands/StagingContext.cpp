@@ -45,12 +45,12 @@ void StagingContext::getPixels(VkImage src_image,
       static_cast<VulkanResourceManager*>(&resource_mgr)->getImageLayoutManager();
 
   // create temp buffer
-  auto temp_buffer = resource_mgr.createBaseBuffer("Staging Context getPixels Temp",
-                                                   {BufferType::kUnspecified,
-                                                    pixel_data_size,
-                                                    BufferUsageBits::kTransferDestBit,
-                                                    BufferAccessType::kHostVisibleCached,
-                                                    BufferAccessFreq::kDynamic});
+  auto temp_buffer =
+      resource_mgr.createBaseBuffer("Staging Context getPixels Temp",
+                                    {BufferType::kUnspecified,
+                                     pixel_data_size,
+                                     BufferUsageBits::kTransferDestBit,
+                                     BufferAccessType::kHostVisibleCached});
 
   // destroy buffer on exit
   ScopeGuard destroy_temp_buffer = [&]() {
@@ -323,8 +323,7 @@ Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
       {BufferType::kUnspecified,
        size,
        BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit,
-       BufferAccessType::kHostVisible,
-       BufferAccessFreq::kDynamic});
+       BufferAccessType::kHostVisible});
   return staging_buffer_.get();
 }
 

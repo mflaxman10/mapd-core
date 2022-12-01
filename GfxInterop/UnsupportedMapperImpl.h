@@ -20,7 +20,6 @@ class UnsupportedMapperImpl : public InteropMapper {
 
   static constexpr void modifySourceBufferCreateInfo(BufferCreateInfo& create_info) {
     create_info.access_type = BufferAccessType::kDeviceLocal;
-    create_info.access_freq = BufferAccessFreq::kDynamic;
   }
 
  private:

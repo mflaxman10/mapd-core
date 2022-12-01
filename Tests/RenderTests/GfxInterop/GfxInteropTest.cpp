@@ -230,8 +230,6 @@ TEST_F(InteropTest, InteropBufferFactoryHostDeviceTest) {
         // check that it's unstaged, i.e. source buffer is kHostVisible
         EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessType(),
                   gfx::BufferAccessType::kHostVisible);
-        EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessFreq(),
-                  gfx::BufferAccessFreq::kDynamic);
       });
 }
 
@@ -250,8 +248,6 @@ TEST_F(InteropTest, InteropBufferFactoryExternalApiTest) {
         if (device_context.getVendor() == gfx::DeviceVendor::kNvidia) {
           EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessType(),
                     gfx::BufferAccessType::kExternalApi);
-          EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessFreq(),
-                    gfx::BufferAccessFreq::kDynamic);
         }
         this->setExternalApiContext(device_context);
       });
@@ -655,8 +651,7 @@ struct ImportCudaBufferTestExecutor {
                                      // because we'll be using the createWithLayout()
                                      // method, we need usage set to TransferDestBit.
                                      BufferUsageBits::kTransferDestBit,
-                                     BufferAccessType::kDeviceLocal,
-                                     BufferAccessFreq::kDynamic});
+                                     BufferAccessType::kDeviceLocal});
       ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
       auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -707,7 +702,6 @@ struct ImportCudaBufferTestExecutor {
                                          gfx::BufferUsageBits::kTransferDestBit |
                                          gfx::BufferUsageBits::kDeviceAddressBit,
                                      gfx::BufferAccessType::kDeviceLocal,
-                                     gfx::BufferAccessFreq::kDynamic,
                                      chunk.fd});
       auto qob_wrapper =
           resource_mgr.createBuffer("QOB Wrapper",
@@ -717,7 +711,6 @@ struct ImportCudaBufferTestExecutor {
                                          gfx::BufferUsageBits::kTransferDestBit |
                                          gfx::BufferUsageBits::kDeviceAddressBit,
                                      gfx::BufferAccessType::kDeviceLocal,
-                                     gfx::BufferAccessFreq::kDynamic,
                                      qob.fd});
 
       // build push constants

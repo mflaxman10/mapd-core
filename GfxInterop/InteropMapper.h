@@ -7,8 +7,6 @@
 
 namespace gfx {
 
-using BufferAccessFlags = std::pair<BufferAccessType, BufferAccessFreq>;
-
 class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor {
  public:
   InteropMapper(BufferWrapperUqPtr&& source_buffer);

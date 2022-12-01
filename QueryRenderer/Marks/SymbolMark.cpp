@@ -196,16 +196,14 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
                                                {gfx::BufferType::kVertexBuffer,
                                                 0,
                                                 gfx::BufferUsageBits::kTransferDestBit,
-                                                gfx::BufferAccessType::kDeviceLocal,
-                                                gfx::BufferAccessFreq::kDynamic});
+                                                gfx::BufferAccessType::kDeviceLocal});
     static_cast<gfx::VertexBuffer*>(instanced_geom_vbo.get())
         ->createWithLayout(&rect_data[0], rect_data.size() * sizeof(float), rect_layout);
     instanced_geom_ibo =
         rsrc_mgr.createIndexBuffer("SymbolMark (old) IBO",
                                    {rect_ibo,
                                     gfx::BufferUsageBits::kTransferDestBit,
-                                    gfx::BufferAccessType::kDeviceLocal,
-                                    gfx::BufferAccessFreq::kStatic});
+                                    gfx::BufferAccessType::kDeviceLocal});
   }
 }
 

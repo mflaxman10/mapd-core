@@ -26,9 +26,8 @@ struct IndexBufferCreateInfo : public BufferCreateInfo {
       const IndexBufferDataType index_type = IndexBufferDataType::kUnsigned32,
       const uint64_t size = 0,
       const BufferUsageBits usage = BufferUsageBits::kNone,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal,
-      const BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
-      : BufferCreateInfo{BufferType::kIndexBuffer, size, usage, access_type, access_freq}
+      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
+      : BufferCreateInfo{BufferType::kIndexBuffer, size, usage, access_type}
       , index_type{index_type} {
     CHECK_EQ(size % static_cast<size_t>(index_type), 0ul)
         << size << " " << static_cast<int>(index_type);
@@ -43,16 +42,14 @@ struct IndexBufferDataCreateInfo : public IndexBufferCreateInfo {
       const std::vector<T>& items,
       // setting transfer dest because 'items' will be transferred
       const BufferUsageBits usage = BufferUsageBits::kTransferDestBit,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal,
-      const BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
+      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
       : IndexBufferCreateInfo{type_traits::get_associated_index_type<T>::value(),
                               // setting size to 0 because the size is implied by
                               // 'items' and the buffer size won't be set until after the
                               // transfer is complete
                               0,
                               usage,
-                              access_type,
-                              access_freq}
+                              access_type}
       , items{items} {}
 
   const std::vector<T>& items;

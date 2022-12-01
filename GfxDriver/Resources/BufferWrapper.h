@@ -19,7 +19,6 @@ class BufferWrapper {
   ResourceType getResourceType() const;
   ResourceHandle getResourceHandle() const;
   BufferAccessType getAccessType() const;
-  BufferAccessFreq getAccessFreq() const;
   bool isMappable() const;
   const ResourceTrackingData& getTrackingData() const;
 

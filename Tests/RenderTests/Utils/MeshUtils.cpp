@@ -131,8 +131,7 @@ class MeshImpl : public Mesh {
                                    // because we'll be using the createWithLayout()
                                    // method, we need usage set to TransferDestBit.
                                    BufferUsageBits::kTransferDestBit | extra_usage_bits,
-                                   BufferAccessType::kDeviceLocal,
-                                   BufferAccessFreq::kDynamic});
+                                   BufferAccessType::kDeviceLocal});
 
     CHECK(vertex_buffer_wrapper != nullptr);
 

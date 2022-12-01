@@ -92,8 +92,6 @@ enum class BufferAccessType : uint8_t {
   kExternalApi
 };
 
-enum class BufferAccessFreq : uint8_t { kStatic, kDynamic };
-
 /**
  * Texture Sampler controls
  **/
@@ -205,7 +203,6 @@ std::string to_string(const ResourceType value);
 std::string to_string(const PixelFormat value);
 std::string to_string(const ImageAspect value);
 std::string to_string(const BufferAccessType value);
-std::string to_string(const BufferAccessFreq value);
 std::string to_string(const SamplerFilterMode value);
 std::string to_string(const SamplerMipmapMode value);
 std::string to_string(const SamplerWrapMode value);
@@ -235,7 +232,6 @@ std::ostream& operator<<(std::ostream& os, const PixelFormat value);
 std::ostream& operator<<(std::ostream& os, const ImageAspect value);
 std::ostream& operator<<(std::ostream& os, const ImageLayout value);
 std::ostream& operator<<(std::ostream& os, const BufferAccessType value);
-std::ostream& operator<<(std::ostream& os, const BufferAccessFreq value);
 std::ostream& operator<<(std::ostream& os, const SamplerFilterMode value);
 std::ostream& operator<<(std::ostream& os, const SamplerMipmapMode value);
 std::ostream& operator<<(std::ostream& os, const SamplerWrapMode value);

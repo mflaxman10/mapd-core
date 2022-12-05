@@ -29,6 +29,20 @@
       "class": "glsl"
     },
     {
+      "filename": "rtShadowsSimple.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "rtShadowsSimple.miss",
+      "file_path": ".",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "ray_miss"
+    },
+    {
       "filename": "shadingBase.vert",
       "file_path": "./",
       "internal_path": "Shading/",

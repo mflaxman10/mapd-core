@@ -84,6 +84,12 @@ float geometry_schlick_smith(float N_dot_L, float N_dot_V, float roughness) {
 }
 
 // Compute Cook-Torrance shading using provided inputs
+// Evaluate the Fresnel term only, modifying color with 'metallic'
+// This could be integrated into the `cook_torrance` function below
+vec3 cook_torrance_reflectivity(vec3 albedo, float metallic, vec3 N, vec3 V) {
+  return fresnel_schlick(max(dot(N, V), 0.0), mix(vec3(0.04), albedo, metallic));
+}
+
 vec4 cook_torrance(vec3 albedo, float roughness, float metallic, vec3 P, vec3 N, vec3 V) {
   // Compute diffuse albedo using 'metallic' input with min clamping
   vec3 F0 = mix(vec3(0.04), albedo, metallic);
@@ -149,6 +155,42 @@ vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 albedo) {
     color = blinn_phong_diffuse(albedo, material.roughness, material.metallic, P, N, V);
   } else {
     color = cook_torrance(albedo, material.roughness, material.metallic, P, N, V);
+  }
+
+  // Mix returned specular opacity with base surface opacity
+  float o = mix(material.opacity, 1.0, color.a);
+
+  // Pre-multiply alpha and return
+  color = vec4(color.rgb * o, o);
+  return color;
+}
+
+// All inputs are in world space
+vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 albedo, out vec3 reflectivity) {
+  // Compute View vector
+  vec3 V = projectionType == PROJECTION_TYPE_PERSPECTIVE
+                             ? normalize(cameraPosition.xyz - P)
+                             : vec3(0, 0, 1);
+
+  // Get material properties from SSBO
+  // Properties are defined in terms of Cook-Torrance
+  // To alias properties for Blinn-Phong:
+  // - Use 'roughness' as glossiness (specular exponent)
+  // - Use 'metallic' as specular strength (multiplier)
+  MaterialProperties material = materials[props_index];
+
+  // Compute the color
+  // color.a = specular opacity and overrides general opacity
+  vec4 color;
+  if (material.shadingModel == SHADING_MODEL_CONSTANT) {
+    color = vec4(albedo, 0.0); // no specular
+    reflectivity = vec3(0);
+  } else if (material.shadingModel == SHADING_MODEL_BLINN_PHONG) {
+    color = blinn_phong_diffuse(albedo, material.roughness, material.metallic, P, N, V);
+    reflectivity = vec3(0);
+  } else {
+    color = cook_torrance(albedo, material.roughness, material.metallic, P, N, V);
+    reflectivity = cook_torrance_reflectivity(albedo, material.metallic, N, V);
   }
 
   // Mix returned specular opacity with base surface opacity

@@ -25,7 +25,7 @@ class VulkanRaytracingPipeline : public RaytracingPipeline {
   ResourceHandle getPipelineHandle(const uint32_t specialization_id) const final;
   ResourceHandle getLayout() const final;
 
-  void create() final;
+  void create(uint32_t max_ray_recursion_depth) final;
 
   const std::vector<ShaderGroup>& getShaderGroups() const final;
 

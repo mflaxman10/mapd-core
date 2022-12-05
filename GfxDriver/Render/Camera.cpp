@@ -204,6 +204,8 @@ void Camera::Impl::translate(const glm::vec3& t) {
 namespace {
 struct ProjectionBufferData {
   glm::mat4 viewProj{1};
+  glm::mat4 viewInverse{1};
+  glm::mat4 projInverse{1};
   glm::vec4 camPos{0, 0, 10, 1};
   float nearClip{10.0f};
   float farClip{0.0f};
@@ -213,7 +215,11 @@ struct ProjectionBufferData {
 
 void Camera::Impl::updateBufferData(BufferWrapper& buffer) {
   ProjectionBufferData p;
-  p.viewProj = getProjectionTM() * getViewTM();
+  auto const& view_tm = getViewTM();
+  auto const& proj_tm = getProjectionTM();
+  p.viewProj = proj_tm * view_tm;
+  p.viewInverse = glm::inverse(view_tm);
+  p.projInverse = glm::inverse(proj_tm);
   p.camPos = glm::vec4(position_, 1.0f);
   p.nearClip = near_clip_;
   p.farClip = far_clip_;

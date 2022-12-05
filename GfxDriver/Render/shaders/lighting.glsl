@@ -4,6 +4,9 @@
 // Functions:
 // get_num_lights() to retrieve # of lights in the buffer
 // eval_light() to get the light vector and rgb light energy for a specific light
+#if USE_RAYTRACED_SHADOWS == 1
+#include "Shading/rtShadowsSimple.glsl"
+#endif
 
 #define POINT_LIGHT_TYPE      0
 #define PARALLEL_LIGHT_TYPE   1
@@ -37,14 +40,31 @@ uint32_t get_num_lights(){
 // color = returned rgb energy at P
 void eval_light(uint32_t light_index, vec3 P, out vec3 L, out vec3 color) {
   Light light = light_mgr.lights[light_index];
+#if USE_RAYTRACED_SHADOWS == 1
+  float tmax;
+#endif
   if (light.type == POINT_LIGHT_TYPE) {
     L = normalize(light.pos_or_dir.xyz - P);
+#if USE_RAYTRACED_SHADOWS == 1
+    tmax = distance(L, P); // terminate ray at light
+#endif
   } else if (light.type == PARALLEL_LIGHT_TYPE) {
     L = light.pos_or_dir.xyz;
+#if USE_RAYTRACED_SHADOWS == 1
+    tmax = 10000.0; // TODO (scb) this is arbitrary (should be infinite)
+#endif
   } else {
     L = vec3(0);
     color = vec3(0);
+    return;
   }
+
+#if USE_RAYTRACED_SHADOWS == 1
+  if (trace_shadow_ray(P, L, 0.0, tmax)) {
+    color = vec3(0);
+    return;
+  }
+#endif
 
   // Apply decay (inverse square only)
   if ((light.flags & LIGHT_FLAG_DECAY) != 0) {

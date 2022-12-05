@@ -50,7 +50,7 @@ void VulkanRaytracingPipeline::cleanupResourceBase() {
 
 void VulkanRaytracingPipeline::makeEmpty() {}
 
-void VulkanRaytracingPipeline::create() {
+void VulkanRaytracingPipeline::create(uint32_t max_ray_recursion_depth) {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto const& vk_material = static_cast<const VulkanMaterial&>(material_);
@@ -166,7 +166,7 @@ void VulkanRaytracingPipeline::create() {
   pipeline_ci.pStages = shader_stage_cis.data();
   pipeline_ci.groupCount = static_cast<uint32_t>(vk_shader_groups_.size());
   pipeline_ci.pGroups = vk_shader_groups_.data();
-  pipeline_ci.maxPipelineRayRecursionDepth = 1;
+  pipeline_ci.maxPipelineRayRecursionDepth = max_ray_recursion_depth;
   pipeline_ci.layout = pipeline_layout_;
 
   // create pipeline

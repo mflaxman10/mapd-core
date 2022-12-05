@@ -146,7 +146,7 @@ class RaytracingPipeline : public Pipeline {
   // https://registry.khronos.org/vulkan/specs/1.3-extensions/html/vkspec.html#ray-tracing-pipeline-stack
   // virtual DynamicStateBits getDynamicStateBits() const = 0;
 
-  virtual void create() = 0;
+  virtual void create(uint32_t max_ray_recursion_depth) = 0;
 
   // Shader group access
   // valid only after calling create()

@@ -201,24 +201,14 @@ rangeType_<name> evalQuantitativeScale_<name>(in domainType_<name> domainVal) {
     while (true) {
       int midIdx = startIdx + (endIdx - startIdx) / 2;
       if (midIdx == startIdx) {
-        if (transformedVal == uDomains_<name>[midIdx-1]) {
-          idx1 = midIdx - 1;
-          idx2 = midIdx;
-        } else {
-          idx1 = midIdx;
-          idx2 = endIdx;
-        }
+        idx1 = midIdx;
+        idx2 = endIdx;
         break;
       } else {
         midVal = uDomains_<name>[midIdx];
         if (transformedVal == midVal) {
-          if (midVal == uDomains_<name>[midIdx-1]) {
-            idx1 = midIdx - 1;
-            idx2 = midIdx;
-          } else {
-            idx1 = midIdx;
-            idx2 = midIdx+1;
-          }
+          idx1 = midIdx;
+          idx2 = midIdx+1;
           break;
         } else if (transformedVal > midVal) {
           startIdx = midIdx;

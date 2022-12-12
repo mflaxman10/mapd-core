@@ -224,13 +224,40 @@ inline TargetValue getColumnFromRow(const ResultSet& results,
   return results.getRowAt(row_idx, col_idx, false, convert_decimal_to_double);
 }
 
+using CreateErrorStreamFunc =
+    std::function<std::stringstream(const MeshValidateInputState&)>;
+
+/**
+ * utility function that creates a stringstream for raster2d validation errors and
+ * initializes the stream with a common error prefix.
+ */
+std::stringstream create_raster2d_error_stream(const MeshValidateInputState& state) {
+  std::stringstream error_ss;
+  error_ss << "Invalid 2d raster mesh. The result of render query '"
+           << state.original_raster_query_str << "'";
+  return error_ss;
+}
+
+/**
+ * utility function that creates a stringstream for cross-section raster volume validation
+ * errors and initializes the stream with a common error prefix.
+ */
+std::stringstream create_cross_section_error_stream(const MeshValidateInputState& state) {
+  std::stringstream error_ss;
+  error_ss << "Invalid volume raster data for cross-section. The result of "
+              "render query '"
+           << state.original_raster_query_str << "'";
+  return error_ss;
+}
+
 /**
  * Gets the size of a single dimension of a 2d/3d raster grid. It is assumed the
  * dimension_size_query string only results in a min/max to verify that the dimension is
  * uniform across the domain. This function then checks that the min/max are equal,
  * verifying uniformity.
  */
-uint32_t get_dimension_size_from_query(MeshValidateInputState& state,
+uint32_t get_dimension_size_from_query(CreateErrorStreamFunc create_error_stream,
+                                       MeshValidateInputState& state,
                                        const JSONLocation& json_loc,
                                        const std::string& dimension_size_query,
                                        const char dimension_tag) {
@@ -243,14 +270,12 @@ uint32_t get_dimension_size_from_query(MeshValidateInputState& state,
   auto const max_dimension_size =
       get_bigint_from_column(getColumnFromRow(*dimension_size_result, 0, 1));
 
-  RUNTIME_EX_ASSERT(
-      min_dimension_size == max_dimension_size,
-      "Invalid raster mesh. Result of raster render query '" +
-          state.original_raster_query_str +
-          "' would not be a planar, rectilinear raster grid. The " + dimension_tag +
-          " dimension of the raster is irregular (one scanline in " + dimension_tag +
-          " has " + std::to_string(min_dimension_size) + "pixels, another has " +
-          std::to_string(max_dimension_size) + " pixels)");
+  if (min_dimension_size != max_dimension_size) {
+    auto error_ss = create_error_stream(state);
+    error_ss << " is irregular in the " << dimension_tag << " dimension. One row is size "
+             << min_dimension_size << " , another is size " << max_dimension_size << ".";
+    THROW_RUNTIME_EX(error_ss.str());
+  }
 
   // TODO(croot): should we put limits on the size of the raster that we can process?
   CHECK_LE(min_dimension_size, std::numeric_limits<uint32_t>::max());
@@ -259,31 +284,72 @@ uint32_t get_dimension_size_from_query(MeshValidateInputState& state,
 }
 
 /**
- * Gets the spacing inbetween grid cells of a single dimension of a 2d/3d raster grid. It
- * is assumed the spacing_query string only results in a min/max to verify that the
- * spacing of the dimension is uniform across the domain. This function then checks that
- * the min/max are equal, verifying uniformity.
+ * Gets the spacing inbetween grid cells of 2d plane of a 2d/3d raster grid. It
+ * is assumed the spacing_query string results in a min/max of the 2 dimensions to verify
+ * that the spacing of the dimension is uniform across the domain. This function then
+ * checks that the min/max are equal, verifying uniformity.
  */
-double get_spacing_from_query(MeshValidateInputState& state,
-                              const JSONLocation& json_loc,
-                              const std::string& spacing_query,
-                              const char dimension_tag) {
+std::pair<double, double> get_spacing_from_query(
+    MeshValidateInputState& state,
+    const CrossSectionMetadata& cross_section_metadata,
+    const JSONLocation& json_loc,
+    const std::string& spacing_query) {
+  static constexpr double spacing_epsilon = 0.000000000001;
+
   auto spacing_result =
       execute_validate_prequery(state, json_loc, spacing_query).getRows();
   CHECK(spacing_result);
   CHECK_EQ(spacing_result->rowCount(), 1u);
-  auto const min_spacing_size =
-      get_numeric_column<double>(getColumnFromRow(*spacing_result, 0, 0));
-  auto const max_spacing_size =
-      get_numeric_column<double>(getColumnFromRow(*spacing_result, 0, 1));
+  CHECK_EQ(spacing_result->getTargetMetaInfo().size(), 4u);
 
-  RUNTIME_EX_ASSERT(min_spacing_size == max_spacing_size,
-                    "Invalid raster volume for cross-section. Result of render query '" +
-                        state.original_raster_query_str +
-                        "' would not have equal spacing between each " + dimension_tag +
-                        " coordinate");
+  auto generate_error_str = [&](const char dimension_tag) -> std::stringstream {
+    auto error_ss = create_cross_section_error_stream(state);
+    error_ss << " is not regularly spaced in the " << dimension_tag << " dimension.";
+    return error_ss;
+  };
 
-  return min_spacing_size;
+  auto extract_and_validate_spacing_for_dimension =
+      [&](const uint32_t min_col_idx,
+          const char dimension_tag,
+          const uint32_t dimension_size) -> double {
+    auto const min_spacing_size =
+        get_numeric_column<double>(getColumnFromRow(*spacing_result, 0, min_col_idx));
+    auto const max_spacing_size =
+        get_numeric_column<double>(getColumnFromRow(*spacing_result, 0, min_col_idx + 1));
+
+    if (auto const is_min_null = (min_spacing_size == NULL_DOUBLE),
+        is_max_null = (max_spacing_size == NULL_DOUBLE);
+        is_min_null || is_max_null) {
+      auto error_ss = generate_error_str(dimension_tag);
+      error_ss << " min spacing: "
+               << (is_min_null ? "NULL" : std::to_string(min_spacing_size))
+               << ", max spacing: "
+               << (is_max_null ? "NULL" : std::to_string(max_spacing_size))
+               << ", calculated dimension size: " << dimension_size;
+      if (dimension_size == 1) {
+        error_ss << " The " << dimension_tag
+                 << " dimension needs size > 1 to properly compute voxel spacing";
+      }
+      THROW_RUNTIME_EX(error_ss.str());
+    } else if (min_spacing_size != max_spacing_size) {
+      auto error_ss = generate_error_str(dimension_tag);
+      error_ss << " min spacing: " << min_spacing_size
+               << ", max spacing: " << max_spacing_size;
+      if (min_spacing_size < spacing_epsilon) {
+        // this is basically the case where the calculated min spacing size is 0.
+        // Such a situation means that there are duplicate/overlapping voxel cells.
+        error_ss << "It appears there may be overlapping/duplicate voxel cells in the "
+                    "results.";
+      }
+      THROW_RUNTIME_EX(error_ss.str());
+    }
+
+    return min_spacing_size;
+  };
+
+  return {
+      extract_and_validate_spacing_for_dimension(0, 'X', cross_section_metadata.width),
+      extract_and_validate_spacing_for_dimension(2, 'Y', cross_section_metadata.height)};
 }
 
 std::pair<RasterMeshMetadata, std::string> validate_raster_mesh2d(
@@ -306,15 +372,16 @@ std::pair<RasterMeshMetadata, std::string> validate_raster_mesh2d(
   raster_mesh_metadata.y_coord_name = y_loc.getString();
 
   auto const count_star_query =
-      "SELECT count(*) as total_count FROM (" + state.original_raster_query_str + ")";
+      "SELECT /*+ keep_result */ count(*) as total_count FROM (" +
+      state.original_raster_query_str + ")";
 
-  auto const y_dimension_size_query = "SELECT min(total_count), max(total_count) from (" +
-                                      count_star_query + " GROUP BY " +
-                                      raster_mesh_metadata.x_coord_name + ")";
+  auto const y_dimension_size_query =
+      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
+      count_star_query + " GROUP BY " + raster_mesh_metadata.x_coord_name + ")";
 
-  auto const x_dimension_size_query = "SELECT min(total_count), max(total_count) from (" +
-                                      count_star_query + " GROUP BY " +
-                                      raster_mesh_metadata.y_coord_name + ")";
+  auto const x_dimension_size_query =
+      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
+      count_star_query + " GROUP BY " + raster_mesh_metadata.y_coord_name + ")";
 
   auto count_star_result =
       execute_validate_prequery(state, coords_loc, count_star_query).getRows();
@@ -323,27 +390,27 @@ std::pair<RasterMeshMetadata, std::string> validate_raster_mesh2d(
   auto const total_raster_size =
       get_bigint_from_column(getColumnFromRow(*count_star_result, 0, 0));
 
-  uint32_t raster_size_x{0};
-  uint32_t raster_size_y{0};
+  auto& raster_size_x = raster_mesh_metadata.width;
+  auto& raster_size_y = raster_mesh_metadata.height;
 
   if (total_raster_size > 0) {
-    raster_size_x =
-        get_dimension_size_from_query(state, coords_loc, x_dimension_size_query, 'X');
-    raster_size_y =
-        get_dimension_size_from_query(state, coords_loc, y_dimension_size_query, 'Y');
+    raster_size_x = get_dimension_size_from_query(
+        create_raster2d_error_stream, state, coords_loc, x_dimension_size_query, 'X');
+    raster_size_y = get_dimension_size_from_query(
+        create_raster2d_error_stream, state, coords_loc, y_dimension_size_query, 'Y');
 
-    RUNTIME_EX_ASSERT(
-        raster_size_x * raster_size_y == total_raster_size,
-        "Invalid raster mesh. Result of raster render query '" +
-            state.original_raster_query_str +
-            "' would not be planar (calculated the resolution of the raster to be " +
-            std::to_string(raster_size_x) + "x" + std::to_string(raster_size_y) +
-            ", but there are " + std::to_string(total_raster_size) +
-            " total pixels resulting from the query)");
+    const uint64_t calculated_total_size = raster_size_x * raster_size_y;
+
+    if (calculated_total_size != static_cast<uint64_t>(total_raster_size)) {
+      auto error_ss = create_raster2d_error_stream(state);
+      error_ss
+          << " would not be planar. The resolution of the raster is calculated to be "
+          << raster_size_x << "x" << raster_size_y << " = " << calculated_total_size
+          << ", but there are " << total_raster_size
+          << " total pixels resulting from the query)";
+      THROW_RUNTIME_EX(error_ss.str());
+    }
   }
-
-  raster_mesh_metadata.width = raster_size_x;
-  raster_mesh_metadata.height = raster_size_y;
 
   return {raster_mesh_metadata,
           state.original_raster_query_str + " ORDER BY " +
@@ -408,19 +475,20 @@ std::pair<CrossSectionMetadata, std::string> validate_cross_section2d(
   // build out the prequeries for total raster volume size and individual sizes per
   // dimension
   auto const count_star_query =
-      "SELECT count(*) as total_count FROM (" + state.original_raster_query_str + ")";
+      "SELECT /*+ keep_result */ count(*) as total_count FROM (" +
+      state.original_raster_query_str + ")";
 
-  auto const z_dimension_size_query = "SELECT min(total_count), max(total_count) from (" +
-                                      count_star_query + " GROUP BY " + x_coord + ", " +
-                                      y_coord + ")";
+  auto const z_dimension_size_query =
+      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
+      count_star_query + " GROUP BY " + x_coord + ", " + y_coord + ")";
 
-  auto const y_dimension_size_query = "SELECT min(total_count), max(total_count) from (" +
-                                      count_star_query + " GROUP BY " + x_coord + ", " +
-                                      z_coord + ")";
+  auto const y_dimension_size_query =
+      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
+      count_star_query + " GROUP BY " + x_coord + ", " + z_coord + ")";
 
-  auto const x_dimension_size_query = "SELECT min(total_count), max(total_count) from (" +
-                                      count_star_query + " GROUP BY " + y_coord + ", " +
-                                      z_coord + ")";
+  auto const x_dimension_size_query =
+      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
+      count_star_query + " GROUP BY " + y_coord + ", " + z_coord + ")";
 
   // now get the total raster size
   auto count_star_result =
@@ -430,36 +498,55 @@ std::pair<CrossSectionMetadata, std::string> validate_cross_section2d(
   auto const total_raster_size =
       get_bigint_from_column(getColumnFromRow(*count_star_result, 0, 0));
 
-  uint32_t raster_size_x{0}, raster_size_y{0}, raster_size_z{0};
+  auto& raster_size_x = cross_section_metadata.width;
+  auto& raster_size_y = cross_section_metadata.height;
+  auto& raster_size_z = cross_section_metadata.depth;
 
   if (total_raster_size > 0) {
     // get the size of the raster volume in each dimension and validate with the total
     // raster size
-    raster_size_x =
-        get_dimension_size_from_query(state, coords_loc, x_dimension_size_query, 'X');
-    raster_size_y =
-        get_dimension_size_from_query(state, coords_loc, y_dimension_size_query, 'Y');
-    raster_size_z =
-        get_dimension_size_from_query(state, coords_loc, z_dimension_size_query, 'Z');
+    raster_size_x = get_dimension_size_from_query(create_cross_section_error_stream,
+                                                  state,
+                                                  coords_loc,
+                                                  x_dimension_size_query,
+                                                  'X');
+    raster_size_y = get_dimension_size_from_query(create_cross_section_error_stream,
+                                                  state,
+                                                  coords_loc,
+                                                  y_dimension_size_query,
+                                                  'Y');
+    raster_size_z = get_dimension_size_from_query(create_cross_section_error_stream,
+                                                  state,
+                                                  coords_loc,
+                                                  z_dimension_size_query,
+                                                  'Z');
 
-    RUNTIME_EX_ASSERT(
-        raster_size_x * raster_size_y * raster_size_z == total_raster_size,
-        "Invalid volumetric raster data to build a cross section from. Result of raster "
-        "render query '" +
-            state.original_raster_query_str +
-            "' would not be planar (calculated the resolution of the raster volume to "
-            "be " +
-            std::to_string(raster_size_x) + "x" + std::to_string(raster_size_y) + "x" +
-            std::to_string(raster_size_z) + ", but there are " +
-            std::to_string(total_raster_size) +
-            " total voxels resulting from the query)");
+    // TODO(croot): check for overflows?
+    const uint64_t total_calculated_raster_size =
+        raster_size_x * raster_size_y * raster_size_z;
+
+    if (total_calculated_raster_size != static_cast<uint64_t>(total_raster_size)) {
+      auto error_ss = create_cross_section_error_stream(state);
+      error_ss << " does not define a volumetric grid with distinct grid cells that are "
+                  "regularly spaced in the x/y dimension and is rectilinear in the z "
+                  "dimension. The resolution of the raster volume was calculated to be "
+               << raster_size_x << "x" << raster_size_y << "x" << raster_size_z << " = "
+               << total_calculated_raster_size << ", but there are " << total_raster_size
+               << " total voxels in the query results.";
+
+      if (total_calculated_raster_size % total_raster_size == 0) {
+        error_ss << " It appears there may be overlapping/duplicate voxel cells in the "
+                    "results.";
+      }
+      THROW_RUNTIME_EX(error_ss.str());
+    }
 
     // now calculate the origin of the raster volume
     auto origin_result = execute_validate_prequery(
         state,
         coords_loc,
-        "SELECT min(" + x_coord + "), min(" + y_coord + "), min(" + z_coord + ") from (" +
-            state.original_raster_query_str + ")");
+        "SELECT /*+ keep_result */ min(" + x_coord + "), min(" + y_coord + "), min(" +
+            z_coord + ") from (" + state.original_raster_query_str + ")");
 
     auto const& origin_rows = origin_result.getRows();
     CHECK(origin_rows);
@@ -472,32 +559,34 @@ std::pair<CrossSectionMetadata, std::string> validate_cross_section2d(
     // now calculate the spacing of the grid in the x/y dimensions
     std::stringstream x_query_ss, y_query_ss;
     static constexpr uint32_t geo_int_cast_magic_number = 100000;
-    auto build_spacing_query =
-        [&](auto& query_ss, auto const& primary_coord, auto const& secondary_coord) {
-          // This is building a window function that partitions by the secondary coord,
-          // orders by the primary coord, and finds the spatial difference between each
-          // value in the coordinate space. So if longitude is primary and lat is
-          // secondary, this would be ordering all the longitudes for every latitude and
-          // getting the difference between the current coord and its predecessor. The
-          // dimension would be considered "regular" if the spacing is uniform, i.e. the
-          // max == min NOTE: apparently you can't PARTITION BY floating pt in window
-          // funcs, so need to cast the float away, yet maintain reasonable precision.
-          // 100000 is just a magic number retaining reasonable precision assuming lon/lat
-          // geo coords.
-          // TODO(croot): should the '* 100000' bit be more localized to the data? We
-          // could grab the max in one of the earlier prequeries and use that to determine
-          // an appropriate multiplier
-          query_ss << "SELECT min(lag_val), max(lag_val) FROM (SELECT " << primary_coord
-                   << " - lag(" << primary_coord << ", 1) OVER (PARTITION BY CAST("
-                   << secondary_coord << " * " << geo_int_cast_magic_number
-                   << " AS INT) ORDER BY " << primary_coord
-                   << ") as lag_val from (SELECT " << primary_coord << ", "
-                   << secondary_coord << " from (" << state.original_raster_query_str
-                   << ") WHERE " << z_coord << " = ";
-        };
+    auto build_spacing_query = [&](auto& query_ss, auto const& primary_coord) {
+      // This is building a window function over the distinct values of a dimension
+      // to find the spatial different between each. So, for example, if the dimension
+      // is "longitude", the window function is calculating the spatial difference between
+      // each distinct longitude in numerical order. The dimension would be considered
+      // "regular" if spacing is uniform for all distinct longitude values. Uniformity is
+      // determined by just comparing the min/max spatial difference. NOTE: lon/lat values
+      // are casted to INTs for the DISTINCT call as it can run much more efficiently that
+      // way. So the lat/lon float is casted away, yet tries to maintain reasonable
+      // precision. 100000 is just a magic number retaining reasonable precision assuming
+      // lon/lat geo coords. The final min/max spacing is converted back to floating-pt
+      // on the way out.
+      // TODO(croot): should the '* 100000' bit be more localized to the data? We
+      // could grab the max in one of the earlier prequeries and use that to determine
+      // an appropriate multiplier
+      auto const inv = 1.0f / static_cast<float>(geo_int_cast_magic_number);
 
-    build_spacing_query(x_query_ss, x_coord, y_coord);
-    build_spacing_query(y_query_ss, y_coord, x_coord);
+      query_ss << "SELECT min(delta) * " << inv << ", max(delta) * " << inv
+               << " FROM (SELECT " << primary_coord << " - lag(" << primary_coord
+               << ", 1) OVER (ORDER BY " << primary_coord
+               << ") as delta FROM (SELECT distinct(CAST (" << primary_coord << " * "
+               << geo_int_cast_magic_number << " AS INT)) AS " << primary_coord
+               << " FROM (" << state.original_raster_query_str << ") WHERE " << z_coord
+               << " = ";
+    };
+
+    build_spacing_query(x_query_ss, x_coord);
+    build_spacing_query(y_query_ss, y_coord);
 
     // we obviously only need to compute the spacing of the grid cells at one slice
     // of the raster volume in z. So using the value for the z origin from the origin
@@ -522,16 +611,16 @@ std::pair<CrossSectionMetadata, std::string> validate_cross_section2d(
         },
         *z_scalar_value);
 
-    // now execute the spacing query
-    cross_section_metadata.spacing_x =
-        get_spacing_from_query(state, coords_loc, x_query_ss.str(), 'X');
-    cross_section_metadata.spacing_y =
-        get_spacing_from_query(state, coords_loc, y_query_ss.str(), 'Y');
-  }
+    std::stringstream final_spacing_query;
+    final_spacing_query << "WITH x_delta AS (" << x_query_ss.str() << "), y_delta as ("
+                        << y_query_ss.str()
+                        << ") SELECT /*+ keep_result */ * FROM x_delta, y_delta";
 
-  cross_section_metadata.width = raster_size_x;
-  cross_section_metadata.height = raster_size_y;
-  cross_section_metadata.depth = raster_size_z;
+    // now execute the spacing query
+    std::tie(cross_section_metadata.spacing_x, cross_section_metadata.spacing_y) =
+        get_spacing_from_query(
+            state, cross_section_metadata, coords_loc, final_spacing_query.str());
+  }
 
   // adjust the query to filter using an ST_DWITHIN(cross_section_line, st_point(x, y))
   // clause to only grab points within a distance of the cross-section line, and of

@@ -12,7 +12,7 @@
 
 #include "ThirdParty/robin_hood/robin_hood.h"
 
-int log_a_to_base_b(int a, int b) {
+inline int log_a_to_base_b(int a, int b) {
   return log2(a) / log2(b);
 }
 

@@ -37,6 +37,11 @@ if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   if (ENABLE_DISTRIBUTED_5_0)
     add_library(StringDictionaryThread StringDictionaryServer.cpp)
     target_link_libraries(StringDictionaryThread StringDictionary)
+    # Ensure bin directory exists
+    execute_process(
+      COMMAND mkdir -p ${CMAKE_BINARY_DIR}/bin
+    )
+    # Symlink to heavydb
     execute_process(
       COMMAND ln -sf heavydb heavydb_sd_server
       WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin

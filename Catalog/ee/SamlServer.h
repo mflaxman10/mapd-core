@@ -6,6 +6,7 @@
 #define SAMLSERVER_H
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include <xercesc/util/Xerces_autoconf_config.hpp>

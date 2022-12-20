@@ -72,8 +72,6 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   // user mappings for CONNECTION_STRING option
   inline static const std::string ODBC_CREDENTIAL = "CREDENTIAL_STRING";
 
-  void createRenderGroupAnalyzers() override;
-
  private:
   static const std::set<std::string_view> supported_table_options_;
   static const std::set<std::string_view> supported_server_options_;
@@ -134,11 +132,6 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   size_t total_row_count_;
 
   const UserMapping* user_mapping_;
-
-  // declared in three derived classes to avoid
-  // polluting ForeignDataWrapper virtual base
-  // @TODO refactor to lower class if needed
-  RenderGroupAnalyzerMap render_group_analyzer_map_;
 
   std::mutex delete_buffer_mutex_;
 };

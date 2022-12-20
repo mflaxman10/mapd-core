@@ -12,7 +12,6 @@ set(shared_source_files
     MathUtils.cpp
     file_path_util.cpp
     file_type.cpp
-    enable_assign_render_groups.cpp
     distributed.cpp
     TargetInfo.cpp
     DbObjectKeys.cpp

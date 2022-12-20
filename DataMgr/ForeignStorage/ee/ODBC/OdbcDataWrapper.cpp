@@ -14,7 +14,6 @@
 #include "FsiChunkUtils.h"
 #include "FsiJsonUtils.h"
 #include "ImportExport/CopyParams.h"
-#include "ImportExport/RenderGroupAnalyzer.h"
 #include "Interval.h"
 #include "OdbcGeospatialEncoder.h"
 #include "Shared/misc.h"
@@ -656,11 +655,7 @@ void OdbcDataWrapper::processGeoBuffer(
 
   auto chunk_metadata = create_geometry_chunk_metadata(chunks);
   auto encoder = std::make_unique<foreign_storage::OdbcGeospatialEncoder>(
-      chunks,
-      chunk_metadata,
-      &render_group_analyzer_map_,
-      delete_buffer,
-      logical_column_descriptor->columnType);
+      chunks, chunk_metadata, delete_buffer, logical_column_descriptor->columnType);
 
   std::map<size_t, std::vector<std::string>> geo_string_container;
   std::mutex container_mutex;
@@ -1283,29 +1278,6 @@ const std::set<std::string_view> OdbcDataWrapper::supported_user_mapping_options
     ODBC_USERNAME,
     ODBC_PASSWORD,
     ODBC_CREDENTIAL};
-
-// declared in three derived classes to avoid
-// polluting ForeignDataWrapper virtual base
-// @TODO refactor to lower class if needed
-void OdbcDataWrapper::createRenderGroupAnalyzers() {
-  // must have these
-  CHECK_GE(db_id_, 0);
-  CHECK(foreign_table_);
-
-  // populate map for all poly columns in this table
-  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
-  CHECK(catalog);
-  auto columns =
-      catalog->getAllColumnMetadataForTable(foreign_table_->tableId, false, false, true);
-  for (auto const& column : columns) {
-    if (IS_GEO_POLY(column->columnType.get_type())) {
-      CHECK(render_group_analyzer_map_
-                .try_emplace(column->columnId,
-                             std::make_unique<import_export::RenderGroupAnalyzer>())
-                .second);
-    }
-  }
-}
 
 const std::set<std::string> OdbcDataWrapper::getAlterableTableOptions() const {
   return {ODBC_ORDER_BY_KEY, ODBC_SELECT_KEY};

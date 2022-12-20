@@ -22,7 +22,6 @@
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/clean_boost_regex.hpp"
-#include "Shared/enable_assign_render_groups.h"
 
 namespace QueryRenderer {
 
@@ -1282,66 +1281,6 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& column_na
   return nullptr;
 }
 
-// This class stolen from Importer.h
-// TODO(croot): make this a shared class somehow and generalize it to be useful here and
-// in importer. Not sure how useful such an effort would be since the intent is to lose
-// render group at some point.
-class RenderGroupAnalyzer {
- public:
-  RenderGroupAnalyzer() : _rtree(std::make_unique<RTree>()), _numRenderGroups(0) {}
-  int insertBoundsAndReturnRenderGroup(const PolyData2dDS::Bounds& bounds) {
-    // get bounds
-    BoundingBox bounding_box;
-    boost::geometry::assign_inverse(bounding_box);
-    boost::geometry::expand(bounding_box, Point(bounds[0], bounds[1]));
-    boost::geometry::expand(bounding_box, Point(bounds[2], bounds[3]));
-
-    // remainder under mutex to allow this to be multi-threaded
-    std::lock_guard<std::mutex> guard(_rtreeMutex);
-
-    // get the intersecting nodes
-    std::vector<Node> intersects;
-    _rtree->query(boost::geometry::index::intersects(bounding_box),
-                  std::back_inserter(intersects));
-
-    // build bitset of render groups of the intersecting rectangles
-    // clear bit means available, allows use of find_first()
-    boost::dynamic_bitset<> bits(_numRenderGroups);
-    bits.set();
-    for (const auto& intersection : intersects) {
-      CHECK(intersection.second < _numRenderGroups);
-      bits.reset(intersection.second);
-    }
-
-    // find first available group
-    int firstAvailableRenderGroup = 0;
-    size_t firstSetBit = bits.find_first();
-    if (firstSetBit == boost::dynamic_bitset<>::npos) {
-      // all known groups represented, add a new one
-      firstAvailableRenderGroup = _numRenderGroups;
-      _numRenderGroups++;
-    } else {
-      firstAvailableRenderGroup = (int)firstSetBit;
-    }
-
-    // insert new node
-    _rtree->insert(std::make_pair(bounding_box, firstAvailableRenderGroup));
-
-    // return it
-    return firstAvailableRenderGroup;
-  }
-
- private:
-  using Point = boost::geometry::model::point<double, 2, boost::geometry::cs::cartesian>;
-  using BoundingBox = boost::geometry::model::box<Point>;
-  using Node = std::pair<BoundingBox, int>;
-  using RTree =
-      boost::geometry::index::rtree<Node, boost::geometry::index::quadratic<16>>;
-  std::unique_ptr<RTree> _rtree;
-  std::mutex _rtreeMutex;
-  int _numRenderGroups;
-};
-
 }  // namespace
 
 template <>
@@ -1352,11 +1291,6 @@ void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json
   RUNTIME_EX_ASSERT(json_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(
                         json_loc, "Row-major data object is not an array."));
-
-  std::unique_ptr<RenderGroupAnalyzer> render_group_analyzer;
-  if (g_enable_assign_render_groups) {
-    render_group_analyzer = std::make_unique<RenderGroupAnalyzer>();
-  }
 
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto item_loc = json_loc[i];
@@ -1404,13 +1338,7 @@ void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json
     }
 
     if (column_data_->back().numRings()) {
-      if (render_group_analyzer) {
-        column_data_->back().render_group =
-            render_group_analyzer->insertBoundsAndReturnRenderGroup(
-                column_data_->back().bounds);
-      } else {
-        column_data_->back().render_group = 0;
-      }
+      column_data_->back().render_group = 0;
     }
   }
 }

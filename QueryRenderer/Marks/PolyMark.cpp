@@ -47,10 +47,7 @@ inline std::string getStrokeBlockName() {
 }  // namespace
 
 PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::kPolys, ctx, obj_loc, DataOutputFormat::kPolys, true)
-    , use_ppll_for_fill_{ctx.getGlobalContext().usePPLLPolyRendering()}
-    , outline_pipeline_index_{use_ppll_for_fill_ ? static_cast<int>(kOutlinePPLLPipeline)
-                                                 : static_cast<int>(kOutlineLegacy)} {
+    : BaseMark(GeomType::kPolys, ctx, obj_loc, DataOutputFormat::kPolys, true) {
   using type = RenderPropertyCreateInfo::Type;
   using flag = RenderPropertyFlagBits;
   std::vector<RenderPropertyCreateInfo> render_property_ci{
@@ -131,15 +128,13 @@ void PolyMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 }
 
 void PolyMark::initPPLLPerGpuData(PerGpuData& gpu_data) {
-  if (use_ppll_for_fill_) {
-    gpu_data.ppll_render =
-        std::make_unique<gfx::PPLLRender>(gpu_data.getDeviceContext(),
-                                          gpu_data.getRootPerGpuData().getPPLLResources(),
-                                          true,
-                                          true,
-                                          true,
-                                          DEFAULT_MAX_UNIQUE_IDS);
-  }
+  gpu_data.ppll_render =
+      std::make_unique<gfx::PPLLRender>(gpu_data.getDeviceContext(),
+                                        gpu_data.getRootPerGpuData().getPPLLResources(),
+                                        true,
+                                        true,
+                                        true,
+                                        DEFAULT_MAX_UNIQUE_IDS);
 }
 
 void PolyMark::buildShaders(ShaderBuilderVector& builders,
@@ -219,106 +214,70 @@ void PolyMark::updateShader() {
   bool do_fill = render_props_->isFillActive();
   auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
-    // PPLL path
-    if (use_ppll_for_fill_) {
-      auto fragment_count_builders = shader_mgr.createBuilderVector(
-          {{"Marks/ppllPolyTemplate_count.vert"}, {"Marks/ppllCountFragments.frag"}});
+    auto fragment_count_builders = shader_mgr.createBuilderVector(
+        {{"Marks/ppllPolyTemplate_count.vert"}, {"Marks/ppllCountFragments.frag"}});
 
-      auto fragment_capture_builders =
-          shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_capture.vert"},
-                                          {"Marks/ppllPolyTemplate_capture.frag"}});
+    auto fragment_capture_builders =
+        shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_capture.vert"},
+                                        {"Marks/ppllPolyTemplate_capture.frag"}});
 
-      fragment_capture_builders[1]->setExternalUniformBuffers({"IMAGE_TILES_UBO"});
-      auto num_samples_str = std::to_string(ctx_.getGlobalContext().getNumSamples());
-      auto num_tiles_str = std::to_string(gfx::kNumPPLLTiles);
-      auto tile_offset_str = std::to_string(kTileIndexPushConstantOffset);
+    fragment_capture_builders[1]->setExternalUniformBuffers({"IMAGE_TILES_UBO"});
+    auto num_samples_str = std::to_string(ctx_.getGlobalContext().getNumSamples());
+    auto num_tiles_str = std::to_string(gfx::kNumPPLLTiles);
+    auto tile_offset_str = std::to_string(kTileIndexPushConstantOffset);
 
-      fragment_capture_builders[1]->replaceFirstTag("numSamples", num_samples_str);
-      fragment_capture_builders[1]->replaceFirstTag("numTiles", num_tiles_str);
-      fragment_capture_builders[1]->replaceFirstTag("tileIndexOffset", tile_offset_str);
+    fragment_capture_builders[1]->replaceFirstTag("numSamples", num_samples_str);
+    fragment_capture_builders[1]->replaceFirstTag("numTiles", num_tiles_str);
+    fragment_capture_builders[1]->replaceFirstTag("tileIndexOffset", tile_offset_str);
 
-      auto fragment_composite_builders =
-          shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_composite.comp"}});
+    auto fragment_composite_builders =
+        shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_composite.comp"}});
 
-      fragment_composite_builders[0]->setExternalUniformBuffers(
-          {"IMAGE_DATA_UBO", "IMAGE_TILES_UBO"});
-      fragment_composite_builders[0]->replaceFirstTag("numSamples", num_samples_str);
-      fragment_composite_builders[0]->replaceFirstTag(
-          "defaultMaxUniqueIds", std::to_string(DEFAULT_MAX_UNIQUE_IDS));
-      fragment_composite_builders[0]->replaceFirstTag("numTiles", num_tiles_str);
-      fragment_composite_builders[0]->replaceFirstTag("tileIndexOffset", tile_offset_str);
-      fragment_composite_builders[0]->replaceAllTags(
-          "workgroupSize",
-          std::to_string(
-              ctx_.getGlobalContext().getGfxContext().getDeviceLimits().subgroup_size));
+    fragment_composite_builders[0]->setExternalUniformBuffers(
+        {"IMAGE_DATA_UBO", "IMAGE_TILES_UBO"});
+    fragment_composite_builders[0]->replaceFirstTag("numSamples", num_samples_str);
+    fragment_composite_builders[0]->replaceFirstTag(
+        "defaultMaxUniqueIds", std::to_string(DEFAULT_MAX_UNIQUE_IDS));
+    fragment_composite_builders[0]->replaceFirstTag("numTiles", num_tiles_str);
+    fragment_composite_builders[0]->replaceFirstTag("tileIndexOffset", tile_offset_str);
+    fragment_composite_builders[0]->replaceAllTags(
+        "workgroupSize",
+        std::to_string(
+            ctx_.getGlobalContext().getGfxContext().getDeviceLimits().subgroup_size));
 
-      buildShaders(fragment_count_builders,
-                   used_fill_props_const_,
-                   getFillBlockName(),
-                   "polyData",
-                   false);
-      buildShaders(fragment_capture_builders,
-                   used_fill_props_const_,
-                   getFillBlockName(),
-                   "polyData",
-                   false);
-      buildShaders(fragment_composite_builders,
-                   used_fill_props_const_,
-                   getFillBlockName(),
-                   "polyData",
-                   false);
+    buildShaders(fragment_count_builders,
+                 used_fill_props_const_,
+                 getFillBlockName(),
+                 "polyData",
+                 false);
+    buildShaders(fragment_capture_builders,
+                 used_fill_props_const_,
+                 getFillBlockName(),
+                 "polyData",
+                 false);
+    buildShaders(fragment_composite_builders,
+                 used_fill_props_const_,
+                 getFillBlockName(),
+                 "polyData",
+                 false);
 
-      buildSubroutineBindings(*fragment_capture_builders[0], used_fill_props_const_);
-      buildSubroutineBindings(*fragment_composite_builders[0], used_fill_props_const_);
-      BaseMark::setColorConvertSubroutines(*fragment_composite_builders[0],
-                                           render_props_->fill_color.get());
+    buildSubroutineBindings(*fragment_capture_builders[0], used_fill_props_const_);
+    buildSubroutineBindings(*fragment_composite_builders[0], used_fill_props_const_);
+    BaseMark::setColorConvertSubroutines(*fragment_composite_builders[0],
+                                         render_props_->fill_color.get());
 
-      ctx_.buildMarkShaders(*this,
-                            MarkGpuResourceSlot::kFill,
-                            "PolyMark Count Fragments",
-                            std::move(fragment_count_builders));
-      ctx_.buildMarkShaders(*this,
-                            MarkGpuResourceSlot::kFill,
-                            "PolyMark Capture Fragments",
-                            std::move(fragment_capture_builders));
-      ctx_.buildMarkShaders(*this,
-                            MarkGpuResourceSlot::kFill,
-                            "PolyMark Composite Fragments",
-                            std::move(fragment_composite_builders));
-    } else {
-      // Stencil / Cover path
-      auto poly_stencil_builders =
-          shader_mgr.createBuilderVector({{"Marks/polyTemplate_stencil.vert"}});
-
-      auto poly_cover_builders = shader_mgr.createBuilderVector(
-          {{"Marks/polyTemplate_cover.vert"}, {"Marks/polyTemplate_cover.frag"}});
-
-      buildShaders(poly_stencil_builders,
-                   used_fill_props_const_,
-                   getFillBlockName(),
-                   "polyData",
-                   true);
-      buildShaders(poly_cover_builders,
-                   used_fill_props_const_,
-                   getFillBlockName(),
-                   "polyData",
-                   true);
-
-      // only cover shaders have these
-      buildSubroutineBindings(*poly_cover_builders[0], used_fill_props_const_);
-      buildSubroutineBindings(*poly_cover_builders[1], used_fill_props_const_);
-      BaseMark::setColorConvertSubroutines(*poly_cover_builders[0],
-                                           render_props_->fill_color.get());
-
-      ctx_.buildMarkShaders(*this,
-                            MarkGpuResourceSlot::kFill,
-                            "PolyMark Stencil",
-                            std::move(poly_stencil_builders));
-      ctx_.buildMarkShaders(*this,
-                            MarkGpuResourceSlot::kFill,
-                            "PolyMark Fill",
-                            std::move(poly_cover_builders));
-    }
+    ctx_.buildMarkShaders(*this,
+                          MarkGpuResourceSlot::kFill,
+                          "PolyMark Count Fragments",
+                          std::move(fragment_count_builders));
+    ctx_.buildMarkShaders(*this,
+                          MarkGpuResourceSlot::kFill,
+                          "PolyMark Capture Fragments",
+                          std::move(fragment_capture_builders));
+    ctx_.buildMarkShaders(*this,
+                          MarkGpuResourceSlot::kFill,
+                          "PolyMark Composite Fragments",
+                          std::move(fragment_composite_builders));
   }
 
   if (render_props_->isStrokeActive()) {
@@ -355,92 +314,43 @@ gfx::PushConstantRanges PolyMark::capture_and_comp_push_constants = {
         sizeof(uint32_t))};
 
 void PolyMark::buildPipelineDescriptors() {
-  // PPLL path
-  if (use_ppll_for_fill_) {
-    if (!pipeline_descriptors_[kCountFragmentsPipeline]) {
-      CHECK(!pipeline_descriptors_[kCaptureFragmentsPipeline]);
-      CHECK(!pipeline_descriptors_[kOutlinePPLLPipeline]);
-      pipeline_descriptors_[kCountFragmentsPipeline] =
-          std::make_unique<gfx::PipelineDescriptor>();
-      pipeline_descriptors_[kCaptureFragmentsPipeline] =
-          std::make_unique<gfx::PipelineDescriptor>();
-      pipeline_descriptors_[kCaptureFragmentsPipeline]->setPushConstantRanges(
-          capture_and_comp_push_constants);
-      pipeline_descriptors_[kOutlinePPLLPipeline] =
-          std::make_unique<gfx::PipelineDescriptor>();
-      CHECK(pipeline_descriptors_[kCountFragmentsPipeline]);
-      CHECK(pipeline_descriptors_[kCaptureFragmentsPipeline]);
-      CHECK(pipeline_descriptors_[kOutlinePPLLPipeline]);
-    }
-
-    pipeline_descriptors_[kCountFragmentsPipeline]->setEnableMultisample(
-        needsMultisampleEnabled());
-
-    pipeline_descriptors_[kCaptureFragmentsPipeline]->setEnableMultisample(
-        needsMultisampleEnabled());
-  } else {
-    if (!pipeline_descriptors_[kStencil]) {
-      CHECK(!pipeline_descriptors_[kCover]);
-      CHECK(!pipeline_descriptors_[kOutlineLegacy]);
-      pipeline_descriptors_[kStencil] = std::make_unique<gfx::PipelineDescriptor>();
-      pipeline_descriptors_[kCover] = std::make_unique<gfx::PipelineDescriptor>();
-      pipeline_descriptors_[kOutlineLegacy] = std::make_unique<gfx::PipelineDescriptor>();
-      CHECK(pipeline_descriptors_[kStencil]);
-      CHECK(pipeline_descriptors_[kCover]);
-      CHECK(pipeline_descriptors_[kOutlineLegacy]);
-    }
-
-    //
-    // stencil
-    //
-
-    pipeline_descriptors_[kStencil]->setEnableMultisample(needsMultisampleEnabled());
-    pipeline_descriptors_[kStencil]->setEnableStencilTest(true);
-    pipeline_descriptors_[kStencil]->setEnableDepthTest(false);
-    pipeline_descriptors_[kStencil]->setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
-    pipeline_descriptors_[kStencil]->setStencilOp(
-        gfx::StencilOp::kInvert, gfx::StencilOp::kInvert, gfx::StencilOp::kInvert);
-    pipeline_descriptors_[kStencil]->setEnableColorWrites(false);
-
-    //
-    // cover
-    //
-
-    pipeline_descriptors_[kCover]->setSubpassIndex(1);
-    pipeline_descriptors_[kCover]->setEnableMultisample(needsMultisampleEnabled());
-    pipeline_descriptors_[kCover]->setEnableStencilTest(true);
-    pipeline_descriptors_[kCover]->setEnableDepthTest(true);
-    pipeline_descriptors_[kCover]->setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
-    pipeline_descriptors_[kCover]->setStencilOp(
-        gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
-    pipeline_descriptors_[kCover]->setEnableColorWrites(true);
-    pipeline_descriptors_[kCover]->getPushConstantRanges().clear();
-    if (prop_buf_loc_state_.ssbo_props.size()) {
-      // Add push constant for ssbo index
-      pipeline_descriptors_[kCover]->getPushConstantRanges().insert(
-          ShaderStageBits::kVertex, 0, sizeof(uint32_t));
-    }
+  if (!pipeline_descriptors_[kCountFragmentsPipeline]) {
+    CHECK(!pipeline_descriptors_[kCaptureFragmentsPipeline]);
+    CHECK(!pipeline_descriptors_[kOutlinePipeline]);
+    pipeline_descriptors_[kCountFragmentsPipeline] =
+        std::make_unique<gfx::PipelineDescriptor>();
+    pipeline_descriptors_[kCaptureFragmentsPipeline] =
+        std::make_unique<gfx::PipelineDescriptor>();
+    pipeline_descriptors_[kCaptureFragmentsPipeline]->setPushConstantRanges(
+        capture_and_comp_push_constants);
+    pipeline_descriptors_[kOutlinePipeline] = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(pipeline_descriptors_[kCountFragmentsPipeline]);
+    CHECK(pipeline_descriptors_[kCaptureFragmentsPipeline]);
+    CHECK(pipeline_descriptors_[kOutlinePipeline]);
   }
+
+  pipeline_descriptors_[kCountFragmentsPipeline]->setEnableMultisample(
+      needsMultisampleEnabled());
+
+  pipeline_descriptors_[kCaptureFragmentsPipeline]->setEnableMultisample(
+      needsMultisampleEnabled());
 
   //
   // outline
   //
-  pipeline_descriptors_[outline_pipeline_index_]->setEnableMultisample(
+  pipeline_descriptors_[kOutlinePipeline]->setEnableMultisample(
       needsMultisampleEnabled());
-  pipeline_descriptors_[outline_pipeline_index_]->setEnableDepthTest(true);
-  pipeline_descriptors_[outline_pipeline_index_]->getPushConstantRanges().clear();
-  pipeline_descriptors_[outline_pipeline_index_]->getPushConstantRanges().insert(
+  pipeline_descriptors_[kOutlinePipeline]->setEnableDepthTest(true);
+  pipeline_descriptors_[kOutlinePipeline]->getPushConstantRanges().clear();
+  pipeline_descriptors_[kOutlinePipeline]->getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 
 void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
   per_gpu_data.destroyPipelines();
   // reset the cached overflow specialization size
-  per_gpu_data.graphics_pipelines.resize(use_ppll_for_fill_
-                                             ? static_cast<int>(kNumPPLLGraphicsPipelines)
-                                             : static_cast<int>(kNumLegacyStages));
-  per_gpu_data.compute_pipelines.resize(
-      use_ppll_for_fill_ ? static_cast<int>(kNumPPLLComputePipelines) : 0);
+  per_gpu_data.graphics_pipelines.resize(static_cast<int>(kNumGraphicsPipelines));
+  per_gpu_data.compute_pipelines.resize(static_cast<int>(kNumComputePipelines));
   auto& resource_mgr = per_gpu_data.getResourceManager();
   auto& root_gpu_data = per_gpu_data.getRootPerGpuData();
   bool is_multisample_enabled = needsMultisampleEnabled();
@@ -449,68 +359,42 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
       per_gpu_data.fill_primitive_assemblies[0]) {
     CHECK(per_gpu_data.fill_materials.size() && per_gpu_data.fill_materials[0]);
 
-    if (use_ppll_for_fill_) {
-      // PPLL path
-      CHECK(per_gpu_data.ppll_render);
-      auto& empty_render_pass = root_gpu_data.getEmptyRenderPass();
+    CHECK(per_gpu_data.ppll_render);
+    auto& empty_render_pass = root_gpu_data.getEmptyRenderPass();
 
-      per_gpu_data.graphics_pipelines[kCountFragmentsPipeline] =
-          resource_mgr.createGraphicsPipeline(
-              "PolyMark Count Fragments",
-              *per_gpu_data.fill_materials[kCountFragmentsMaterial],
-              *pipeline_descriptors_[kCountFragmentsPipeline],
-              per_gpu_data.fill_primitive_assemblies[kCountFragmentsPipeline].get());
-      per_gpu_data.graphics_pipelines[kCountFragmentsPipeline]->create(empty_render_pass);
+    per_gpu_data.graphics_pipelines[kCountFragmentsPipeline] =
+        resource_mgr.createGraphicsPipeline(
+            "PolyMark Count Fragments",
+            *per_gpu_data.fill_materials[kCountFragmentsMaterial],
+            *pipeline_descriptors_[kCountFragmentsPipeline],
+            per_gpu_data.fill_primitive_assemblies[kCountFragmentsPipeline].get());
+    per_gpu_data.graphics_pipelines[kCountFragmentsPipeline]->create(empty_render_pass);
 
-      per_gpu_data.graphics_pipelines[kCaptureFragmentsPipeline] =
-          resource_mgr.createGraphicsPipeline(
-              "PolyMark Capture Fragments",
-              *per_gpu_data.fill_materials[kCaptureFragmentsMaterial],
-              *pipeline_descriptors_[kCaptureFragmentsPipeline],
-              per_gpu_data.fill_primitive_assemblies[kCaptureFragmentsPipeline].get());
-      per_gpu_data.graphics_pipelines[kCaptureFragmentsPipeline]->create(
-          empty_render_pass);
+    per_gpu_data.graphics_pipelines[kCaptureFragmentsPipeline] =
+        resource_mgr.createGraphicsPipeline(
+            "PolyMark Capture Fragments",
+            *per_gpu_data.fill_materials[kCaptureFragmentsMaterial],
+            *pipeline_descriptors_[kCaptureFragmentsPipeline],
+            per_gpu_data.fill_primitive_assemblies[kCaptureFragmentsPipeline].get());
+    per_gpu_data.graphics_pipelines[kCaptureFragmentsPipeline]->create(empty_render_pass);
 
-      static std::vector<gfx::SpecializationMapEntry> spec_map = {
-          {0, 0, sizeof(uint32_t)}};
-      per_gpu_data.compute_pipelines[kCompositeFragmentsPipeline] =
-          resource_mgr.createComputePipeline(
-              "PolyMark Composite Fragments",
-              *per_gpu_data.fill_materials[kCompositeFragmentsMaterial],
-              spec_map,
-              capture_and_comp_push_constants);
-      // create default specialization (DEFAULT_MAX_UNIQUE_IDS)
-      per_gpu_data.compute_pipelines[kCompositeFragmentsPipeline]->create();
+    static std::vector<gfx::SpecializationMapEntry> spec_map = {{0, 0, sizeof(uint32_t)}};
+    per_gpu_data.compute_pipelines[kCompositeFragmentsPipeline] =
+        resource_mgr.createComputePipeline(
+            "PolyMark Composite Fragments",
+            *per_gpu_data.fill_materials[kCompositeFragmentsMaterial],
+            spec_map,
+            capture_and_comp_push_constants);
+    // create default specialization (DEFAULT_MAX_UNIQUE_IDS)
+    per_gpu_data.compute_pipelines[kCompositeFragmentsPipeline]->create();
 
-      per_gpu_data.ppll_render->setPipelineResources(
-          {per_gpu_data.fill_materials[kCountFragmentsMaterial].get(),
-           per_gpu_data.graphics_pipelines[kCountFragmentsPipeline].get()},
-          {per_gpu_data.fill_materials[kCaptureFragmentsMaterial].get(),
-           per_gpu_data.graphics_pipelines[kCaptureFragmentsPipeline].get()},
-          {per_gpu_data.fill_materials[kCompositeFragmentsMaterial].get(),
-           per_gpu_data.compute_pipelines[kCompositeFragmentsPipeline].get()});
-    } else {
-      // Legacy path
-
-      // stencil
-      per_gpu_data.graphics_pipelines[kStencil] = resource_mgr.createGraphicsPipeline(
-          "PolyMark Stencil",
-          *per_gpu_data.fill_materials[kStencil],
-          *pipeline_descriptors_[kStencil],
-          per_gpu_data.fill_primitive_assemblies[kStencil].get());
-      per_gpu_data.graphics_pipelines[kStencil]->create(root_gpu_data.getCommonRenderPass(
-          CommonRenderPassType::kDepthStencilThenAll, is_multisample_enabled));
-
-      // cover
-      per_gpu_data.graphics_pipelines[kCover] = resource_mgr.createGraphicsPipeline(
-          "PolyMark Cover",
-          *per_gpu_data.fill_materials[kCover],
-          *pipeline_descriptors_[kCover],
-          per_gpu_data.fill_primitive_assemblies[kCover].get());
-      per_gpu_data.graphics_pipelines[kCover]->create(
-          per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-              CommonRenderPassType::kDepthStencilThenAll, is_multisample_enabled));
-    }
+    per_gpu_data.ppll_render->setPipelineResources(
+        {per_gpu_data.fill_materials[kCountFragmentsMaterial].get(),
+         per_gpu_data.graphics_pipelines[kCountFragmentsPipeline].get()},
+        {per_gpu_data.fill_materials[kCaptureFragmentsMaterial].get(),
+         per_gpu_data.graphics_pipelines[kCaptureFragmentsPipeline].get()},
+        {per_gpu_data.fill_materials[kCompositeFragmentsMaterial].get(),
+         per_gpu_data.compute_pipelines[kCompositeFragmentsPipeline].get()});
   }
 
   if (per_gpu_data.stroke_primitive_assemblies.size() &&
@@ -518,13 +402,13 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
     CHECK(per_gpu_data.stroke_materials.size() && per_gpu_data.stroke_materials[0]);
 
     // outline
-    per_gpu_data.graphics_pipelines[outline_pipeline_index_] =
+    per_gpu_data.graphics_pipelines[kOutlinePipeline] =
         resource_mgr.createGraphicsPipeline(
             "PolyMark Outline",
             *per_gpu_data.stroke_materials[0],
-            *pipeline_descriptors_[outline_pipeline_index_],
+            *pipeline_descriptors_[kOutlinePipeline],
             per_gpu_data.stroke_primitive_assemblies[0].get());
-    per_gpu_data.graphics_pipelines[outline_pipeline_index_]->create(
+    per_gpu_data.graphics_pipelines[kOutlinePipeline]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
             CommonRenderPassType::kAllAttachments, is_multisample_enabled));
   }
@@ -592,53 +476,27 @@ void PolyMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   auto gpu_id = gpu_data.getGpuId();
   auto& resource_mgr = gpu_data.getResourceManager();
 
-  if (use_ppll_for_fill_) {
-    // PPLL path
-    gfx::PrimitiveAssemblyAttrInfo attr_info_count_fragments, attr_info_capture_fragments;
-    buildAttrMap(gpu_id,
-                 prop_buf_loc_state_.vbo_props,
-                 *gpu_data.fill_materials[kCountFragmentsMaterial],
-                 attr_info_count_fragments);
-    buildAttrMap(gpu_id,
-                 prop_buf_loc_state_.vbo_props,
-                 *gpu_data.fill_materials[kCaptureFragmentsMaterial],
-                 attr_info_capture_fragments);
-    gpu_data.fill_primitive_assemblies.push_back(resource_mgr.createPrimitiveAssembly(
-        "PolyMark (Fill, Count)",
-        gfx::PrimitiveTopology::kTriangleFan,
-        *gpu_data.fill_materials[kCountFragmentsMaterial],
-        attr_info_count_fragments,
-        nullptr));
-    gpu_data.fill_primitive_assemblies.push_back(resource_mgr.createPrimitiveAssembly(
-        "PolyMark (Fill, Capture)",
-        gfx::PrimitiveTopology::kTriangleFan,
-        *gpu_data.fill_materials[kCaptureFragmentsMaterial],
-        attr_info_capture_fragments,
-        nullptr));
-  } else {
-    // Stencil / cover path
-    gfx::PrimitiveAssemblyAttrInfo attr_info_stencil, attr_info_cover;
-    buildAttrMap(gpu_id,
-                 prop_buf_loc_state_.vbo_props,
-                 *gpu_data.fill_materials[kStencil],
-                 attr_info_stencil);
-    buildAttrMap(gpu_id,
-                 prop_buf_loc_state_.vbo_props,
-                 *gpu_data.fill_materials[kCover],
-                 attr_info_cover);
-    gpu_data.fill_primitive_assemblies.push_back(
-        resource_mgr.createPrimitiveAssembly("PolyMark (Fill, Stencil)",
-                                             gfx::PrimitiveTopology::kTriangleFan,
-                                             *gpu_data.fill_materials[kStencil],
-                                             attr_info_stencil,
-                                             nullptr));
-    gpu_data.fill_primitive_assemblies.push_back(
-        resource_mgr.createPrimitiveAssembly("PolyMark (Fill, Cover)",
-                                             gfx::PrimitiveTopology::kTriangleFan,
-                                             *gpu_data.fill_materials[kCover],
-                                             attr_info_cover,
-                                             nullptr));
-  }
+  gfx::PrimitiveAssemblyAttrInfo attr_info_count_fragments, attr_info_capture_fragments;
+  buildAttrMap(gpu_id,
+               prop_buf_loc_state_.vbo_props,
+               *gpu_data.fill_materials[kCountFragmentsMaterial],
+               attr_info_count_fragments);
+  buildAttrMap(gpu_id,
+               prop_buf_loc_state_.vbo_props,
+               *gpu_data.fill_materials[kCaptureFragmentsMaterial],
+               attr_info_capture_fragments);
+  gpu_data.fill_primitive_assemblies.push_back(resource_mgr.createPrimitiveAssembly(
+      "PolyMark (Fill, Count)",
+      gfx::PrimitiveTopology::kTriangleFan,
+      *gpu_data.fill_materials[kCountFragmentsMaterial],
+      attr_info_count_fragments,
+      nullptr));
+  gpu_data.fill_primitive_assemblies.push_back(resource_mgr.createPrimitiveAssembly(
+      "PolyMark (Fill, Capture)",
+      gfx::PrimitiveTopology::kTriangleFan,
+      *gpu_data.fill_materials[kCaptureFragmentsMaterial],
+      attr_info_capture_fragments,
+      nullptr));
 }
 
 void PolyMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
@@ -665,61 +523,33 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
   auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
   CHECK(poly_table);
   if (!gpu_data.fill_materials.empty()) {
-    if (use_ppll_for_fill_) {
-      //
-      // PPLL path
-      //
+    // Count fragments material
+    auto& count_fragments_material = *gpu_data.fill_materials[kCountFragmentsMaterial];
 
-      // Count fragments material
-      auto& count_fragments_material = *gpu_data.fill_materials[kCountFragmentsMaterial];
+    setUniformAttributes(count_fragments_material, used_fill_props_const_, true, true);
 
-      setUniformAttributes(count_fragments_material, used_fill_props_const_, true, true);
+    // Capture fragments material
+    auto& capture_fragments_material =
+        *gpu_data.fill_materials[kCaptureFragmentsMaterial];
 
-      // Capture fragments material
-      auto& capture_fragments_material =
-          *gpu_data.fill_materials[kCaptureFragmentsMaterial];
+    setUniformAttributes(capture_fragments_material, used_fill_props_const_, true, true);
 
-      setUniformAttributes(
-          capture_fragments_material, used_fill_props_const_, true, true);
+    // Composite fragments material
+    auto& composite_fragment_material =
+        *gpu_data.fill_materials[kCompositeFragmentsMaterial];
 
-      // Composite fragments material
-      auto& composite_fragment_material =
-          *gpu_data.fill_materials[kCompositeFragmentsMaterial];
-
-      if (!prop_buf_loc_state_.ssbo_props.empty()) {
-        auto* ssbo =
-            (*prop_buf_loc_state_.ssbo_props.begin())->getSsboPtr(gpu_id)->unmapForDraw();
-        CHECK(ssbo);
-        composite_fragment_material.bindShaderStorageBufferToBlock(getFillBlockName(),
-                                                                   ssbo);
-        composite_fragment_material.setUniformAttribute(
-            "ssboMaxIndex", ssbo->getLayoutManager().numItems() - 1);
-      }
-
-      setUniformAttributes(
-          composite_fragment_material, used_fill_props_const_, false, false);
-    } else {
-      // Stencil / cover path
-      auto& stencil_material = *gpu_data.fill_materials[kStencil];
-      setUniformAttributes(stencil_material, used_fill_props_const_, true, true);
-
-      auto& cover_material = *gpu_data.fill_materials[kCover];
-      setUniformAttributes(cover_material, used_fill_props_const_, false, true);
-      if (prop_buf_loc_state_.ssbo_props.size()) {
-        // the same ssbo should be used for all ssbo
-        // props, so only need to grab from first one
-        auto* ssbo =
-            (*prop_buf_loc_state_.ssbo_props.begin())->getSsboPtr(gpu_id)->unmapForDraw();
-        CHECK(ssbo);
-
-        // Validate SSBO item counts
-        auto indvbo_bounds = poly_table->getIndirectDrawVertexBuffer_bounds(gpu_id);
-        CHECK(indvbo_bounds);
-        CHECK(ssbo->getLayoutManager().numItems() == indvbo_bounds->numItems());
-
-        cover_material.bindShaderStorageBufferToBlock(getFillBlockName(), ssbo);
-      }
+    if (!prop_buf_loc_state_.ssbo_props.empty()) {
+      auto* ssbo =
+          (*prop_buf_loc_state_.ssbo_props.begin())->getSsboPtr(gpu_id)->unmapForDraw();
+      CHECK(ssbo);
+      composite_fragment_material.bindShaderStorageBufferToBlock(getFillBlockName(),
+                                                                 ssbo);
+      composite_fragment_material.setUniformAttribute(
+          "ssboMaxIndex", ssbo->getLayoutManager().numItems() - 1);
     }
+
+    setUniformAttributes(
+        composite_fragment_material, used_fill_props_const_, false, false);
   }
   if (!gpu_data.stroke_materials.empty()) {
     auto& stroke_material = *gpu_data.stroke_materials[0];
@@ -816,10 +646,10 @@ CommonRenderPassTypeBits PolyMark::getRequiredCommonRenderPassTypes() const {
          CommonRenderPassTypeBits::kDepthStencilThenAll;
 }
 
-void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
-                            PerGpuData& mark_gpu_data,
-                            gfx::Framebuffer& framebuffer,
-                            const int accumulator_index) {
+void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
+                        PerGpuData& mark_gpu_data,
+                        gfx::Framebuffer& framebuffer,
+                        const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
 
   CHECK(data_);
@@ -956,139 +786,6 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 //   pending commands in Vulkan
 #define PROFILE_DRAW_LOOP 0
 
-void PolyMark::drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
-                                        PerGpuData& mark_gpu_data,
-                                        gfx::Framebuffer& framebuffer,
-                                        const int accumulator_index) {
-  for (auto& fm : mark_gpu_data.fill_materials) {
-    fm->updateDescriptorSets();
-  }
-
-#if PROFILE_DRAW_LOOP == 1
-  device_ctx.getCommandExecutor().waitForCompletion(true);
-
-  auto clock_begin = timer_start();
-  int total_bounds = 0;
-  int total_poly_fans = 0;
-  int total_ds_passes = 0;
-#endif  // PROFILE_DRAW_LOOP
-
-  CHECK(!mark_gpu_data.fill_primitive_assemblies.empty());
-  auto const gpu_id = device_ctx.getGpuId();
-  auto const* vbo = mark_gpu_data.fill_primitive_assemblies[0]->getVertexBuffer();
-  CHECK(vbo);
-  auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
-  CHECK(poly_table);
-  auto const* indvbo_polys = poly_table->getIndirectDrawVertexBuffer_polys(gpu_id);
-  CHECK(indvbo_polys);
-  auto const* indvbo_bounds = poly_table->getIndirectDrawVertexBuffer_bounds(gpu_id);
-  CHECK(indvbo_bounds);
-
-  auto const num_polys = indvbo_bounds->numItems();
-  // TODO(scb) use push constant [BE-5366]
-  mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
-      "totalNumPolys", std::max(1u, static_cast<uint32_t>(num_polys)));
-
-  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
-
-  auto& ds_render_pass = root_gpu_data.getCommonRenderPass(
-      CommonRenderPassType::kDepthStencilThenAll, needsMultisampleEnabled());
-  auto& ds_framebuffer = root_gpu_data.getFramebufferForCommonRenderPass(
-      CommonRenderPassType::kDepthStencilThenAll, needsMultisampleEnabled());
-
-  auto& cmd_list = root_gpu_data.getCommandList();
-
-  // do we have any render groups?
-  auto const& poly_draw_batch_info = poly_table->getPolyDrawBatchInfo(gpu_id);
-  auto const& num_rows_per_render_group = poly_draw_batch_info.num_rows;
-  auto const& num_polys_per_render_group = poly_draw_batch_info.num_polys;
-  auto const num_render_groups = num_rows_per_render_group.size();
-  if (num_render_groups) {
-    cmd_list.pushLabel("Poly rgroups fill");
-    //
-    // stencil-then-cover each render group in turn
-    //
-#if PROFILE_DRAW_LOOP
-    total_ds_passes += poly_draw_batch_info.size();
-#endif  // PROFILE_DRAW_LOOP
-    uint32_t poly_fan_start{0u};
-    uint32_t bounds_start{0u};
-    const bool use_ssbo = prop_buf_loc_state_.ssbo_props.size() > 0u;
-    for (uint32_t rg = 0u; rg < num_render_groups; rg++) {
-      // how many polys and bounds in this group
-      auto const num_bounds = num_rows_per_render_group[rg];
-      auto const num_poly_fans = num_polys_per_render_group[rg];
-      CHECK_GE(num_bounds, 1u);
-      CHECK_GE(num_poly_fans, 1u);
-
-#if PROFILE_DRAW_LOOP
-      total_bounds += num_bounds;
-      total_poly_fans += num_poly_fans;
-#endif  // PROFILE_DRAW_LOOP
-
-      cmd_list.pushLabel("stencil");
-      cmd_list.beginRenderPass(ds_render_pass, ds_framebuffer)
-          .drawIndirect(*mark_gpu_data.graphics_pipelines[kStencil],
-                        *vbo,
-                        *indvbo_polys,
-                        num_poly_fans,
-                        poly_fan_start)
-          .popLabel()  // stencil
-          .nextSubpass();
-      cmd_list.pushLabel("cover");
-      if (use_ssbo) {
-        // set SSBO index base
-        cmd_list.setPushConstantUInt32(*mark_gpu_data.graphics_pipelines[kCover],
-                                       "uSSBOIndexBase",
-                                       ShaderStageBits::kVertex,
-                                       static_cast<int32_t>(bounds_start));
-      }
-      cmd_list
-          .drawIndirect(*mark_gpu_data.graphics_pipelines[kCover],
-                        *vbo,
-                        *indvbo_bounds,
-                        num_bounds,
-                        bounds_start)
-          .endRenderPass();
-      cmd_list.popLabel();  // cover
-
-      if (cmd_list.getCount() > gfx::CommandList::kMaxCommandsPerSubmit) {
-        cmd_list.flush("PolyMark Fill interm",
-                       gfx::CommandList::SubmitType::kImmediateReturn);
-      }
-
-      poly_fan_start += num_poly_fans;
-      bounds_start += num_bounds;
-    }
-    cmd_list.popLabel();  // draw fill
-  } else {
-    //
-    // No render groups defined
-    // Render all the polys and bounds in one pass this may result in overlap
-    // artifacts
-    //
-    cmd_list.pushLabel("Poly draw")
-        .beginRenderPass(ds_render_pass, ds_framebuffer)
-        .drawIndirect(*mark_gpu_data.graphics_pipelines[kStencil],
-                      *vbo,
-                      *indvbo_polys,
-                      indvbo_polys->numItems())
-        .nextSubpass()
-        .drawIndirect(*mark_gpu_data.graphics_pipelines[kCover],
-                      *vbo,
-                      *indvbo_bounds,
-                      indvbo_bounds->numItems())
-        .endRenderPass()
-        .popLabel();
-  }
-  // Ensure all commands have been submitted
-  cmd_list.flush("PolyMark Fill final", gfx::CommandList::SubmitType::kImmediateReturn);
-
-#if PROFILE_DRAW_LOOP
-  device_ctx.getCommandExecutor().waitForCompletion(PROFILE_DRAW_LOOP);
-#endif
-}
-
 #define PROFILE_FILL false
 bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                     const PerGpuData& mark_gpu_data,
@@ -1106,17 +803,10 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
 #endif
 
   if (!mark_gpu_data.fill_materials.empty()) {
-    if (use_ppll_for_fill_) {
-      drawFillPPLL(device_ctx,
-                   const_cast<PerGpuData&>(mark_gpu_data),
-                   framebuffer,
-                   accumulator_index);
-    } else {
-      drawFillStencilThenCover(device_ctx,
-                               const_cast<PerGpuData&>(mark_gpu_data),
-                               framebuffer,
-                               accumulator_index);
-    }
+    drawFill(device_ctx,
+             const_cast<PerGpuData&>(mark_gpu_data),
+             framebuffer,
+             accumulator_index);
   }
 
 #if PROFILE_FILL
@@ -1146,7 +836,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     auto const num_items = indvbo_lines->numItems();
     auto& cmd_list = root_gpu_data.getCommandList();
     cmd_list.pushLabel("Poly stroke")
-        .setPushConstantUInt32(*mark_gpu_data.graphics_pipelines[outline_pipeline_index_],
+        .setPushConstantUInt32(*mark_gpu_data.graphics_pipelines[kOutlinePipeline],
                                "totalNumItems",
                                ShaderStageBits::kVertex,
                                std::max(num_items, 1u));
@@ -1155,7 +845,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         CommonRenderPassType::kAllAttachments, needsMultisampleEnabled());
 
     cmd_list.beginRenderPass(render_pass, framebuffer)
-        .drawIndirect(*mark_gpu_data.graphics_pipelines[outline_pipeline_index_],
+        .drawIndirect(*mark_gpu_data.graphics_pipelines[kOutlinePipeline],
                       *vbo,
                       *indvbo_lines,
                       num_items)

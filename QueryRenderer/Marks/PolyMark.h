@@ -24,29 +24,27 @@ class PolyMark : public BaseMark {
   BaseRenderPropertyConstSet used_fill_props_const_;
   BaseRenderPropertyConstSet used_stroke_props_const_;
 
-  bool use_ppll_for_fill_;
-
-  enum DrawStage { kStencil, kCover, kOutlineLegacy, kNumLegacyStages };
-  enum PPLLMaterial {
+  enum Materials {
     kCountFragmentsMaterial,
     kCaptureFragmentsMaterial,
     kCompositeFragmentsMaterial,
-    kOutlinePPLLMaterial,
-    kNumPPLLMaterials
+    kOutlineMaterial,
+    kNumMaterials
   };
-  enum PPLLGraphicsPipelines {
+
+  enum GraphicsPipelines {
     kCountFragmentsPipeline,
     kCaptureFragmentsPipeline,
-    kOutlinePPLLPipeline,
-    kNumPPLLGraphicsPipelines
+    kOutlinePipeline,
+    kNumGraphicsPipelines
   };
-  enum PPLLComputePipelines { kCompositeFragmentsPipeline, kNumPPLLComputePipelines };
 
-  enum PPLLSpecialization { kDefaultComposite, kOverflowComposite };
+  enum ComputePipelines { kCompositeFragmentsPipeline, kNumComputePipelines };
+
+  enum Specializations { kDefaultComposite, kOverflowComposite };
 
   static const uint32_t kTileIndexPushConstantOffset{4};
   static gfx::PushConstantRanges capture_and_comp_push_constants;
-  int outline_pipeline_index_;
   gfx::PipelineDescriptorUqPtr pipeline_descriptors_[4];
 
   void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) final;
@@ -85,15 +83,10 @@ class PolyMark : public BaseMark {
 
   CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const final;
 
-  void drawFillPPLL(const gfx::DeviceContext& device_ctx,
-                    PerGpuData& mark_gpu_data,
-                    gfx::Framebuffer& framebuffer,
-                    const int accumulator_index);
-
-  void drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
-                                PerGpuData& mark_gpu_data,
-                                gfx::Framebuffer& framebuffer,
-                                const int accumulator_index);
+  void drawFill(const gfx::DeviceContext& device_ctx,
+                PerGpuData& mark_gpu_data,
+                gfx::Framebuffer& framebuffer,
+                const int accumulator_index);
 
   static void buildAttrMap(const GpuId& gpu_id,
                            const BaseRenderPropertyConstSet& vbo_props,

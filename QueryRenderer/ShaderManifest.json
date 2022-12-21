@@ -71,27 +71,6 @@
       "class": "fragment"
     },
     {
-      "filename": "polyTemplate_stencil.vert",
-      "file_path": "./Marks/shaders",
-      "internal_path": "Marks/",
-      "language": "glsl",
-      "class": "vertex"
-    },
-    {
-      "filename": "polyTemplate_cover.vert",
-      "file_path": "./Marks/shaders",
-      "internal_path": "Marks/",
-      "language": "glsl",
-      "class": "vertex"
-    },
-    {
-      "filename": "polyTemplate_cover.frag",
-      "file_path": "./Marks/shaders",
-      "internal_path": "Marks/",
-      "language": "glsl",
-      "class": "fragment"
-    },
-    {
       "filename": "symbolTemplate.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

@@ -17,7 +17,3 @@ cp $SHADER_ARTIFACTS/lineTemplate.geom.builder ./Manual/Inputs/lineTemplate.geom
 cp $SHADER_ARTIFACTS/lineTemplate.vert.builder ./Manual/Inputs/lineTemplate.vert.builder
 cp $SHADER_ARTIFACTS/pointTemplate.frag.builder ./Manual/Inputs/pointTemplate.frag.builder
 cp $SHADER_ARTIFACTS/pointTemplate.vert.builder ./Manual/Inputs/pointTemplate.vert.builder
-cp $SHADER_ARTIFACTS/polyTemplate_stencil.vert.builder ./Manual/Inputs/polyTemplate_stencil.vert.builder
-cp $SHADER_ARTIFACTS/polyTemplate_cover.frag.builder ./Manual/Inputs/polyTemplate_cover.frag.builder
-cp $SHADER_ARTIFACTS/polyTemplate_cover.vert.builder ./Manual/Inputs/polyTemplate_cover.vert.builder
-

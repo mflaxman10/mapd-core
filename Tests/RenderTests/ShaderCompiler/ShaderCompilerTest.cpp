@@ -226,10 +226,7 @@ static std::vector<FromFileTestInfo> builder_to_spirv_legacy_cases({
     {"Manual", "lineTemplate.geom"},
     {"Manual", "lineTemplate.vert"},
     {"Manual", "pointTemplate.frag"},
-    {"Manual", "pointTemplate.vert"},
-    {"Manual", "polyTemplate_stencil.vert"},
-    {"Manual", "polyTemplate_cover.frag"},
-    {"Manual", "polyTemplate_cover.vert"}});
+    {"Manual", "pointTemplate.vert"}});
 // clang-format on
 
 INSTANTIATE_TEST_SUITE_P(Renderer,

@@ -50,7 +50,6 @@ void QueryRenderManager::atExitHandler() {
 }
 
 QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
-                                       const bool renderer_use_ppll_polys,
                                        const bool renderer_prefer_igpu,
                                        const ServerRole server_role,
                                        const size_t render_mem_bytes,
@@ -96,8 +95,7 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                                           render_mem_bytes,
                                                           compositor_use_last_gpu,
                                                           num_samples,
-                                                          server_role,
-                                                          renderer_use_ppll_polys);
+                                                          server_role);
   poly_cache_mgr_ =
       std::make_unique<PolyMgr>(*global_context_, *command_queue_, cuda_mgr);
   line_cache_mgr_ = std::make_unique<LineMgr>(
@@ -679,10 +677,6 @@ std::string QueryRenderManager::encodePNG(const RenderPixels& pixels,
   QueryRenderer::PngData pngdata(
       pixels.width, pixels.height, pixels.pixels, compression_level);
   return std::move(pngdata.acquireString());
-}
-
-bool QueryRenderManager::usePPLLPolyRendering() const {
-  return global_context_->usePPLLPolyRendering();
 }
 
 bool QueryRenderManager::alwaysGenerateBoundsForPolyRendering() const {

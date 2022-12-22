@@ -400,103 +400,6 @@ struct CopyVertexDataFunctor {
 };
 
 template <bool IsInSitu>
-struct BuildDrawDataFunctor {
-  int8_t* query_output_buffer_base_ptr_;
-  uint32_t query_output_buffer_stride_;
-  PolyBufferAccessor<int32_t, IsInSitu> rings_accessor_;
-  uint32_t ring_sizes_num_idx_;
-  uint32_t* pd_line_draw_data_;
-  uint32_t* pd_poly_draw_data_;
-  uint32_t* pd_bounds_draw_data_;
-
-  BuildDrawDataFunctor(int8_t* query_output_buffer_base_ptr,
-                       uint32_t query_output_buffer_stride,
-                       PolyBufferAccessor<int32_t, IsInSitu> rings_accessor,
-                       uint32_t* pd_line_draw_data,
-                       uint32_t* pd_poly_draw_data,
-                       uint32_t* pd_bounds_draw_data)
-      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
-      , query_output_buffer_stride_{query_output_buffer_stride}
-      , rings_accessor_{std::move(rings_accessor)}
-      , ring_sizes_num_idx_{rings_accessor_.buffer_ptr_idx_ + 1}
-      , pd_line_draw_data_{pd_line_draw_data}
-      , pd_poly_draw_data_{pd_poly_draw_data}
-      , pd_bounds_draw_data_{pd_bounds_draw_data} {}
-
-  template <typename Tuple>
-  __host__ __device__ void operator()(Tuple t) {
-    // inputs
-    uint32_t sorted_row_index = ::thrust::get<0>(t);
-    uint32_t output_index = ::thrust::get<1>(t);
-    uint32_t this_first_poly_per_row = ::thrust::get<2>(t);
-    uint32_t this_first_vert_per_row = ::thrust::get<3>(t);
-    uint32_t this_num_verts_per_row = ::thrust::get<4>(t);
-
-    // row base
-    int8_t* p_row_bytes =
-        query_output_buffer_base_ptr_ + (sorted_row_index * query_output_buffer_stride_);
-    int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
-
-    // ring sizes ptr
-    // buffer 64-bit value is the ptr
-    // source values are int32_t so cast the ptr to that
-    int32_t* p_ring_sizes = rings_accessor_(p_row_values);
-
-    // ring sizes num
-    // buffer 64-bit value can be cast down to uint32_t
-    uint32_t num_ring_sizes = (uint32_t)p_row_values[ring_sizes_num_idx_];
-
-    // indirect draw struct start indices
-    uint32_t line_index = output_index * 4;
-    uint32_t poly_index = this_first_poly_per_row * 4;
-    uint32_t bounds_index = line_index;
-
-    // typedef  struct {
-    //    uint  count;
-    //    uint  instanceCount;
-    //    uint  first;
-    //    uint  baseInstance;
-    // } DrawArraysIndirectCommand;
-
-    if (num_ring_sizes > 0) {
-      // line draw data (all but the last four verts, including repeats and separators)
-      pd_line_draw_data_[line_index++] = this_num_verts_per_row - 4;
-      pd_line_draw_data_[line_index++] = 1;
-      pd_line_draw_data_[line_index++] = this_first_vert_per_row;
-      pd_line_draw_data_[line_index++] = 0;
-
-      // bounds draw data (the last four verts)
-      pd_bounds_draw_data_[bounds_index++] = 4;
-      pd_bounds_draw_data_[bounds_index++] = 1;
-      pd_bounds_draw_data_[bounds_index++] =
-          this_first_vert_per_row + this_num_verts_per_row - 4;
-      pd_bounds_draw_data_[bounds_index++] = 0;
-    } else {
-      // empty line draw data
-      pd_line_draw_data_[line_index++] = 0;
-      pd_line_draw_data_[line_index++] = 0;
-      pd_line_draw_data_[line_index++] = 0;
-      pd_line_draw_data_[line_index++] = 0;
-
-      // empty bounds draw data
-      pd_bounds_draw_data_[bounds_index++] = 0;
-      pd_bounds_draw_data_[bounds_index++] = 0;
-      pd_bounds_draw_data_[bounds_index++] = 0;
-      pd_bounds_draw_data_[bounds_index++] = 0;
-    }
-
-    // poly draw data (all verts for each ring, skipping repeats and separators)
-    for (uint32_t i = 0; i < num_ring_sizes; i++) {
-      pd_poly_draw_data_[poly_index++] = p_ring_sizes[i];
-      pd_poly_draw_data_[poly_index++] = 1;
-      pd_poly_draw_data_[poly_index++] = this_first_vert_per_row;
-      pd_poly_draw_data_[poly_index++] = 0;
-      this_first_vert_per_row += (p_ring_sizes[i] + 4);
-    }
-  }
-};
-
-template <bool IsInSitu>
 struct PPLLBuildDrawDataFunctor {
   int8_t* query_output_buffer_base_ptr_;
   uint32_t query_output_buffer_stride_;
@@ -1177,7 +1080,6 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
 
   void ConvertStage2(
       DataMgrThrustContext& thrust_context,
-      const bool use_ppll,
       const bool generate_bounds,
       uint32_t row_count,
       int8_t* query_output_buffer_base_ptr,
@@ -1191,8 +1093,8 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
       const ::QueryRenderer::PolyInteropBufferHandles& cuda_handles,
-      std::vector<uint32_t>& num_rows_per_active_render_group_or_batch,
-      std::vector<uint32_t>& num_polys_per_active_render_group_or_batch,
+      std::vector<uint32_t>& num_rows_per_batch,
+      std::vector<uint32_t>& num_polys_per_batch,
       const bool generate_total_triangles,
       uint32_t& total_triangles,
       int8_t* bounds_buffer_base_ptr,
@@ -1218,7 +1120,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
     // now that we know the total num verts
     // then run a functor to copy in the vertex data
 
-    if (use_ppll && !generate_bounds) {
+    if (!generate_bounds) {
       auto copy_vertex_data = [&] {
         auto start_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
             state_->d_sorted_row_index.begin(), state_->d_first_vert_per_row.begin()));
@@ -1420,7 +1322,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
     // BUILD INDIRECT DRAW DATA
     //
 
-    if (use_ppll && generate_bounds) {
+    if (generate_bounds) {
       auto pd_bounds_draw_data = ::thrust::device_pointer_cast(
           reinterpret_cast<uint32_t*>(cuda_handles.bounds_indirect_vbo_handle.handle));
       auto pd_poly_rowids_data = ::thrust::device_pointer_cast(
@@ -1475,7 +1377,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
                                              build_indirect_draw_data,
                                              nullptr,
                                              row_count);
-    } else if (use_ppll) {
+    } else {
       auto pd_poly_rowids_data = ::thrust::device_pointer_cast(
           reinterpret_cast<uint32_t*>(cuda_handles.poly_rowids_ssbo_handle.handle));
 
@@ -1523,57 +1425,6 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
       };
 
       detail_polys::run_thrust_stage_checked("build indirect draw data (ppll no bounds)",
-                                             build_indirect_draw_data,
-                                             nullptr,
-                                             row_count);
-    } else {
-      auto pd_bounds_draw_data = ::thrust::device_pointer_cast(
-          reinterpret_cast<uint32_t*>(cuda_handles.bounds_indirect_vbo_handle.handle));
-
-      auto build_indirect_draw_data = [&] {
-        ::thrust::counting_iterator<uint32_t> output_index_it1(0);
-        auto start_cnt_itr = ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(state_->d_sorted_row_index.begin(),
-                                 output_index_it1,
-                                 state_->d_first_poly_per_row.begin(),
-                                 state_->d_first_vert_per_row.begin(),
-                                 state_->d_num_verts_per_row.begin()));
-        auto end_cnt_itr = ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(state_->d_sorted_row_index.end(),
-                                 output_index_it1 + row_count,
-                                 state_->d_first_poly_per_row.end(),
-                                 state_->d_first_vert_per_row.end(),
-                                 state_->d_num_verts_per_row.end()));
-
-        if (ring_sizes_buffer_base_ptr) {
-          ::thrust::for_each(
-              thrust_context.device_policy,
-              start_cnt_itr,
-              end_cnt_itr,
-              detail_polys::BuildDrawDataFunctor<false>(
-                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                  query_output_buffer_stride,
-                  detail_polys::PolyBufferAccessor<int32_t, false>(
-                      ring_sizes_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
-                  ::thrust::raw_pointer_cast(pd_line_draw_data),
-                  ::thrust::raw_pointer_cast(pd_poly_draw_data),
-                  ::thrust::raw_pointer_cast(pd_bounds_draw_data)));
-        } else {
-          ::thrust::for_each(thrust_context.device_policy,
-                             start_cnt_itr,
-                             end_cnt_itr,
-                             detail_polys::BuildDrawDataFunctor<true>(
-                                 ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                                 query_output_buffer_stride,
-                                 detail_polys::PolyBufferAccessor<int32_t, true>(
-                                     ring_sizes_ptr_buffer_col_idx),
-                                 ::thrust::raw_pointer_cast(pd_line_draw_data),
-                                 ::thrust::raw_pointer_cast(pd_poly_draw_data),
-                                 ::thrust::raw_pointer_cast(pd_bounds_draw_data)));
-        }
-      };
-
-      detail_polys::run_thrust_stage_checked("build indirect draw data (legacy)",
                                              build_indirect_draw_data,
                                              nullptr,
                                              row_count);
@@ -1626,253 +1477,159 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
     detail_polys::run_thrust_stage_checked(
         "build per-row data", build_per_row_data, nullptr, row_count);
 
-    if (use_ppll) {
-      //
-      // COMPUTE BATCH INFO
-      //
-      // Values determined by empirical testing against dataset with
-      // a large number of deeply overlapping small polygons
-      // Larger batch size is generally better, but can lead to deeper pixels
-      // More batches increases loop overhead (including a queue wait and struct readback)
-      uint32_t batch_size = 16000;  // target batch size
-      uint32_t num_batches = (row_count + batch_size - 1) / batch_size;
+    //
+    // COMPUTE BATCH INFO
+    //
+    // Values determined by empirical testing against dataset with
+    // a large number of deeply overlapping small polygons
+    // Larger batch size is generally better, but can lead to deeper pixels
+    // More batches increases loop overhead (including a queue wait and struct readback)
+    uint32_t batch_size = 16000;  // target batch size
+    uint32_t num_batches = (row_count + batch_size - 1) / batch_size;
 
-      // Limit batch count to prevent batch loop overhead from overtaking benefits
-      if (num_batches > 50) {
-        batch_size = row_count / 50;
-        num_batches = (row_count + batch_size - 1) / batch_size;
+    // Limit batch count to prevent batch loop overhead from overtaking benefits
+    if (num_batches > 50) {
+      batch_size = row_count / 50;
+      num_batches = (row_count + batch_size - 1) / batch_size;
+    }
+
+    auto d_num_rows_per_batch = make_device_vector_from_context<uint32_t>(thrust_context);
+    auto d_num_polys_per_batch =
+        make_device_vector_from_context<uint32_t>(thrust_context);
+    auto d_num_triangles_per_batch =
+        make_device_vector_from_context<uint32_t>(thrust_context);
+
+    auto size_batch_arrays = [&] {
+      d_num_rows_per_batch.resize(num_batches);
+      d_num_polys_per_batch.resize(num_batches);
+      if (generate_total_triangles) {
+        d_num_triangles_per_batch.resize(num_batches);
       }
+    };
 
-      auto d_num_rows_per_batch =
-          make_device_vector_from_context<uint32_t>(thrust_context);
-      auto d_num_polys_per_batch =
-          make_device_vector_from_context<uint32_t>(thrust_context);
-      auto d_num_triangles_per_batch =
-          make_device_vector_from_context<uint32_t>(thrust_context);
+    detail_polys::run_thrust_stage_checked(
+        "size batch arrays", size_batch_arrays, nullptr, row_count);
 
-      auto size_batch_arrays = [&] {
-        d_num_rows_per_batch.resize(num_batches);
-        d_num_polys_per_batch.resize(num_batches);
-        if (generate_total_triangles) {
-          d_num_triangles_per_batch.resize(num_batches);
+    //
+    // COMPUTE INFO
+    //
+
+    if (generate_total_triangles) {
+      auto compute_batch_info = [&] {
+        ::thrust::counting_iterator<uint32_t> batch_zero(0);
+        auto start_batch_itr = ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(batch_zero,
+                                 d_num_rows_per_batch.begin(),
+                                 d_num_polys_per_batch.begin(),
+                                 d_num_triangles_per_batch.begin()));
+        auto end_batch_itr = ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(batch_zero + num_batches,
+                                 d_num_rows_per_batch.end(),
+                                 d_num_polys_per_batch.end(),
+                                 d_num_triangles_per_batch.end()));
+
+        if (ring_sizes_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context.device_policy,
+              start_batch_itr,
+              end_batch_itr,
+              detail_polys::GetBatchInfoAndTotalTrianglesFunctor<false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  detail_polys::PolyBufferAccessor<int32_t, false>(
+                      ring_sizes_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
+                  row_count,
+                  batch_size,
+                  ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
+        } else {
+          ::thrust::for_each(
+              thrust_context.device_policy,
+              start_batch_itr,
+              end_batch_itr,
+              detail_polys::GetBatchInfoAndTotalTrianglesFunctor<true>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  detail_polys::PolyBufferAccessor<int32_t, true>(
+                      ring_sizes_ptr_buffer_col_idx),
+                  row_count,
+                  batch_size,
+                  ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
+        }
+
+        total_triangles = ::thrust::reduce(thrust_context.device_policy,
+                                           d_num_triangles_per_batch.begin(),
+                                           d_num_triangles_per_batch.end(),
+                                           0u);
+      };
+
+      detail_polys::run_thrust_stage_checked(
+          "compute batch info", compute_batch_info, nullptr, row_count);
+    } else {
+      auto compute_batch_info = [&] {
+        ::thrust::counting_iterator<uint32_t> batch_zero(0);
+        auto start_batch_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
+            batch_zero, d_num_rows_per_batch.begin(), d_num_polys_per_batch.begin()));
+        auto end_batch_itr = ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(batch_zero + num_batches,
+                                 d_num_rows_per_batch.end(),
+                                 d_num_polys_per_batch.end()));
+
+        if (ring_sizes_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context.device_policy,
+              start_batch_itr,
+              end_batch_itr,
+              detail_polys::GetBatchInfoFunctor<false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  detail_polys::PolyBufferAccessor<int32_t, false>(
+                      ring_sizes_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
+                  row_count,
+                  batch_size,
+                  ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
+        } else {
+          ::thrust::for_each(
+              thrust_context.device_policy,
+              start_batch_itr,
+              end_batch_itr,
+              detail_polys::GetBatchInfoFunctor<true>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  detail_polys::PolyBufferAccessor<int32_t, true>(
+                      ring_sizes_ptr_buffer_col_idx),
+                  row_count,
+                  batch_size,
+                  ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
         }
       };
 
-      detail_polys::run_thrust_stage_checked(
-          "size batch arrays", size_batch_arrays, nullptr, row_count);
-
-      //
-      // COMPUTE INFO
-      //
-
-      if (generate_total_triangles) {
-        auto compute_batch_info = [&] {
-          ::thrust::counting_iterator<uint32_t> batch_zero(0);
-          auto start_batch_itr = ::thrust::make_zip_iterator(
-              ::thrust::make_tuple(batch_zero,
-                                   d_num_rows_per_batch.begin(),
-                                   d_num_polys_per_batch.begin(),
-                                   d_num_triangles_per_batch.begin()));
-          auto end_batch_itr = ::thrust::make_zip_iterator(
-              ::thrust::make_tuple(batch_zero + num_batches,
-                                   d_num_rows_per_batch.end(),
-                                   d_num_polys_per_batch.end(),
-                                   d_num_triangles_per_batch.end()));
-
-          if (ring_sizes_buffer_base_ptr) {
-            ::thrust::for_each(
-                thrust_context.device_policy,
-                start_batch_itr,
-                end_batch_itr,
-                detail_polys::GetBatchInfoAndTotalTrianglesFunctor<false>(
-                    ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                    query_output_buffer_stride,
-                    detail_polys::PolyBufferAccessor<int32_t, false>(
-                        ring_sizes_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
-                    row_count,
-                    batch_size,
-                    ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
-          } else {
-            ::thrust::for_each(
-                thrust_context.device_policy,
-                start_batch_itr,
-                end_batch_itr,
-                detail_polys::GetBatchInfoAndTotalTrianglesFunctor<true>(
-                    ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                    query_output_buffer_stride,
-                    detail_polys::PolyBufferAccessor<int32_t, true>(
-                        ring_sizes_ptr_buffer_col_idx),
-                    row_count,
-                    batch_size,
-                    ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
-          }
-
-          total_triangles = ::thrust::reduce(thrust_context.device_policy,
-                                             d_num_triangles_per_batch.begin(),
-                                             d_num_triangles_per_batch.end(),
-                                             0u);
-        };
-
-        detail_polys::run_thrust_stage_checked(
-            "compute batch info", compute_batch_info, nullptr, row_count);
-      } else {
-        auto compute_batch_info = [&] {
-          ::thrust::counting_iterator<uint32_t> batch_zero(0);
-          auto start_batch_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
-              batch_zero, d_num_rows_per_batch.begin(), d_num_polys_per_batch.begin()));
-          auto end_batch_itr = ::thrust::make_zip_iterator(
-              ::thrust::make_tuple(batch_zero + num_batches,
-                                   d_num_rows_per_batch.end(),
-                                   d_num_polys_per_batch.end()));
-
-          if (ring_sizes_buffer_base_ptr) {
-            ::thrust::for_each(
-                thrust_context.device_policy,
-                start_batch_itr,
-                end_batch_itr,
-                detail_polys::GetBatchInfoFunctor<false>(
-                    ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                    query_output_buffer_stride,
-                    detail_polys::PolyBufferAccessor<int32_t, false>(
-                        ring_sizes_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
-                    row_count,
-                    batch_size,
-                    ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
-          } else {
-            ::thrust::for_each(
-                thrust_context.device_policy,
-                start_batch_itr,
-                end_batch_itr,
-                detail_polys::GetBatchInfoFunctor<true>(
-                    ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                    query_output_buffer_stride,
-                    detail_polys::PolyBufferAccessor<int32_t, true>(
-                        ring_sizes_ptr_buffer_col_idx),
-                    row_count,
-                    batch_size,
-                    ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
-          }
-        };
-
-        total_triangles = 0u;
-
-        detail_polys::run_thrust_stage_checked(
-            "compute batch info", compute_batch_info, nullptr, row_count);
-      }
-
-      //
-      // COPY HOST RESULTS BACK
-      //
-
-      auto resize_results = [&] {
-        num_rows_per_active_render_group_or_batch.resize(num_batches);
-        num_polys_per_active_render_group_or_batch.resize(num_batches);
-      };
+      total_triangles = 0u;
 
       detail_polys::run_thrust_stage_checked(
-          "resize results", resize_results, nullptr, row_count);
-
-      auto copy_back_results = [&] {
-        ::thrust::copy_n(d_num_rows_per_batch.begin(),
-                         num_batches,
-                         num_rows_per_active_render_group_or_batch.begin());
-        ::thrust::copy_n(d_num_polys_per_batch.begin(),
-                         num_batches,
-                         num_polys_per_active_render_group_or_batch.begin());
-      };
-
-      detail_polys::run_thrust_stage_checked(
-          "copy back results", copy_back_results, nullptr, row_count);
-    } else {
-      //
-      // COMPUTE RENDER GROUP INFO
-      //
-
-      uint32_t num_active_render_groups = 0;
-
-      auto d_active_render_groups =
-          make_device_vector_from_context<uint32_t>(thrust_context);
-      auto d_num_rows_per_active_render_group =
-          make_device_vector_from_context<uint32_t>(thrust_context);
-      auto d_num_polys_per_active_render_group =
-          make_device_vector_from_context<uint32_t>(thrust_context);
-
-      //
-      // TOTAL NUM RENDER GROUPS
-      //
-
-      // d_render_groups array is now sorted by increasing value
-      // so the last value in the vector will be the last group
-      // and hence the number of groups is this plus one
-
-      uint32_t num_render_groups = state_->d_render_groups[row_count - 1] + 1;
-
-      //
-      // ROWS AND POLYS PER RENDER GROUP
-      //
-
-      // now we know the number of render groups
-      // we can allocate these final arrays
-      // then we use the awesome reduce_by_key
-      // to extract the total row and poly count
-      // and index of the active render groups
-
-      auto size_render_group_arrays = [&] {
-        d_active_render_groups.resize(num_render_groups);
-        d_num_rows_per_active_render_group.resize(num_render_groups);
-        d_num_polys_per_active_render_group.resize(num_render_groups);
-      };
-
-      detail_polys::run_thrust_stage_checked(
-          "size render group arrays", size_render_group_arrays, nullptr, row_count);
-
-      auto compute_active_render_groups = [&] {
-        auto out_its_rows =
-            ::thrust::reduce_by_key(thrust_context.device_policy,
-                                    state_->d_render_groups.begin(),
-                                    state_->d_render_groups.end(),
-                                    ::thrust::make_constant_iterator<uint32_t>(1),
-                                    d_active_render_groups.begin(),
-                                    d_num_rows_per_active_render_group.begin());
-
-        ::thrust::reduce_by_key(thrust_context.device_policy,
-                                state_->d_render_groups.begin(),
-                                state_->d_render_groups.end(),
-                                state_->d_num_polys_per_row.begin(),
-                                d_active_render_groups.begin(),
-                                d_num_polys_per_active_render_group.begin());
-
-        num_active_render_groups = out_its_rows.first - d_active_render_groups.begin();
-      };
-
-      detail_polys::run_thrust_stage_checked("compute active render groups",
-                                             compute_active_render_groups,
-                                             nullptr,
-                                             row_count);
-      //
-      // COPY HOST RESULTS BACK
-      //
-
-      auto resize_results = [&] {
-        num_rows_per_active_render_group_or_batch.resize(num_active_render_groups);
-        num_polys_per_active_render_group_or_batch.resize(num_active_render_groups);
-      };
-
-      detail_polys::run_thrust_stage_checked(
-          "resize results", resize_results, nullptr, row_count);
-
-      auto copy_back_results = [&] {
-        ::thrust::copy_n(d_num_rows_per_active_render_group.begin(),
-                         num_active_render_groups,
-                         num_rows_per_active_render_group_or_batch.begin());
-        ::thrust::copy_n(d_num_polys_per_active_render_group.begin(),
-                         num_active_render_groups,
-                         num_polys_per_active_render_group_or_batch.begin());
-      };
-
-      detail_polys::run_thrust_stage_checked(
-          "copy back results", copy_back_results, nullptr, row_count);
+          "compute batch info", compute_batch_info, nullptr, row_count);
     }
+
+    //
+    // COPY HOST RESULTS BACK
+    //
+
+    auto resize_results = [&] {
+      num_rows_per_batch.resize(num_batches);
+      num_polys_per_batch.resize(num_batches);
+    };
+
+    detail_polys::run_thrust_stage_checked(
+        "resize results", resize_results, nullptr, row_count);
+
+    auto copy_back_results = [&] {
+      ::thrust::copy_n(
+          d_num_rows_per_batch.begin(), num_batches, num_rows_per_batch.begin());
+      ::thrust::copy_n(
+          d_num_polys_per_batch.begin(), num_batches, num_polys_per_batch.begin());
+    };
+
+    detail_polys::run_thrust_stage_checked(
+        "copy back results", copy_back_results, nullptr, row_count);
 
     //
     // FREE UP DEVICE MEMORY

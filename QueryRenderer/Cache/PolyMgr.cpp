@@ -67,10 +67,10 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
 
 void set_the_poly_table_poly_draw_batch_info(
     const std::string& data_table_name,
-    PolyDrawBatchInfoUqPtr&& rows_polys_per_render_group,
+    PolyDrawBatchInfoUqPtr&& poly_draw_batch_info,
     RootPerGpuData& gpu_data) {
   gpu_data.createPolyDrawBatchInfoForDataTable(data_table_name,
-                                               std::move(rows_polys_per_render_group));
+                                               std::move(poly_draw_batch_info));
 }
 
 void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffers,

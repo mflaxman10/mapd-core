@@ -980,11 +980,6 @@ void CommandLineOptions::fillAdvancedOptions() {
           ->implicit_value(true),
       "Enables/disables using the highest deviceID for render compositing. This can "
       "reduce memory pressure on device 0.");
-  developer_desc.add_options()("renderer-use-ppll-polys",
-                               po::value<bool>(&renderer_use_ppll_polys)
-                                   ->default_value(true)
-                                   ->implicit_value(true),
-                               "Render polygons using per-pixel linked lists");
   developer_desc.add_options()(
       "renderer-prefer-igpu",
       po::value<bool>(&renderer_prefer_igpu)->default_value(false)->implicit_value(true),

@@ -45,7 +45,6 @@ class PolygonDataConverterInterface {
 
   virtual void ConvertStage2(
       DataMgrThrustContext& thrust_context,
-      const bool use_ppll,
       const bool generate_bounds,
       uint32_t row_count,
       int8_t* query_output_buffer_base_ptr,
@@ -59,8 +58,8 @@ class PolygonDataConverterInterface {
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
       const PolyInteropBufferHandles& cuda_handles,
-      std::vector<uint32_t>& num_rows_per_active_render_group,
-      std::vector<uint32_t>& num_polys_per_active_render_group,
+      std::vector<uint32_t>& num_rows_per_batch,
+      std::vector<uint32_t>& num_polys_per_batch,
       const bool generate_total_triangles,
       uint32_t& total_triangles,
       int8_t* bounds_buffer_base_ptr = nullptr,

@@ -41,7 +41,6 @@ class QueryRenderManager {
   static constexpr int64_t kNonDistributedNodeIndex = -1;
 
   explicit QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
-                              const bool renderer_use_ppll_polys,
                               const bool renderer_prefer_igpu,
                               const ServerRole server_role,
                               const size_t render_mem_bytes,
@@ -164,7 +163,6 @@ class QueryRenderManager {
   static std::string encodePNG(const RenderPixels& pixels, const int compression_level);
 
   // facade this
-  bool usePPLLPolyRendering() const;
   bool alwaysGenerateBoundsForPolyRendering() const;
   bool generateTotalTrianglesForPPLL() const;
 

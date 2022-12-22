@@ -31,8 +31,7 @@ class GlobalRenderContext : private boost::noncopyable {
                       const size_t render_mem_bytes,
                       const bool use_last_gpu_for_compositor,
                       const uint32_t num_samples,
-                      const ServerRole server_role,
-                      const bool use_ppll_poly_rendering);
+                      const ServerRole server_role);
   ~GlobalRenderContext();
 
   // Handle lazy initialization
@@ -114,7 +113,6 @@ class GlobalRenderContext : private boost::noncopyable {
 
   void logMemorySummary(std::ostream& os) const;
 
-  bool usePPLLPolyRendering() const { return use_ppll_poly_rendering_; }
   bool alwaysGenerateBoundsForPolyRendering() const;  // value defined in .cpp
   bool generateTotalTrianglesForPPLL() const;         // value defined in .cpp
 
@@ -136,7 +134,6 @@ class GlobalRenderContext : private boost::noncopyable {
   const bool use_last_gpu_for_compositor_;
   const uint32_t num_samples_;
   const ServerRole server_role_;
-  const bool use_ppll_poly_rendering_;
 
   // current size of framebuffers and dependent textures
   uint32_t render_target_width_;

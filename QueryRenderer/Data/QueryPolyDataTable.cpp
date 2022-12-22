@@ -110,7 +110,6 @@ OptionalStr inject_poly_columns_for_render(Data_Namespace::DataMgr& data_mgr,
                                            const std::string& sql_str,
                                            const TargetEntries& output_target_entries,
                                            const heavyai::InSituFlags insitu_flags,
-                                           const bool use_ppll,
                                            const bool generate_bounds) {
   // iterating over all the projected columns from the query looking for any poly
   // columns. If a poly column is found, inject bounds/render group needed to make
@@ -181,10 +180,6 @@ OptionalStr inject_poly_columns_for_render(Data_Namespace::DataMgr& data_mgr,
         // TODO(croot): let's not hardcode the suffixes as they're used in
         // ExecuteRenderInterface.cpp as well
         std::map<std::string, std::string> cols_to_check;
-        if (!use_ppll) {
-          cols_to_check.insert(
-              {col_name + "_render_group", "HeavyDB_Geo_PolyRenderGroup"});
-        }
         bool do_sample = false;
 
         if (insitu_flags == heavyai::InSituFlags::kNonInSitu) {
@@ -229,7 +224,7 @@ OptionalStr inject_poly_columns_for_render(Data_Namespace::DataMgr& data_mgr,
         }
 
         // add bounds, if necessary
-        if (generate_bounds || !use_ppll) {
+        if (generate_bounds) {
           if (any_bits_set(insitu_flags & heavyai::InSituFlags::kNonInSitu)) {
             cols_to_check.insert({col_name + "_xmin", "ST_XMin"});
             cols_to_check.insert({col_name + "_xmax", "ST_XMax"});
@@ -334,9 +329,9 @@ BaseQueryPolyDataTable::getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) c
 
 void BaseQueryPolyDataTable::setPolyDrawBatchInfo(
     const GpuId gpu_id,
-    PolyDrawBatchInfoUqPtr&& rowsAndPolysPerRenderGroup) {
+    PolyDrawBatchInfoUqPtr&& poly_draw_batch_info) {
   auto& gpu_data = getPerGpuData(gpu_id);
-  gpu_data.poly_draw_batch_info = std::move(rowsAndPolysPerRenderGroup);
+  gpu_data.poly_draw_batch_info = std::move(poly_draw_batch_info);
 }
 
 const PolyDrawBatchInfo& BaseQueryPolyDataTable::getPolyDrawBatchInfo(
@@ -647,9 +642,9 @@ std::vector<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
 
 void SqlQueryPolyDataTableJSON::setPolyDrawBatchInfo(
     const GpuId gpu_id,
-    PolyDrawBatchInfoUqPtr&& rowsAndPolysPerRenderGroup) {
+    PolyDrawBatchInfoUqPtr&& poly_draw_batch_info) {
   auto& gpu_data = getPerGpuData(gpu_id);
-  gpu_data.poly_draw_batch_info = std::move(rowsAndPolysPerRenderGroup);
+  gpu_data.poly_draw_batch_info = std::move(poly_draw_batch_info);
 }
 
 const PolyDrawBatchInfo& SqlQueryPolyDataTableJSON::getPolyDrawBatchInfo(
@@ -681,9 +676,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
   BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(json_loc, force);
   CHECK(all_table_info_);
 
-  if (ctx_.getGlobalContext().usePPLLPolyRendering()) {
-    query_opts_.setFlags(RenderQueryOptions::FlagBits::kInjectRowIdForPPLL);
-  }
+  query_opts_.setFlags(RenderQueryOptions::FlagBits::kInjectRowIdForPPLL);
 
   bool execute_query =
       (curr_query_str != sql_query_str_ || curr_query_opts != query_opts_);
@@ -875,7 +868,6 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
             sql_query_str_,
             render_parse_info.getOutputTargetEntries(),
             insitu_flags,
-            ctx_.getGlobalContext().usePPLLPolyRendering(),
             ctx_.getGlobalContext().alwaysGenerateBoundsForPolyRendering());
       }
     }
@@ -1067,7 +1059,7 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
   // first pass
   // count verts and determine expansion for repeats and separators
   int num_total_verts = 0;
-  std::set<int> active_render_groups;
+  int num_total_polys = 0;
   for (const auto& pd : *poly_data_vec) {
     // how many raw verts
     int num_raw_verts = pd.numVerts();
@@ -1080,33 +1072,18 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
     int num_separator_verts = num_rings - 1;
     // how many bounds verts
     int num_bounds_verts = 4;
-    // total
+    // total verts
     num_total_verts +=
         (num_raw_verts + num_repeat_verts + num_separator_verts + num_bounds_verts);
-    // capture active render groups
-    if (pd.render_group >= 0) {
-      active_render_groups.insert(pd.render_group);
-    }
+    // total polys
+    num_total_polys += pd.ring_sizes.size();
   }
 
-  // now create the render group data
-  auto const num_active_render_groups = active_render_groups.size();
-  std::vector<uint32_t> num_rows_per_active_render_group(num_active_render_groups, 0u);
-  std::vector<uint32_t> num_polys_per_active_render_group(num_active_render_groups, 0u);
-  for (auto const& pd : *poly_data_vec) {
-    if (pd.render_group >= 0) {
-      auto itr = active_render_groups.find(pd.render_group);
-      CHECK(itr != active_render_groups.end());
-      // this could be slow, but this code path never sees a lot of render groups
-      auto const index = std::distance(active_render_groups.begin(), itr);
-      num_rows_per_active_render_group[index]++;
-      num_polys_per_active_render_group[index] += pd.ring_sizes.size();
-    }
-  }
-  poly_draw_batch_info =
-      std::make_unique<PolyDrawBatchInfo>(std::move(num_rows_per_active_render_group),
-                                          std::move(num_polys_per_active_render_group),
-                                          0u);
+  // batch info (all in one batch)
+  std::vector<uint32_t> num_rows_per_batch(1, poly_data_vec->size());
+  std::vector<uint32_t> num_polys_per_batch(1, num_total_polys);
+  poly_draw_batch_info = std::make_unique<PolyDrawBatchInfo>(
+      std::move(num_rows_per_batch), std::move(num_polys_per_batch), 0u);
 
   // how many total bytes
   int num_total_bytes = num_total_verts * data_size * 2;

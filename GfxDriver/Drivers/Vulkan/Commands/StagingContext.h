@@ -56,7 +56,7 @@ class StagingContext : boost::noncopyable {
   // Release the staging buffer, automatically copying the data to
   // the destination buffer/image, which must be device local
   // pass nullptr to skip copy
-  void releaseStagingBuffer(Buffer* dest_buffer);
+  void releaseStagingBuffer(Buffer* dest_buffer, uint64_t dst_offset);
   void releaseStagingBuffer(Texture* dest_texture);
 
   void waitForCompletion();
@@ -84,7 +84,10 @@ class StagingContext : boost::noncopyable {
   void waitForCommandSequence(SubmitQueue submit_queue);
 
   // Caller must perform range checking to ensure source and dest can accomodate size
-  void copyBuffer(VkBuffer source, VkBuffer dest, VkDeviceSize size);
+  void copyBuffer(VkBuffer source,
+                  VkBuffer dest,
+                  VkDeviceSize size,
+                  VkDeviceSize dst_offset);
 
   void releaseStagingBuffer(VkImage image,
                             const uint32_t width,

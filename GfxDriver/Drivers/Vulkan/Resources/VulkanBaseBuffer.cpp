@@ -281,7 +281,7 @@ void VulkanBaseBuffer::updateSubData(const void* data,
     if (isMappable()) {
       VulkanHostVisibleBufferWrapper::unmapImpl(*this);
     } else {
-      vk_device.getStagingContext().releaseStagingBuffer(this);
+      vk_device.getStagingContext().releaseStagingBuffer(this, byte_offset);
     }
   };
 

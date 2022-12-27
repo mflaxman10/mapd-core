@@ -315,7 +315,8 @@ void StagingContext::getBufferData(const Buffer& src_buffer,
   copyBuffer(reinterpret_cast<VkBuffer>(src_buffer.getResourceHandle()),
              reinterpret_cast<VkBuffer>(
                  getActiveBuffer()->getSourceBufferWrapper().getResourceHandle()),
-             num_bytes);
+             num_bytes,
+             0);
 
   // copy data
   std::memcpy(dst_data, buffer_data, num_bytes);
@@ -363,7 +364,7 @@ HostVisibleBufferWrapper* StagingContext::getActiveBuffer() const {
   return rtn;
 }
 
-void StagingContext::releaseStagingBuffer(Buffer* dest_buffer) {
+void StagingContext::releaseStagingBuffer(Buffer* dest_buffer, uint64_t dst_offset) {
   auto* staging_buffer = getActiveBuffer();
   ScopeGuard release_staging_buffer = [&] { releaseActiveBuffer(); };
   if (dest_buffer != nullptr) {
@@ -378,7 +379,7 @@ void StagingContext::releaseStagingBuffer(Buffer* dest_buffer) {
                           std::to_string(acquire_size_) +
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_buffer->getNumBytes()) + " bytes");
-    copyBuffer(src_vk_buffer, dest_vk_buffer, acquire_size_);
+    copyBuffer(src_vk_buffer, dest_vk_buffer, acquire_size_, dst_offset);
   }
 }
 
@@ -519,12 +520,13 @@ void StagingContext::waitForCompletion() {
 
 void StagingContext::copyBuffer(VkBuffer src_buffer,
                                 VkBuffer dest_buffer,
-                                VkDeviceSize size) {
+                                VkDeviceSize size,
+                                VkDeviceSize dst_offset) {
   auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
   VkBufferCopy copy_region = {};
-  copy_region.srcOffset = 0;  // optional
-  copy_region.dstOffset = 0;  // optional
+  copy_region.srcOffset = 0;
+  copy_region.dstOffset = dst_offset;
   copy_region.size = size;
 
   vkCmdCopyBuffer(cmd_buffer->getHandle(), src_buffer, dest_buffer, 1, &copy_region);

@@ -28,7 +28,7 @@ InteropMappedBufferDescriptor StagedHostDeviceMapper::mapImpl() {
 
 void StagedHostDeviceMapper::unmapImpl() noexcept {
   CHECK(staging_data_);
-  staging_context_.releaseStagingBuffer(&getUnderlyingBuffer(*source_buffer_));
+  staging_context_.releaseStagingBuffer(&getUnderlyingBuffer(*source_buffer_), 0);
   staging_data_ = nullptr;
 }
 

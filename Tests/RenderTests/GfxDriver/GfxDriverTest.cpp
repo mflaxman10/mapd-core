@@ -238,6 +238,40 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
   }
 }
 
+TYPED_TEST(TypedDeviceContextTest, BufferUpdateSubDataTest) {
+  std::vector<uint32_t> host_data_1 = {0, 1, 2, 3, 4};
+  std::vector<uint32_t> host_data_2 = {5, 6, 7, 8};
+  std::vector<uint32_t> compare_data = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+
+  auto data_size_1 = host_data_1.size() * sizeof(uint32_t);
+  auto data_size_2 = host_data_2.size() * sizeof(uint32_t);
+  for (auto& device : this->device_contexts_) {
+    auto& resource_mgr = device->getResourceManager();
+    resource_ptr<Buffer> data_buffer;
+    ScopeGuard assert_cleanup = [&]() {
+      if (data_buffer) {
+        resource_mgr.destroyBaseBuffer(std::move(data_buffer));
+      }
+    };
+    ASSERT_NO_THROW(
+        data_buffer = resource_mgr.createBaseBuffer(
+            "Data",
+            {BufferType::kUnspecified,
+             data_size_1 + data_size_2,
+             BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit}));
+    ASSERT_NE(nullptr, data_buffer);
+
+    ASSERT_NO_THROW(data_buffer->updateSubData(host_data_1.data(), data_size_1, 0));
+    ASSERT_NO_THROW(
+        data_buffer->updateSubData(host_data_2.data(), data_size_2, data_size_1));
+
+    std::vector<uint32_t> host_combined(host_data_1.size() + host_data_2.size(), 0);
+    EXPECT_NO_THROW(
+        data_buffer->getData(host_combined.data(), data_size_1 + data_size_2));
+    EXPECT_EQ(compare_data, host_combined);
+  }
+}
+
 TYPED_TEST(TypedDeviceContextTest, CopyAndFillBufferTest) {
   constexpr uint64_t kNumValues = 1024;
   constexpr uint64_t kBufferSize = kNumValues * sizeof(uint32_t);

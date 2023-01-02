@@ -51,7 +51,7 @@ class StagingContext : boost::noncopyable {
   void getBufferData(const Buffer& src_buffer, void* dst_data, const uint64_t num_bytes);
 
   // Get a host visible staging buffer that can be mapped
-  Buffer* acquireStagingBuffer(uint64_t size);
+  [[nodiscard]] void* acquireStagingBuffer(uint64_t size);
 
   // Release the staging buffer, automatically copying the data to
   // the destination buffer/image, which must be device local
@@ -62,12 +62,17 @@ class StagingContext : boost::noncopyable {
   void waitForCompletion();
 
  private:
+  enum class SubmitQueue { kGraphics, kTransfer };
+  enum class StagingBuffer { kSmall, kDynamic };
+
   VulkanDeviceContext& device_context_;
   VulkanCommandPool& graphics_command_pool_;
   VulkanCommandPool& transfer_command_pool_;
-  resource_ptr<Buffer> staging_buffer_;
-
-  enum class SubmitQueue { kGraphics, kTransfer };
+  HostVisibleBufferWrapperUqPtr staging_buffer_dynamic_;
+  HostVisibleBufferWrapperUqPtr staging_buffer_small_;
+  void* staging_buffer_small_mapped_ptr_;
+  StagingBuffer active_buffer_;
+  uint64_t acquire_size_;
 
   VulkanCommandBuffer* beginCommandRecording(SubmitQueue submit_queue);
   void submitCommandSequence(
@@ -86,6 +91,9 @@ class StagingContext : boost::noncopyable {
                             const uint32_t height,
                             const uint32_t layer_count,
                             ImageLayout final_layout);
+
+  void releaseActiveBuffer();
+  HostVisibleBufferWrapper* getActiveBuffer() const;
 };
 
 }  // namespace gfx

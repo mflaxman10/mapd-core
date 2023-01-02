@@ -15,20 +15,39 @@
 
 namespace gfx {
 
+static constexpr uint64_t kSmallStagingBufferSize = 256000;
+
 StagingContext::StagingContext(VulkanDeviceContext& device_context)
     : device_context_{device_context}
     , graphics_command_pool_{device_context_.getCommandPool(
           VulkanDeviceContext::CommandPoolSelector::kStagingGraphics)}
     , transfer_command_pool_{device_context_.getCommandPool(
-          VulkanDeviceContext::CommandPoolSelector::kStagingTransfer)} {}
+          VulkanDeviceContext::CommandPoolSelector::kStagingTransfer)}
+    , staging_buffer_small_mapped_ptr_{nullptr}
+    , active_buffer_{StagingBuffer::kSmall}
+    , acquire_size_{0} {
+  staging_buffer_small_ = device_context_.getResourceManager().createHostVisibleBuffer(
+      "Small staging buffer",
+      {BufferType::kUnspecified,
+       kSmallStagingBufferSize,
+       BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit});
+  staging_buffer_small_mapped_ptr_ = staging_buffer_small_->map();
+}
 
 StagingContext::~StagingContext() {
   // Cleanup an dangling command buffers, generally from async ID readback in
   // VulkanPixelBuffer
   graphics_command_pool_.waitForPendingBuffers();
   transfer_command_pool_.waitForPendingBuffers();
-  if (staging_buffer_) {
-    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
+  auto& resource_mgr = device_context_.getResourceManager();
+  if (staging_buffer_dynamic_) {
+    resource_mgr.destroyHostVisibleBuffer(std::move(staging_buffer_dynamic_));
+  }
+  if (staging_buffer_small_) {
+    if (staging_buffer_small_->isMapped()) {
+      staging_buffer_small_->unmap();
+    }
+    resource_mgr.destroyHostVisibleBuffer(std::move(staging_buffer_small_));
   }
 }
 
@@ -288,79 +307,93 @@ void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
 void StagingContext::getBufferData(const Buffer& src_buffer,
                                    void* dst_data,
                                    const uint64_t num_bytes) {
-  acquireStagingBuffer(num_bytes);
-  CHECK(staging_buffer_);
-  void* buffer_data = nullptr;
-  auto* vk_staging_buffer = static_cast<VulkanBaseBuffer*>(staging_buffer_.get());
+  auto* buffer_data = acquireStagingBuffer(num_bytes);
+  CHECK(buffer_data);
 
-  ScopeGuard destroy_staging_buffer = [&] {
-    if (buffer_data) {
-      VulkanHostVisibleBufferWrapper::unmapImpl(*vk_staging_buffer);
-    }
-    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
-  };
-
-  VulkanHostVisibleBufferWrapper::mapImpl(*vk_staging_buffer, &buffer_data);
-  CHECK(buffer_data) << "Failed to map staging buffer for reading";
+  ScopeGuard release_staging_buffer = [&] { releaseActiveBuffer(); };
 
   copyBuffer(reinterpret_cast<VkBuffer>(src_buffer.getResourceHandle()),
-             reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle()),
+             reinterpret_cast<VkBuffer>(
+                 getActiveBuffer()->getSourceBufferWrapper().getResourceHandle()),
              num_bytes);
 
   // copy data
   std::memcpy(dst_data, buffer_data, num_bytes);
 }
 
-Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
-  // TODO(scb): Persistent staging buffers
-  // For now we just create and destroy the staging buffer and device memory
-  // but this is slow
-  CHECK(staging_buffer_ == nullptr);
+void* StagingContext::acquireStagingBuffer(uint64_t size) {
+  CHECK_EQ(acquire_size_, 0u)
+      << "Attempted to acquire staging buffer when already in use";
+  CHECK_GT(size, 0u);
+  acquire_size_ = size;
+  if (size < kSmallStagingBufferSize) {
+    active_buffer_ = StagingBuffer::kSmall;
+    return staging_buffer_small_mapped_ptr_;
+  }
+
+  active_buffer_ = StagingBuffer::kDynamic;
+
+  CHECK(staging_buffer_dynamic_ == nullptr);
   auto& resource_mgr = device_context_.getResourceManager();
   // we require a host visible coherent buffer for staging purposes
-  staging_buffer_ = resource_mgr.createBaseBuffer(
-      "Source staging buffer",
+  staging_buffer_dynamic_ = resource_mgr.createHostVisibleBuffer(
+      "Dynamic staging buffer",
       {BufferType::kUnspecified,
        size,
-       BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit,
-       BufferAccessType::kHostVisible});
-  return staging_buffer_.get();
+       BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit});
+  return staging_buffer_dynamic_->map();
+}
+
+void StagingContext::releaseActiveBuffer() {
+  if (active_buffer_ == StagingBuffer::kDynamic && staging_buffer_dynamic_) {
+    if (staging_buffer_dynamic_->isMapped()) {
+      staging_buffer_dynamic_->unmap();
+    }
+    device_context_.getResourceManager().destroyHostVisibleBuffer(
+        std::move(staging_buffer_dynamic_));
+  }
+  acquire_size_ = 0;
+}
+
+HostVisibleBufferWrapper* StagingContext::getActiveBuffer() const {
+  CHECK_NE(acquire_size_, 0u) << "No active staging buffer";
+  auto* rtn = active_buffer_ == StagingBuffer::kDynamic ? staging_buffer_dynamic_.get()
+                                                        : staging_buffer_small_.get();
+  CHECK(rtn);
+  return rtn;
 }
 
 void StagingContext::releaseStagingBuffer(Buffer* dest_buffer) {
-  CHECK(staging_buffer_);
-  ScopeGuard destroy_staging_buffer = [&] {
-    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
-  };
+  auto* staging_buffer = getActiveBuffer();
+  ScopeGuard release_staging_buffer = [&] { releaseActiveBuffer(); };
   if (dest_buffer != nullptr) {
     CHECK(buffer_access_type_to_memory_properties_bits(dest_buffer->getAccessType()) &
           VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    auto src_vk_buffer = reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle());
+    auto src_vk_buffer = reinterpret_cast<VkBuffer>(
+        staging_buffer->getSourceBufferWrapper().getResourceHandle());
     auto dest_vk_buffer = reinterpret_cast<VkBuffer>(dest_buffer->getResourceHandle());
-    auto src_size = staging_buffer_->getNumBytes();
     // Ensure target buffer is large enough
-    RUNTIME_EX_ASSERT(dest_buffer->getNumBytes() >= src_size,
-                      "Unable to copy staging buffer of " + std::to_string(src_size) +
+    RUNTIME_EX_ASSERT(dest_buffer->getNumBytes() >= acquire_size_,
+                      "Unable to copy staging buffer of " +
+                          std::to_string(acquire_size_) +
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_buffer->getNumBytes()) + " bytes");
-    copyBuffer(src_vk_buffer, dest_vk_buffer, src_size);
+    copyBuffer(src_vk_buffer, dest_vk_buffer, acquire_size_);
   }
 }
 
 void StagingContext::releaseStagingBuffer(Texture* dest_texture) {
-  ScopeGuard destroy_staging_buffer = [&] {
-    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
-  };
+  ScopeGuard release_staging_buffer = [&] { releaseActiveBuffer(); };
 
   if (dest_texture != nullptr) {
     // Ensure image and buffer sizes match
-    auto src_size = staging_buffer_->getNumBytes();
     size_t dest_size = dest_texture->getWidth() * dest_texture->getHeight() *
                        dest_texture->getDepth() *
                        pixelFormatDataSize(dest_texture->getPixelFormat());
     // Ensure target buffer is large enough
-    RUNTIME_EX_ASSERT(dest_size >= src_size,
-                      "Unable to copy staging buffer of " + std::to_string(src_size) +
+    RUNTIME_EX_ASSERT(dest_size >= acquire_size_,
+                      "Unable to copy staging buffer of " +
+                          std::to_string(acquire_size_) +
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_size) + " bytes");
 
@@ -413,7 +446,8 @@ void StagingContext::releaseStagingBuffer(VkImage image,
   copy_region.imageOffset = {0, 0, 0};
   copy_region.imageExtent = {width, height, 1};
 
-  auto src_vk_buffer = reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle());
+  auto src_vk_buffer = reinterpret_cast<VkBuffer>(
+      getActiveBuffer()->getSourceBufferWrapper().getResourceHandle());
   vkCmdCopyBufferToImage(cmd_buffer->getHandle(),
                          src_vk_buffer,
                          image,

@@ -93,7 +93,8 @@ class VulkanDeviceContext : public DeviceContext {
                     VulkanWSI* wsi = nullptr);
 
   // Destroy the logical device and clean up
-  void destroyDevice();
+  // returns true if resources were leaked, otherwise false
+  bool destroyDevice();
 
   // Only valid after createDevice
   void waitIdle() override;

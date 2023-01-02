@@ -44,9 +44,8 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
       buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(std::move(buffer));
       break;
     case BufferType::kAccelerationStructureBuffer:
-      buffer_wrapper = std::make_unique<BufferWrapper>(std::move(buffer));
-      break;
     case BufferType::kShaderBindingTableBuffer:
+    case BufferType::kUnspecified:
       buffer_wrapper = std::make_unique<BufferWrapper>(std::move(buffer));
       break;
     default:

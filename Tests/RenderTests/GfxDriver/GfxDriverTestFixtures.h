@@ -171,9 +171,12 @@ class DriverTest : public GTEST_BASE {
 
   void destroyDeviceContexts(DeviceContextVector& device_contexts) {
     for (auto& device : device_contexts) {
-      EXPECT_FALSE(device->getResourceManager().hasResources())
-          << "Failed to explicitly destroy all resources";
-      EXPECT_NO_THROW(this->driver_->destroyDeviceContext(std::move(device)));
+      bool did_leak_resources = false;
+      if (device) {
+        EXPECT_NO_THROW(did_leak_resources =
+                            this->driver_->destroyDeviceContext(std::move(device)));
+        EXPECT_FALSE(did_leak_resources) << "Failed to explicitly destroy all resources";
+      }
     }
     device_contexts.clear();
     device_contexts.shrink_to_fit();

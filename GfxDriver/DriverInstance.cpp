@@ -89,8 +89,8 @@ DeviceContextUqPtr DriverInstance::createDeviceContext(const heavyai::UUID& uuid
   return device_context;
 }
 
-void DriverInstance::destroyDeviceContext(DeviceContextUqPtr device_ctx) const {
-  driver_->destroyDeviceContextInternal(std::move(device_ctx));
+bool DriverInstance::destroyDeviceContext(DeviceContextUqPtr device_ctx) const {
+  return driver_->destroyDeviceContextInternal(std::move(device_ctx));
 }
 
 WindowSystemIntegration* DriverInstance::getWSI() const {

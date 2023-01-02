@@ -394,12 +394,7 @@ void VulkanTexture::setPixels(const uint32_t width,
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
 
-  auto* staging_buffer =
-      static_cast<VulkanBaseBuffer*>(staging.acquireStagingBuffer(num_bytes));
-  CHECK(staging_buffer);
-
-  void* buffer_data{nullptr};
-  VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+  auto* buffer_data = staging.acquireStagingBuffer(num_bytes);
   CHECK(buffer_data);
 
   ScopeGuard release_staging = [&] {
@@ -503,12 +498,7 @@ void VulkanTexture::setPixelsInternal(const uint32_t width,
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
 
-  auto* staging_buffer =
-      static_cast<VulkanBaseBuffer*>(staging.acquireStagingBuffer(num_bytes));
-  CHECK(staging_buffer);
-
-  void* buffer_data{nullptr};
-  VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+  auto* buffer_data = staging.acquireStagingBuffer(num_bytes);
   CHECK(buffer_data);
 
   ScopeGuard release_staging = [&] {

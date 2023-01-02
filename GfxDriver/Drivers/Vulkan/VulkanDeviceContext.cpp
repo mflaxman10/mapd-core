@@ -150,7 +150,6 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
                                             command_timeout_ms));
     // TODO(scb) support dedicated transfer and compute queues
   }
-  staging_context_ = std::make_unique<StagingContext>(*this);
 
   // Swapchain if supported
   if (wsi_) {
@@ -184,7 +183,7 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
   }
 }
 
-void VulkanDeviceContext::destroyDevice() {
+bool VulkanDeviceContext::destroyDevice() {
   // Destroy everything in reverse order
 
   // Shutdown window system first
@@ -192,14 +191,18 @@ void VulkanDeviceContext::destroyDevice() {
     wsi_->shutdown();
   }
   swapchain_ = nullptr;
+  staging_context_ = nullptr;
 
   // Explicitly call cleanupResources, as setting nullptr clears the
   // pointer before calling the ResourceManager destructor, and any
   // resources that are dangling may try and access ResourceManager
   // via the pointer here
-  resource_manager_->cleanupResources();
-  resource_manager_ = nullptr;
-  staging_context_ = nullptr;
+  bool did_leak_resources = false;
+  if (resource_manager_) {
+    did_leak_resources = resource_manager_->hasResources();
+    resource_manager_->cleanupResources();
+    resource_manager_ = nullptr;
+  }
   command_pools_.clear();
   fence_mgr_ = nullptr;
   memory_mgr_ = nullptr;
@@ -208,6 +211,7 @@ void VulkanDeviceContext::destroyDevice() {
     vkDestroyDevice(vk_device_, nullptr);
     vk_device_ = nullptr;
   }
+  return did_leak_resources;
 }
 
 uint64_t VulkanDeviceContext::getPeakMemoryUsage() const {
@@ -260,6 +264,7 @@ VkFormat VulkanDeviceContext::pixelFormatToVkFormat(PixelFormat pixel_format) co
 
 void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr) {
   resource_manager_ = std::make_unique<VulkanResourceManager>(*this, shader_mgr);
+  staging_context_ = std::make_unique<StagingContext>(*this);
 }
 
 void VulkanDeviceContext::createCommandList() {

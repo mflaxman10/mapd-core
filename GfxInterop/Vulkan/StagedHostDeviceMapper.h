@@ -18,7 +18,7 @@ class StagedHostDeviceMapper : public InteropMapper {
 
  private:
   StagingContext& staging_context_;
-  VulkanBaseBuffer* staging_buffer_;
+  void* staging_data_;
 
   InteropMappedBufferDescriptor mapImpl() override;
   void unmapImpl() noexcept override;

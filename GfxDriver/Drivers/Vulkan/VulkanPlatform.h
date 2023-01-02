@@ -46,7 +46,7 @@ class VulkanPlatform : boost::noncopyable {
   // for rendering (provided it is suitable)
   DeviceContextUqPtr createDeviceContext(const heavyai::UUID uuid, const DeviceId gpu_id);
 
-  void destroyDeviceContext(DeviceContextUqPtr device_ctx);
+  bool destroyDeviceContext(DeviceContextUqPtr device_ctx);
 
   WindowSystemIntegration* getWSI() const;
 

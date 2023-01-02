@@ -17,24 +17,19 @@ StagingContext& get_staging_context(const DeviceContext& device_context) {
 StagedHostDeviceMapper::StagedHostDeviceMapper(BufferWrapperUqPtr&& source_buffer)
     : InteropMapper(std::move(source_buffer))
     , staging_context_(get_staging_context(getDeviceContext()))
-    , staging_buffer_(nullptr) {}
+    , staging_data_(nullptr) {}
 
 InteropMappedBufferDescriptor StagedHostDeviceMapper::mapImpl() {
   InteropMappedBufferDescriptor mapped_descriptor{nullptr, source_buffer_->getNumBytes()};
-  staging_buffer_ = static_cast<VulkanBaseBuffer*>(
-      staging_context_.acquireStagingBuffer(mapped_descriptor.num_bytes));
-  CHECK(staging_buffer_);
-  VulkanHostVisibleBufferWrapper::mapImpl(
-      *staging_buffer_, reinterpret_cast<void**>(&mapped_descriptor.handle));
-
+  staging_data_ = staging_context_.acquireStagingBuffer(mapped_descriptor.num_bytes);
+  mapped_descriptor.handle = reinterpret_cast<int8_t*>(staging_data_);
   return mapped_descriptor;
 }
 
 void StagedHostDeviceMapper::unmapImpl() noexcept {
-  CHECK(staging_buffer_);
-  VulkanHostVisibleBufferWrapper::unmapImpl(*staging_buffer_);
+  CHECK(staging_data_);
   staging_context_.releaseStagingBuffer(&getUnderlyingBuffer(*source_buffer_));
-  staging_buffer_ = nullptr;
+  staging_data_ = nullptr;
 }
 
 }  // namespace gfx

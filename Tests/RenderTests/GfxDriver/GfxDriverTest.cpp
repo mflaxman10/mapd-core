@@ -1116,11 +1116,7 @@ void set_pixels(StagingContext& staging_context,
                 const uint32_t full_width,
                 const uint32_t full_height) {
   CHECK(texture);
-  auto* staging_buffer = static_cast<VulkanBaseBuffer*>(
-      staging_context.acquireStagingBuffer(full_image_size_bytes));
-  CHECK(staging_buffer);
-  void* buffer_data{nullptr};
-  VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+  auto* buffer_data = staging_context.acquireStagingBuffer(full_image_size_bytes);
   CHECK(buffer_data);
   ScopeGuard release_staging = [&] { staging_context.releaseStagingBuffer(texture); };
   auto const src_line_bytes = set_width * 4;
@@ -1589,17 +1585,17 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
   {
     // Trying to delete a resource_ptr directly, must use ResourceManager sink
     auto buffer =
-        device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
-                                                  {BufferType::kVertexBuffer,
-                                                   buffer_size,
-                                                   BufferUsageBits::kNone,
-                                                   BufferAccessType::kDeviceLocal});
+        device->getResourceManager().createBaseBuffer("ResourcePtrLeakDeathTest",
+                                                      {BufferType::kVertexBuffer,
+                                                       buffer_size,
+                                                       BufferUsageBits::kNone,
+                                                       BufferAccessType::kDeviceLocal});
     buffer = nullptr;
     EXPECT_TRUE(log_capture.contains(compare_str));
   }
 
   // explicitly cleanup leaked resource so the test fixture doesn't fail the test
-  device->getResourceManager().cleanupResources();
+  this->driver_->destroyDeviceContext(std::move(this->device_contexts_[0]));
 }
 
 TEST(GfxHelpersTest, TestTileBuilder) {

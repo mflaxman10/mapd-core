@@ -33,7 +33,7 @@ class VulkanDriver : public BaseDriver {
   DeviceContextUqPtr createDeviceContextInternal(const heavyai::UUID& uuid,
                                                  const DeviceId gpu_id) final;
 
-  void destroyDeviceContextInternal(DeviceContextUqPtr device_ctx) final;
+  bool destroyDeviceContextInternal(DeviceContextUqPtr device_ctx) final;
 
   WindowSystemIntegration* getWSI() const final;
 

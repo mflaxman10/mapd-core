@@ -791,12 +791,14 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
   }
 }
 
-void VulkanPlatform::destroyDeviceContext(DeviceContextUqPtr device_ctx) {
+bool VulkanPlatform::destroyDeviceContext(DeviceContextUqPtr device_ctx) {
   CHECK(device_ctx);
   auto* vulkan_device = static_cast<VulkanDeviceContext*>(device_ctx.get());
+  auto did_leak_resources = vulkan_device->destroyDevice();
   all_device_contexts_.erase(vulkan_device);
   vulkan_device->destructor_locked_ = false;
   device_ctx = nullptr;
+  return did_leak_resources;
 }
 
 WindowSystemIntegration* VulkanPlatform::getWSI() const {

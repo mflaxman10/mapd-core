@@ -265,17 +265,14 @@ void VulkanBaseBuffer::updateSubData(const void* data,
 
   // map buffer
   void* buffer_data = nullptr;
-  VulkanBaseBuffer* staging_buffer = nullptr;
+
   if (isMappable()) {
     VulkanHostVisibleBufferWrapper::mapImpl(*this, &buffer_data);
+    buffer_data = (void*)((unsigned char*)buffer_data + byte_offset);
   } else {
     CHECK((state_.usage & BufferUsageBits::kTransferDestBit) != BufferUsageBits::kNone)
         << std::hex << "0x" << static_cast<int>(state_.usage);
-
-    staging_buffer = static_cast<VulkanBaseBuffer*>(
-        vk_device.getStagingContext().acquireStagingBuffer(num_bytes));
-    CHECK(staging_buffer);
-    VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+    buffer_data = vk_device.getStagingContext().acquireStagingBuffer(num_bytes);
   }
   CHECK(buffer_data);
 
@@ -289,8 +286,7 @@ void VulkanBaseBuffer::updateSubData(const void* data,
   };
 
   // copy data
-  void* buffer_sub_data = (void*)((unsigned char*)buffer_data + byte_offset);
-  memcpy(buffer_sub_data, data, num_bytes);
+  memcpy(buffer_data, data, num_bytes);
 }
 
 void VulkanBaseBuffer::getData(void* data, const uint64_t num_bytes) {

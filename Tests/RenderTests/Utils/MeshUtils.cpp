@@ -1,6 +1,12 @@
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 
 #include <cmath>
+#include <iostream>
+#include <mutex>
+
+#include <tbb/parallel_for.h>
+
+#include "Shared/measure.h"
 
 namespace gfx {
 
@@ -16,8 +22,11 @@ class MeshImpl : public Mesh {
 
   ~MeshImpl() override = default;
 
-  const float* vertexData() const override {
-    return reinterpret_cast<const float*>(vertices_.data());
+  void reserveVertices(uint32_t num_vertices) override {
+    vertices_.resize(vertices_.size() + num_vertices);
+  }
+  float* vertexData() const override {
+    return const_cast<float*>(reinterpret_cast<const float*>(vertices_.data()));
   }
   const size_t vertexDataSize() const override {
     return vertices_.size() * NUM_ATTRS * sizeof(float);
@@ -58,6 +67,10 @@ class MeshImpl : public Mesh {
     return {num_values / NUM_ATTRS, first_vertex};
   }
 
+  void reserveIndices(uint32_t num_indices) override {
+    indices_.resize(indices_.size() + num_indices);
+  }
+  uint32_t* indexData() const override { return const_cast<uint32_t*>(indices_.data()); }
   void addIndex(uint32_t i) override { indices_.emplace_back(i); }
 
   void setIndices(std::vector<uint32_t> indices) override {
@@ -335,6 +348,143 @@ std::unique_ptr<Mesh> build_cube(bool build_normals) {
     mesh_ptr->addAttributes({{"in_position", BufferAttrType::kVec3f}});
     return mesh_ptr;
   }
+}
+
+#define PRINT_HEIGHTFIELD_TIMING false
+// Use if constexpr to ensure that log messages still compile, but are elided
+#define HF_TIMING_PRINT()                  \
+  if constexpr (!PRINT_HEIGHTFIELD_TIMING) \
+    ;                                      \
+  else                                     \
+    std::cout
+
+std::unique_ptr<Mesh> build_heightfield(float u_scale,
+                                        float v_scale,
+                                        uint32_t u_segments,
+                                        uint32_t v_segments,
+                                        HeightFieldCB compute_height_callback) {
+  CHECK_GT(u_segments, 0u);
+  CHECK_GT(v_segments, 0u);
+  auto mesh = std::make_unique<MeshImpl<6>>();
+  auto num_attrs = mesh->getNumAttrs();
+  uint32_t num_verts = (u_segments + 1) * (v_segments + 1);
+  uint32_t num_faces = u_segments * v_segments * 2;
+  uint32_t num_indices = num_faces * 3;
+
+  // Generate vertices, calling compute_height_callback for each
+  auto start_time = timer_start();
+  mesh->reserveVertices(num_verts);
+  auto* verts_ptr = mesh->vertexData();
+
+  float u_step = u_scale / static_cast<float>(u_segments);
+  float v_step = v_scale / static_cast<float>(v_segments);
+  float u_start = -u_scale / 2.0f;
+  float v_start = -v_scale / 2.0f;
+
+  tbb::parallel_for(tbb::blocked_range<uint32_t>(0, v_segments + 1),
+                    [&](const tbb::blocked_range<uint32_t>& r) {
+                      const auto start_idx = r.begin();
+                      const auto end_idx = r.end();
+                      auto* vp = verts_ptr + (num_attrs * start_idx * (u_segments + 1));
+                      for (uint32_t vs = start_idx; vs < end_idx; ++vs) {
+                        float v = v_start + v_step * static_cast<float>(vs);
+                        for (uint32_t us = 0; us <= u_segments; ++us, vp += 6) {
+                          float u = u_start + u_step * static_cast<float>(us);
+                          float h = compute_height_callback(u, v);
+                          vp[0] = u;
+                          vp[1] = h;
+                          vp[2] = v;
+                          // Don't write normals
+                        }
+                      }
+                    });
+
+  auto time = timer_stop(start_time);
+  HF_TIMING_PRINT() << "Vertex time: " << time << " ms" << std::endl;
+
+  // Write face indices
+  start_time = timer_start();
+  mesh->reserveIndices(num_indices);
+  auto* indices = mesh->indexData();
+  const auto u_stride = u_segments + 1;
+  tbb::parallel_for(tbb::blocked_range<uint32_t>(0, v_segments),
+                    [&](const tbb::blocked_range<uint32_t>& r) {
+                      const auto start_idx = r.begin();
+                      const auto end_idx = r.end();
+                      auto index = start_idx * u_segments * 6;
+                      for (uint32_t vs = start_idx; vs < end_idx; ++vs) {
+                        for (uint32_t us = 0; us < u_segments; ++us) {
+                          indices[index++] = (vs + 1) * u_stride + us + 1;
+                          indices[index++] = vs * u_stride + us;
+                          indices[index++] = vs * u_stride + us + 1;
+                          indices[index++] = (vs + 1) * u_stride + us + 1;
+                          indices[index++] = (vs + 1) * u_stride + us;
+                          indices[index++] = vs * u_stride + us;
+                        }
+                      }
+                    });
+
+  time = timer_stop(start_time);
+  HF_TIMING_PRINT() << "Index time: " << time << " ms" << std::endl;
+
+  // Compute face normals
+  start_time = timer_start();
+  std::vector<glm::vec3> face_normals(num_faces, glm::vec3{0});
+  tbb::parallel_for(tbb::blocked_range<uint32_t>(0, num_faces),
+                    [&](const tbb::blocked_range<uint32_t>& r) {
+                      const auto start_idx = r.begin();
+                      const auto end_idx = r.end();
+                      for (uint32_t fi = start_idx; fi < end_idx; ++fi) {
+                        const auto index = fi * 3;
+                        const auto vi1 = indices[index];
+                        const auto vi2 = indices[index + 1];
+                        const auto vi3 = indices[index + 2];
+                        auto* v1 = &verts_ptr[vi1 * num_attrs];
+                        auto* v2 = &verts_ptr[vi2 * num_attrs];
+                        auto* v3 = &verts_ptr[vi3 * num_attrs];
+                        glm::vec3 a{v2[0] - v1[0], v2[1] - v1[1], v2[2] - v1[2]};
+                        glm::vec3 b{v3[0] - v1[0], v3[1] - v1[1], v3[2] - v1[2]};
+                        face_normals[fi] = glm::normalize(
+                            glm::cross(glm::normalize(a), glm::normalize(b)));
+                      }
+                    });
+
+  // Accumulate face normals into vertices
+  // single-threaded to ensure consistency (no float atomics in c++17 and a mutex just
+  // makes it slow)
+  std::vector<glm::vec3> normal_accum(num_verts, glm::vec3{0});
+  for (uint32_t fi = 0; fi < num_faces; ++fi) {
+    const auto index = fi * 3;
+    const auto vi1 = indices[index];
+    const auto vi2 = indices[index + 1];
+    const auto vi3 = indices[index + 2];
+
+    const auto& N = face_normals[fi];
+
+    normal_accum[vi1] += N;
+    normal_accum[vi2] += N;
+    normal_accum[vi3] += N;
+  }
+
+  tbb::parallel_for(tbb::blocked_range<uint32_t>(0, num_verts),
+                    [&](const tbb::blocked_range<uint32_t>& r) {
+                      const auto start_idx = r.begin();
+                      const auto end_idx = r.end();
+                      for (uint32_t index = start_idx; index < end_idx; ++index) {
+                        const auto N = glm::normalize(normal_accum[index]);
+                        uint32_t vi = index * num_attrs;
+                        verts_ptr[vi + 3] = N.x;
+                        verts_ptr[vi + 4] = N.y;
+                        verts_ptr[vi + 5] = N.z;
+                      }
+                    });
+
+  time = timer_stop(start_time);
+  HF_TIMING_PRINT() << "normals time: " << time << " ms" << std::endl;
+
+  mesh->addAttributes(
+      {{"in_position", BufferAttrType::kVec3f}, {"in_normal", BufferAttrType::kVec3f}});
+  return mesh;
 }
 
 MeshDrawData build_mesh_draw_data(ResourceManager& resource_mgr,

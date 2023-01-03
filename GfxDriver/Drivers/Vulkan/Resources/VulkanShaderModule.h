@@ -19,7 +19,9 @@ class VulkanShaderModule : public Resource {
     return ResourceHandle(shader_module_);
   }
 
+  ShaderStage getShaderStage() const;
   const char* getEntryPoint() const;
+  uint32_t getRaytracingHitGroupIndex() const;
 
  private:
   ShaderCacheShPtr cache_;

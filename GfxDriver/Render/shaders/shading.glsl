@@ -1,23 +1,9 @@
+#include "Shading/shadingCommon.glsl"
 #include "Shading/projection.glsl"
 #include "Shading/lighting.glsl"
 #include "Shading/toneOperators.glsl"
 
-// Material properties
-#define SHADING_MODEL_CONSTANT      0
-#define SHADING_MODEL_BLINN_PHONG   1
-#define SHADING_MODEL_COOK_TORRANCE 2
-
-struct MaterialProperties {
-  vec4 albedo;
-  float opacity;
-  float roughness;   // glossiness
-  float metallic;    // spec strength
-  int shadingModel;
-  int albedoSource;
-  int pad[3];
-};
-
-layout(std430) buffer MATERIAL_PROPS_SSBO {
+layout(std430, binding = kMaterialPropsBinding) buffer MATERIAL_PROPS_SSBO {
   MaterialProperties materials[];
 };
 

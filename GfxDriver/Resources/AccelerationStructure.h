@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/mat3x4.hpp>
+#include <glm/vec3.hpp>
 
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Resource.h"
@@ -22,6 +23,18 @@ class AccelerationStructure : public Resource {
     uint32_t num_triangles{0};
   };
 
+  struct AABB {
+    glm::vec3 min;
+    glm::vec3 max;
+    float pad[2];  // alignment must be multiple of 8
+  };
+
+  struct AABBData {
+    BufferWrapper& bounds_buffer;
+    uint32_t num_bounds{0};
+    uint64_t bounds_stride{0};
+  };
+
   using InstanceMatrixType = glm::mat3x4;
 
   class Builder {
@@ -30,6 +43,7 @@ class AccelerationStructure : public Resource {
 
     // Bottom-level (blas)
     virtual void addTriangleData(const TriangleData& data) = 0;
+    virtual void addAABBData(const AABBData& data) = 0;
 
     // Top-level (tlas)
     virtual void addInstanceData(const InstanceMatrixType& matrix,
@@ -38,6 +52,9 @@ class AccelerationStructure : public Resource {
                                  uint32_t shader_binding_table_custom_index = 0u,
                                  uint32_t shader_binding_table_record_offset = 0u) = 0;
     virtual uint64_t getInstancesBufferSize() const = 0;
+
+    virtual void clearBlasData() = 0;
+    virtual void clearTlasData() = 0;
   };
 
   explicit AccelerationStructure(const DeviceContext& device_ctx,

@@ -50,7 +50,7 @@ VulkanAccelerationStructureBuilder::VulkanAccelerationStructureBuilder(
     const DeviceContext& device)
     : Builder()
     , device_{static_cast<const VulkanDeviceContext&>(device)}
-    , num_triangles_{0u} {}
+    , num_primitives_{0u} {}
 
 //
 // addTriangleData
@@ -64,15 +64,14 @@ void VulkanAccelerationStructureBuilder::addTriangleData(
   VkDeviceOrHostAddressConstKHR ibo_device_addr{};
   VkDeviceOrHostAddressConstKHR transform_device_addr{};
 
-  vbo_device_addr.deviceAddress = data.vertex_buffer.getBuffer().getDeviceAddress();
-  CHECK_GT(vbo_device_addr.deviceAddress, 0u);
-  ibo_device_addr.deviceAddress = data.index_buffer.getBuffer().getDeviceAddress();
-  CHECK_GT(ibo_device_addr.deviceAddress, 0u);
+  vbo_device_addr.deviceAddress = data.vertex_buffer.getDeviceAddress();
+  CHECK_NE(vbo_device_addr.deviceAddress, 0u);
+  ibo_device_addr.deviceAddress = data.index_buffer.getDeviceAddress();
+  CHECK_NE(ibo_device_addr.deviceAddress, 0u);
 
   if (data.transform_buffer) {
-    transform_device_addr.deviceAddress =
-        data.transform_buffer->getBuffer().getDeviceAddress();
-    CHECK_GT(transform_device_addr.deviceAddress, 0u);
+    transform_device_addr.deviceAddress = data.transform_buffer->getDeviceAddress();
+    CHECK_NE(transform_device_addr.deviceAddress, 0u);
   }
 
   geometry_data_.resize(geometry_data_.size() + 1);
@@ -97,7 +96,32 @@ void VulkanAccelerationStructureBuilder::addTriangleData(
   // transform data
   vk_triangles.transformData = transform_device_addr;
 
-  num_triangles_ += data.num_triangles;
+  num_primitives_ += data.num_triangles;
+}
+
+//
+// addAABBData
+//
+void VulkanAccelerationStructureBuilder::addAABBData(
+    const AccelerationStructure::AABBData& data) {
+  VkDeviceOrHostAddressConstKHR device_addr{};
+  device_addr.deviceAddress = data.bounds_buffer.getDeviceAddress();
+  CHECK_NE(device_addr.deviceAddress, 0u);
+
+  geometry_data_.resize(geometry_data_.size() + 1);
+  auto& vk_data = geometry_data_.back();
+
+  vk_data.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+  vk_data.flags = VK_GEOMETRY_OPAQUE_BIT_KHR;
+  vk_data.geometryType = VK_GEOMETRY_TYPE_AABBS_KHR;
+
+  auto& vk_aabbs = vk_data.geometry.aabbs;
+  vk_aabbs.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_AABBS_DATA_KHR;
+  vk_aabbs.data = device_addr;
+  vk_aabbs.stride = data.bounds_stride;
+  vk_aabbs.pNext = nullptr;
+
+  num_primitives_ += data.num_bounds;
 }
 
 //
@@ -108,17 +132,17 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildBot
 #if DEBUG_OUTPUT
   std::cout << "Building bottom level acceleration structure" << std::endl;
 #endif
-  RUNTIME_EX_ASSERT(num_triangles_ > 0u,
+  RUNTIME_EX_ASSERT(num_primitives_ > 0u,
                     "Attempting to build empty bottom-level acceleration structure");
 
   // Get structure size
   auto build_sizes_info = get_build_sizes(device_,
                                           VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
                                           geometry_data_,
-                                          num_triangles_);
+                                          num_primitives_);
 
 #if DEBUG_OUTPUT
-  std::cout << "num triangles: " << num_triangles_ << std::endl;
+  std::cout << "num primitives: " << num_primitives_ << std::endl;
   std::cout << "accel structure build size: "
             << build_sizes_info.accelerationStructureSize << std::endl;
   std::cout << "scratch buffer size: " << build_sizes_info.buildScratchSize << std::endl;
@@ -134,7 +158,7 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildBot
         resource_tracking_string, AccelerationStructureType::kBottomLevel);
 
     static_cast<VulkanAccelerationStructure&>(*blas).build(
-        geometry_data_, num_triangles_, build_sizes_info);
+        geometry_data_, num_primitives_, build_sizes_info);
   } catch (...) {
     if (blas) {
       resource_mgr.destroyAccelerationStructure(std::move(blas));
@@ -157,7 +181,7 @@ void VulkanAccelerationStructureBuilder::addInstanceData(
     uint8_t visibility_mask,
     uint32_t sbt_custom_index,
     uint32_t sbt_record_offset) {
-  CHECK_GT(blas_device_addr, 0u);
+  CHECK_NE(blas_device_addr, 0u);
   instance_data_.resize(instance_data_.size() + 1);
 
   auto& new_instance = instance_data_.back();
@@ -193,8 +217,8 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
   CHECK_GE(instances_buffer.getNumBytes(), instances_buffer_size);
 
   VkDeviceOrHostAddressConstKHR instances_device_addr;
-  instances_device_addr.deviceAddress = instances_buffer.getBuffer().getDeviceAddress();
-  CHECK_GT(instances_device_addr.deviceAddress, 0u);
+  instances_device_addr.deviceAddress = instances_buffer.getDeviceAddress();
+  CHECK_NE(instances_device_addr.deviceAddress, 0u);
 
   // Fill instances buffer
   instances_buffer.updateSubData(instance_data_.data(), instances_buffer_size, 0u);
@@ -245,6 +269,15 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
   std::cout << "tlas ready" << std::endl;
 #endif
   return tlas;
+}
+
+void VulkanAccelerationStructureBuilder::clearBlasData() {
+  geometry_data_.clear();
+  num_primitives_ = 0;
+}
+
+void VulkanAccelerationStructureBuilder::clearTlasData() {
+  instance_data_.clear();
 }
 
 //

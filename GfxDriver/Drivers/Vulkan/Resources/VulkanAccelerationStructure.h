@@ -16,6 +16,7 @@ class VulkanAccelerationStructureBuilder : public AccelerationStructure::Builder
   ~VulkanAccelerationStructureBuilder() override = default;
 
   void addTriangleData(const AccelerationStructure::TriangleData& data) override;
+  void addAABBData(const AccelerationStructure::AABBData& data) override;
   resource_ptr<AccelerationStructure> buildBottomLevel(
       std::string_view resource_tracking_string) const;
 
@@ -29,10 +30,13 @@ class VulkanAccelerationStructureBuilder : public AccelerationStructure::Builder
       std::string_view resource_tracking_string,
       BufferWrapper& instances_buffer) const;
 
+  void clearBlasData() override;
+  void clearTlasData() override;
+
  private:
   const VulkanDeviceContext& device_;
   std::vector<VkAccelerationStructureGeometryKHR> geometry_data_;
-  uint32_t num_triangles_;
+  uint32_t num_primitives_;
   std::vector<VkAccelerationStructureInstanceKHR> instance_data_;
 };
 

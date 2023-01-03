@@ -41,6 +41,55 @@
       "internal_path": "RaytracingTest/",
       "language": "glsl",
       "class": "ray_miss"
+    },
+    {
+      "filename": "AABB_payload.glsl",
+      "file_path": ".",
+      "internal_path": "RaytracingTest/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "AABB.raygen",
+      "file_path": ".",
+      "internal_path": "RaytracingTest/",
+      "language": "glsl",
+      "class": "ray_gen"
+    },
+    {
+      "filename": "AABB_mesh.closest",
+      "file_path": ".",
+      "internal_path": "RaytracingTest/",
+      "language": "glsl",
+      "class": "ray_closest_hit"
+    },
+    {
+      "filename": "AABB_procedural.closest",
+      "file_path": ".",
+      "internal_path": "RaytracingTest/",
+      "language": "glsl",
+      "class": "ray_closest_hit"
+    },
+    {
+      "filename": "AABB.miss",
+      "file_path": ".",
+      "internal_path": "RaytracingTest/",
+      "language": "glsl",
+      "class": "ray_miss"
+    },
+    {
+      "filename": "AABB.isect",
+      "file_path": ".",
+      "internal_path": "RaytracingTest/",
+      "language": "glsl",
+      "class": "ray_intersection"
+    },
+    {
+      "filename": "AABB.call",
+      "file_path": ".",
+      "internal_path": "RaytracingTest/",
+      "language": "glsl",
+      "class": "ray_callable"
     }
   ]
 }

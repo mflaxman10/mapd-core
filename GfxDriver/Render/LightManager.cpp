@@ -69,7 +69,7 @@ class LightManager::Impl {
                                   BufferAccessType access_type) const;
 
   void updateBufferData(BufferWrapper& buffer);
-  void bindToMaterial(Material& material, BufferWrapper& buffer);
+  void bindToMaterial(Material& material, BufferWrapper& buffer, float shadow_bias);
 
  private:
   std::vector<LightBufferData> lights_;
@@ -156,10 +156,13 @@ void LightManager::Impl::updateBufferData(BufferWrapper& buffer) {
   }
 }
 
-void LightManager::Impl::bindToMaterial(Material& material, BufferWrapper& buffer) {
+void LightManager::Impl::bindToMaterial(Material& material,
+                                        BufferWrapper& buffer,
+                                        float shadow_bias) {
   CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
   material.bindShaderStorageBufferToBlock("LIGHT_DATA_SSBO", &buffer);
   material.setUniformAttribute("numLights", static_cast<uint32_t>(lights_.size()));
+  material.setUniformAttribute("shadowBias", shadow_bias);
 }
 
 //
@@ -208,8 +211,10 @@ void LightManager::updateBufferData(BufferWrapper& buffer) {
   impl_->updateBufferData(buffer);
 }
 
-void LightManager::bindToMaterial(Material& material, BufferWrapper& buffer) {
-  impl_->bindToMaterial(material, buffer);
+void LightManager::bindToMaterial(Material& material,
+                                  BufferWrapper& buffer,
+                                  float shadow_bias) {
+  impl_->bindToMaterial(material, buffer, shadow_bias);
 }
 
 }  // namespace gfx

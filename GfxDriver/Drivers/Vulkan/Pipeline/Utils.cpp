@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Pipeline/PushConstantRanges.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 
@@ -17,6 +18,60 @@ std::vector<VkPushConstantRange> push_constant_ranges_to_vk_push_constant_ranges
   });
 
   return vk_ranges;
+}
+
+std::ostream& operator<<(std::ostream& os, const VkDescriptorType value) {
+  switch (value) {
+    case VK_DESCRIPTOR_TYPE_SAMPLER:
+      os << "Sampler";
+      break;
+    case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
+      os << "Combined Image Sampler";
+      break;
+    case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
+      os << "Sampled Image";
+      break;
+    case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
+      os << "Storage Image";
+      break;
+    case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
+      os << "Uniform Texel Buffer";
+      break;
+    case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
+      os << "Storage Texel Buffer";
+      break;
+    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+      os << "Uniform Buffer";
+      break;
+    case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
+      os << "Storage Buffer";
+      break;
+    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
+      os << "Uniform Buffer Dynamic";
+      break;
+    case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC:
+      os << "Storage Buffer Dynamic";
+      break;
+    case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT:
+      os << "Input Attachment";
+      break;
+    case VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK_EXT:
+      os << "Inline Uniform Block";
+      break;
+    case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
+      os << "Acceleration Structure KHR";
+      break;
+    case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_NV:
+      os << "Acceleration Structure NV";
+      break;
+    case VK_DESCRIPTOR_TYPE_MUTABLE_VALVE:
+      os << "Descriptor Mutable Valve";
+      break;
+    case VK_DESCRIPTOR_TYPE_MAX_ENUM:
+      UNREACHABLE();
+      break;
+  }
+  return os;
 }
 
 }  // namespace gfx

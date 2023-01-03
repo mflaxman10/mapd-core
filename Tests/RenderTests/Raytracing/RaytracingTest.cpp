@@ -1,5 +1,6 @@
 #include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
 
+#include <cmath>
 #include <memory>
 #include <random>
 #include <string>
@@ -18,11 +19,17 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "GfxDriver/Utils/NoiseUtils.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 #include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
+
+#define PRINT_TRACE_TIMES false
+#if PRINT_TRACE_TIMES
+#include "Shared/measure.h"
+#endif
 
 namespace GfxDriverTests {
 
@@ -194,8 +201,15 @@ TEST_F(RaytracingTest, DrawOneSphere) {
 
   auto sbt = resource_mgr.createShaderBindingTable(*pipeline);
 
-  auto& cmd_list = device.getCommandList();
-  cmd_list.traceRays(*pipeline, *sbt, render_width, render_height, 1).flush("trace");
+#if PRINT_TRACE_TIMES
+  auto start_time = timer_start();
+#endif
+  device.getCommandList()
+      .traceRays(*pipeline, *sbt, render_width, render_height, 1)
+      .flush("trace");
+#if PRINT_TRACE_TIMES
+  std::cout << "render time: " << timer_stop_microseconds(start_time) << std::endl;
+#endif
 
   // Compare to golden image
   EXPECT_TRUE(
@@ -368,8 +382,15 @@ TEST_F(RaytracingTest, InstancingTest) {
 
   material->updateDescriptorSets();
 
-  auto& cmd_list = device.getCommandList();
-  cmd_list.traceRays(*pipeline, *sbt, render_width, render_height, 1).flush("trace");
+#if PRINT_TRACE_TIMES
+  auto start_time = timer_start();
+#endif
+  device.getCommandList()
+      .traceRays(*pipeline, *sbt, render_width, render_height, 1)
+      .flush("trace");
+#if PRINT_TRACE_TIMES
+  std::cout << "render time: " << timer_stop_microseconds(start_time) << std::endl;
+#endif
 
   // Compare to golden image
   EXPECT_TRUE(
@@ -385,6 +406,297 @@ TEST_F(RaytracingTest, InstancingTest) {
   resource_mgr.destroyBuffer(std::move(instances_buffer));
   resource_mgr.destroyBuffer(std::move(mesh_vbo));
   resource_mgr.destroyBuffer(std::move(mesh_ibo));
+  resource_mgr.destroyTexture(std::move(output_texture));
+}
+
+//
+// AABBTest
+//
+// - AABB intersection with intersection shader
+// - multiple hit ShaderGroups (procedural vs mesh)
+// - multiple BLASs (procedural vs mesh)
+// - heightfield mesh builder
+// - callable shader
+TEST_F(RaytracingTest, AABBTest) {
+  static constexpr std::string_view kTestName = "AABBTest";
+
+  auto& device = *this->device_contexts_[0];
+
+  // Skip test if device does not support raytracing
+  auto device_caps = device.getCapabilityBits();
+  if (!any_bits_set(device_caps & DeviceCapabilityBits::kRaytracing)) {
+    GTEST_SKIP() << "Device does not support raytracing";
+  }
+
+  // Resources
+  auto& resource_mgr = device.getResourceManager();
+
+  // Result storage image
+  auto output_texture = resource_mgr.createTexture(kTestName,
+                                                   render_width,
+                                                   render_height,
+                                                   1,
+                                                   PixelFormat::kRGBA8,
+                                                   1,
+                                                   false,
+                                                   ImageUsageBits::kStorageBit,
+                                                   default_texture_sampler_state_nearest);
+
+  output_texture->clearPixels();
+
+  // Generate shader spir-v
+  auto const& shader_mgr = this->gfx_context_->getShaderManager();
+
+  auto builders =
+      shader_mgr.createBuilderVector({{"RaytracingTest/AABB.raygen"},
+                                      {"RaytracingTest/AABB.miss"},
+                                      {"Shading/rtShadowsSimple.miss"},
+                                      {"RaytracingTest/AABB.isect"},
+                                      {"RaytracingTest/AABB_procedural.closest"},
+                                      {"RaytracingTest/AABB.call"}});
+  builders[0]->setExternalUniformBuffers({"PROJECTION_UBO_TYPE"});
+  // Add a second intersection shader in a different hit-group
+  const uint32_t kTriangleHitGroupIndex = 1;
+  builders.push_back(shader_mgr.createBuilder("RaytracingTest/AABB_mesh.closest"));
+  builders.back()->setRaytracingHitGroupIndex(kTriangleHitGroupIndex);
+
+  auto caches = shader_mgr.createCacheVector(std::move(builders));
+  ASSERT_TRUE(validate_shader_caches(caches));
+
+  // Material
+  auto material = resource_mgr.createMaterial(kTestName, caches, true);
+
+  //
+  // Geometry - procedural
+  //
+  // Sphere struct that will be passed to the shader in spheres_buffer
+  const uint32_t kNumSpheres = 200;
+  constexpr float kSphereRadius = 0.2f;
+
+  struct Sphere {
+    glm::vec3 center{0.0f};
+    float radius{kSphereRadius};
+  };
+
+  std::mt19937 a_gen(2);
+  std::uniform_real_distribution<float> a_dis(-1.0f, 1.0f);
+
+  // Generate the spheres for use in the shader, and bounds for the BLAS
+  std::vector<Sphere> spheres;
+  std::vector<AccelerationStructure::AABB> bounds;
+  for (uint32_t i = 0; i < kNumSpheres; ++i) {
+    spheres.push_back(
+        {glm::normalize(glm::vec3{a_dis(a_gen), a_dis(a_gen), a_dis(a_gen)}) * 1.5f,
+         kSphereRadius});
+
+    auto const& s = spheres.back();
+    bounds.push_back(
+        {glm::vec3(-kSphereRadius) + s.center, glm::vec3(kSphereRadius) + s.center});
+  }
+
+  // Create and update the spheres buffer
+  auto spheres_buffer_size = spheres.size() * sizeof(Sphere);
+  auto spheres_buffer = resource_mgr.createBuffer("Spheres",
+                                                  {BufferType::kShaderStorageBuffer,
+                                                   spheres_buffer_size,
+                                                   BufferUsageBits::kTransferDestBit});
+  spheres_buffer->updateSubData(spheres.data(), spheres_buffer_size, 0);
+
+  // Create and update the bounds buffer
+  auto buffer_size = bounds.size() * sizeof(AccelerationStructure::AABB);
+  auto bounds_buffer = resource_mgr.createBuffer(
+      "bounds",
+      {BufferType::kShaderStorageBuffer,
+       buffer_size,
+       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit |
+           BufferUsageBits::kAccelerationStructureReadOnlyBit});
+  bounds_buffer->updateSubData(bounds.data(), buffer_size, 0);
+
+  //
+  // Geometry - triangle heightfield
+  //
+  // Build a fractal noise driven heightfield mesh
+  auto height_mesh = build_heightfield(2.0f, 2.0f, 1000, 1000, [](float u, float v) {
+    auto f = fractal_noise(9, u, v, 2.f, 0.4f, 0.1f, 0.9f);
+    return std::min(f, 0.6f) * 0.3f;
+  });
+  auto [mesh_layout, mesh_vbo, mesh_ibo] =
+      height_mesh->buildResources(resource_mgr,
+                                  "sphere",
+                                  BufferUsageBits::kDeviceAddressBit |
+                                      BufferUsageBits::kAccelerationStructureReadOnlyBit |
+                                      BufferUsageBits::kStorageBufferBit);
+
+  //
+  // BLAS
+  //
+
+  // Create acceleration structure builder
+  auto accel_builder = resource_mgr.createAccelerationStructureBuilder();
+
+  // Build procedural object blas
+  ASSERT_NO_THROW(accel_builder->addAABBData({*bounds_buffer,
+                                              static_cast<uint32_t>(bounds.size()),
+                                              sizeof(AccelerationStructure::AABB)}));
+
+  resource_ptr<AccelerationStructure> procedural_blas;
+  ASSERT_NO_THROW(procedural_blas = resource_mgr.createBottomLevelAccelerationStructure(
+                      "Procedural BLAS", *accel_builder));
+
+  // Build mesh object blas
+  accel_builder->clearBlasData();
+  accel_builder->addTriangleData({*mesh_vbo,
+                                  height_mesh->numVertices(),
+                                  mesh_layout->getNumBytesPerItem(),
+                                  *mesh_ibo,
+                                  height_mesh->numIndices(),
+                                  nullptr,  // transform buffer
+                                  height_mesh->numTriangles()});
+
+#if PRINT_TRACE_TIMES
+  auto blas_start_time = timer_start();
+#endif
+  resource_ptr<AccelerationStructure> mesh_blas;
+  ASSERT_NO_THROW(mesh_blas = resource_mgr.createBottomLevelAccelerationStructure(
+                      "Mesh BLAS", *accel_builder));
+#if PRINT_TRACE_TIMES
+  auto blas_time = timer_stop(blas_start_time);
+  std::cout << "Mesh BLAS build time: " << blas_time << " ms" << std::endl;
+#endif
+
+  //
+  // TLAS
+  //
+
+  // Procedural instances
+  auto tm = glm::scale(glm::mat4{1}, glm::vec3{0.5f});
+  tm[1][3] = -0.5f;
+  // Translate after conversion to mat3x4 which drops the mat4x4 translation
+  ASSERT_NO_THROW(accel_builder->addInstanceData(
+      tm, procedural_blas->getDeviceAddress(), 0xff, 0, 0));
+
+  // Mesh instances
+  tm = glm::scale(glm::mat4{1}, glm::vec3{4.f});
+
+  // Set the SBT offset to the triangle hit group index (==1), to select the second
+  // hit-group in the SBT
+  ASSERT_NO_THROW(accel_builder->addInstanceData(
+      tm, mesh_blas->getDeviceAddress(), 0xff, 0, kTriangleHitGroupIndex));
+
+  // Create required instances buffer
+  auto instances_buffer = resource_mgr.createBuffer(
+      "instance data",
+      {BufferType::kShaderStorageBuffer,
+       accel_builder->getInstancesBufferSize(),
+       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit |
+           BufferUsageBits::kAccelerationStructureReadOnlyBit});
+
+  // Top level acceleration structure
+  resource_ptr<AccelerationStructure> tlas;
+  ASSERT_NO_THROW(tlas = resource_mgr.createTopLevelAccelerationStructure(
+                      "Test TLAS", *accel_builder, *instances_buffer));
+
+  //
+  // Pipeline and SBT
+  //
+  auto pipeline = resource_mgr.createRaytracingPipeline(kTestName, *material, {});
+  pipeline->create(2);
+
+  auto sbt = resource_mgr.createShaderBindingTable(*pipeline);
+
+  //
+  // Scene components
+  //
+
+  // Camera
+  Camera camera(Camera::Projection::kPerspective, Camera::Type::kLookAt);
+  camera.setPerspectiveParams(
+      60.0f, (float)render_width / (float)render_height, 0.1f, 512.0f);
+  camera.setPosition({0.0f, -1.f, 2.5f});
+  camera.setTarget(glm::vec3{0.0f});
+
+  auto projection_ubo = resource_mgr.createBuffer("Projection UBO",
+                                                  {BufferType::kUniformBuffer,
+                                                   Camera::getBufferDataSize(),
+                                                   BufferUsageBits::kTransferDestBit,
+                                                   BufferAccessType::kHostVisible});
+
+  camera.updateBufferData(*projection_ubo);
+
+  // Lights
+  LightManager light_mgr;
+  light_mgr.addParallelLight(
+      glm::normalize(glm::vec3{0.5, -0.35, 0.5}), glm::vec3{1.5, 1.25, 1.0}, 1.0);
+  light_mgr.addPointLight({-15, -30, 0}, {0.3, 0.3, 0.8}, 0.4f, false);
+
+  auto light_data_ssbo = light_mgr.createBuffer(resource_mgr);
+  light_mgr.updateBufferData(*light_data_ssbo);
+  light_mgr.bindToMaterial(*material, *light_data_ssbo, 0.001f);
+
+  // PBRMaterial properties
+  PBRMaterialManager material_mgr;
+  material_mgr.addCookTorranceMaterial(PBRMaterialDescriptor::ColorSource::kConstant,
+                                       glm::vec4{0.6f, 0.8f, 0.4f, 1.0f},
+                                       1.0f,
+                                       0.2f,
+                                       0.5f);
+  auto material_data_ssbo = material_mgr.createBuffer(resource_mgr);
+  material_mgr.updateBufferData(*material_data_ssbo);
+  material_mgr.bindToMaterial(*material, *material_data_ssbo);
+
+  // Update Material descriptors
+  material->setAccelerationStructureAttribute("topLevelAS", *tlas);
+  material->setImageLoadStoreAttribute("outputImage", *output_texture);
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
+  material->bindShaderStorageBufferToBlock("Spheres", spheres_buffer.get());
+  material->bindShaderStorageBufferToBlock("Vertices", mesh_vbo.get());
+  material->bindShaderStorageBufferToBlock("Indices", mesh_ibo.get());
+
+  material->updateDescriptorSets();
+
+  //
+  // Render
+  //
+#if PRINT_TRACE_TIMES
+  auto start_time = timer_start();
+#endif
+  device.getCommandList()
+      .traceRays(*pipeline, *sbt, render_width, render_height, 1)
+      .flush("trace");
+#if PRINT_TRACE_TIMES
+  std::cout << "render time: " << timer_stop_microseconds(start_time) << " us"
+            << std::endl;
+#endif
+
+  // Compare to golden image
+  // Golden image generated on 2080ti with 525 drivers
+  // 470 drivers render different than all newer drivers
+  // When we migrate to 495+ RTX should produce an identical image
+  // and tolerances can be removed for them
+
+  // Currently only RTX cards support ray query
+  // if (any_bits_set(device_caps & DeviceCapabilityBits::kRayQuery)) {
+  //   EXPECT_TRUE(this->golden_image_->compare(*output_texture, "rt_aabb_test"));
+  // } else {
+  // Compute ray tracing does not match
+  LOG(ERROR) << "compute raytracing detected, using tolerance";
+  EXPECT_TRUE(
+      this->golden_image_->compare(*output_texture, "rt_aabb_test", false, 197, 7));
+  // }
+
+  // Cleanup resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  resource_mgr.destroyAccelerationStructure(std::move(procedural_blas));
+  resource_mgr.destroyAccelerationStructure(std::move(mesh_blas));
+  resource_mgr.destroyAccelerationStructure(std::move(tlas));
+  resource_mgr.destroyBuffer(std::move(mesh_vbo));
+  resource_mgr.destroyBuffer(std::move(mesh_ibo));
+  resource_mgr.destroyBuffer(std::move(instances_buffer));
+  resource_mgr.destroyBuffer(std::move(bounds_buffer));
+  resource_mgr.destroyBuffer(std::move(spheres_buffer));
+  resource_mgr.destroyBuffer(std::move(projection_ubo));
+  resource_mgr.destroyBuffer(std::move(light_data_ssbo));
+  resource_mgr.destroyBuffer(std::move(material_data_ssbo));
   resource_mgr.destroyTexture(std::move(output_texture));
 }
 

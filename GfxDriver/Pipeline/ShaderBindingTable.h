@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <ostream>
+
+#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace gfx {
 
@@ -23,5 +26,9 @@ class ShaderBindingTable {
   virtual ~ShaderBindingTable() = default;
   virtual const StridedDeviceAddressRegion& getRegion(Entry entry) const = 0;
 };
+
+ShaderBindingTable::Entry shader_stage_to_sbt_entry(const ShaderStage stage);
+
+std::ostream& operator<<(std::ostream& os, const ShaderBindingTable::Entry value);
 
 }  // namespace gfx

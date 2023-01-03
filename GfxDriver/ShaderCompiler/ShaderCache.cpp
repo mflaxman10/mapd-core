@@ -8,14 +8,16 @@ ShaderCache::ShaderCache(spirv_t&& spirv,
                          const ShaderStage shader_stage,
                          std::string&& entry_point,
                          std::string library_item_filename,
-                         std::set<std::string_view>&& external_uniform_buffer_names)
+                         std::set<std::string_view>&& external_uniform_buffer_names,
+                         uint32_t raytracing_hit_group_index)
     : spirv_{std::move(spirv)}
     , glsl_{std::move(glsl)}
     , reflection_{std::move(reflection)}
     , stage_{shader_stage}
     , entry_point_{std::move(entry_point)}
     , library_item_filename_{std::move(library_item_filename)}
-    , external_uniform_buffer_names_{std::move(external_uniform_buffer_names)} {}
+    , external_uniform_buffer_names_{std::move(external_uniform_buffer_names)}
+    , raytracing_hit_group_index_{raytracing_hit_group_index} {}
 
 const spirv_t& ShaderCache::getSpirv() const {
   return spirv_;
@@ -43,6 +45,10 @@ const std::string& ShaderCache::getLibraryItemFilename() const {
 
 const std::set<std::string_view>& ShaderCache::getExternalUniformBufferNames() const {
   return external_uniform_buffer_names_;
+}
+
+const uint32_t ShaderCache::getRaytracingHitGroupIndex() const {
+  return raytracing_hit_group_index_;
 }
 
 }  // namespace gfx

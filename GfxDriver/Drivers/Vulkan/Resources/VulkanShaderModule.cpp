@@ -58,9 +58,19 @@ void VulkanShaderModule::makeEmpty() {
   cache_ = nullptr;
 }
 
+ShaderStage VulkanShaderModule::getShaderStage() const {
+  CHECK(cache_);
+  return cache_->getShaderStage();
+}
+
 const char* VulkanShaderModule::getEntryPoint() const {
   CHECK(cache_);
   return cache_->getEntryPoint().c_str();
+}
+
+uint32_t VulkanShaderModule::getRaytracingHitGroupIndex() const {
+  CHECK(cache_);
+  return cache_->getRaytracingHitGroupIndex();
 }
 
 }  // namespace gfx

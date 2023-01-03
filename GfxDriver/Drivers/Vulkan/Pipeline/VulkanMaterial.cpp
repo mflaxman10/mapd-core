@@ -1,7 +1,9 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 
 #include <algorithm>
+#include <iostream>
 
+#include "GfxDriver/Drivers/Vulkan/Pipeline/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
@@ -12,6 +14,14 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
+
+#define DEBUG_PRINT_WRITER_INFO false
+// Use if constexpr to ensure that log messages still compile, but are elided
+#define DESCRIPTOR_DEBUG_PRINT()          \
+  if constexpr (!DEBUG_PRINT_WRITER_INFO) \
+    ;                                     \
+  else                                    \
+    std::cout
 
 namespace gfx {
 
@@ -105,7 +115,11 @@ void VulkanMaterial::createDescriptorResources() {
        {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 0}}};
 
   uint32_t max_binding = 0u;
+  DESCRIPTOR_DEBUG_PRINT() << "Adding DescriptorSetLayoutBindings for '"
+                           << resource_tracking_string_ << "': " << std::endl;
+
   for (auto const& cache : shader_caches_) {
+    DESCRIPTOR_DEBUG_PRINT() << "cache: " << cache->getLibraryItemFilename() << std::endl;
     auto const& shader_stage = cache->getShaderStage();
     auto const& reflection = cache->getReflection();
 
@@ -120,9 +134,11 @@ void VulkanMaterial::createDescriptorResources() {
         reflection.getAllAccelerationStructureNames();
 
     // helper lambda
-    auto add_layout_binding_for = [&](uint32_t binding,
+    // Returns true if a new descriptor is added otherwise false
+    auto add_layout_binding_for = [&](std::string_view name,
+                                      uint32_t binding,
                                       uint32_t array_size,
-                                      VkDescriptorType descriptor_type) {
+                                      VkDescriptorType descriptor_type) -> bool {
       // Check if we already have the binding
       auto predicate = [&](auto const& vkbinding) {
         return vkbinding.binding == binding;
@@ -134,6 +150,7 @@ void VulkanMaterial::createDescriptorResources() {
         CHECK_EQ(itr->descriptorCount, array_size);
         // Add our stage mask to the existing binding
         itr->stageFlags |= stage_flag;
+        return false;
       } else {
         // Add a new binding
         VkDescriptorSetLayoutBinding layout_binding = {};
@@ -142,49 +159,57 @@ void VulkanMaterial::createDescriptorResources() {
         layout_binding.descriptorCount = array_size;
         layout_binding.stageFlags = stage_flag;
         layout_bindings.push_back(layout_binding);
+        max_binding = std::max(max_binding, binding);
+        DESCRIPTOR_DEBUG_PRINT() << "binding: " << binding << "  '" << name << "' ["
+                                 << descriptor_type << "]" << std::endl;
+        return true;
       }
-      max_binding = std::max(max_binding, binding);
     };
 
     // do uniform buffers
     for (auto const& name : uniform_buffer_names) {
       auto binding = reflection.getUniformBufferBinding(name);
-      add_layout_binding_for(binding, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
-      pool_sizes[DescriptorPools::kUniformBuffer].descriptorCount++;
+      if (add_layout_binding_for(name, binding, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER)) {
+        pool_sizes[DescriptorPools::kUniformBuffer].descriptorCount++;
+      }
     }
 
     // do shader storage buffers
     for (auto const& name : shader_storage_buffer_names) {
       auto binding = reflection.getShaderStorageBufferBinding(name);
-      add_layout_binding_for(binding, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-      pool_sizes[DescriptorPools::kStorageBuffer].descriptorCount++;
+      if (add_layout_binding_for(name, binding, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)) {
+        pool_sizes[DescriptorPools::kStorageBuffer].descriptorCount++;
+      }
     }
 
     // do samplers
     for (auto const& name : sampler_names) {
       auto binding = reflection.getSamplerBinding(name);
       auto array_size = reflection.getSamplerArraySize(name);
-      add_layout_binding_for(
-          binding, array_size, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
-      pool_sizes[DescriptorPools::kCombinedImageSampler].descriptorCount++;
+      if (add_layout_binding_for(
+              name, binding, array_size, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)) {
+        pool_sizes[DescriptorPools::kCombinedImageSampler].descriptorCount++;
+      }
     }
 
     // do storage images
     for (auto const& name : storage_image_names) {
       auto binding = reflection.getStorageImageBinding(name);
       auto array_size = reflection.getStorageImageArraySize(name);
-      add_layout_binding_for(binding, array_size, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE);
-      pool_sizes[DescriptorPools::kStorageImage].descriptorCount++;
+      if (add_layout_binding_for(
+              name, binding, array_size, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)) {
+        pool_sizes[DescriptorPools::kStorageImage].descriptorCount++;
+      }
     }
 
     // do acceleration structures
     for (auto const& name : acceleration_structure_names) {
       auto binding = reflection.getAccelerationStructureBinding(name);
       auto array_size = reflection.getAccelerationStructureSize(name);
-      add_layout_binding_for(
-          binding, array_size, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR);
-
-      pool_sizes[kAccelerationStructure].descriptorCount++;
+      if (add_layout_binding_for(
+              name, binding, array_size, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR)) {
+        pool_sizes[kAccelerationStructure].descriptorCount++;
+      }
     }
   }
 

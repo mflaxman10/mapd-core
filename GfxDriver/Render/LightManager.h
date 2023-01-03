@@ -85,7 +85,9 @@ class LightManager {
   void updateBufferData(BufferWrapper& buffer);
 
   // Bind the SSBO to the material and set other uniforms
-  void bindToMaterial(Material& material, BufferWrapper& buffer);
+  void bindToMaterial(Material& material,
+                      BufferWrapper& buffer,
+                      float shadow_bias = 0.0f);
 
  private:
   class Impl;

@@ -16,7 +16,8 @@ class ShaderCache : boost::noncopyable {
                        const ShaderStage shader_stage,
                        std::string&& entry_point,
                        std::string library_item_filename,
-                       std::set<std::string_view>&& external_uniform_buffer_names);
+                       std::set<std::string_view>&& external_uniform_buffer_names,
+                       uint32_t raytracing_hit_group_index);
 
   const spirv_t& getSpirv() const;
   const std::string& getGlsl() const;
@@ -26,6 +27,7 @@ class ShaderCache : boost::noncopyable {
   const bool getUseSpirvToGlslCompilePath() const;
   const std::string& getLibraryItemFilename() const;
   const std::set<std::string_view>& getExternalUniformBufferNames() const;
+  const uint32_t getRaytracingHitGroupIndex() const;
 
  private:
   spirv_t spirv_;
@@ -36,5 +38,6 @@ class ShaderCache : boost::noncopyable {
   // Used for debugging (when writing out artifacts). Should be derived from library name.
   const std::string library_item_filename_;
   const std::set<std::string_view> external_uniform_buffer_names_;
+  const uint32_t raytracing_hit_group_index_;
 };
 }  // namespace gfx

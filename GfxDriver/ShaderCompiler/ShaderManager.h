@@ -202,6 +202,9 @@ class ShaderManager : boost::noncopyable {
     // Append a new external UBO name to the set, checking for duplicates
     void addExternalUniformBuffer(std::string_view external_uniform_buffer_name);
 
+    // Set the hit-group index for use in RaytracingPipeline shader grouping
+    void setRaytracingHitGroupIndex(uint32_t index);
+
    private:
     // Be sure to update ShaderManager::clone() when adding stashes here
     const Library::Item library_item_;
@@ -209,6 +212,7 @@ class ShaderManager : boost::noncopyable {
     Requires requires_;
     std::string entry_point_;
     std::set<std::string_view> external_uniform_buffer_names_;
+    uint32_t raytracing_hit_group_index_;
     // Cached GLSL code after processing operators
     ShaderManager::ProcessResult processed_code_;
     // Is processed_code_ valid?

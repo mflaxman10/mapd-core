@@ -20,13 +20,14 @@ struct Light {
   uint32_t flags;  // flags (eg decay enable)
 };
 
-layout(std430) buffer LIGHT_DATA_SSBO {
+layout(std430, binding = kLightDataBinding) buffer LIGHT_DATA_SSBO {
   Light lights[];
 } light_mgr;
 
 // local uniforms (could be external)
-layout(std430) uniform LIGHT_DATA_UNIFORMS {
+layout(std430, binding = kLightUniformsBinding) uniform LIGHT_DATA_UNIFORMS {
   uint32_t numLights;
+  float shadowBias;
 };
 
 uint32_t get_num_lights(){
@@ -60,7 +61,7 @@ void eval_light(uint32_t light_index, vec3 P, out vec3 L, out vec3 color) {
   }
 
 #if USE_RAYTRACED_SHADOWS == 1
-  if (trace_shadow_ray(P, L, 0.0, tmax)) {
+  if (trace_shadow_ray(P, L, shadowBias, tmax)) {
     color = vec3(0);
     return;
   }

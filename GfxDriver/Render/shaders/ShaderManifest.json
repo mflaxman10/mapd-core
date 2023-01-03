@@ -1,6 +1,20 @@
 {
   "sources": [
     {
+      "filename": "shadingCommon.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "rtIntersection.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
       "filename": "projection.glsl",
       "file_path": "./",
       "internal_path": "Shading/",

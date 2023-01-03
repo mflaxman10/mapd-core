@@ -40,10 +40,12 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Pipeline/Material.cpp
+  Pipeline/Pipeline.cpp
   Pipeline/PipelineDescriptor.cpp
   Pipeline/PrimitiveAssembly.cpp
   Pipeline/BufferLayoutManager.cpp
-  Pipeline/PushConstantRanges.cpp)
+  Pipeline/PushConstantRanges.cpp
+  Pipeline/ShaderBindingTable.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Commands/MemoryArena.cpp

@@ -56,9 +56,10 @@ enum class DeviceCapabilityBits : uint32_t {
   kFragmentShaderSampleInterlock = 1 << 12,
   kBufferDeviceAddress = 1 << 13,
   kRaytracing = 1 << 14,
-  kBufferMemoryImport = 1 << 15,
-  kImageMemoryImport = 1 << 16,
-  kSemaphoreImport = 1 << 17,
+  kRayQuery = 1 << 15,
+  kBufferMemoryImport = 1 << 16,
+  kImageMemoryImport = 1 << 17,
+  kSemaphoreImport = 1 << 18,
   kAll = 0xFFFFFFFF
 };
 

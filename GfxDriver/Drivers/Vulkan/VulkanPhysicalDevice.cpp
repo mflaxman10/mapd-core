@@ -87,6 +87,8 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
   bool supports_raytracing =
       supportsExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
       supportsExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+  bool supports_ray_query =
+      supports_raytracing && supportsExtension(VK_KHR_RAY_QUERY_EXTENSION_NAME);
 
   // General properties
   VkPhysicalDeviceProperties2 props2;
@@ -170,6 +172,12 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
         &properties_.raytracing_accel_features);
   }
 
+  // Ray query features
+  if (supports_ray_query) {
+    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR,
+                       &properties_.ray_query_features);
+  }
+
   // Get features from device
   vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2);
 
@@ -199,6 +207,10 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
       properties_.raytracing_accel_features.accelerationStructure == VK_TRUE) {
     // TODO: Check support for the advanced features in the structs
     capability_bits_ |= DeviceCapabilityBits::kRaytracing;
+  }
+
+  if (properties_.ray_query_features.rayQuery == VK_TRUE) {
+    capability_bits_ |= DeviceCapabilityBits::kRayQuery;
   }
 
   queryExternalObjectSupport();

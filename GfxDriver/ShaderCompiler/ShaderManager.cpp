@@ -401,7 +401,8 @@ ShaderManager::Builder::Builder(const Library::Item& lib_item,
     , shader_stage_(
           template_type_to_shader_stage(std::get<Library::ItemPos::kType>(lib_item)))
     , requires_(requires)
-    , entry_point_(entry_point) {}
+    , entry_point_(entry_point)
+    , raytracing_hit_group_index_{0} {}
 
 ShaderManager::Builder::~Builder() {}
 
@@ -540,6 +541,10 @@ void ShaderManager::Builder::addExternalUniformBuffer(
       external_uniform_buffer_names_.insert(external_uniform_buffer_name);
   CHECK(did_insert) << "Redundant external uniform buffer declaration for \'" << *itr
                     << "\'";
+}
+
+void ShaderManager::Builder::setRaytracingHitGroupIndex(uint32_t index) {
+  raytracing_hit_group_index_ = index;
 }
 
 namespace {
@@ -936,7 +941,8 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
       builder.shader_stage_,
       builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_),
       library_item_to_filename(builder.library_item_),
-      std::move(builder.external_uniform_buffer_names_));
+      std::move(builder.external_uniform_buffer_names_),
+      builder.raytracing_hit_group_index_);
 }
 
 namespace {
@@ -1089,6 +1095,7 @@ ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) cons
     clone->processed_code_ = src.processed_code_;
   }
   clone->external_uniform_buffer_names_ = src.external_uniform_buffer_names_;
+  clone->raytracing_hit_group_index_ = src.raytracing_hit_group_index_;
 
   return clone;
 }

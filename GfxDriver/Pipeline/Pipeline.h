@@ -1,6 +1,9 @@
 #pragma once
 
+#include <ostream>
+
 #include "GfxDriver/Pipeline/PrimitiveAssembly.h"
+#include "GfxDriver/Pipeline/ShaderBindingTable.h"
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
@@ -123,12 +126,13 @@ class ComputePipeline : public Pipeline {
 class RaytracingPipeline : public Pipeline {
  public:
   struct ShaderGroup {
-    enum class Type { kGeneral, kClosestHit, kAnyHit, kIntersection };
+    enum class Type { kGeneral, kTriangleHit, kProceduralHit };
     Type type{Type::kGeneral};
-    ShaderStage stage{ShaderStage::kRayGen};
+    ShaderBindingTable::Entry sbt_entry{ShaderBindingTable::Entry::kCount};
     std::vector<uint8_t> handle_data;
 
-    explicit ShaderGroup(Type type, ShaderStage stage) : type{type}, stage{stage} {}
+    explicit ShaderGroup(Type type, ShaderBindingTable::Entry sbt_entry)
+        : type{type}, sbt_entry{sbt_entry} {}
   };
 
   explicit RaytracingPipeline(const DeviceContext& device_ctx,
@@ -152,5 +156,10 @@ class RaytracingPipeline : public Pipeline {
   // valid only after calling create()
   virtual const std::vector<ShaderGroup>& getShaderGroups() const = 0;
 };
+
+std::ostream& operator<<(std::ostream& os,
+                         const RaytracingPipeline::ShaderGroup::Type value);
+
+std::ostream& operator<<(std::ostream& os, const RaytracingPipeline::ShaderGroup& value);
 
 }  // namespace gfx

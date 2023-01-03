@@ -240,7 +240,8 @@ class CommandListBuilder {
                                                       ShaderStage::kVertex,
                                                       std::string(),
                                                       "Cache Test",
-                                                      std::set<std::string_view>());
+                                                      std::set<std::string_view>(),
+                                                      0);
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
     material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector, false);
     pipeline_ = std::make_unique<PipelineMock>(device_ctx, *material_);

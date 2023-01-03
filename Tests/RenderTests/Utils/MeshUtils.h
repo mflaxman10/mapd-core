@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -70,8 +71,10 @@ class Mesh {
 
   virtual const uint32_t getNumAttrs() const = 0;
 
+  // Reserve storage for vertices (resizes storage but does not zero)
+  virtual void reserveVertices(uint32_t num_vertices) = 0;
   // Get raw vertex data, used to update the vertex buffer
-  virtual const float* vertexData() const = 0;
+  virtual float* vertexData() const = 0;
   // Get the size of the vertex data in bytes
   virtual const size_t vertexDataSize() const = 0;
 
@@ -92,6 +95,11 @@ class Mesh {
   // returns {offset of first vertex, number of vertices added}
   virtual std::pair<uint32_t, uint32_t> addVertices(
       const std::vector<float>& vertices) = 0;
+
+  // Reserve storage for indices (resizes storage but does not zero)
+  virtual void reserveIndices(uint32_t num_indices) = 0;
+  // Get raw index data pointer
+  virtual uint32_t* indexData() const = 0;
 
   // Add a single index
   virtual void addIndex(uint32_t i) = 0;
@@ -174,5 +182,14 @@ std::unique_ptr<Mesh> build_uv_sphere(uint32_t meridians,
 
 // Cube mesh builder
 std::unique_ptr<Mesh> build_cube(bool build_normals = false);
+
+// Heightfield builder
+using HeightFieldCB = std::function<float(float u, float v)>;
+std::unique_ptr<Mesh> build_heightfield(
+    float u_scale,
+    float v_scale,
+    uint32_t u_segments,
+    uint32_t v_segments,
+    HeightFieldCB compute_height_callback);  // always builds normals
 
 }  // namespace gfx

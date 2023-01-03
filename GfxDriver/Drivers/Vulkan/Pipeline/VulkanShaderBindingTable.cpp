@@ -1,10 +1,19 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanShaderBindingTable.h"
 
 #include <cstring>
+#include <iostream>
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+
+#define DEBUG_PRINT_SBT_INFO false
+// Use if constexpr to ensure that log messages still compile, but are elided
+#define SBT_DEBUG_PRINT()              \
+  if constexpr (!DEBUG_PRINT_SBT_INFO) \
+    ;                                  \
+  else                                 \
+    std::cout
 
 namespace gfx {
 
@@ -16,26 +25,8 @@ ShaderCounts get_shader_counts(
     const std::vector<RaytracingPipeline::ShaderGroup>& shader_groups) {
   ShaderCounts counts;
   counts.fill(0u);
-  using Entry = ShaderBindingTable::Entry;
   for (auto const& group : shader_groups) {
-    switch (group.stage) {
-      case ShaderStage::kRayGen:
-        counts[Entry::kRayGen]++;
-        break;
-      case ShaderStage::kMiss:
-        counts[Entry::kMiss]++;
-        break;
-      case ShaderStage::kAnyHit:
-      case ShaderStage::kClosestHit:
-        counts[Entry::kHit]++;
-        break;
-      case ShaderStage::kCallable:
-        counts[Entry::kCallable]++;
-        break;
-      default:
-        CHECK(false) << "Invalid ShaderStage '" << to_string(group.stage)
-                     << "' in ShaderGroups";
-    }
+    counts[group.sbt_entry]++;
   }
   return counts;
 }
@@ -109,26 +100,9 @@ VulkanShaderBindingTable::VulkanShaderBindingTable(const RaytracingPipeline& pip
   CHECK(data);
 
   for (auto const& group : shader_groups) {
-    Entry entry;
-    switch (group.stage) {
-      case ShaderStage::kRayGen:
-        entry = kRayGen;
-        break;
-      case ShaderStage::kMiss:
-        entry = kMiss;
-        break;
-      case ShaderStage::kAnyHit:
-      case ShaderStage::kClosestHit:
-        entry = kHit;
-        break;
-      case ShaderStage::kCallable:
-        entry = kCallable;
-        break;
-      default:
-        entry = kRayGen;  // satisfy clang-tidy
-        CHECK(false) << "Invalid ShaderStage '" << to_string(group.stage)
-                     << "' in ShaderGroups";
-    }
+    auto entry = group.sbt_entry;
+    SBT_DEBUG_PRINT() << "SBT Offset: " << offsets[entry] << "  " << group << std::endl;
+
     // Copy the handle data
     CHECK_LE(offsets[entry] + handle_size, buffer_size);
     auto* handle_data = group.handle_data.data();

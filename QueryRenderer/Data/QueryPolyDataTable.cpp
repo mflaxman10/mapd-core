@@ -1313,10 +1313,6 @@ void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json
       buildPolygonFromJSONObj<PolyData2dDS>(x_loc, y_loc, column_data_->back());
       column_data_->back().endPoly();
     }
-
-    if (column_data_->back().numRings()) {
-      column_data_->back().render_group = 0;
-    }
   }
 }
 

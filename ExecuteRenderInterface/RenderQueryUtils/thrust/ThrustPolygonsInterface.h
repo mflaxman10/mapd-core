@@ -29,7 +29,6 @@ class PolygonDataConverterInterface {
                              int8_t* query_output_buffer_base_ptr,
                              uint32_t query_output_buffer_stride,
                              int32_t ring_sizes_ptr_buffer_col_idx,
-                             int32_t render_group_buffer_col_idx,
                              int32_t rowid_buffer_col_idx,
                              uint32_t& row_count,
                              uint32_t& vert_count,

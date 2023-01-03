@@ -54,17 +54,17 @@ using Data_Namespace::TypedThrustAllocator;
 
 namespace detail_polys {
 
-struct GetOrderFunctor {
+struct GetRowIDFunctor {
   int8_t* query_output_buffer_base_ptr_;
   uint32_t query_output_buffer_stride_;
-  uint32_t order_buffer_col_idx_;
+  uint32_t rowid_buffer_col_idx_;
 
-  GetOrderFunctor(int8_t* query_output_buffer_base_ptr,
+  GetRowIDFunctor(int8_t* query_output_buffer_base_ptr,
                   uint32_t query_output_buffer_stride,
-                  uint32_t order_buffer_col_idx)
+                  uint32_t rowid_buffer_col_idx)
       : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
       , query_output_buffer_stride_{query_output_buffer_stride}
-      , order_buffer_col_idx_{order_buffer_col_idx} {}
+      , rowid_buffer_col_idx_{rowid_buffer_col_idx} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -79,29 +79,15 @@ struct GetOrderFunctor {
     // key (first value)
     int64_t key = *p_row_values;
 
-    // NOTE: with NULL poly geo, render group gets set to -1 on import. Casting -1 to a
-    // uint32_t makes it UINT32_MAX, and therefore is determined to be an invalid row.
-    // So this just works automatically with null geo.
-    // TODO(croot): if we ever remove render groups (which we will likely do at somepoint
-    // in 2020), we'll need to be careful here as we'll need to check the vertex data when
-    // this is run for an insitu query. Null poly geo will have 1 polygon ring with only 1
-    // vertex, with the x/y coordinate of that vertex being NULL_DOUBLE
-
-    // order is either render group or rowid
-    uint32_t order;
+    // order by valid rowids
+    uint32_t order = UINT32_MAX;
     if (key != EMPTY_KEY_64) {
-      // pull from the order column
-      int64_t v = p_row_values[order_buffer_col_idx_];
-      if (v < 0) {
-        // invalid render group, sort to the end
-        order = UINT32_MAX;
-      } else {
+      // get rowid
+      int64_t rowid = p_row_values[rowid_buffer_col_idx_];
+      if (rowid >= 0) {
         // valid
-        order = (int32_t)v;
+        order = (int32_t)rowid;
       }
-    } else {
-      // invalid key row, sort to the end
-      order = UINT32_MAX;
     }
 
     // outputs
@@ -879,7 +865,6 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
                      int8_t* query_output_buffer_base_ptr,
                      uint32_t query_output_buffer_stride,
                      int32_t ring_sizes_ptr_buffer_col_idx,
-                     int32_t render_group_buffer_col_idx,
                      int32_t rowid_buffer_col_idx,
                      uint32_t& row_count,
                      uint32_t& vert_count,
@@ -903,7 +888,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
 
     auto resize_query_row_count = [&] {
       state_->d_sorted_row_index.resize(query_row_count);
-      state_->d_render_groups.resize(query_row_count);
+      state_->d_rowids.resize(query_row_count);
     };
 
     detail_polys::run_thrust_stage_checked("resize query row count",
@@ -912,68 +897,63 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
                                            query_row_count);
 
     //
-    // GET RENDER GROUP / ROWID PER ROW
+    // GET ROWID PER ROW
     //
-
-    auto sort_value_buffer_col_idx = render_group_buffer_col_idx >= 0
-                                         ? render_group_buffer_col_idx
-                                         : rowid_buffer_col_idx;
 
     auto get_sort_value_per_row = [&] {
       ::thrust::counting_iterator<uint32_t> row_index_it(0);
-      ::thrust::for_each(
-          thrust_context.device_policy,
-          ::thrust::make_zip_iterator(
-              ::thrust::make_tuple(row_index_it, state_->d_render_groups.begin())),
-          ::thrust::make_zip_iterator(::thrust::make_tuple(
-              row_index_it + query_row_count, state_->d_render_groups.end())),
-          detail_polys::GetOrderFunctor(
-              ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-              query_output_buffer_stride,
-              sort_value_buffer_col_idx));
+      ::thrust::for_each(thrust_context.device_policy,
+                         ::thrust::make_zip_iterator(::thrust::make_tuple(
+                             row_index_it, state_->d_rowids.begin())),
+                         ::thrust::make_zip_iterator(::thrust::make_tuple(
+                             row_index_it + query_row_count, state_->d_rowids.end())),
+                         detail_polys::GetRowIDFunctor(
+                             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                             query_output_buffer_stride,
+                             rowid_buffer_col_idx));
     };
 
     detail_polys::run_thrust_stage_checked(
-        "get sort values", get_sort_value_per_row, clean_up_on_error, query_row_count);
+        "get rowid values", get_sort_value_per_row, clean_up_on_error, query_row_count);
 
     //
-    // CREATE INDEX ARRAY AND SORT BY RENDER GROUP / ROWID
+    // CREATE INDEX ARRAY AND SORT BY ROWID
     //
 
     // this gives us the master output order
     // all the invalid rows will be sorted to the end
 
-    auto create_index_array_and_sort_by_render_group = [&] {
+    auto create_index_array_and_sort_by_rowid = [&] {
       ::thrust::sequence(thrust_context.device_policy,
                          state_->d_sorted_row_index.begin(),
                          state_->d_sorted_row_index.end());
       ::thrust::sort_by_key(thrust_context.device_policy,
-                            state_->d_render_groups.begin(),
-                            state_->d_render_groups.end(),
+                            state_->d_rowids.begin(),
+                            state_->d_rowids.end(),
                             state_->d_sorted_row_index.begin());
     };
 
-    detail_polys::run_thrust_stage_checked("create index array and sort by render group",
-                                           create_index_array_and_sort_by_render_group,
+    detail_polys::run_thrust_stage_checked("create index array and sort by rowid",
+                                           create_index_array_and_sort_by_rowid,
                                            clean_up_on_error,
                                            query_row_count);
 
     //
-    // TOTAL NUM RENDER GROUPS / ROWS
+    // TOTAL NUM ROWS
     //
 
     // first we need to find the first invalid row by searching for the first instance of
-    // the invalid render group value
+    // the invalid value
     //
     // so the last value in the vector will be the last group
     // and hence the number of groups is this plus one
 
     auto get_row_count = [&] {
       auto firstInvalidRowIt = ::thrust::lower_bound(thrust_context.device_policy,
-                                                     state_->d_render_groups.begin(),
-                                                     state_->d_render_groups.end(),
+                                                     state_->d_rowids.begin(),
+                                                     state_->d_rowids.end(),
                                                      UINT32_MAX);
-      row_count = firstInvalidRowIt - state_->d_render_groups.begin();
+      row_count = firstInvalidRowIt - state_->d_rowids.begin();
     };
 
     detail_polys::run_thrust_stage_checked(
@@ -991,8 +971,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
     }
 
     //
-    // RESIZE THE INDEX AND RENDER GROUP ARRAYS (discard everything beyond row_count)
-    // AND SIZE THE REST
+    // RESIZE THE INDEX ARRAYS (discard everything beyond row_count) AND SIZE THE REST
     //
 
     auto resize_other_arrays = [&] { state_->resizeAll(row_count); };
@@ -1645,7 +1624,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
   struct InternalThrustState {
     __host__ InternalThrustState(DataMgrThrustContext& thrust_context)
         : d_sorted_row_index(make_device_vector_from_context<uint32_t>(thrust_context))
-        , d_render_groups(make_device_vector_from_context<uint32_t>(thrust_context))
+        , d_rowids(make_device_vector_from_context<uint32_t>(thrust_context))
         , d_num_verts_per_row(make_device_vector_from_context<uint32_t>(thrust_context))
         , d_num_polys_per_row(make_device_vector_from_context<uint32_t>(thrust_context))
         , d_first_vert_per_row(make_device_vector_from_context<uint32_t>(thrust_context))
@@ -1654,7 +1633,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
 
     void resizeAll(const size_t new_size) {
       d_sorted_row_index.resize(new_size);
-      d_render_groups.resize(new_size);
+      d_rowids.resize(new_size);
       d_num_verts_per_row.resize(new_size);
       d_num_polys_per_row.resize(new_size);
       d_first_vert_per_row.resize(new_size);
@@ -1663,7 +1642,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
 
     void clearAll() {
       d_sorted_row_index.clear();
-      d_render_groups.clear();
+      d_rowids.clear();
       d_num_verts_per_row.clear();
       d_num_polys_per_row.clear();
       d_first_vert_per_row.clear();
@@ -1671,7 +1650,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
     }
 
     ThrustAllocatorDeviceVector<uint32_t> d_sorted_row_index;
-    ThrustAllocatorDeviceVector<uint32_t> d_render_groups;
+    ThrustAllocatorDeviceVector<uint32_t> d_rowids;
     ThrustAllocatorDeviceVector<uint32_t> d_num_verts_per_row;
     ThrustAllocatorDeviceVector<uint32_t> d_num_polys_per_row;
     ThrustAllocatorDeviceVector<uint32_t> d_first_vert_per_row;

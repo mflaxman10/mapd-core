@@ -59,6 +59,7 @@ std::vector<std::string> split_on_regex(const std::string& in, const std::string
   return tokens;
 }
 
+#ifdef EE_FSI_ODBC
 std::string parse_next_field(const std::string& record, size_t& pos) {
   while (pos < record.size() && record[pos] == ' ') {
     pos++;
@@ -154,6 +155,7 @@ void apply_mods_to_insert_record(std::string& record,
   }
   record = ss.str();
 }
+#endif
 
 boost::regex make_regex(const std::string& pattern) {
   std::string whitespace_wrapper = "\\s*" + pattern + "\\s*";

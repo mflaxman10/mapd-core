@@ -6,14 +6,10 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "Shared/DebugOutputStream.h"
 
 #define DEBUG_PRINT_SBT_INFO false
-// Use if constexpr to ensure that log messages still compile, but are elided
-#define SBT_DEBUG_PRINT()              \
-  if constexpr (!DEBUG_PRINT_SBT_INFO) \
-    ;                                  \
-  else                                 \
-    std::cout
+#define SBT_DEBUG_PRINT() DEBUG_OUTPUT_STREAM(DEBUG_PRINT_SBT_INFO, std::cout)
 
 namespace gfx {
 

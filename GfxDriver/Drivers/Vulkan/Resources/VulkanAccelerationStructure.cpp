@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanAccelerationStructure.h"
 
+#include <iostream>
+
 #include <glm/gtc/type_ptr.hpp>
 
 #include "GfxDriver/Commands/CommandList.h"
@@ -8,12 +10,11 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
+#include "Shared/DebugOutputStream.h"
 #include "Shared/scope.h"
 
-#define DEBUG_OUTPUT 0
-#if DEBUG_OUTPUT
-#include <iostream>
-#endif
+#define DEBUG_PRINT_ACCEL_INFO false
+#define ACCEL_DEBUG_PRINT() DEBUG_OUTPUT_STREAM(DEBUG_PRINT_ACCEL_INFO, std::cout)
 
 namespace gfx {
 
@@ -146,9 +147,7 @@ void VulkanAccelerationStructureBuilder::addAABBData(
 //
 resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildBottomLevel(
     std::string_view resource_tracking_string) const {
-#if DEBUG_OUTPUT
-  std::cout << "Building bottom level acceleration structure" << std::endl;
-#endif
+  ACCEL_DEBUG_PRINT() << "Building bottom level acceleration structure" << std::endl;
   RUNTIME_EX_ASSERT(num_primitives_ > 0u,
                     "Attempting to build empty bottom-level acceleration structure");
 
@@ -158,12 +157,11 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildBot
                                           geometry_data_,
                                           build_range_infos_);
 
-#if DEBUG_OUTPUT
-  std::cout << "num primitives: " << num_primitives_ << std::endl;
-  std::cout << "accel structure build size: "
-            << build_sizes_info.accelerationStructureSize << std::endl;
-  std::cout << "scratch buffer size: " << build_sizes_info.buildScratchSize << std::endl;
-#endif
+  ACCEL_DEBUG_PRINT() << "num primitives: " << num_primitives_ << std::endl;
+  ACCEL_DEBUG_PRINT() << "accel structure build size: "
+                      << build_sizes_info.accelerationStructureSize << std::endl;
+  ACCEL_DEBUG_PRINT() << "scratch buffer size: " << build_sizes_info.buildScratchSize
+                      << std::endl;
 
   auto& resource_mgr = static_cast<VulkanResourceManager&>(device_.getResourceManager());
 
@@ -182,10 +180,8 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildBot
     }
     std::rethrow_exception(std::current_exception());
   }
-#if DEBUG_OUTPUT
-  std::cout << "blas device addr: " << blas->getDeviceAddress() << std::endl;
-  std::cout << "blas ready" << std::endl;
-#endif
+  ACCEL_DEBUG_PRINT() << "blas device addr: " << blas->getDeviceAddress() << std::endl;
+  ACCEL_DEBUG_PRINT() << "blas ready" << std::endl;
   return blas;
 }
 
@@ -224,9 +220,7 @@ uint64_t VulkanAccelerationStructureBuilder::getInstancesBufferSize() const {
 resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTopLevel(
     std::string_view resource_tracking_string,
     BufferWrapper& instances_buffer) const {
-#if DEBUG_OUTPUT
-  std::cout << "Building top level acceleration structure" << std::endl;
-#endif
+  ACCEL_DEBUG_PRINT() << "Building top level acceleration structure" << std::endl;
   uint32_t num_instances = instance_data_.size();
   RUNTIME_EX_ASSERT(num_instances > 0u,
                     "Attempting to build empty top-level acceleration structure");
@@ -264,12 +258,11 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
   auto build_sizes_info = get_build_sizes(
       device_, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, vk_geometries, range_infos);
 
-#if DEBUG_OUTPUT
-  std::cout << "num instances: " << num_instances << std::endl;
-  std::cout << "accel structure build size: "
-            << build_sizes_info.accelerationStructureSize << std::endl;
-  std::cout << "scratch buffer size: " << build_sizes_info.buildScratchSize << std::endl;
-#endif
+  ACCEL_DEBUG_PRINT() << "num instances: " << num_instances << std::endl;
+  ACCEL_DEBUG_PRINT() << "accel structure build size: "
+                      << build_sizes_info.accelerationStructureSize << std::endl;
+  ACCEL_DEBUG_PRINT() << "scratch buffer size: " << build_sizes_info.buildScratchSize
+                      << std::endl;
 
   auto& resource_mgr = static_cast<VulkanResourceManager&>(device_.getResourceManager());
 
@@ -288,10 +281,8 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
     }
     std::rethrow_exception(std::current_exception());
   }
-#if DEBUG_OUTPUT
-  std::cout << "tlas device addr: " << tlas->getDeviceAddress() << std::endl;
-  std::cout << "tlas ready" << std::endl;
-#endif
+  ACCEL_DEBUG_PRINT() << "tlas device addr: " << tlas->getDeviceAddress() << std::endl;
+  ACCEL_DEBUG_PRINT() << "tlas ready" << std::endl;
   return tlas;
 }
 

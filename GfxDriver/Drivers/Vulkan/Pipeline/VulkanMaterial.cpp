@@ -14,14 +14,10 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
+#include "Shared/DebugOutputStream.h"
 
 #define DEBUG_PRINT_WRITER_INFO false
-// Use if constexpr to ensure that log messages still compile, but are elided
-#define DESCRIPTOR_DEBUG_PRINT()          \
-  if constexpr (!DEBUG_PRINT_WRITER_INFO) \
-    ;                                     \
-  else                                    \
-    std::cout
+#define DESCRIPTOR_DEBUG_PRINT() DEBUG_OUTPUT_STREAM(DEBUG_PRINT_WRITER_INFO, std::cout)
 
 namespace gfx {
 

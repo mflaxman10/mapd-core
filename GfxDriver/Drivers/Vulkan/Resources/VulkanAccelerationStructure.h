@@ -36,6 +36,7 @@ class VulkanAccelerationStructureBuilder : public AccelerationStructure::Builder
  private:
   const VulkanDeviceContext& device_;
   std::vector<VkAccelerationStructureGeometryKHR> geometry_data_;
+  std::vector<VkAccelerationStructureBuildRangeInfoKHR> build_range_infos_;
   uint32_t num_primitives_;
   std::vector<VkAccelerationStructureInstanceKHR> instance_data_;
 };
@@ -51,7 +52,7 @@ class VulkanAccelerationStructure : public AccelerationStructure {
   ~VulkanAccelerationStructure() override;
 
   void build(const std::vector<VkAccelerationStructureGeometryKHR>& geometry_data,
-             uint32_t num_primitives,
+             const std::vector<VkAccelerationStructureBuildRangeInfoKHR>& build_ranges,
              VkAccelerationStructureBuildSizesInfoKHR build_sizes_info);
 
  protected:

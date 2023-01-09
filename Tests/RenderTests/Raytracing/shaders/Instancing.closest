@@ -38,7 +38,7 @@ void main()
 
 	// Interpolate object space position and normal
 	const vec3 barycentric_coords = vec3(1.0f - attribs.x - attribs.y, attribs.x, attribs.y);
-  vec3 pos = normalize(v0.pos * barycentric_coords.x + v1.pos * barycentric_coords.y + v2.pos * barycentric_coords.z);
+  vec3 pos = v0.pos * barycentric_coords.x + v1.pos * barycentric_coords.y + v2.pos * barycentric_coords.z;
   vec3 normal = normalize(v0.normal * barycentric_coords.x + v1.normal * barycentric_coords.y + v2.normal * barycentric_coords.z);
 
   // Transform hit-point to world space
@@ -49,7 +49,7 @@ void main()
 
   // Evaluate shading, getting color and reflectivity at the hit point
   vec3 reflectivity = vec3(0);
-  vec4 color = shade_point(0, world_pos, world_normal, vec3(0.4, 0.6, 0.2), reflectivity);
+  vec4 color = shade_point(0, world_pos, world_normal, -gl_WorldRayDirectionEXT, vec3(0.4, 0.6, 0.2), reflectivity);
 
   // Write values to payload
   rayPayload.color = color.rgb * rayPayload.reflectivity;

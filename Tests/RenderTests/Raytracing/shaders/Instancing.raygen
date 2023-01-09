@@ -52,7 +52,7 @@ void main()
                 0,       // sbt record stride
                 0,       // sbt miss shader index
                 origin.xyz,
-                0.0,     // t min
+                0.001,   // t min
                 direction.xyz,
                 10000.0, // t max
                 0);      // payload location binding

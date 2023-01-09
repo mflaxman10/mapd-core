@@ -119,12 +119,7 @@ vec4 cook_torrance(vec3 albedo, float roughness, float metallic, vec3 P, vec3 N,
 }
 
 // All inputs are in world space
-vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 albedo) {
-  // Compute View vector
-  vec3 V = projectionType == PROJECTION_TYPE_PERSPECTIVE
-                             ? normalize(cameraPosition.xyz - P)
-                             : vec3(0, 0, 1);
-
+vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 V, vec3 albedo) {
   // Get material properties from SSBO
   // Properties are defined in terms of Cook-Torrance
   // To alias properties for Blinn-Phong:
@@ -152,12 +147,7 @@ vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 albedo) {
 }
 
 // All inputs are in world space
-vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 albedo, out vec3 reflectivity) {
-  // Compute View vector
-  vec3 V = projectionType == PROJECTION_TYPE_PERSPECTIVE
-                             ? normalize(cameraPosition.xyz - P)
-                             : vec3(0, 0, 1);
-
+vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 V, vec3 albedo, out vec3 reflectivity) {
   // Get material properties from SSBO
   // Properties are defined in terms of Cook-Torrance
   // To alias properties for Blinn-Phong:

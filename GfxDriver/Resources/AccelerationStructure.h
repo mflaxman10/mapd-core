@@ -14,12 +14,13 @@ namespace gfx {
 class AccelerationStructure : public Resource {
  public:
   struct TriangleData {
-    BufferWrapper& vertex_buffer;
+    DeviceAddress vertex_buffer_address;
     uint32_t num_vertices{0};
     uint64_t vertex_stride{0};
-    BufferWrapper& index_buffer;
+    DeviceAddress index_buffer_address;
+    IndexBufferDataType index_type;
     uint32_t num_indices{0};
-    BufferWrapper* transform_buffer{nullptr};
+    DeviceAddress transform_address;
     uint32_t num_triangles{0};
   };
 

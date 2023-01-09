@@ -22,7 +22,7 @@ VkAccelerationStructureBuildSizesInfoKHR get_build_sizes(
     const VulkanDeviceContext& device,
     VkAccelerationStructureTypeKHR accel_type,
     const std::vector<VkAccelerationStructureGeometryKHR>& geometry_data,
-    uint32_t num_primitives) {
+    const std::vector<VkAccelerationStructureBuildRangeInfoKHR>& range_infos) {
   VkAccelerationStructureBuildGeometryInfoKHR build_info{};
   build_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
   build_info.type = accel_type;
@@ -30,13 +30,18 @@ VkAccelerationStructureBuildSizesInfoKHR get_build_sizes(
   build_info.geometryCount = geometry_data.size();
   build_info.pGeometries = geometry_data.data();
 
+  std::vector<uint32_t> max_primitive_counts(geometry_data.size());
+  for (uint32_t i = 0; i < geometry_data.size(); ++i) {
+    max_primitive_counts[i] = range_infos[i].primitiveCount;
+  }
+
   VkAccelerationStructureBuildSizesInfoKHR build_sizes_info{};
   build_sizes_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
   device.getFunctions().vkGetAccelerationStructureBuildSizesKHR(
       device.getHandle(),
       VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
       &build_info,
-      &num_primitives,
+      max_primitive_counts.data(),
       &build_sizes_info);
 
   return build_sizes_info;
@@ -57,23 +62,18 @@ VulkanAccelerationStructureBuilder::VulkanAccelerationStructureBuilder(
 //
 void VulkanAccelerationStructureBuilder::addTriangleData(
     const AccelerationStructure::TriangleData& data) {
-  CHECK_EQ(data.index_buffer.getType(), BufferType::kIndexBuffer);
-
   // Get device addresses first in case of error
   VkDeviceOrHostAddressConstKHR vbo_device_addr{};
   VkDeviceOrHostAddressConstKHR ibo_device_addr{};
   VkDeviceOrHostAddressConstKHR transform_device_addr{};
 
-  vbo_device_addr.deviceAddress = data.vertex_buffer.getDeviceAddress();
+  vbo_device_addr.deviceAddress = data.vertex_buffer_address;
   CHECK_NE(vbo_device_addr.deviceAddress, 0u);
-  ibo_device_addr.deviceAddress = data.index_buffer.getDeviceAddress();
+  ibo_device_addr.deviceAddress = data.index_buffer_address;
   CHECK_NE(ibo_device_addr.deviceAddress, 0u);
+  transform_device_addr.deviceAddress = data.transform_address;
 
-  if (data.transform_buffer) {
-    transform_device_addr.deviceAddress = data.transform_buffer->getDeviceAddress();
-    CHECK_NE(transform_device_addr.deviceAddress, 0u);
-  }
-
+  // VkAccelerationStructureGeometryKHR
   geometry_data_.resize(geometry_data_.size() + 1);
   auto& vk_data = geometry_data_.back();
 
@@ -90,11 +90,19 @@ void VulkanAccelerationStructureBuilder::addTriangleData(
   vk_triangles.maxVertex = data.num_vertices;
   vk_triangles.vertexStride = data.vertex_stride;
   // index data
-  vk_triangles.indexType = index_buffer_data_type_to_vk_index_type(
-      static_cast<IndexBuffer&>(data.index_buffer).getIndexDataType());
+  vk_triangles.indexType = index_buffer_data_type_to_vk_index_type(data.index_type);
   vk_triangles.indexData = ibo_device_addr;
   // transform data
   vk_triangles.transformData = transform_device_addr;
+
+  // VkAccelerationStructureBuildRangeInfoKHR
+  build_range_infos_.resize(build_range_infos_.size() + 1);
+  auto& build_range_info = build_range_infos_.back();
+
+  build_range_info.primitiveCount = data.num_triangles;
+  build_range_info.primitiveOffset = 0;
+  build_range_info.firstVertex = 0;
+  build_range_info.transformOffset = 0;
 
   num_primitives_ += data.num_triangles;
 }
@@ -121,6 +129,15 @@ void VulkanAccelerationStructureBuilder::addAABBData(
   vk_aabbs.stride = data.bounds_stride;
   vk_aabbs.pNext = nullptr;
 
+  // VkAccelerationStructureBuildRangeInfoKHR
+  build_range_infos_.resize(build_range_infos_.size() + 1);
+  auto& build_range_info = build_range_infos_.back();
+
+  build_range_info.primitiveCount = data.num_bounds;
+  build_range_info.primitiveOffset = num_primitives_;
+  build_range_info.firstVertex = 0;
+  build_range_info.transformOffset = 0;
+
   num_primitives_ += data.num_bounds;
 }
 
@@ -139,7 +156,7 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildBot
   auto build_sizes_info = get_build_sizes(device_,
                                           VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
                                           geometry_data_,
-                                          num_primitives_);
+                                          build_range_infos_);
 
 #if DEBUG_OUTPUT
   std::cout << "num primitives: " << num_primitives_ << std::endl;
@@ -158,7 +175,7 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildBot
         resource_tracking_string, AccelerationStructureType::kBottomLevel);
 
     static_cast<VulkanAccelerationStructure&>(*blas).build(
-        geometry_data_, num_primitives_, build_sizes_info);
+        geometry_data_, build_range_infos_, build_sizes_info);
   } catch (...) {
     if (blas) {
       resource_mgr.destroyAccelerationStructure(std::move(blas));
@@ -225,7 +242,8 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
 
   // Use a single geometry for all instances
   // TODO: multiple geometries
-  VkAccelerationStructureGeometryKHR vk_geometry{};
+  std::vector<VkAccelerationStructureGeometryKHR> vk_geometries(1);
+  auto& vk_geometry = vk_geometries.back();
   vk_geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
   vk_geometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
   vk_geometry.flags = VK_GEOMETRY_OPAQUE_BIT_KHR;
@@ -234,11 +252,17 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
   vk_geometry.geometry.instances.arrayOfPointers = VK_FALSE;
   vk_geometry.geometry.instances.data = instances_device_addr;
 
+  // Build range info
+  std::vector<VkAccelerationStructureBuildRangeInfoKHR> range_infos(1);
+  auto& build_range_info = range_infos.back();
+  build_range_info.primitiveCount = num_instances;
+  build_range_info.primitiveOffset = 0;
+  build_range_info.firstVertex = 0;
+  build_range_info.transformOffset = 0;
+
   // Get structure size
-  auto build_sizes_info = get_build_sizes(device_,
-                                          VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR,
-                                          {vk_geometry},
-                                          num_instances);
+  auto build_sizes_info = get_build_sizes(
+      device_, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, vk_geometries, range_infos);
 
 #if DEBUG_OUTPUT
   std::cout << "num instances: " << num_instances << std::endl;
@@ -257,7 +281,7 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
                                                     AccelerationStructureType::kTopLevel);
 
     static_cast<VulkanAccelerationStructure&>(*tlas).build(
-        {vk_geometry}, num_instances, build_sizes_info);
+        vk_geometries, range_infos, build_sizes_info);
   } catch (...) {
     if (tlas) {
       resource_mgr.destroyAccelerationStructure(std::move(tlas));
@@ -273,6 +297,7 @@ resource_ptr<AccelerationStructure> VulkanAccelerationStructureBuilder::buildTop
 
 void VulkanAccelerationStructureBuilder::clearBlasData() {
   geometry_data_.clear();
+  build_range_infos_.clear();
   num_primitives_ = 0;
 }
 
@@ -310,7 +335,7 @@ void VulkanAccelerationStructure::makeEmpty() {}
 
 void VulkanAccelerationStructure::build(
     const std::vector<VkAccelerationStructureGeometryKHR>& geometry_data,
-    uint32_t num_primitives,
+    const std::vector<VkAccelerationStructureBuildRangeInfoKHR>& build_ranges,
     VkAccelerationStructureBuildSizesInfoKHR build_sizes_info) {
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& resource_mgr = vk_device.getResourceManager();
@@ -360,18 +385,12 @@ void VulkanAccelerationStructure::build(
       scratch_buffer->getBuffer().getDeviceAddress();
 
   // Build range info
-  VkAccelerationStructureBuildRangeInfoKHR build_range_info{};
-  build_range_info.primitiveCount = num_primitives;
-  build_range_info.primitiveOffset = 0;
-  build_range_info.firstVertex = 0;
-  build_range_info.transformOffset = 0;
-  std::vector<VkAccelerationStructureBuildRangeInfoKHR*>
-      accelerationBuildStructureRangeInfos = {&build_range_info};
+  std::vector<const VkAccelerationStructureBuildRangeInfoKHR*> build_range_info_ptrs;
+  for (auto& info : build_ranges) {
+    build_range_info_ptrs.emplace_back(&info);
+  }
 
   // Build structure on device
-  std::vector<VkAccelerationStructureBuildRangeInfoKHR*> build_range_info_ptrs = {
-      &build_range_info};
-
   vk_device.getCommandList()
       .buildAccelerationStructure(&build_geometry_info, build_range_info_ptrs.data())
       .flush("Build Accel", CommandList::SubmitType::kWaitComplete);

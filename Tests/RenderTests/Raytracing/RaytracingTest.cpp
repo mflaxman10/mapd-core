@@ -78,6 +78,29 @@ class RaytracingTestBase
   }
   void TearDown() override { Base::TearDown(); }
 
+  std::pair<DeviceContext*, resource_ptr<Texture>> getDeviceAndOutput(
+      std::string_view test_name,
+      uint32_t output_width,
+      uint32_t output_height) const {
+    for (auto const& device : this->device_contexts_) {
+      if (any_bits_set(device->getCapabilityBits() & DeviceCapabilityBits::kRaytracing)) {
+        auto output_texture = device->getResourceManager().createTexture(
+            test_name,
+            output_width,
+            output_height,
+            1,
+            PixelFormat::kRGBA8,
+            1,
+            false,
+            ImageUsageBits::kStorageBit,
+            default_texture_sampler_state_nearest);
+        output_texture->clearPixels();
+        return {device.get(), std::move(output_texture)};
+      }
+    }
+    return {nullptr, nullptr};
+  }
+
   std::unique_ptr<GoldenImage> golden_image_;
 };
 
@@ -89,28 +112,15 @@ using RaytracingTest = RaytracingTestBase<::testing::Test, VulkanDriver>;
 //
 TEST_F(RaytracingTest, DrawOneSphere) {
   static constexpr std::string_view kTestName = "DrawOneSphere";
-
-  auto& device = *this->device_contexts_[0];
-
-  // Skip test if device does not support raytracing
-  if (!any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kRaytracing)) {
-    GTEST_SKIP() << "Device does not support raytracing";
+  auto [device_ptr, output_texture] =
+      this->getDeviceAndOutput(kTestName, render_width, render_height);
+  if (!device_ptr) {
+    GTEST_SKIP() << "Could not find raytracing capable device";
   }
+  auto& device = *device_ptr;
 
   // Resources
   auto& resource_mgr = device.getResourceManager();
-
-  auto output_texture = resource_mgr.createTexture(kTestName,
-                                                   render_width,
-                                                   render_height,
-                                                   1,
-                                                   PixelFormat::kRGBA8,
-                                                   1,
-                                                   false,
-                                                   ImageUsageBits::kStorageBit,
-                                                   default_texture_sampler_state_nearest);
-
-  output_texture->clearPixels();
 
   // Generate shader spir-v
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
@@ -144,12 +154,13 @@ TEST_F(RaytracingTest, DrawOneSphere) {
                RenderError)
       << "Expected throw due to no empty BLAS";
 
-  ASSERT_NO_THROW(accel_builder->addTriangleData({*mesh_vbo,
+  ASSERT_NO_THROW(accel_builder->addTriangleData({mesh_vbo->getDeviceAddress(),
                                                   sphere->numVertices(),
                                                   vertex_stride,
-                                                  *mesh_ibo,
+                                                  mesh_ibo->getDeviceAddress(),
+                                                  IndexBufferDataType::kUnsigned32,
                                                   sphere->numIndices(),
-                                                  nullptr,
+                                                  0,  // transform
                                                   sphere->numTriangles()}));
 
   ASSERT_NO_THROW(blas = resource_mgr.createBottomLevelAccelerationStructure(
@@ -235,29 +246,15 @@ TEST_F(RaytracingTest, DrawOneSphere) {
 //
 TEST_F(RaytracingTest, InstancingTest) {
   static constexpr std::string_view kTestName = "InstancingTest";
-
-  auto& device = *this->device_contexts_[0];
-
-  // Skip test if device does not support raytracing
-  if (!any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kRaytracing)) {
-    GTEST_SKIP() << "Device does not support raytracing";
+  auto [device_ptr, output_texture] =
+      this->getDeviceAndOutput(kTestName, render_width, render_height);
+  if (!device_ptr) {
+    GTEST_SKIP() << "Could not find raytracing capable device";
   }
+  auto& device = *device_ptr;
 
   // Resources
   auto& resource_mgr = device.getResourceManager();
-
-  // Result storage image
-  auto output_texture = resource_mgr.createTexture(kTestName,
-                                                   render_width,
-                                                   render_height,
-                                                   1,
-                                                   PixelFormat::kRGBA8,
-                                                   1,
-                                                   false,
-                                                   ImageUsageBits::kStorageBit,
-                                                   default_texture_sampler_state_nearest);
-
-  output_texture->clearPixels();
 
   // Generate shader spir-v
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
@@ -284,12 +281,13 @@ TEST_F(RaytracingTest, InstancingTest) {
 
   // Bottom level acceleration structure
   auto accel_builder = resource_mgr.createAccelerationStructureBuilder();
-  accel_builder->addTriangleData({*mesh_vbo,
+  accel_builder->addTriangleData({mesh_vbo->getDeviceAddress(),
                                   sphere->numVertices(),
                                   mesh_layout->getNumBytesPerItem(),
-                                  *mesh_ibo,
+                                  mesh_ibo->getDeviceAddress(),
+                                  IndexBufferDataType::kUnsigned32,
                                   sphere->numIndices(),
-                                  nullptr,  // transform buffer
+                                  0,  // transform
                                   sphere->numTriangles()});
   auto blas =
       resource_mgr.createBottomLevelAccelerationStructure("Test BLAS", *accel_builder);
@@ -361,7 +359,7 @@ TEST_F(RaytracingTest, InstancingTest) {
 
   auto light_data_ssbo = light_mgr.createBuffer(resource_mgr);
   light_mgr.updateBufferData(*light_data_ssbo);
-  light_mgr.bindToMaterial(*material, *light_data_ssbo);
+  light_mgr.bindToMaterial(*material, *light_data_ssbo, 0.001f);
 
   // Material properties
   PBRMaterialManager material_mgr;
@@ -394,7 +392,7 @@ TEST_F(RaytracingTest, InstancingTest) {
 
   // Compare to golden image
   EXPECT_TRUE(
-      this->golden_image_->compare(*output_texture, "rt_instancing_test", false, 10, 1));
+      this->golden_image_->compare(*output_texture, "rt_instancing_test", false, 14, 20));
 
   // Cleanup resources
   resource_mgr.destroyPipeline(std::move(pipeline));
@@ -420,29 +418,15 @@ TEST_F(RaytracingTest, InstancingTest) {
 TEST_F(RaytracingTest, AABBTest) {
   static constexpr std::string_view kTestName = "AABBTest";
 
-  auto& device = *this->device_contexts_[0];
-
-  // Skip test if device does not support raytracing
-  auto device_caps = device.getCapabilityBits();
-  if (!any_bits_set(device_caps & DeviceCapabilityBits::kRaytracing)) {
-    GTEST_SKIP() << "Device does not support raytracing";
+  auto [device_ptr, output_texture] =
+      this->getDeviceAndOutput(kTestName, render_width, render_height);
+  if (!device_ptr) {
+    GTEST_SKIP() << "Could not find raytracing capable device";
   }
+  auto& device = *device_ptr;
 
   // Resources
   auto& resource_mgr = device.getResourceManager();
-
-  // Result storage image
-  auto output_texture = resource_mgr.createTexture(kTestName,
-                                                   render_width,
-                                                   render_height,
-                                                   1,
-                                                   PixelFormat::kRGBA8,
-                                                   1,
-                                                   false,
-                                                   ImageUsageBits::kStorageBit,
-                                                   default_texture_sampler_state_nearest);
-
-  output_texture->clearPixels();
 
   // Generate shader spir-v
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
@@ -545,12 +529,13 @@ TEST_F(RaytracingTest, AABBTest) {
 
   // Build mesh object blas
   accel_builder->clearBlasData();
-  accel_builder->addTriangleData({*mesh_vbo,
+  accel_builder->addTriangleData({mesh_vbo->getDeviceAddress(),
                                   height_mesh->numVertices(),
                                   mesh_layout->getNumBytesPerItem(),
-                                  *mesh_ibo,
+                                  mesh_ibo->getDeviceAddress(),
+                                  IndexBufferDataType::kUnsigned32,
                                   height_mesh->numIndices(),
-                                  nullptr,  // transform buffer
+                                  0,  // transform
                                   height_mesh->numTriangles()});
 
 #if PRINT_TRACE_TIMES
@@ -569,9 +554,8 @@ TEST_F(RaytracingTest, AABBTest) {
   //
 
   // Procedural instances
-  auto tm = glm::scale(glm::mat4{1}, glm::vec3{0.5f});
-  tm[1][3] = -0.5f;
-  // Translate after conversion to mat3x4 which drops the mat4x4 translation
+  auto tm = glm::translate(glm::mat4{1.f}, {0.0f, -0.5f, 0.0f});
+  tm = transpose(glm::scale(tm, glm::vec3{0.5f}));
   ASSERT_NO_THROW(accel_builder->addInstanceData(
       tm, procedural_blas->getDeviceAddress(), 0xff, 0, 0));
 

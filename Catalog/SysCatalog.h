@@ -432,6 +432,7 @@ class SysCatalog : private CommonFileOperations {
   bool hasExecutedMigration(const std::string& migration_name) const;
 
   void checkDateInDaysMigration() const;
+  void checkDropRenderGroupColumnsMigration() const;
 
   heavyai::DistributedSharedMutex& getDistributedMutex() const;
 

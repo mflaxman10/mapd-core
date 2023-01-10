@@ -677,6 +677,7 @@ class Catalog final {
   bool isInfoSchemaDb() const;
 
   void checkDateInDaysColumnMigration();
+  void checkDropRenderGroupColumnsMigration();
 
   heavyai::DistributedSharedMutex& getDistributedMutex() const;
 

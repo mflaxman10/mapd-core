@@ -93,7 +93,6 @@ set(query_engine_source_files
   QueryTemplateGenerator.cpp
   QueryExecutionContext.cpp
   QueryMemoryInitializer.cpp
-  PendingExecutionClosure.cpp
   RelAlgDag.cpp
   RelAlgDagSerializer/Serializer.cpp
   RelLeftDeepInnerJoin.cpp
@@ -109,7 +108,6 @@ set(query_engine_source_files
   ResultSetReductionInterpreter.cpp
   ResultSetReductionInterpreterStubs.cpp
   ResultSetReductionJIT.cpp
-  ResultSetSerialization.cpp
   ResultSetStorage.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/TableFunctionsFactory_init.cpp
@@ -158,7 +156,6 @@ set(query_engine_source_files
   Visitors/QueryPlanDagChecker.cpp
   Visitors/SQLOperatorDetector.cpp
   Visitors/GeospatialFunctionFinder.cpp
-
   Codec.h
   Execute.h
   NvidiaKernel.h
@@ -187,7 +184,9 @@ set(query_engine_cuda_source_files
 if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
   list(APPEND query_engine_source_files
     ${CMAKE_CURRENT_SOURCE_DIR}/Rendering/ee/RenderAllocator.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Rendering/ee/RenderInfo.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/Rendering/ee/RenderInfo.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ee/ResultSetSerialization.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ee/PendingExecutionClosure.cpp)
 else()
   list(APPEND query_engine_source_files
     ${CMAKE_CURRENT_SOURCE_DIR}/Rendering/os/RenderAllocator.cpp

@@ -79,10 +79,6 @@ void RenderInfo::setQuerySsboLayout(
   CHECK(false);
 }
 
-void RenderInfo::setNonInSitu() {
-  CHECK(false);
-}
-
 const RenderQueryOptions& RenderInfo::getRenderQueryOptions() const {
   CHECK(false);
   return render_query_opts_;

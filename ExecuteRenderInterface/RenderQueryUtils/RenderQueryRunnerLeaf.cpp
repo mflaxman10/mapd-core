@@ -3,7 +3,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"
 
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
-#include "QueryEngine/PendingExecutionClosure.h"
+#include "QueryEngine/ee/PendingExecutionClosure.h"
 #include "Shared/measure.h"
 
 namespace QueryRenderer {

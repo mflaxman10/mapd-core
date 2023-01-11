@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ErrorHandling.h"
-#include "Execute.h"
-#include "GroupByAndAggregate.h"
-#include "ResultSet.h"
+#include "QueryEngine/ErrorHandling.h"
+#include "QueryEngine/Execute.h"
+#include "QueryEngine/GroupByAndAggregate.h"
+#include "QueryEngine/ResultSet.h"
+#include "QueryEngine/ThriftSerializers.h"
 #include "Shared/Compressor.h"
 #include "Shared/likely.h"
 #include "Shared/scope.h"
-#include "ThriftSerializers.h"
 #include "gen-cpp/serialized_result_set_types.h"
 
 #include <boost/smart_ptr/make_shared.hpp>

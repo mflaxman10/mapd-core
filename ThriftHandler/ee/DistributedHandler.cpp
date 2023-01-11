@@ -14,9 +14,9 @@
 #include "Fragmenter/InsertDataLoader.h"
 #include "Parser/ParserNode.h"
 #include "QueryEngine/ErrorHandling.h"
-#include "QueryEngine/PendingExecutionClosure.h"
 #include "QueryEngine/RelAlgDagSerializer/Serializer.h"
 #include "QueryEngine/ThriftSerializers.h"
+#include "QueryEngine/ee/PendingExecutionClosure.h"
 #include "Shared/misc.h"
 
 #if defined(HAVE_DISTRIBUTED_5_0)

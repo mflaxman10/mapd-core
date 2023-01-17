@@ -6,7 +6,8 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
+#include "QueryRenderer/PerGpuData.h"
 
 namespace CudaMgr_Namespace {
 class CudaMgr;
@@ -29,7 +30,7 @@ class LineMgr : boost::noncopyable {
   // Cached lines
   //
   void bufferLineData(const std::string& vega_data_table_name,
-                      const std::vector<SqlQueryLineJSONParser::LineDrawBufferData>&
+                      const std::vector<SqlQueryLineFormatJson::LineDrawBufferData>&
                           line_draw_buffer_data_vector,
                       const QueryDataLayout::LayoutType& vertex_layout,
                       const std::unique_ptr<char[]>& render_query_result_data,

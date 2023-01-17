@@ -14,6 +14,7 @@
 #include "QueryRenderer/Cache/LineMgr.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
 #include "QueryRenderer/Cache/RasterMeshMgr.h"
+#include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
@@ -231,7 +232,7 @@ struct GeoLineCoordsAndSizesBufferVisitor
 
 void setLineVertexBufferDataEntry(
     const std::shared_ptr<std::vector<double>>& vertexDataShPtr,
-    const SqlQueryLineJSONParser::LineVertexDataTemplate& vertexDataTemplate,
+    const SqlQueryLineFormatJson::LineVertexDataTemplate& vertexDataTemplate,
     const std::vector<TargetValue>& row,
     const std::vector<TargetMetaInfo>& targets,
     const size_t num_duplicate_entries) {
@@ -702,7 +703,7 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
   // TODO(adb): Determine whether or not to use indices based on the vega specification
   bool use_index_buffer = false;
 
-  SqlQueryLineJSONParser::QueryColumnInfoMap query_column_info_map;
+  SqlQueryLineFormatJson::QueryColumnInfoMap query_column_info_map;
   unsigned int query_column_index_ctr = 0;
   for (const auto& target : resultTargets) {
     const auto type_info = target.get_type_info();
@@ -733,8 +734,8 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
   // Parse vega specification to get vertex layout and indices of vertex columns in
   // query
   CHECK(data_loc->hasMember(JSONSchema_v1::Data::kFormatProp));
-  auto vertex_layout = SqlQueryLineJSONParser::SetVertexLayout(*data_loc);
-  const auto lineVertexQueryTargets = SqlQueryLineJSONParser::SetVertexQueryTargets(
+  auto vertex_layout = SqlQueryLineFormatJson::SetVertexLayout(*data_loc);
+  const auto lineVertexQueryTargets = SqlQueryLineFormatJson::SetVertexQueryTargets(
       *data_loc, query_column_info_map, vertex_layout);
 
   // Populate data query indices
@@ -752,10 +753,10 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
     }
   }
 
-  std::vector<SqlQueryLineJSONParser::LineDrawBufferData> lineDrawBufferDataVec;
+  std::vector<SqlQueryLineFormatJson::LineDrawBufferData> lineDrawBufferDataVec;
 
-  std::pair<SqlQueryLineJSONParser::LineVertexDataTemplate,
-            SqlQueryLineJSONParser::LineVertexDataTemplate>
+  std::pair<SqlQueryLineFormatJson::LineVertexDataTemplate,
+            SqlQueryLineFormatJson::LineVertexDataTemplate>
       vertexDataTemplate{{lineVertexQueryTargets.primary_vertex_query_indices,
                           2 * DefaultNumBytesPerColumnType},
                          {lineVertexQueryTargets.secondary_vertex_query_indices,
@@ -789,7 +790,7 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
                          const size_t row_idx,
                          const size_t resultrow_entry_idx,
                          size_t& vertex_ctr,
-                         SqlQueryLineJSONParser::LineDrawBufferData& lineDrawBufferData) {
+                         SqlQueryLineFormatJson::LineDrawBufferData& lineDrawBufferData) {
         if (vertex_layout == QueryDataLayout::LayoutType::SEQUENTIAL) {
           setLineVertexBufferDataEntry(lineDrawBufferData.primary_vertices_ptr,
                                        vertexDataTemplate.first,
@@ -843,7 +844,7 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
       // whether or not work was done along with the parsed draw buffer data. This
       // approach avoids extra cuMemCpy calls later.
       std::vector<
-          std::future<std::pair<bool, SqlQueryLineJSONParser::LineDrawBufferData>>>
+          std::future<std::pair<bool, SqlQueryLineFormatJson::LineDrawBufferData>>>
           buffer_threads;
       std::atomic<size_t> row_idx{0};
       for (size_t i = 0,
@@ -866,7 +867,7 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
               logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
               worker_rowid_assignment[worker_idx].reserve(approx_count_per_worker);
 
-              SqlQueryLineJSONParser::LineDrawBufferData lineDrawBufferData;
+              SqlQueryLineFormatJson::LineDrawBufferData lineDrawBufferData;
               lineDrawBufferData.primary_vertices_ptr =
                   std::make_shared<std::vector<double>>();
               lineDrawBufferData.primary_vertices_ptr->reserve(
@@ -894,7 +895,7 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
               if ((lineDrawBufferData.primary_vertices_ptr->size() == 0) &&
                   (lineDrawBufferData.secondary_vertices_ptr->size() == 0)) {
                 return std::make_pair(false,
-                                      SqlQueryLineJSONParser::LineDrawBufferData{});
+                                      SqlQueryLineFormatJson::LineDrawBufferData{});
               }
               return std::make_pair(true, lineDrawBufferData);
             },

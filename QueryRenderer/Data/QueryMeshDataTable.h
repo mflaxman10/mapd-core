@@ -1,7 +1,7 @@
 #pragma once
 
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
-#include "QueryRenderer/Data/Enums/MeshFormatType.h"
+#include "QueryRenderer/Data/Enums/DataFormatType.h"
 #include "QueryRenderer/PerGpuData.h"
 
 namespace QueryRenderer {
@@ -68,7 +68,7 @@ class SqlQueryMeshDataTableJSON : public BaseQueryMeshDataTable,
   int numRows(const GpuId gpu_id) final;
 
  private:
-  MeshFormatType mesh_format_type_;
+  DataFormatType mesh_data_format_type_;
 
   void updateFromJSONObjInternal(const JSONLocation& json_loc,
                                  const bool force_update = false) final;

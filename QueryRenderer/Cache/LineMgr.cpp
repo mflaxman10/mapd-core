@@ -106,7 +106,7 @@ LineMgr::LineMgr(GlobalRenderContext& global_context,
 
 void LineMgr::bufferLineData(
     const std::string& vega_data_table_name,
-    const std::vector<SqlQueryLineJSONParser::LineDrawBufferData>&
+    const std::vector<SqlQueryLineFormatJson::LineDrawBufferData>&
         line_draw_buffer_data_vec,
     const QueryDataLayout::LayoutType& vertex_layout,
     const std::unique_ptr<char[]>& render_query_result_data,

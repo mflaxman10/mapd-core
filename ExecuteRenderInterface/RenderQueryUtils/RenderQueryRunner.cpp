@@ -9,7 +9,7 @@
 #include "LockMgr/LockMgr.h"
 #include "QueryEngine/RelAlgDag.h"
 #include "QueryEngine/RelAlgExecutor.h"
-#include "QueryRenderer/Data/Enums/MeshFormatType.h"
+#include "QueryRenderer/Data/Enums/DataFormatType.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "Shared/measure.h"
@@ -356,20 +356,8 @@ std::pair<RasterMeshMetadata, std::string> validate_raster_mesh2d(
     MeshValidateInputState& state,
     const JSONLocation& format_loc) {
   RasterMeshMetadata raster_mesh_metadata;
-
+  RasterMeshFormatJson::parse(raster_mesh_metadata, format_loc);
   auto const coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
-  CHECK(coords_loc.isValid());
-  CHECK(coords_loc.isObject());
-
-  auto const x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXCoordProp);
-  CHECK(x_loc.isValid());
-  CHECK(x_loc.isString());
-  raster_mesh_metadata.x_coord_name = x_loc.getString();
-
-  auto const y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYCoordProp);
-  CHECK(y_loc.isValid());
-  CHECK(y_loc.isString());
-  raster_mesh_metadata.y_coord_name = y_loc.getString();
 
   auto const count_star_query =
       "SELECT /*+ keep_result */ count(*) as total_count FROM (" +
@@ -422,55 +410,12 @@ std::pair<CrossSectionMetadata, std::string> validate_cross_section2d(
     MeshValidateInputState& state,
     const JSONLocation& format_loc) {
   CrossSectionMetadata cross_section_metadata;
-
-  // Get the x/y/z coordinate names
+  CrossSectionFormatJson::parse(cross_section_metadata, format_loc);
   auto const coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
-  CHECK(coords_loc.isValid());
-  CHECK(coords_loc.isObject());
-
-  auto const x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXCoordProp);
-  CHECK(x_loc.isValid());
-  CHECK(x_loc.isString());
-  cross_section_metadata.x_coord_name = x_loc.getString();
-
-  auto const y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYCoordProp);
-  CHECK(y_loc.isValid());
-  CHECK(y_loc.isString());
-  cross_section_metadata.y_coord_name = y_loc.getString();
-
-  auto const z_loc = coords_loc.getMember(JSONSchema_v1::Data::kZCoordProp);
-  CHECK(z_loc.isValid());
-  CHECK(z_loc.isString());
-  cross_section_metadata.z_coord_name = z_loc.getString();
 
   auto const& x_coord = cross_section_metadata.x_coord_name;
   auto const& y_coord = cross_section_metadata.y_coord_name;
   auto const& z_coord = cross_section_metadata.z_coord_name;
-
-  // build out the cross section line from the json
-  const auto xy_section_loc =
-      format_loc.getMember(JSONSchema_v1::Data::kXYCrossSectionProp);
-  CHECK(xy_section_loc.isValid());
-  CHECK(xy_section_loc.isArray());
-  CHECK_EQ(xy_section_loc.size(), 2u);
-  for (auto i = 0u; i < xy_section_loc.size(); ++i) {
-    auto const xy_section_item_loc =
-        xy_section_loc.getArrayMember(i, JSONValueType::kArray);
-    CHECK(xy_section_item_loc.isArray());
-    CHECK_EQ(xy_section_item_loc.size(), 2u);
-    for (auto j = 0u; j < xy_section_item_loc.size(); ++j) {
-      auto const cross_section_coord_value_loc =
-          xy_section_item_loc.getArrayMember(j, JSONValueType::kNumber);
-      cross_section_metadata.linestring[i][j] = cross_section_coord_value_loc.getDouble();
-    }
-  }
-
-  // get the xy dimension name
-  const auto dimension_loc =
-      format_loc.getMember(JSONSchema_v1::Data::kCrossSectionDimensionProp);
-  CHECK(dimension_loc.isValid());
-  CHECK(dimension_loc.isString());
-  cross_section_metadata.cross_section_dimension = dimension_loc.getString();
 
   // build out the prequeries for total raster volume size and individual sizes per
   // dimension
@@ -652,16 +597,16 @@ std::string validate_mesh2d(RenderQueryRunner::RenderProcessorMetadata& metadata
 
   auto const format_type = to_lower(format_type_loc.getString());
 
-  auto mesh_format = get_mesh_format_from_string(format_type);
+  auto mesh_format = get_data_format_from_string(format_type);
 
   switch (mesh_format) {
-    case MeshFormatType::kRasterMesh2d:
+    case DataFormatType::kRasterMesh2d:
       std::tie(metadata, new_query_str) = validate_raster_mesh2d(state, format_loc);
       break;
-    case MeshFormatType::kCrossSection2d:
+    case DataFormatType::kCrossSection2d:
       std::tie(metadata, new_query_str) = validate_cross_section2d(state, format_loc);
       break;
-    case MeshFormatType::kUnknown:
+    case DataFormatType::kUnknown:
       UNREACHABLE();
       break;
   }

@@ -77,7 +77,7 @@ std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
         std::string type = to_lower(format_type_loc.getString());
         if (type == "lines") {
           output_format = DataOutputFormat::kLines;
-        } else if (get_mesh_format_from_string(type) != MeshFormatType::kUnknown) {
+        } else if (get_data_format_from_string(type) != DataFormatType::kUnknown) {
           output_format = DataOutputFormat::kMesh2d;
         } else {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(

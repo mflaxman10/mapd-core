@@ -1,6 +1,8 @@
 #include "QueryRenderer/Data/QueryMeshDataTable.h"
 
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Data/Parsers/CrossSectionFormatJson.h"
+#include "QueryRenderer/Data/Parsers/RasterMeshFormatJson.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -111,7 +113,7 @@ SqlQueryMeshDataTableJSON::SqlQueryMeshDataTableJSON(QueryRendererContext& ctx,
                                                      const JSONLocation& json_loc)
     : BaseQueryMeshDataTable()
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kMesh2d)
-    , mesh_format_type_{MeshFormatType::kUnknown} {
+    , mesh_data_format_type_{DataFormatType::kUnknown} {
   updateFromJSONObjInternal(json_loc);
 }
 
@@ -257,89 +259,17 @@ void SqlQueryMeshDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
 
   auto const format_type = to_lower(format_type_loc.getString());
 
-  mesh_format_type_ = get_mesh_format_from_string(format_type);
-  CHECK(mesh_format_type_ != MeshFormatType::kUnknown);
-
-  const auto coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
-  RUNTIME_EX_ASSERT(
-      coords_loc.isValid() && coords_loc.isObject(),
-      RapidJSONUtils::createJsonParseError(
-          coords_loc,
-          "The '" + std::string(JSONSchema_v1::Data::kCoordsProp) +
-              "' property of mesh data object '" + name_ + "' with mesh type " +
-              to_string(mesh_format_type_) + " must exist and be an object."));
-
-  auto parse_coordinate_prop = [&](const JSONLocation& parent_coords_loc,
-                                   const char* prop_name) {
-    const auto coordinate_loc = parent_coords_loc.getMember(prop_name);
-    RUNTIME_EX_ASSERT(
-        coordinate_loc.isValid() && coordinate_loc.isString(),
-        RapidJSONUtils::createJsonParseError(
-            coordinate_loc.isValid() ? coordinate_loc : parent_coords_loc,
-            "Mesh data object '" + name_ + "' with mesh type " +
-                to_string(mesh_format_type_) +
-                " must contain a coords object consisting of a string property '" +
-                std::string(prop_name) + "'"));
-  };
-
-  parse_coordinate_prop(coords_loc, JSONSchema_v1::Data::kXCoordProp);
-  parse_coordinate_prop(coords_loc, JSONSchema_v1::Data::kYCoordProp);
-
-  if (mesh_format_type_ == MeshFormatType::kCrossSection2d) {
-    parse_coordinate_prop(coords_loc, JSONSchema_v1::Data::kZCoordProp);
-
-    const auto xy_section_loc =
-        format_loc.getMember(JSONSchema_v1::Data::kXYCrossSectionProp);
-
-    RUNTIME_EX_ASSERT(xy_section_loc.isValid() && xy_section_loc.isArray(),
-                      RapidJSONUtils::createJsonParseError(
-                          xy_section_loc.isValid() ? xy_section_loc : format_loc,
-                          "Mesh data object '" + name_ + "' with mesh type " +
-                              to_string(mesh_format_type_) + " must contain a " +
-                              std::string(JSONSchema_v1::Data::kXYCrossSectionProp) +
-                              " array property"));
-
-    RUNTIME_EX_ASSERT(
-        xy_section_loc.size() == 2,
-        RapidJSONUtils::createJsonParseError(
-            xy_section_loc,
-            "The '" + std::string(JSONSchema_v1::Data::kXYCrossSectionProp) +
-                "' property for " + to_string(mesh_format_type_) +
-                " mesh data objects must be an array of size 2. It is of size " +
-                std::to_string(xy_section_loc.size())));
-
-    for (auto i = 0u; i < xy_section_loc.size(); ++i) {
-      auto const xy_section_item_loc =
-          xy_section_loc.getArrayMember(i, JSONValueType::kArray);
-      RUNTIME_EX_ASSERT(
-          xy_section_item_loc.size() == 2,
-          RapidJSONUtils::createJsonParseError(
-              xy_section_item_loc,
-              "The elements of the '" +
-                  std::string(JSONSchema_v1::Data::kXYCrossSectionProp) + "' array for " +
-                  to_string(mesh_format_type_) +
-                  " mesh data objects must be an array of 2 floating-pt values."));
-
-      for (auto j = 0u; j < xy_section_item_loc.size(); ++j) {
-        // NOTE: the getArrayMember() method below handles the validation for us with the
-        // kNumber argument, so we do not need to validate that it's numeric
-        auto const cross_section_coord_value_loc =
-            xy_section_item_loc.getArrayMember(j, JSONValueType::kNumber);
-        CHECK(cross_section_coord_value_loc.isNumber());
-      }
-    }
-
-    const auto dimension_loc =
-        format_loc.getMember(JSONSchema_v1::Data::kCrossSectionDimensionProp);
-
-    RUNTIME_EX_ASSERT(
-        dimension_loc.isValid() && dimension_loc.isString(),
-        RapidJSONUtils::createJsonParseError(
-            dimension_loc.isValid() ? dimension_loc : format_loc,
-            "Mesh data object '" + name_ + "' with mesh type " +
-                to_string(mesh_format_type_) + " must contain a " +
-                std::string(JSONSchema_v1::Data::kCrossSectionDimensionProp) +
-                " string property."));
+  mesh_data_format_type_ = get_data_format_from_string(format_type);
+  switch (mesh_data_format_type_) {
+    case DataFormatType::kRasterMesh2d:
+      RasterMeshFormatJson::validate(format_loc);
+      break;
+    case DataFormatType::kCrossSection2d:
+      CrossSectionFormatJson::validate(format_loc);
+      break;
+    case DataFormatType::kUnknown:
+      CHECK(false) << to_string(mesh_data_format_type_);
+      break;
   }
 
   RENDER_LOG() << "** running query **";

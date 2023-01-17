@@ -69,47 +69,6 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   friend class QueryRendererContext;
 };
 
-struct SqlQueryLineJSONParser {
-  struct LineDrawBufferData {
-    std::shared_ptr<std::vector<double>> primary_vertices_ptr;
-    std::shared_ptr<std::vector<double>> secondary_vertices_ptr;
-    std::shared_ptr<std::vector<unsigned int>> indices_ptr;
-  };
-
-  struct LineVertexDataTemplate {
-    const std::vector<unsigned int> target_column_indices;
-    const size_t align_bytes;
-  };
-
-  struct LineVertexColumnInfo {
-    std::string name;
-    int target_column_index;
-    bool is_reference;
-  };
-
-  static ::QueryRenderer::QueryDataLayout::LayoutType SetVertexLayout(
-      const JSONLocation& data_loc);
-
-  struct LineVertexQueryTargetInfo {
-    std::unordered_map<unsigned int,
-                       ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo>
-        vertex_target_map;
-    // Separate query targets by rendering buffer
-    std::vector<unsigned int> primary_vertex_query_indices;
-    std::vector<unsigned int> secondary_vertex_query_indices;
-  };  // TODO(adb): pass this by ref?
-
-  using QueryColumnInfoMap =
-      std::unordered_map<std::string, std::pair<unsigned int, SQLTypes>>;
-
-  static LineVertexQueryTargetInfo SetVertexQueryTargets(
-      const JSONLocation& data_loc,
-      const QueryColumnInfoMap& query_column_info_map,
-      const QueryDataLayout::LayoutType vertex_layout);
-
-  static bool ShouldAttemptInSituRender(const JSONLocation& data_loc);
-};
-
 class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
                                   public BaseQueryDataTableSQLJSON {
  public:

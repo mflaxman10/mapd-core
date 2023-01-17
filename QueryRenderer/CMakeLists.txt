@@ -31,7 +31,11 @@ set(QUERY_RENDERER_SOURCES
   Cache/ResultCache.cpp
   Cache/RowIdHitTestOffsetData.cpp
 
-  Data/Enums/MeshFormatType.cpp
+  Data/Enums/DataFormatType.cpp
+
+  Data/Parsers/RasterMeshFormatJson.cpp
+  Data/Parsers/CrossSectionFormatJson.cpp
+  Data/Parsers/SqlQueryLineFormatJson.cpp
 
   Data/BaseQueryDataTable.cpp
   Data/QueryDataTable.cpp

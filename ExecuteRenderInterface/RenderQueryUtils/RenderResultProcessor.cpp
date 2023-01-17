@@ -3302,7 +3302,8 @@ class Sampler {
    */
   inline uint32_t getPositionIndex(const glm::dvec2& pos) const {
     auto const indices =
-        glm::floor((pos - raster_metadata_.origin) / raster_metadata_.spacing);
+        glm::max(glm::floor((pos - raster_metadata_.origin) / raster_metadata_.spacing),
+                 glm::dvec2(0, 0));
     // TODO(croot): bounds/range checking?
     return static_cast<uint32_t>(indices.y) * raster_metadata_.getWidth() +
            static_cast<uint32_t>(indices.x);

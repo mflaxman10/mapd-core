@@ -3640,6 +3640,8 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
     raster_height = cross_section_metadata.depth;
   }
 
+  const bool is_cross_section2d = (raster_height > 1);
+
   // need to transform the targets as they will be different after the cross-section
   // build. We need to replace the x/y targets with a new target defining the dimension
   // defined by the slice in x/y.
@@ -3666,21 +3668,32 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
   auto const& x_type_info = orig_result_targets[xyz_cols[0]].get_type_info();
   auto const& y_type_info = orig_result_targets[xyz_cols[1]].get_type_info();
   RUNTIME_EX_ASSERT(x_type_info == y_type_info,
-                    "Invalid raster volume. The '" + cross_section_metadata.x_coord_name +
-                        "' and '" + cross_section_metadata.y_coord_name +
-                        "' columns defining the x/y plane of the volume need to be of "
-                        "the same type. (" +
+                    "Invalid cross section inputs. The '" +
+                        cross_section_metadata.x_coord_name + "' and '" +
+                        cross_section_metadata.y_coord_name +
+                        "' columns defining the x/y plane to apply the cross section to "
+                        "needs to be of the same type. (" +
                         x_type_info.to_string() + " != " + y_type_info.to_string() + ")");
 
   // start defining the new result targets, starting with the new xy dimnsion as a double
   // followed by the vertical (z) dimension
   std::vector<TargetMetaInfo> result_targets = {
-      {cross_section_metadata.cross_section_dimension, SQLTypeInfo(kDOUBLE)},
-      std::move(orig_result_targets[xyz_cols[2]])};
+      {cross_section_metadata.cross_section_dimension, SQLTypeInfo(kDOUBLE)}};
+
+  if (is_cross_section2d) {
+    result_targets.emplace_back(std::move(orig_result_targets[xyz_cols[2]]));
+  }
+
+  // returns true if the column index from the results is not a column that impacts the
+  // x/y dimension of the resulting cross-section geometry
+  auto const is_valid_column_idx = [&](auto const idx) {
+    return (idx != xyz_cols[0] && idx != xyz_cols[1] &&
+            (!is_cross_section2d || idx != xyz_cols[2]));
+  };
 
   // now append all the other non-dimension targets
   for (auto i = 0u; i < orig_result_targets.size(); ++i) {
-    if (i != xyz_cols[0] && i != xyz_cols[1] && i != xyz_cols[2]) {
+    if (is_valid_column_idx(i)) {
       result_targets.push_back(std::move(orig_result_targets[i]));
     }
   }
@@ -3690,15 +3703,21 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
   std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
 
   // build out the layout for the vbo
-  auto data_query_result = getRenderDataTemplate(result_targets,
-                                                 {},
-                                                 target_column_indices,
-                                                 {},  // target columns to ignore
-                                                 {},  // extra target aliases
-                                                 raster_width * raster_height,
-                                                 rowid_status,
-                                                 true,   // uses a result set
-                                                 true);  // allocate local row data buffer
+  auto data_query_result = getRenderDataTemplate(
+      result_targets,
+      {},
+      target_column_indices,
+      {},  // target columns to ignore
+      {},  // extra target aliases
+      is_cross_section2d
+          ? raster_width * raster_height
+          : raster_width + 2,  // +2 to duplicate start/end vert for 1d line draw
+      rowid_status,
+      true,   // uses a result set
+      true);  // allocate local row data buffer
+
+  // make sure the buffer layout is converted
+  data_query_result.render_data_layout->convertToBufferLayout();
 
   std::vector<uint32_t> indices;
   if (row_count > 0) {
@@ -3719,14 +3738,19 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
       uint32_t z_idx = result_row_idx / num_rows_per_slice - 1;
       double curr_dist = 0.0;
       uint64_t rowid = z_idx * raster_width;
+      uint64_t row_idx = rowid;
       for (auto i = 0u; i <= num_samples;
-           ++i, curr_dist += normalized_sample_dist, ++rowid) {
+           ++i, curr_dist += normalized_sample_dist, ++rowid, ++row_idx) {
         auto const sample_pt = start_pt + curr_dist * line_segment_dir;
 
         // write out the normalized distance of the current sample (according to the
         // original line) and the current z value first
-        std::vector<TargetValue> row{
-            orig_line_segment_offset + curr_dist * orig_line_segment_ratio, z_row_value};
+        std::vector<TargetValue> row{orig_line_segment_offset +
+                                     curr_dist * orig_line_segment_ratio};
+
+        if (is_cross_section2d) {
+          row.emplace_back(z_row_value);
+        }
 
         // now interpolate the rest of the columns
         sampler.sample(row, sample_pt);
@@ -3735,10 +3759,22 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
         setNonInSituRenderDataEntry(data_query_result,
                                     row,
                                     result_targets,
-                                    rowid,
+                                    row_idx,
                                     rowid,
                                     rowid_status,
                                     data_query_result.align_bytes);
+
+        if (!is_cross_section2d && (i == 0 || i == num_samples)) {
+          // repeat first/last point for lines
+          // TODO(croot): this would be more performant just doing a memcpy
+          setNonInSituRenderDataEntry(data_query_result,
+                                      row,
+                                      result_targets,
+                                      ++row_idx,
+                                      rowid,
+                                      rowid_status,
+                                      data_query_result.align_bytes);
+        }
       }
     };
 
@@ -3765,7 +3801,7 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
           // i.e. mask out the x/y/z columns.
           std::vector<TargetValue> transformed_row;
           for (auto i = 0u; i < crt_row.size(); ++i) {
-            if (i != xyz_cols[0] && i != xyz_cols[1] && i != xyz_cols[2]) {
+            if (is_valid_column_idx(i)) {
               transformed_row.emplace_back(std::move(crt_row[i]));
             }
           }
@@ -3776,76 +3812,116 @@ uint64_t RenderResultProcessor::processCrossSectionNonInsitu(
     // write the remainder slice
     write_slice(row_count);
 
-    // duplicates code in RenderResultProcessor::processRasterMeshNonInsitu
-    // TODO(croot): refactor into a utility, or move the above raster build into a table
-    // function
+    if (is_cross_section2d) {
+      // duplicates code in RenderResultProcessor::processRasterMeshNonInsitu
+      // TODO(croot): refactor into a utility, or move the above raster build into a table
+      // function
 
-    // Since we know that the input raster result set is in row-major order,
-    // and we know the dimensions, the indices for triangulating the mesh will be in a
-    // very predictable form and can be generated on its own.
+      // Since we know that the input raster result set is in row-major order,
+      // and we know the dimensions, the indices for triangulating the mesh will be in a
+      // very predictable form and can be generated on its own.
 
-    // TODO(croot): multithread this, and/or, generate it in parallel while building the
-    // vbo above
+      // TODO(croot): multithread this, and/or, generate it in parallel while building the
+      // vbo above
 
-    auto const num_triangles = (raster_width - 1) * (raster_height - 1) * 2;
-    indices.resize(num_triangles * 3);
+      auto const num_triangles = (raster_width - 1) * (raster_height - 1) * 2;
+      indices.resize(num_triangles * 3);
 
-    uint32_t index_buffer_idx = 0;
-    for (uint32_t y = 0; y < raster_height - 1; ++y) {
-      auto const y_offset = y * raster_width;
-      for (uint32_t x = 0; x < raster_width - 1; ++x) {
-        auto const lower_left_idx = y_offset + x;
-        auto const lower_right_idx = lower_left_idx + 1;
-        auto const upper_left_idx = lower_left_idx + raster_width;
-        auto const upper_right_idx = upper_left_idx + 1;
-        indices[index_buffer_idx++] = lower_left_idx;
-        indices[index_buffer_idx++] = lower_right_idx;
-        indices[index_buffer_idx++] = upper_left_idx;
-        indices[index_buffer_idx++] = upper_left_idx;
-        indices[index_buffer_idx++] = lower_right_idx;
-        indices[index_buffer_idx++] = upper_right_idx;
+      uint32_t index_buffer_idx = 0;
+      for (uint32_t y = 0; y < raster_height - 1; ++y) {
+        auto const y_offset = y * raster_width;
+        for (uint32_t x = 0; x < raster_width - 1; ++x) {
+          auto const lower_left_idx = y_offset + x;
+          auto const lower_right_idx = lower_left_idx + 1;
+          auto const upper_left_idx = lower_left_idx + raster_width;
+          auto const upper_right_idx = upper_left_idx + 1;
+          indices[index_buffer_idx++] = lower_left_idx;
+          indices[index_buffer_idx++] = lower_right_idx;
+          indices[index_buffer_idx++] = upper_left_idx;
+          indices[index_buffer_idx++] = upper_left_idx;
+          indices[index_buffer_idx++] = lower_right_idx;
+          indices[index_buffer_idx++] = upper_right_idx;
+        }
       }
-    }
 
-    // create the in-situ buffers
-    auto& raster_mesh_mgr = render_manager.getRasterMeshMgr();
-    auto buffer_ptrs = raster_mesh_mgr.createRasterMeshBuffers(
-        name_loc.getString(),
-        gpu_idx,
-        {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
+      // create the in-situ buffers
+      auto& raster_mesh_mgr = render_manager.getRasterMeshMgr();
+      auto buffer_ptrs = raster_mesh_mgr.createRasterMeshBuffers(
+          name_loc.getString(),
+          gpu_idx,
+          {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
 
-    CHECK(buffer_ptrs.vbo);
-    CHECK(buffer_ptrs.ibo);
+      CHECK(buffer_ptrs.vbo);
+      CHECK(buffer_ptrs.ibo);
 
-    auto interop_handles = raster_mesh_mgr.getCudaHandles(buffer_ptrs, gpu_idx);
+      auto interop_handles = raster_mesh_mgr.getCudaHandles(buffer_ptrs, gpu_idx);
 
 #ifdef HAVE_CUDA
-    auto const* cuda_mgr = render_manager.getCudaMgr();
-    cuda_mgr->setContext(gpu_idx);
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
-                 data_query_result.data.get(),
-                 interop_handles.vbo_handle.num_bytes);
+      auto const* cuda_mgr = render_manager.getCudaMgr();
+      cuda_mgr->setContext(gpu_idx);
+      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
+                   data_query_result.data.get(),
+                   interop_handles.vbo_handle.num_bytes);
 
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.ibo_handle.handle),
-                 indices.data(),
-                 interop_handles.ibo_handle.num_bytes);
+      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.ibo_handle.handle),
+                   indices.data(),
+                   interop_handles.ibo_handle.num_bytes);
 #else   // !HAVE_CUDA
-    std::memcpy(interop_handles.vbo_handle.handle,
-                data_query_result.data.get(),
-                interop_handles.vbo_handle.num_bytes);
+      std::memcpy(interop_handles.vbo_handle.handle,
+                  data_query_result.data.get(),
+                  interop_handles.vbo_handle.num_bytes);
 
-    std::memcpy(interop_handles.ibo_handle.handle,
-                indices.data(),
-                interop_handles.ibo_handle.num_bytes);
+      std::memcpy(interop_handles.ibo_handle.handle,
+                  indices.data(),
+                  interop_handles.ibo_handle.num_bytes);
 #endif  // HAVE_CUDA
 
-    buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,
-                                        data_query_result.num_data_bytes);
-  } else {
-    // make sure the buffer layout is converted before exiting.
-    // In the case where there is data, this is done in the above setQueryDataLayout()
-    // call
-    data_query_result.render_data_layout->convertToBufferLayout();
+      buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,
+                                          data_query_result.num_data_bytes);
+    } else {
+      LineTableByteData line_buffer_byte_data(
+          {data_query_result.num_data_bytes,
+           0,
+           0,
+           sizeof(gfx::IndirectDrawVertexData),  // we're just drawing 1 line here
+           0});
+
+      gfx::IndirectDrawVertexData indirect_draw_vertex_data(raster_width + 2);
+
+      auto& line_mgr = render_manager.getLineMgr();
+
+      auto buffer_ptrs = line_mgr.createLineTableInSituBuffers(
+          name_loc.getString(), gpu_idx, line_buffer_byte_data);
+
+      CHECK(buffer_ptrs.verts);
+
+      auto interop_handles =
+          line_mgr.getLineTableInSituBuffersCudaHandles(buffer_ptrs, gpu_idx);
+
+#ifdef HAVE_CUDA
+      auto const* cuda_mgr = render_manager.getCudaMgr();
+      cuda_mgr->setContext(gpu_idx);
+      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
+                   data_query_result.data.get(),
+                   interop_handles.vbo_handle.num_bytes);
+
+      cuMemcpyHtoD(
+          reinterpret_cast<CUdeviceptr>(interop_handles.line_indirect_vbo_handle.handle),
+          reinterpret_cast<void*>(&indirect_draw_vertex_data),
+          sizeof(gfx::IndirectDrawVertexData));
+#else   // !HAVE_CUDA
+      std::memcpy(interop_handles.vbo_handle.handle,
+                  data_query_result.data.get(),
+                  interop_handles.vbo_handle.num_bytes);
+
+      std::memcpy(interop_handles.line_indirect_vbo_handle.handle,
+                  reinterpret_cast<void*>(&indirect_draw_vertex_data),
+                  sizeof(gfx::IndirectDrawVertexData));
+#endif  // HAVE_CUDA
+
+      buffer_ptrs.verts->setQueryDataLayout(data_query_result.render_data_layout,
+                                            data_query_result.num_data_bytes);
+    }
   }
 
   render_info.setQueryVboLayout(data_query_result.render_data_layout);

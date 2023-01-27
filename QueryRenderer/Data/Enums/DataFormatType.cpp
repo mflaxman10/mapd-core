@@ -6,8 +6,12 @@ namespace QueryRenderer {
 
 std::string to_string(const DataFormatType mesh_format_type) {
   switch (mesh_format_type) {
+    case DataFormatType::kLines:
+      return "lines";
     case DataFormatType::kRasterMesh2d:
       return "raster_mesh2d";
+    case DataFormatType::kCrossSection1d:
+      return "cross_section1d";
     case DataFormatType::kCrossSection2d:
       return "cross_section2d";
     case DataFormatType::kUnknown:

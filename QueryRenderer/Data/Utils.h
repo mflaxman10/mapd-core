@@ -26,7 +26,7 @@ constexpr char kZCoordProp[] = "z";
 constexpr char kLayoutProp[] = "layout";
 constexpr char kFromProp[] = "from";
 
-// cross_section2d format type
+// cross_section 1d/2d format type
 constexpr char kXYCrossSectionProp[] = "xy_cross_section";
 constexpr char kCrossSectionDimensionProp[] = "cross_section_dimension";
 

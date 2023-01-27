@@ -74,14 +74,23 @@ std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
                                   "' property in the '" +
                                   std::string(JSONSchema_v1::Data::kFormatProp) +
                                   "' object must be a string."));
-        std::string type = to_lower(format_type_loc.getString());
-        if (type == "lines") {
-          output_format = DataOutputFormat::kLines;
-        } else if (get_data_format_from_string(type) != DataFormatType::kUnknown) {
-          output_format = DataOutputFormat::kMesh2d;
-        } else {
-          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-              format_type_loc, "Unsupported table format type \"" + type + "\""));
+
+        auto const type = format_type_loc.getString();
+        switch (get_data_format_from_string(to_lower(type))) {
+          case DataFormatType::kLines:
+            output_format = DataOutputFormat::kLines;
+            break;
+          case DataFormatType::kRasterMesh2d:
+          case DataFormatType::kCrossSection2d:
+            output_format = DataOutputFormat::kMesh2d;
+            break;
+          case DataFormatType::kCrossSection1d:
+            output_format = DataOutputFormat::kLines;
+            break;
+          case DataFormatType::kUnknown:
+            THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                format_type_loc, "Unsupported table format type \"" + type + "\""));
+            break;
         }
       }
     } else {

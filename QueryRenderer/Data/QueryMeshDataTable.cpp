@@ -267,6 +267,8 @@ void SqlQueryMeshDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     case DataFormatType::kCrossSection2d:
       CrossSectionFormatJson::validate(format_loc);
       break;
+    case DataFormatType::kCrossSection1d:
+    case DataFormatType::kLines:
     case DataFormatType::kUnknown:
       CHECK(false) << to_string(mesh_data_format_type_);
       break;

@@ -283,8 +283,6 @@ QueryLayoutBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
 
   const auto vbo_layout = getVboQueryDataLayout();
   const auto ssbo_layout = getSsboQueryDataLayout();
-  CHECK(vbo_layout);
-  CHECK(ssbo_layout);
   if (itr->second.vbo && itr->second.vbo->hasAttribute(attr_name, vbo_layout.get())) {
     return itr->second.vbo;
   } else if (itr->second.ssbo &&
@@ -308,8 +306,6 @@ SqlQueryLineDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
     // be done in hasData()
     const auto vbo_layout = getVboQueryDataLayout();
     const auto ssbo_layout = getSsboQueryDataLayout();
-    CHECK(vbo_layout);
-    CHECK(ssbo_layout);
     for (auto& itr : per_gpu_data_) {
       if (itr.second.vbo && itr.second.vbo->hasAttribute(attr_name, vbo_layout.get())) {
         inserted_itr = rtn.insert({itr.first, itr.second.vbo}).first;
@@ -454,10 +450,9 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getSsboQueryDataLayout() const {
 
   auto itr = per_gpu_data_.begin();
 
-  RUNTIME_EX_ASSERT(
-      itr->second.ssbo != nullptr,
-      createJSONRefError("Cannot get query data layout. The data has no query results "
-                         "defined in the buffer."));
+  if (itr->second.ssbo == nullptr) {
+    return nullptr;
+  }
 
   auto result_buffer = dynamic_cast<QueryShaderStorageBuffer*>(itr->second.ssbo.get());
   CHECK(result_buffer);
@@ -490,7 +485,19 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     CHECK(format_type_loc.isValid());
     CHECK(format_type_loc.isString());
 
-    SqlQueryLineFormatJson::validate(format_loc);
+    switch (get_data_format_from_string(to_lower(format_type_loc.getString()))) {
+      case DataFormatType::kCrossSection1d:
+        CrossSectionFormatJson::validate(format_loc);
+        break;
+      case DataFormatType::kLines:
+        SqlQueryLineFormatJson::validate(format_loc);
+        break;
+      case DataFormatType::kRasterMesh2d:
+      case DataFormatType::kCrossSection2d:
+      case DataFormatType::kUnknown:
+        CHECK(false) << format_type_loc.getString();
+        break;
+    }
   }
 
   bool execute_query =

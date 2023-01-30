@@ -768,17 +768,19 @@ std::optional<std::string> validate_data_format(
 
     auto data_format = get_data_format_from_string(format_type);
 
-    validate_singlenode(data_format);
     switch (data_format) {
       case DataFormatType::kRasterMesh2d:
+        validate_singlenode(data_format);
         std::tie(metadata, query_str_override) =
             validate_raster_mesh2d(state, format_loc);
         break;
       case DataFormatType::kCrossSection1d:
+        validate_singlenode(data_format);
         std::tie(metadata, query_str_override) =
             validate_cross_section1d(state, format_loc);
         break;
       case DataFormatType::kCrossSection2d:
+        validate_singlenode(data_format);
         std::tie(metadata, query_str_override) =
             validate_cross_section2d(state, format_loc);
         break;

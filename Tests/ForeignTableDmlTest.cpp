@@ -28,6 +28,8 @@
 #include <boost/filesystem.hpp>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/program_options.hpp>
+#include <boost/uuid/uuid_generators.hpp>
+#include <boost/uuid/uuid_io.hpp>
 
 #include "Catalog/OptionsContainer.h"
 #include "Catalog/RefreshTimeCalculator.h"
@@ -3351,7 +3353,7 @@ class S3QueryTest : public RecoverCacheQueryTest,
     createServer("s3_server_custom_endpoint",
                  "omnisci-fsi-test-public",
                  "",
-                 "s3.us-west-1.amazonaws.com");
+                 "s3." + aws_region_ + ".amazonaws.com");
   }
 
   void TearDown() override {
@@ -3375,7 +3377,7 @@ class S3QueryTest : public RecoverCacheQueryTest,
     std::stringstream ss;
     ss << "CREATE SERVER " << server_name << " FOREIGN DATA WRAPPER " << data_wrapper
        << " WITH (storage_type = 'AWS_S3', s3_bucket = '" << bucket_name
-       << "', AWS_REGION = 'us-west-1'";
+       << "', AWS_REGION = '" + aws_region_ + "'";
     if (base_path.size() > 0) {
       ss << ", BASE_PATH = '" << base_path << "'";
     }
@@ -3479,6 +3481,8 @@ class S3QueryTest : public RecoverCacheQueryTest,
     return (wrapper_type_ == "csv_s3_select") &&
            !is_valid_aws_key(get_aws_keys_from_env());
   }
+
+  inline static const std::string& aws_region_{"us-west-1"};
 };
 
 TEST_P(S3QueryTest, NonS3CustomEndpoint) {
@@ -4237,6 +4241,75 @@ TEST_P(S3QueryServerPrivilegeTest,
 
 INSTANTIATE_TEST_SUITE_P(S3QueryServerPrivilegeTest,
                          S3QueryServerPrivilegeTest,
+                         ::testing::ValuesIn(s3_wrappers),
+                         [](const auto& param_info) { return param_info.param; });
+
+class S3AppendQueryTest : public S3QueryTest {
+ public:
+  static void SetUpTestSuite() {
+    S3QueryTest::SetUpTestSuite();
+    auto uuid = boost::uuids::random_generator()();
+    s3_append_dir_path_ = "AppendTest/" + boost::uuids::to_string(uuid);
+  }
+
+  static void TearDownTestSuite() { S3QueryTest::TearDownTestSuite(); }
+
+  void SetUp() override {
+    S3QueryTest::SetUp();
+    if (insufficientPrivateCredentials()) {
+      GTEST_SKIP() << "Insufficient private credentials to run test";
+    }
+  }
+
+  void TearDown() override {
+    if (insufficientPrivateCredentials()) {
+      GTEST_SKIP() << "Insufficient private credentials to run test";
+    }
+    delete_object_keys_with_prefix(s3_bucket_name_, s3_append_dir_path_, aws_region_);
+    S3QueryTest::TearDown();
+  }
+
+  void uploadFileToS3(const std::string& local_file_path,
+                      const std::string& s3_object_key) {
+    upload_file_to_s3(s3_bucket_name_, local_file_path, s3_object_key, aws_region_);
+  }
+
+  std::string getLocalFilePath(const std::string& file_name) {
+    return getDataFilesPath() + file_name + "." + getFileType();
+  }
+
+  std::string getS3ObjectKey(const std::string& file_name) {
+    return s3_append_dir_path_ + "/" + file_name + "." + getFileType();
+  }
+
+  inline static std::string s3_append_dir_path_;
+  inline static const std::string s3_bucket_name_{"omnisci-fsi-test"};
+};
+
+TEST_P(S3AppendQueryTest, MultipleRefreshes) {
+  createUserMappingForS3FromEnv();
+
+  uploadFileToS3(getLocalFilePath("1"), getS3ObjectKey("1"));
+  createForeignTable("s3_private_server",
+                     "",
+                     {{"REFRESH_UPDATE_TYPE", "APPEND"}},
+                     s3_append_dir_path_,
+                     "i INTEGER");
+
+  const std::string select_query{"SELECT * FROM " + default_table_name + " ORDER BY i;"};
+  sqlAndCompareResult(select_query, {{i(1)}});
+
+  uploadFileToS3(getLocalFilePath("2"), getS3ObjectKey("2"));
+  sql("REFRESH FOREIGN TABLES " + default_table_name + ";");
+  sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
+
+  // Second refresh would previously cause a crash.
+  sql("REFRESH FOREIGN TABLES " + default_table_name + ";");
+  sqlAndCompareResult(select_query, {{i(1)}, {i(2)}});
+}
+
+INSTANTIATE_TEST_SUITE_P(S3AppendQueryTest,
+                         S3AppendQueryTest,
                          ::testing::ValuesIn(s3_wrappers),
                          [](const auto& param_info) { return param_info.param; });
 

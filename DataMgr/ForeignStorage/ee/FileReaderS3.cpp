@@ -284,6 +284,7 @@ void MultiS3Reader::checkForMoreRows(size_t file_offset,
       files_.emplace_back(std::make_unique<FileReaderS3>(
           file_info.first, file_info.second, copy_params_, foreign_server, user_mapping));
       file_locations_.push_back(file_info.first);
+      file_sizes_.push_back(file_info.second);
     }
   }
 }

@@ -34,6 +34,7 @@
 
 #include "Archive/PosixFileArchive.h"
 #include "Catalog/Catalog.h"
+#include "OdbcFsiTestHelper.h"
 #ifdef HAVE_AWS_S3
 #include "AwsHelpers.h"
 #include "DataMgr/HeavyDbAwsSdk.h"
@@ -1188,11 +1189,14 @@ class ImportAndSelectTestBase : public ImportExportTestBase, public FsiImportTes
 
     if (isOdbc(import_type)) {
 #ifdef MAPD_EDITION_EE
-      createODBCSourceTable(
-          "import_test",
-          DBHandlerTestFixture::schema_string_to_column_pairs(odbc_schema),
-          file_path,
-          import_type);
+      auto column_pairs =
+          DBHandlerTestFixture::schema_string_to_column_pairs(odbc_schema);
+      for (auto& [name, type] : column_pairs) {
+        if (is_quoted_identifier(name)) {
+          name = quoted_identifier(import_type, strip_quoted_identifier(name));
+        }
+      }
+      createODBCSourceTable("import_test", column_pairs, file_path, import_type);
       copy_from_source = odbc_select;
 #else
       UNREACHABLE();
@@ -1447,6 +1451,33 @@ TEST_P(ImportAndSelectTest, FixedLengthArrayTypes) {
     query);
   // clang-format on
   validateImportStatus(3, 0, false);
+}
+
+TEST_P(ImportAndSelectTest, QuotedIdentifier) {
+  if (!isOdbc(param_.import_type)) {
+    GTEST_SKIP() << " quoted identifier test supported for ODBC data sources only.";
+  }
+
+  std::string sql_select_stmt =
+#ifdef EE_FSI_ODBC
+      "'SELECT " + quoted_identifier(param_.import_type, "iD") + " FROM " +
+      DBHandlerTestFixture::getOdbcTableName("import_test", param_.import_type) + ";'";
+#else
+      "";
+#endif
+  auto query =
+      createTableCopyFromAndSelect("\"iD\" BIGINT",
+                                   "1",
+                                   "SELECT * FROM import_test_new ORDER BY \"iD\";",
+                                   {},
+                                   8,
+                                   sql_select_stmt,
+                                   quoted_identifier(param_.import_type, "iD"));
+
+  auto expected_values = std::vector<std::vector<NullableTargetValue>>{{1L}};
+
+  validateImportStatus(1, 0, false);
+  assertResultSetEqual(expected_values, query);
 }
 
 TEST_P(ImportAndSelectTest, ScalarTypes) {

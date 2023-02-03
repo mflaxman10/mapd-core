@@ -48,6 +48,7 @@
 #endif  // defined(HAVE_AWS_S3)
 #endif  // defined(MAPD_EDITION_EE)
 #include "Geospatial/Types.h"
+#include "OdbcFsiTestHelper.h"
 #include "TestHelpers.h"
 #ifdef EE_FSI_ODBC
 #include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
@@ -709,6 +710,15 @@ class ForeignTableTest : public DBHandlerTestFixture {
                                 odbc_columns,
                                 isOdbc(data_wrapper_type) ? true : false));
   }
+
+  void queryAndAssertQuotedIdentifierPairs() {
+    TQueryResult result;
+    // clang-format off
+    sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY id;",{
+      {1L}
+      });
+    // clang-format on
+  }
 };
 
 class SelectQueryTest : public ForeignTableTest {
@@ -1325,6 +1335,19 @@ TEST_P(OdbcSelectTest, SelectCharColumn) {
   TQueryResult result;
   sql(result, query);
   assertResultSetEqual({{"a"}}, result);
+}
+
+TEST_P(OdbcSelectTest, QuotedIdentifier) {
+  sql(createForeignTableQuery({{"id", "BIGINT"}},
+                              getDataFilesPath() + "1.csv",
+                              GetParam(),
+                              {},
+                              default_table_name,
+                              {{quoted_identifier(wrapper_type_, "iD"), "BIGINT"}}));
+  std::string query = "SELECT * FROM " + default_table_name + ";";
+  TQueryResult result;
+  sql(result, query);
+  assertResultSetEqual({{1L}}, result);
 }
 
 TEST_P(OdbcSelectTest, GroupByQueryHighPrecisionTimestamp) {
@@ -2226,6 +2249,14 @@ class OdbcThriftTest : public ThriftTest {
     return copy_params;
   }
 
+  std::vector<NameTypePair> getQuotedIdentifierPairs() {
+    // clang-format off
+    return {
+      {quoted_identifier(dsn_,"iD"), dsn_ == "bigquery" ? "BIGINT" : "INTEGER"},
+    };
+    // clang-format on
+  }
+
   std::vector<NameTypePair> getScalarColumnPairs() {
     // clang-format off
     return {
@@ -2496,16 +2527,31 @@ class OdbcDetectColumnTestParamaterized
 
   bool isSnowflakeDsn() { return GetParam() == "snowflake"; }
   bool isBigQueryDsn() { return GetParam() == "bigquery"; }
+  bool isRedShiftDsn() { return GetParam() == "redshift"; }
 
   std::vector<std::string> getColumnNames(const std::vector<NameTypePair>& column_types) {
     std::vector<std::string> column_names;
     for (const auto& [name, type] : column_types) {
       std::string column_name;
-      if (isSnowflakeDsn()) {
-        // Snowflake returns uppercase column names.
-        column_name = to_upper(name);
+      // Check for quoted identifier
+      if (is_quoted_identifier(name)) {
+        if (!isRedShiftDsn()) {
+          column_name = strip_quoted_identifier(name);
+        } else {
+          // redshift: unless `enable_case_sensitive_identifier` is enabled,
+          // redshift follows the SQL_IC_LOWER convention for quoted
+          // identifiers and they are case insensitive. Note, this is in direct
+          // contradiction to SQL-92, which requires any entry level-conformant
+          // driver to to use the SQL_IC_SENSITIVE convention.
+          column_name = strip_quoted_identifier(to_lower(name));
+        }
       } else {
-        column_name = name;
+        if (isSnowflakeDsn()) {
+          // Snowflake returns uppercase column names.
+          column_name = to_upper(name);
+        } else {
+          column_name = name;
+        }
       }
       column_names.emplace_back(column_name);
     }
@@ -2629,6 +2675,18 @@ TEST_P(OdbcDetectColumnTestParamaterized, ScalarTypes) {
   assertExpectedSampleRowsUnordered(result, getScalarSampleRows());
 }
 
+TEST_P(OdbcDetectColumnTestParamaterized, QuotedIdentifier) {
+  auto dsn = GetParam();
+  const auto column_pairs = getQuotedIdentifierPairs();
+  createODBCSourceTable(
+      default_table_name, column_pairs, getDataFilesPath() + "1.csv", dsn);
+  auto result =
+      detect(getSqlSelectQuery(column_pairs, dsn), quoted_identifier(dsn, "iD"), dsn);
+  assertExpectedColumns(
+      result, getColumnNames(column_pairs), getColumnTypes(column_pairs));
+  assertExpectedSampleRowsUnordered(result, {{"1"}});
+}
+
 TEST_P(OdbcDetectColumnTestParamaterized, GeoTypes) {
   auto dsn = GetParam();
   const auto column_pairs = getGeoColumnPairs();
@@ -2743,6 +2801,15 @@ class OdbcImportTableTest : public OdbcThriftTest,
     db_handler->import_table(session_id, default_table_name, "", copy_params);
   }
 };
+
+TEST_P(OdbcImportTableTest, QuotedIdentifier) {
+  const auto column_pairs = getQuotedIdentifierPairs();
+  createODBCSourceTable(
+      default_table_name, column_pairs, getDataFilesPath() + "1.csv", dsn_);
+  sql("CREATE TABLE " + default_table_name + " (id INT) ");
+  import(getSqlSelectQuery(column_pairs, dsn_), quoted_identifier(dsn_, "iD"));
+  queryAndAssertQuotedIdentifierPairs();
+}
 
 TEST_P(OdbcImportTableTest, ScalarTypes) {
   const auto column_pairs = getScalarColumnPairs();

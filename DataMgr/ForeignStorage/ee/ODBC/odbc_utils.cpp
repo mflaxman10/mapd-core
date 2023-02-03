@@ -260,8 +260,14 @@ struct OdbcColumnDesc {
   }
 };
 
+std::string quoted_identifier(const std::string& quoted_char,
+                              const std::string& identifier) {
+  return quoted_char + identifier + quoted_char;
+}
+
 void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd,
-                               const OdbcColumnDesc& odbc_cd) {
+                               const OdbcColumnDesc& odbc_cd,
+                               const std::string& quoted_char) {
   static const std::map<SQLSMALLINT, SQLLEN> octet_size_lookup{
       // Note variable length types are not included in this map
       {SQL_BIT, 1},
@@ -281,7 +287,7 @@ void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd,
       // clang-on
   };
 
-  rcd.column_name = odbc_cd.col_name;
+  rcd.column_name = quoted_identifier(quoted_char, odbc_cd.col_name);
   rcd.odbc_base_type = odbc_cd.col_type;
   // Some db odbc drivers do not accurately report the
   // transfer size of their columns (notably sqlite).
@@ -494,7 +500,8 @@ class OdbcDatabaseHandle final : public OdbcBaseHandle {
       LOG(ERROR) << "Error in ~OdbcDatabaseHandle allocation [" << msg << "]";
     }
   }
-  std::string getDBMSInfo(SQLUSMALLINT info_type) {
+
+  std::string getDBMSInfoString(SQLUSMALLINT info_type) {
     static constexpr int32_t dbms_name_max_size = 1024;
     std::string dbms_name(dbms_name_max_size, '\0');
     SQLSMALLINT actual_buffer_size;
@@ -507,6 +514,34 @@ class OdbcDatabaseHandle final : public OdbcBaseHandle {
 
     dbms_name.resize(actual_buffer_size);
     return dbms_name;
+  }
+
+  SQLUSMALLINT getDBMSInfoSmallInt(SQLUSMALLINT info_type) {
+    SQLUSMALLINT retval;
+    CHECK_STATUS(
+        sqlCallValidation(SQLGetInfo(raw_handle_, info_type, &retval, 0, nullptr)));
+    return retval;
+  }
+
+  void validateQuotedIdentifierCaseSensitivity() {
+    auto result = getDBMSInfoSmallInt(SQL_QUOTED_IDENTIFIER_CASE);
+    switch (result) {
+      case SQL_IC_UPPER:
+        LOG(WARNING) << "Non-standard RDBMS quoted identifier behaviour detected: Quoted "
+                        "identifiers in SQL are not case-sensitive and are stored in "
+                        "uppercase in the system catalog.";
+        break;
+      case SQL_IC_LOWER:
+        LOG(WARNING) << "Non-standard RDBMS quoted identifier behaviour detected: Quoted "
+                        "identifiers in SQL are not case-sensitive and are stored in "
+                        "lowercase in the system catalog.";
+        break;
+      case SQL_IC_MIXED:
+        LOG(WARNING) << "Non-standard RDBMS quoted identifier behaviour detected: Quoted "
+                        "identifiers in SQL are not case-sensitive and are stored in "
+                        "mixed case in the system catalog.";
+        break;
+    }
   }
 };
 
@@ -1042,6 +1077,7 @@ class OdbcConnectionImpl : public OdbcConnection {
   OdbcDatabaseHandle db_connectionHandle_;
   std::string dbms_type_name_{};  // will be set to something like SQLite, PostgreSQL
   std::string dbms_type_vers_{};
+  std::string dbms_quoted_identifier_string_{};
 };
 
 namespace {
@@ -1100,9 +1136,16 @@ OdbcConnectionImpl::OdbcConnectionImpl(OdbcConnectionInfo connection_info,
                          nullptr,
                          SQL_DRIVER_NOPROMPT)));
   }
-  dbms_type_name_ = db_connectionHandle_.getDBMSInfo(SQL_DBMS_NAME);
-  dbms_type_vers_ = db_connectionHandle_.getDBMSInfo(SQL_DBMS_VER);
+  // NOTE: for DBMS that do not support quoted identifiers, an empty string is
+  // returned for SQL_IDENTIFIER_QUOTE_CHAR below, according to documentation
+  dbms_quoted_identifier_string_ =
+      db_connectionHandle_.getDBMSInfoString(SQL_IDENTIFIER_QUOTE_CHAR);
+  dbms_type_name_ = db_connectionHandle_.getDBMSInfoString(SQL_DBMS_NAME);
+  dbms_type_vers_ = db_connectionHandle_.getDBMSInfoString(SQL_DBMS_VER);
   validateDbmsCompatible();
+  // Check for quoted identifier case sensitivity and print log warnings for non-standard
+  // cases
+  db_connectionHandle_.validateQuotedIdentifierCaseSensitivity();
 }
 
 void OdbcConnectionImpl::getChunkStats(const OdbcSelectDescriptor& select_desc,
@@ -1360,7 +1403,8 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
         *remote_column_definition_omnisci_types_ptr;
 
     updateRemoteColumnDetails(remote_column_definition_omnisci_types,
-                              column_definition_in_odbc_types);
+                              column_definition_in_odbc_types,
+                              dbms_quoted_identifier_string_);
     remote_column_definition_omnisci_types.omnisci_column_id = desc.value()->columnId;
 
     if (!remote_column_definition_omnisci_types.isMappingAllowed(
@@ -1473,7 +1517,8 @@ void set_column_metadata(std::vector<ColumnRemoteData>& column_remote_data_vec,
                          SQLSMALLINT num_columns,
                          const std::string& select_command,
                          OdbcConnectionImpl& odbc_connection,
-                         size_t row_count) {
+                         size_t row_count,
+                         const std::string& dbms_quoted_identifier_string) {
   for (SQLSMALLINT i = 1; i <= num_columns; i++) {
     OdbcColumnDesc column_definition_in_odbc_types =
         single_record_select_handle.describeCol(i);
@@ -1500,7 +1545,8 @@ void set_column_metadata(std::vector<ColumnRemoteData>& column_remote_data_vec,
     foreign_storage::RemoteColumnDescription remote_column_definition_omnisci_types =
         omnisci_ref_type->second.front();
     updateRemoteColumnDetails(remote_column_definition_omnisci_types,
-                              column_definition_in_odbc_types);
+                              column_definition_in_odbc_types,
+                              dbms_quoted_identifier_string);
     column_remote_data_vec.emplace_back();
     column_remote_data_vec.back().remote_column_description =
         remote_column_definition_omnisci_types;
@@ -1589,7 +1635,8 @@ std::vector<ColumnRemoteData> OdbcConnectionImpl::runDataPreviewMultiColumnSelec
                       num_columns,
                       select_command,
                       *this,
-                      row_count);
+                      row_count,
+                      dbms_quoted_identifier_string_);
   fetch_rows(select_command, column_remote_data_vec, row_count, db_connectionHandle_);
   return column_remote_data_vec;
 }

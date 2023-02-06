@@ -106,11 +106,18 @@ void Sweep::EdgeEvent(SweepContext& tcx, Edge* edge, Node* node)
 
 void Sweep::EdgeEvent(SweepContext& tcx, Point& ep, Point& eq, Triangle* triangle, Point& point)
 {
+  if (!triangle) {
+    throw std::runtime_error("EdgeEvent - undefined triangle");
+  }
+
   if (IsEdgeSideOfTriangle(*triangle, ep, eq)) {
     return;
   }
 
   Point* p1 = triangle->PointCCW(point);
+  if (!p1) {
+    throw std::runtime_error("EdgeEvent - undefined CCW point");
+  }
   Orientation o1 = Orient2d(eq, *p1, ep);
   if (o1 == COLLINEAR) {
     if( triangle->Contains(&eq, p1)) {
@@ -119,15 +126,20 @@ void Sweep::EdgeEvent(SweepContext& tcx, Point& ep, Point& eq, Triangle* triangl
       // not change the given constraint and just keep a variable for the new constraint
       tcx.edge_event.constrained_edge->q = p1;
       triangle = &triangle->NeighborAcross(point);
+      if (!triangle) {
+        throw std::runtime_error("EdgeEvent - invalid neighbor triangle (o1)");
+      }
       EdgeEvent( tcx, ep, *p1, triangle, *p1 );
     } else {
-      std::runtime_error("EdgeEvent - collinear points not supported");
-      assert(0);
+      throw std::runtime_error("EdgeEvent - collinear points not supported (o1)");
     }
     return;
   }
 
   Point* p2 = triangle->PointCW(point);
+  if (!p2) {
+    throw std::runtime_error("EdgeEvent - undefined CW point");
+  }
   Orientation o2 = Orient2d(eq, *p2, ep);
   if (o2 == COLLINEAR) {
     if( triangle->Contains(&eq, p2)) {
@@ -136,10 +148,12 @@ void Sweep::EdgeEvent(SweepContext& tcx, Point& ep, Point& eq, Triangle* triangl
       // not change the given constraint and just keep a variable for the new constraint
       tcx.edge_event.constrained_edge->q = p2;
       triangle = &triangle->NeighborAcross(point);
+      if (!triangle) {
+        throw std::runtime_error("EdgeEvent - invalid neighbor triangle (o2)");
+      }
       EdgeEvent( tcx, ep, *p2, triangle, *p2 );
     } else {
-      std::runtime_error("EdgeEvent - collinear points not supported");
-      assert(0);
+      throw std::runtime_error("EdgeEvent - collinear points not supported (o2)");
     }
     return;
   }
@@ -151,6 +165,9 @@ void Sweep::EdgeEvent(SweepContext& tcx, Point& ep, Point& eq, Triangle* triangl
       triangle = triangle->NeighborCCW(point);
     }       else{
       triangle = triangle->NeighborCW(point);
+    }
+    if (!triangle) {
+      throw std::runtime_error("EdgeEvent - both neighbor triangles invalid");
     }
     EdgeEvent(tcx, ep, eq, triangle, point);
   } else {

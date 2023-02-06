@@ -946,35 +946,44 @@ void export_polygons(const bool do_heights,
     int32_t total_num_face_vertex_counts{};
 
     std::vector<Polygon> polygons;
-    int32_t first_ring = 0;
-    for (int32_t poly = 0; poly < num_poly_rings; poly++) {
-      // build polygon
-      auto const& num_rings = poly_rings[poly];
-      polygons.emplace_back(coords, ring_sizes, first_ring, num_rings);
-      first_ring += num_rings;
+    try {
+      int32_t first_ring = 0;
+      for (int32_t poly = 0; poly < num_poly_rings; poly++) {
+        // build polygon
+        auto const& num_rings = poly_rings[poly];
+        polygons.emplace_back(coords, ring_sizes, first_ring, num_rings);
+        first_ring += num_rings;
 
-      // count points
-      auto const& polygon_points = polygons[poly].getPoints();
-      auto const num_points = polygon_points.size();
-      total_num_points += num_points;
-      if (do_heights) {
+        // count points
+        auto const& polygon_points = polygons[poly].getPoints();
+        auto const num_points = polygon_points.size();
         total_num_points += num_points;
-      }
+        if (do_heights) {
+          total_num_points += num_points;
+        }
 
-      // count indices
-      auto const& triangle_indices = polygons[poly].getTriangleIndices();
-      auto const num_triangles = triangle_indices.size();
-      int32_t num_indices{};
-      num_indices += (num_triangles * 3);
-      if (do_heights) {
+        // count indices
+        auto const& triangle_indices = polygons[poly].getTriangleIndices();
+        auto const num_triangles = triangle_indices.size();
+        int32_t num_indices{};
         num_indices += (num_triangles * 3);
-        num_indices += (num_points * 6);
-      }
-      assert(num_indices % 3 == 0);
-      total_num_indices += num_indices;
+        if (do_heights) {
+          num_indices += (num_triangles * 3);
+          num_indices += (num_points * 6);
+        }
+        assert(num_indices % 3 == 0);
+        total_num_indices += num_indices;
 
-      // count face vertex counts
-      total_num_face_vertex_counts += (num_indices / 3);
+        // count face vertex counts
+        total_num_face_vertex_counts += (num_indices / 3);
+      }
+    } catch (std::runtime_error& e) {
+      std::cout << "DEBUG: failed to triangulate polygon for rowid " << rowid << " ("
+                << e.what() << "), skipping..." << std::endl;
+      polygons.clear();
+      total_num_points = 0;
+      total_num_indices = 0;
+      total_num_face_vertex_counts = 0;
     }
 
     //
@@ -1044,70 +1053,73 @@ void export_polygons(const bool do_heights,
     int32_t points_index = 0;
     int32_t indices_index = 0;
 
-    for (int32_t poly = 0; poly < num_poly_rings; poly++) {
-      // Add the mesh points
-      // Convert from Z-up to Y-up
-      // x = lon
-      // y = alt
-      // z = -lat (works for northern hemisphere only)
-      auto const& polygon_points = polygons[poly].getPoints();
-      auto const num_points = polygon_points.size();
-      for (size_t i = 0; i < num_points; i++) {
-        float x = float(polygon_points[i].x - centroid_x);
-        float y = 0.0f;
-        float z = float(centroid_y - polygon_points[i].y);
-        p_points[points_index++] = x;
-        p_points[points_index++] = y;
-        p_points[points_index++] = z;
-        min_x = std::min(min_x, x);
-        min_y = std::min(min_y, y);
-        min_z = std::min(min_z, z);
-        max_x = std::max(max_x, x);
-        max_y = std::max(max_y, y);
-        max_z = std::max(max_z, z);
-      }
-      if (do_heights) {
+    if (total_num_points > 0 && total_num_indices > 0 &&
+        total_num_face_vertex_counts > 0) {
+      for (int32_t poly = 0; poly < num_poly_rings; poly++) {
+        // Add the mesh points
+        // Convert from Z-up to Y-up
+        // x = lon
+        // y = alt
+        // z = -lat (works for northern hemisphere only)
+        auto const& polygon_points = polygons[poly].getPoints();
+        auto const num_points = polygon_points.size();
         for (size_t i = 0; i < num_points; i++) {
           float x = float(polygon_points[i].x - centroid_x);
-          float y = height;
+          float y = 0.0f;
           float z = float(centroid_y - polygon_points[i].y);
           p_points[points_index++] = x;
           p_points[points_index++] = y;
           p_points[points_index++] = z;
+          min_x = std::min(min_x, x);
           min_y = std::min(min_y, y);
+          min_z = std::min(min_z, z);
+          max_x = std::max(max_x, x);
           max_y = std::max(max_y, y);
+          max_z = std::max(max_z, z);
         }
-      }
+        if (do_heights) {
+          for (size_t i = 0; i < num_points; i++) {
+            float x = float(polygon_points[i].x - centroid_x);
+            float y = height;
+            float z = float(centroid_y - polygon_points[i].y);
+            p_points[points_index++] = x;
+            p_points[points_index++] = y;
+            p_points[points_index++] = z;
+            min_y = std::min(min_y, y);
+            max_y = std::max(max_y, y);
+          }
+        }
 
-      // Calculate indices for each triangle
-      auto const& triangle_indices = polygons[poly].getTriangleIndices();
-      auto const num_triangles = triangle_indices.size();
-      // 2D/bottom
-      for (size_t i = 0; i < num_triangles; i++) {
-        p_indices[indices_index++] = triangle_indices[i][0];
-        p_indices[indices_index++] = triangle_indices[i][1];
-        p_indices[indices_index++] = triangle_indices[i][2];
-      }
-      if (do_heights) {
-        // 3D top
+        // Calculate indices for each triangle
+        auto const& triangle_indices = polygons[poly].getTriangleIndices();
+        auto const num_triangles = triangle_indices.size();
+        // 2D/bottom
         for (size_t i = 0; i < num_triangles; i++) {
-          p_indices[indices_index++] = triangle_indices[i][0] + num_points;
-          p_indices[indices_index++] = triangle_indices[i][1] + num_points;
-          p_indices[indices_index++] = triangle_indices[i][2] + num_points;
+          p_indices[indices_index++] = triangle_indices[i][0];
+          p_indices[indices_index++] = triangle_indices[i][1];
+          p_indices[indices_index++] = triangle_indices[i][2];
         }
-        // 3D sides
-        for (size_t i = 0; i < num_points; i++) {
-          // @TODO(se) is this the right winding order?
-          // rings are clockwise, so start in the lower-right corner of a side quad?
-          // modulo the +1s
-          // first triangle (LR, LL, TR)
-          p_indices[indices_index++] = i;
-          p_indices[indices_index++] = (i + 1) % num_points;
-          p_indices[indices_index++] = i + num_points;
-          // second triangle (LL, TL, TR)
-          p_indices[indices_index++] = (i + 1) % num_points;
-          p_indices[indices_index++] = ((i + 1) % num_points) + num_points;
-          p_indices[indices_index++] = i + num_points;
+        if (do_heights) {
+          // 3D top
+          for (size_t i = 0; i < num_triangles; i++) {
+            p_indices[indices_index++] = triangle_indices[i][0] + num_points;
+            p_indices[indices_index++] = triangle_indices[i][1] + num_points;
+            p_indices[indices_index++] = triangle_indices[i][2] + num_points;
+          }
+          // 3D sides
+          for (size_t i = 0; i < num_points; i++) {
+            // @TODO(se) is this the right winding order?
+            // rings are clockwise, so start in the lower-right corner of a side quad?
+            // modulo the +1s
+            // first triangle (LR, LL, TR)
+            p_indices[indices_index++] = i;
+            p_indices[indices_index++] = (i + 1) % num_points;
+            p_indices[indices_index++] = i + num_points;
+            // second triangle (LL, TL, TR)
+            p_indices[indices_index++] = (i + 1) % num_points;
+            p_indices[indices_index++] = ((i + 1) % num_points) + num_points;
+            p_indices[indices_index++] = i + num_points;
+          }
         }
       }
     }

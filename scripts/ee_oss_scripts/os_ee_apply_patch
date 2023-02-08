@@ -1,0 +1,44 @@
+#!/bin/bash
+
+#set -x
+#set -e
+
+#
+# A simple script to help apply git patches to a repository. 
+# It expects the patches in the folder ../patches relative to
+# the directory where the script is run.
+
+# As patches are applied they are moved to the ../patches/completed
+# directory, which allows the script to be restarted after applying
+# some of the patches.
+
+if [[ ! -d ../patches ]]  ; then
+  echo "Expect directory ../patches not found. Exiting."
+  exit
+else
+  patch_count=$(ls ../patches/*.patch)
+  echo "Found $patch_count patches to apply"
+fi
+
+mkdir -p ../patches/completed
+for p in ../patches/*.patch ; do
+        echo "Checking patch $p with git apply --check"
+	git apply --check $p 
+        echo "End of git apply report"
+        echo 
+        read -p "was patch clean [Y/n] (if 'n' will add reject option to git am) " clean
+        clean=${clean:-Y}
+        if [[ $clean == 'Y' ]] ; then 
+                echo "Applying am"
+		git am --signoff $p
+	else 
+                echo 
+                echo "Applying am with reject options"
+		git am --reject --signoff $p
+                echo "************************"
+		read -p "Enter to continue when editing  is complete..... (the script will run git am --continue)"
+                git am --continue
+	fi
+	mv $p ../patches/completed
+done 	
+	

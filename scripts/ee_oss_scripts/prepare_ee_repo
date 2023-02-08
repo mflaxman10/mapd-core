@@ -1,0 +1,163 @@
+#!/bin/bash
+
+#set -x
+#set -e
+
+# Copy all of the working files to a directory 
+# outside of the git source tree.
+# The migration process will remove these files
+# from the tree.
+
+function copy_scripts_out_of_source_tree(){
+  echo "initializing - copying scripts out of source tree"
+  local GITTOP=$(git rev-parse --show-toplevel 2>/dev/null)
+  [[ -z $GITTOP ]] && echo "Not a git repository" && exit
+  local REPOSITORY_NAME=$(basename $GITTOP)
+  [[ $REPOSITORY_NAME != "heavydb-internal" ]] && echo "current repository [$REPOSITORY_NAME] incorrect" && exit
+
+  [[ -d $GITTOP/../ee_oss_scripts  ]]  && rm -rf $GITTOP/../ee_oss_scripts
+  cp -r $GITTOP/scripts/ee_oss_scripts $GITTOP/../ee_oss_scripts
+  cp $GITTOP/scripts/clang-format-diff $GITTOP/../ee_oss_scripts
+  echo "now cd $GITTOP/../ee_oss_scripts"
+}
+
+
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+LOGFILE=$SCRIPT_DIR/migration.log
+
+function strip_ee_code() {
+
+  [[ ! -d $1 ]] && echo "Invalid argument strip_ee_code <path to heavydb-internal>" && return 1
+  pushd $1 >/dev/null
+
+  EEGITTOP=$(git rev-parse --show-toplevel)
+  local REPOSITORY_NAME=$(basename $EEGITTOP) 
+  [[ $REPOSITORY_NAME != "heavydb-internal" ]] && echo "current repository [$REPOSITORY_NAME] incorrect" && exit
+
+  # strip files
+  echo "*** Removing  EE files ***"
+  git rm -rf --ignore-unmatch --pathspec-from-file=$SCRIPT_DIR/config/excluded-paths 1>$LOGFILE 2>&1
+
+  echo "*** Checking for any EE type macros ***"
+  if EXCLUDE_MACRO=$(tr '\n' ' ' < $SCRIPT_DIR/config/excluded-defines); then
+    echo "EXCLUDING $EXCLUDE_MACRO macros"
+  else
+    echo "Couldn't load EXCLUDE_MACRCOs exiting process" && exit 
+  fi
+  coan source $EXCLUDE_MACRO -K --replace --filter cpp,h --recurse --no-transients . 1>$LOGFILE 2>&1; ST=$?
+  if [[ $(( ST & 4 )) ]] ; then
+    echo "ERROR - coan reported errors - maylead to conflicts"
+  elif [[ $(( ST & 8 )) ]]; then
+    echo "ERROR - coan reported errors exiting"
+    exit
+  fi
+
+  echo "*** Running clang-format-diff ***"
+  $SCRIPT_DIR/scripts/clang-format-diff 2>&1 >> $LOGFILE
+  echo "*** Done clang-format-diff ***"
+}
+
+function validate_and_report_ee_strip() {
+  [[ ! -d $1 ]] && echo "Invalid validate_and_report_ee_strip <path to heavydb-internal>" &&  exit
+  pushd $1 >/dev/null
+
+  local UNTRACKED=$(git ls-files . --exclude-standard --other -m | wc -l)
+  echo "Untracked files      [$UNTRACKED]"
+  if [[ $UNTRACKED -gt 0 ]] ; then
+    echo
+    echo "  WARNING UNTRACKED FILES - a 'git add -u' may be needed"
+    echo
+  fi
+
+  STAGED=$(git diff --staged --name-only | wc -l)
+  echo "Staged files         [$STAGED]"
+
+  FILE_CONFLICTS=$(git diff --name-only --diff-filter=U --relative  | wc -l)
+  echo "Files with conflict  [$FILE_CONFLICTS]"
+  if [[ $FILE_CONFLICTS -ne 0 ]] ; then
+    git diff --name-only --diff-filter=U --relative
+    echo "Files with conflicts must be resolved and added followed by a git rebase -continue"
+  fi
+  echo "current commit log entry"
+  git log  -n 1
+
+  popd > /dev/null
+}
+
+function recommence_migration () {
+  echo "recommencing migration process"
+
+  pushd $SCRIPT_DIR > /dev/null
+  local GITTOP=$(git rev-parse --show-toplevel 2>/dev/null)
+  [[ -n $GITTOP ]] && echo "The recommence option is being run from a git repository. It needs to be run outside of the source tree" && exit
+  pushd $SCRIPT_DIR/../heavydb-internal >/dev/null
+
+  local EEGITTOP=$(git rev-parse --show-toplevel 2>/dev/null)
+  [[ -z $EEGITTOP ]] && echo "$SCRIPT_DIR/../heavydb-internal is not a git rep" && exit
+  strip_ee_code $EEGITTOP 
+  
+  validate_and_report_ee_strip $EEGITTOP
+}
+
+function report_ee_os_divergence() {
+  printf " *** Looking for files in OSS that are not in EE ***\n"
+  RESULT=""
+  pushd $SCRIPT_DIR/../heavydb > /dev/null
+  for i in $(find . \( -path ./.git -prune -o -path ./build -prune -o -path "*target*" -prune \)  -o -print ); do
+    ls ../heavydb-internal/$i 2> /dev/null 1>&2; ST=$?
+    if [[ $ST -ne 0 ]] ; then
+      RESULT="$i\n$RESULT"
+    fi
+  done
+
+  if [[ ! -z $RESULT ]] ; then
+    printf "The following files are in OSS, but not in EE\n$RESULT\n"
+  else
+    printf "Did not find files in OSS not also in EE\n"
+  fi
+  popd > /dev/null
+
+  pushd $SCRIPT_DIR/../heavydb-internal > /dev/null
+  RESULT=""
+  for i in $(find . \( -path ./.git -prune -o -path ./build -prune -o -path "*target*" -prune \)  -o -print ); do
+    ls ../heavydb/$i 2> /dev/null 1>&2; ST=$?
+    if [[ $ST -ne 0 ]] ; then
+      RESULT="$i\n$RESULT"
+    fi
+  done
+
+  if [[ ! -z $RESULT ]] ; then
+    printf "The following files are in still in EE, but not in OSS\n$RESULT\n"
+  else
+    printf "Did not find files in EE not also in OSS\n"
+  fi
+
+  printf " *** Comapring EE files with OSS ***\n"
+  RESULT=""
+  for i in $(find . \( -path ./.git -prune -o -path ./build -prune -o -path "*target*" -prune \)  -o -print ); do
+    if [[ -f ../heavydb/$i ]] ; then
+      LINESDIFF=$(diff -y --suppress-common-lines $i ../heavydb/$i | wc -l)
+      if [[ $LINESDIFF -ne 0 ]] ; then
+        RESULT="$LINESDIFF\t\t$i\n$RESULT"
+      fi
+    fi
+  done
+
+  if [[ ! -z $RESULT ]] ; then
+    printf "File differences found\nNum Lines\t\tFile name\n"
+    printf "$RESULT"
+  fi
+  popd > /dev/null
+}
+
+if [[ $1 == "-i" ]] ; then 
+  copy_scripts_out_of_source_tree
+elif [[ $1 == "-r" ]] ; then
+  recommence_migration
+elif [[ $1 == "-d" ]] ; then
+  report_ee_os_divergence
+else
+  echo "Usage $0 [-i|-r|-d]"
+  exit
+fi
+

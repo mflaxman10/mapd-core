@@ -172,6 +172,7 @@ class PPLLRender : private boost::noncopyable {
   const bool enable_batching_;
   const bool enable_2_stage_comp_;
   const uint32_t initial_comp_array_size_;
+  const uint32_t comp_array_size_limit_;
   std::unique_ptr<PPLLResources::NotifyChangedCallback> resources_changed_cb_;
 
   uint32_t render_width_;

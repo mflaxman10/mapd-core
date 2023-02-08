@@ -1,6 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 
 #include <fcntl.h>
+#include <sstream>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -143,8 +144,13 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   }
 
   VkDeviceMemory mem_handle;
-  CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &mem_handle),
-                 "Error allocating device memory");
+  auto result = vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &mem_handle);
+  if (result != VK_SUCCESS) {
+    std::stringstream ss;
+    ss << "Error allocating " << requirements.size << " bytes on GPU "
+       << device_.getGpuId();
+    CHECK_VKRESULT(result, ss.str());
+  }
 
   std::unique_ptr<VulkanAllocation> allocation;
   if (enable_export) {

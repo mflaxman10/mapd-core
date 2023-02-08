@@ -45,6 +45,8 @@ PPLLRender::PPLLRender(const DeviceContext& device,
     , enable_batching_{enable_batching}
     , enable_2_stage_comp_{enable_2_stage_comp}
     , initial_comp_array_size_{initial_comp_array_size}
+    // limit composite shader sort (ID) array size to half shared memory size
+    , comp_array_size_limit_{(device.getLimits().max_compute_shared_memory_size / 8) / 2}
     , render_width_{0u}
     , render_height_{0u}
     , output_rgb_texture_{nullptr}
@@ -472,6 +474,7 @@ void PPLLRender::captureAndComposite(
   //   Read back composite stats and check for sort array size overflow
   //   If overflow occurred, run a specialized composite with max fragments unique IDs
   uint32_t max_sort_array_items = 0u;
+  uint32_t max_complex_pixel_count = 0u;
   auto* alloc_buffer = global_resources_.getAllocBuffer();
   auto* stats_buffer = global_resources_.getStatsBuffer();
   auto& counts_texture = *global_resources_.getCountsTexture();
@@ -484,6 +487,7 @@ void PPLLRender::captureAndComposite(
                            uint32_t batch_offset,
                            const gfx::Rect2D& tile,
                            uint32_t tile_index) {
+    CHECK_NE(batch_size, 0u);
     // Clear buffers alloc and stats buffers
     cmd_list.fillBuffer(alloc_buffer->getBuffer(), 0u, sizeof(uint32_t))
         .fillBuffer(stats_buffer->getBuffer(), 0u, sizeof(composite_stats))
@@ -550,16 +554,26 @@ void PPLLRender::captureAndComposite(
         // Create a new specialization
         // The only upper bound we have is max fragments per pixel so use that
         // only build a new specialization if the old one is non-existent or was too small
-        if (current_comp_specialization_size_ < fragment_stats_.max_fragments_per_pixel) {
+        uint32_t specialization_size =
+            std::min(fragment_stats_.max_fragments_per_pixel, comp_array_size_limit_);
+        const bool is_max_specialization_size =
+            specialization_size == comp_array_size_limit_;
+        if (current_comp_specialization_size_ < specialization_size) {
           static_cast<ComputePipeline*>(
               pipeline_resources_[PipelineType::kComposite].pipeline)
-              ->createSpecialization(kOverflowComposite,
-                                     &fragment_stats_.max_fragments_per_pixel,
-                                     sizeof(uint32_t));
-          current_comp_specialization_size_ = fragment_stats_.max_fragments_per_pixel;
+              ->createSpecialization(
+                  kOverflowComposite, &specialization_size, sizeof(uint32_t));
+          current_comp_specialization_size_ = specialization_size;
           if constexpr (kPrintPPLLStats) {
             print_stat("  new specialization size", current_comp_specialization_size_);
           }
+        }
+
+        if (is_max_specialization_size) {
+          // Clear the stats so we can detect pixels that exceed shared memory size
+          cmd_list.fillBuffer(stats_buffer->getBuffer(), 0u, sizeof(composite_stats))
+              .bufferMemoryBarrier(stats_buffer->getBuffer(),
+                                   gfx::BufferMemoryBarrierType::kTransferToCompute);
         }
 
         // re-run composite using new pipeline to fill in remaining deeper pixels
@@ -571,16 +585,22 @@ void PPLLRender::captureAndComposite(
                              (tile.w + subgroup_size - 1) / subgroup_size,
                              tile.h,
                              1u)
-            .popLabel()
-            .imageMemoryBarrier(counts_texture,
-                                gfx::ImageMemoryBarrierType::kComputeToFragmentShader);
-
-        if constexpr (kPrintPPLLStats) {
-          // get the final max sort array size stat
+            .popLabel();
+        if (is_max_specialization_size || kPrintPPLLStats) {
+          // flush commands and wait to retrieve stats
           cmd_list.flush("Comp fragments 2", gfx::CommandList::SubmitType::kWaitComplete);
+          // Retrieve the shared memory overflow pixel count
           stats_buffer->getData(&composite_stats, sizeof(PPLLFragmentStats));
           max_sort_array_items =
               std::max(max_sort_array_items, composite_stats.max_sort_array_items);
+          max_complex_pixel_count =
+              std::max(max_complex_pixel_count, composite_stats.overflow_pixel_count);
+          if constexpr (kPrintPPLLStats) {
+            print_stat("  complex pixels: ", composite_stats.overflow_pixel_count);
+          }
+        } else {
+          cmd_list.imageMemoryBarrier(
+              counts_texture, gfx::ImageMemoryBarrierType::kComputeToFragmentShader);
         }
       }
     }
@@ -594,12 +614,14 @@ void PPLLRender::captureAndComposite(
       using_tiles_ ? tile_indices : image_tile_index;
 
   for (auto const tile_index : render_tile_indices) {
+    CHECK_LE(tile_index, 4U);
     auto const& tile = tile_rects[tile_index];
     cmd_list.setRenderArea(tile.x, tile.y, tile.w, tile.h);
 
     if (using_batches_) {
       uint32_t batch_offset = 0u;
-      for (auto batch_size : num_primitives_per_batch) {
+      for (auto const batch_size : num_primitives_per_batch) {
+        CHECK_NE(batch_size, 0U);
         process_batch(draw_callback_, batch_size, batch_offset, tile, tile_index);
         batch_offset += batch_size;
       }
@@ -608,6 +630,10 @@ void PPLLRender::captureAndComposite(
       cmd_list.flush("Render batches", gfx::CommandList::SubmitType::kImmediateReturn);
     }
   }
+
+  LOG_IF(WARNING, max_complex_pixel_count > 0u)
+      << "Maximum polygon depth complexity exceeded in at least "
+      << max_complex_pixel_count << " pixels";
 
   // restore renderArea to the full image
   cmd_list.setRenderArea(0, 0, render_width_, render_height_);

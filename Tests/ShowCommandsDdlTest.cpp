@@ -4427,7 +4427,12 @@ class LogsSystemTableTest : public SystemTablesTest,
          it++) {
       boost::filesystem::copy_file(it->path(),
                                    log_dir_path_ / it->path().filename(),
-                                   boost::filesystem::copy_option::overwrite_if_exists);
+#if 107400 <= BOOST_VERSION
+                                   boost::filesystem::copy_options::overwrite_existing
+#else
+                                   boost::filesystem::copy_option::overwrite_if_exists
+#endif
+      );
     }
   }
 
@@ -4683,11 +4688,21 @@ class DistributedLogsSystemTableTest : public DBHandlerTestFixture {
     // otherwise be empty.
     boost::filesystem::copy_file(test_file_path,
                                  logger::get_log_dir_path() / test_file_name_,
-                                 boost::filesystem::copy_option::overwrite_if_exists);
+#if 107400 <= BOOST_VERSION
+                                 boost::filesystem::copy_options::overwrite_existing
+#else
+                                 boost::filesystem::copy_option::overwrite_if_exists
+#endif
+    );
     // Copy log file to leaf 1 log directory. The log file will later be deleted.
     boost::filesystem::copy_file(test_file_path,
                                  leaf_1_log_dir_ + test_file_name_,
-                                 boost::filesystem::copy_option::overwrite_if_exists);
+#if 107400 <= BOOST_VERSION
+                                 boost::filesystem::copy_options::overwrite_existing
+#else
+                                 boost::filesystem::copy_option::overwrite_if_exists
+#endif
+    );
   }
 
   void TearDown() override {

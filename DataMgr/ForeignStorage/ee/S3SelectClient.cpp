@@ -108,7 +108,7 @@ std::string S3SelectClient::getSelectResult(
   }
   if (shared::is_compressed_file_extension(obj_key_)) {
     throw_s3_compressed_extension(get_file_path(bucket_name_, obj_key_),
-                                  boost::filesystem::extension(obj_key_));
+                                  boost::filesystem::path(obj_key_).extension().string());
   }
   return result;
 }
@@ -145,8 +145,9 @@ std::vector<std::string> S3SelectClient::getSelectResults(
                                                 outcome.GetError().GetMessage()));
     }
     if (shared::is_compressed_file_extension(obj_key_)) {
-      throw_s3_compressed_extension(get_file_path(bucket_name_, obj_key_),
-                                    boost::filesystem::extension(obj_key_));
+      throw_s3_compressed_extension(
+          get_file_path(bucket_name_, obj_key_),
+          boost::filesystem::path(obj_key_).extension().string());
     }
   }
   return results;

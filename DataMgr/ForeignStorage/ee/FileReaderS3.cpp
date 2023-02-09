@@ -77,7 +77,7 @@ void check_s3_file_type(const std::string& mime_type,
     throw_s3_compressed_mime_type(get_file_path(bucket_name, obj_key), mime_type);
   } else if (shared::is_compressed_file_extension(obj_key)) {
     throw_s3_compressed_extension(get_file_path(bucket_name, obj_key),
-                                  boost::filesystem::extension(obj_key));
+                                  boost::filesystem::path(obj_key).extension().string());
   }
 }
 

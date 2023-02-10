@@ -559,10 +559,16 @@ void PPLLRender::captureAndComposite(
         const bool is_max_specialization_size =
             specialization_size == comp_array_size_limit_;
         if (current_comp_specialization_size_ < specialization_size) {
+          struct {
+            uint32_t size;
+            uint32_t is_overflow;
+          } spec_constants;
+          spec_constants.size = specialization_size;
+          spec_constants.is_overflow = 1;
           static_cast<ComputePipeline*>(
               pipeline_resources_[PipelineType::kComposite].pipeline)
               ->createSpecialization(
-                  kOverflowComposite, &specialization_size, sizeof(uint32_t));
+                  kOverflowComposite, &spec_constants, sizeof(spec_constants));
           current_comp_specialization_size_ = specialization_size;
           if constexpr (kPrintPPLLStats) {
             print_stat("  new specialization size", current_comp_specialization_size_);

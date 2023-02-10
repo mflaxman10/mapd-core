@@ -145,7 +145,8 @@ layout(push_constant) uniform PPLL_CAPTURE_FRAG_PUSH_CONSTANTS {
 } pushConstants;
 
 // specialization constants
-layout (constant_id = 0) const int MAX_UNIQUE_IDS = defaultMaxUniqueIds;
+layout (constant_id = 0) const uint32_t MAX_UNIQUE_IDS = defaultMaxUniqueIds;
+layout (constant_id = 1) const uint32_t IS_OVERFLOW_PASS = 0;
 
 // outputs
 layout (rgba8) uniform image2DMS outputImageMS;
@@ -293,18 +294,38 @@ void main(void) {
       index++;
     }
 
-    // if we didn't find this ID already
-    // store the entire data in the list and increment the number of unique IDs
-    if (index == unique_id_count) {
-      // add it to the list
-      unique_ids[index] = data;
-      unique_id_count++;
-    }
+    // If this is the initial pass with default unique ID array size limit
+    // Add IDs to the array until full, then mark the pixel as overflow and return
+    if (IS_OVERFLOW_PASS == 0) {
+      // if we didn't find this ID already
+      // store the entire data in the list and increment the number of unique IDs
+      if (index == unique_id_count) {
+        // add it to the list
+        unique_ids[index] = data;
+        unique_id_count++;
+      }
 
-    // check if we've exceeded the local array size
-    if (unique_id_count >= MAX_UNIQUE_IDS) {
-      atomicAdd(stats.overflowPixelCount, 1);
-      return;
+      // check if we've exceeded the local array size
+      if (unique_id_count >= MAX_UNIQUE_IDS) {
+        atomicAdd(stats.overflowPixelCount, 1);
+        return;
+      }
+    } else {
+      // Overflow pass render, check if we overflow again
+      // If so, we have hit shared memory limit and can no longer add IDs
+      // Continue processing fragments to ensure found IDs are resolved correctly
+      // This greatly increases the chances of getting the pixel correct, but
+      // it is no longer guaranteed
+      if (unique_id_count < MAX_UNIQUE_IDS) {
+        if (index == unique_id_count) {
+          // add it to the list
+          unique_ids[index] = data;
+          unique_id_count++;
+        }
+      } else {
+        // shared memory limit exceeded, mark the pixel as to complex so we can log it
+        atomicAdd(stats.overflowPixelCount, 1);
+      }
     }
 
     // move to next record

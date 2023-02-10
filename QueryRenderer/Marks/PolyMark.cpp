@@ -378,7 +378,8 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
             per_gpu_data.fill_primitive_assemblies[kCaptureFragmentsPipeline].get());
     per_gpu_data.graphics_pipelines[kCaptureFragmentsPipeline]->create(empty_render_pass);
 
-    static std::vector<gfx::SpecializationMapEntry> spec_map = {{0, 0, sizeof(uint32_t)}};
+    static std::vector<gfx::SpecializationMapEntry> spec_map = {
+        {0, 0, sizeof(uint32_t)}, {1, sizeof(uint32_t), sizeof(uint32_t)}};
     per_gpu_data.compute_pipelines[kCompositeFragmentsPipeline] =
         resource_mgr.createComputePipeline(
             "PolyMark Composite Fragments",

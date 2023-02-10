@@ -55,11 +55,12 @@ static bool clampWidthAndHeightToSrc(uint32_t start_x,
 
 QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
                                    std::string_view name,
-                                   const uint32_t num_samples,
+                                   const gfx::RasterSampleCount raster_sample_count,
                                    const CreateFlags flags)
     : device_ctx_{device_ctx}
     , name_{name}
-    , num_samples_{num_samples}
+    , raster_sample_count_{raster_sample_count}
+    , num_samples_{gfx::raster_sample_count_enum_to_value(raster_sample_count)}
     , supports_hit_test_{any_bits_set(flags & CreateFlags::kSupportHitTest)}
     , supports_depth_test_{any_bits_set(flags & CreateFlags::kSupportDepthTest)}
     , supports_stencil_{any_bits_set(flags & CreateFlags::kSupportStencil)}
@@ -73,7 +74,7 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
     , depth_texture_{nullptr}
     , fbo_{nullptr} {
   // Build our Framebuffer::Layout and create internal renderpass
-  Framebuffer::Layout::Builder layout_builder(num_samples);
+  Framebuffer::Layout::Builder layout_builder(num_samples_);
   layout_builder.addAttachment(Framebuffer::Attachment::kColor0, PixelFormat::kRGBA8);
   if (supports_hit_test_) {
     layout_builder.addAttachment(Framebuffer::Attachment::kColor1, PixelFormat::kR32UI)
@@ -304,6 +305,10 @@ uint32_t QueryFramebuffer::getHeight() const {
     return 1;
   }
   return fbo_->getHeight();
+}
+
+gfx::RasterSampleCount QueryFramebuffer::getRasterSampleCount() const {
+  return raster_sample_count_;
 }
 
 uint32_t QueryFramebuffer::getNumSamples() const {

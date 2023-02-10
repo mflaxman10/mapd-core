@@ -71,7 +71,7 @@ class PipelineDescriptor {
 
   void setSubpassIndex(uint32_t value) { subpass_index_ = value; }
   void setEnableBlend(bool value) { enable_blend_ = value; }
-  void setEnableMultisample(bool value) { enable_multisample_ = value; }
+  void setRasterSampleCount(RasterSampleCount value) { raster_sample_count_ = value; }
   void setEnableDepthTest(bool value) { enable_depth_test_ = value; }
   void setEnableStencilTest(bool value) { enable_stencil_test_ = value; }
   void setFaceCullMode(FaceCullMode value) { face_cull_mode_ = value; }
@@ -110,7 +110,7 @@ class PipelineDescriptor {
 
   inline uint32_t getSubpassIndex() const { return subpass_index_; }
   inline bool getEnableBlend() const { return enable_blend_; }
-  inline bool getEnableMultisample() const { return enable_multisample_; }
+  inline RasterSampleCount getRasterSampleCount() const { return raster_sample_count_; }
   inline bool getEnableDepthTest() const { return enable_depth_test_; }
   inline bool getEnableStencilTest() const { return enable_stencil_test_; }
   inline FaceCullMode getFaceCullMode() const { return face_cull_mode_; }
@@ -141,7 +141,7 @@ class PipelineDescriptor {
  private:
   uint32_t subpass_index_;
   bool enable_blend_;
-  bool enable_multisample_;
+  RasterSampleCount raster_sample_count_;
   bool enable_depth_test_;
   bool enable_stencil_test_;
   FaceCullMode face_cull_mode_;

@@ -1769,7 +1769,12 @@ bool BaseMark::hasPackedPixelCoordDataColumn(std::string& data_column_name) cons
 }
 
 bool BaseMark::needsMultisampleEnabled() const {
-  return !hasAccumulator() && (ctx_.getGlobalContext().getNumSamples() > 1);
+  return getRasterizationSampleCount() != gfx::RasterSampleCount::k1;
+}
+
+gfx::RasterSampleCount BaseMark::getRasterizationSampleCount() const {
+  return hasAccumulator() ? gfx::RasterSampleCount::k1
+                          : ctx_.getGlobalContext().getRasterSampleCount();
 }
 
 void BaseMark::updateVisibility(const bool is_visible) {
@@ -1787,8 +1792,8 @@ gfx::RenderPass& BaseMark::selectDrawRenderPass(
   auto const render_pass_type = has_accumulator && accumulator_index == 0
                                     ? CommonRenderPassType::kAllAttachmentsClear
                                     : CommonRenderPassType::kAllAttachments;
-  return root_gpu_data.getCommonRenderPass(render_pass_type,
-                                           needsMultisampleEnabled() && !has_accumulator);
+  return root_gpu_data.getCommonRenderPass(
+      render_pass_type, getRasterizationSampleCount() != gfx::RasterSampleCount::k1);
 }
 
 void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,

@@ -329,17 +329,15 @@ void PolyMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptors_[kOutlinePipeline]);
   }
 
-  pipeline_descriptors_[kCountFragmentsPipeline]->setEnableMultisample(
-      needsMultisampleEnabled());
+  auto num_samples = getRasterizationSampleCount();
+  pipeline_descriptors_[kCountFragmentsPipeline]->setRasterSampleCount(num_samples);
 
-  pipeline_descriptors_[kCaptureFragmentsPipeline]->setEnableMultisample(
-      needsMultisampleEnabled());
+  pipeline_descriptors_[kCaptureFragmentsPipeline]->setRasterSampleCount(num_samples);
 
   //
   // outline
   //
-  pipeline_descriptors_[kOutlinePipeline]->setEnableMultisample(
-      needsMultisampleEnabled());
+  pipeline_descriptors_[kOutlinePipeline]->setRasterSampleCount(num_samples);
   pipeline_descriptors_[kOutlinePipeline]->setEnableDepthTest(true);
   pipeline_descriptors_[kOutlinePipeline]->getPushConstantRanges().clear();
   pipeline_descriptors_[kOutlinePipeline]->getPushConstantRanges().insert(
@@ -353,7 +351,6 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
   per_gpu_data.compute_pipelines.resize(static_cast<int>(kNumComputePipelines));
   auto& resource_mgr = per_gpu_data.getResourceManager();
   auto& root_gpu_data = per_gpu_data.getRootPerGpuData();
-  bool is_multisample_enabled = needsMultisampleEnabled();
 
   if (per_gpu_data.fill_primitive_assemblies.size() &&
       per_gpu_data.fill_primitive_assemblies[0]) {
@@ -411,7 +408,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
             per_gpu_data.stroke_primitive_assemblies[0].get());
     per_gpu_data.graphics_pipelines[kOutlinePipeline]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-            CommonRenderPassType::kAllAttachments, is_multisample_enabled));
+            CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
   }
 }
 

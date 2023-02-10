@@ -9,7 +9,7 @@ namespace gfx {
 PipelineDescriptor::PipelineDescriptor()
     : subpass_index_{0u}
     , enable_blend_{true}
-    , enable_multisample_{false}
+    , raster_sample_count_{RasterSampleCount::k1}
     , enable_depth_test_{false}
     , enable_stencil_test_{false}
     , face_cull_mode_{FaceCullMode::kNone}

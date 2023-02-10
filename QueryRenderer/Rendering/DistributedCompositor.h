@@ -50,7 +50,7 @@ class DistributedCompositor {
   gfx::resource_ptr<gfx::GraphicsPipeline> compositor_pipeline_;
   gfx::resource_ptr<gfx::GraphicsPipeline> accumulator_pipeline_;
 
-  uint32_t num_samples_;
+  gfx::RasterSampleCount raster_sample_count_;
 
   // TODO(croot): do depth
 

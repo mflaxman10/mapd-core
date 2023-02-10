@@ -221,7 +221,8 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
     ctx.updateSceneGraph();
 
     int num_gpus_to_render = used_gpus.size();
-    auto is_multisampled = global_context_.getNumSamples() > 1;
+    auto is_multisampled =
+        global_context_.getRasterSampleCount() != gfx::RasterSampleCount::k1;
 
     if (num_gpus_to_render) {
       if (num_gpus_to_render == 1) {
@@ -314,8 +315,8 @@ QueryFramebuffer* Renderer::runAntialiasingPass(
       width, height, gpu_data.getDeviceContext(), source);
 
   // If multi-sampling (color), blit the single sample ID buffers into the target
-  if (source_fbo.getNumSamples() > 1) {
-    CHECK_EQ(output_fbo->getNumSamples(), 1u);
+  if (source_fbo.getRasterSampleCount() != gfx::RasterSampleCount::k1) {
+    CHECK_EQ(output_fbo->getRasterSampleCount(), gfx::RasterSampleCount::k1);
     source_fbo.copyToFramebuffer(*output_fbo, 0, 0, width, height, false, true, false);
   }
   return output_fbo;
@@ -385,6 +386,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
              ScaleAccumRenderState* scale_accum_render_state) mutable {
     auto width = render_context.getWidth();
     auto height = render_context.getHeight();
+    auto raster_sample_count = render_fbo->getRasterSampleCount();
     auto num_samples = render_fbo->getNumSamples();
     if (pass_used_gpus.size()) {
       CHECK(pass_used_gpus.size() == 1);
@@ -415,7 +417,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
                                  sizeof(uint32_t) * num_pixels);
 
         if (do_hit_test) {
-          if (num_samples > 1u) {
+          if (raster_sample_count != gfx::RasterSampleCount::k1) {
             // Id will already be in the single sample framebuffer
             id_buffers = antialiasing_fbo->readIdBuffers(width, height);
             *final_id_fbo = antialiasing_fbo;
@@ -433,7 +435,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
                                                    accum_texture_data,
                                                    id_buffers);
       } else {
-        if (num_samples > 1u) {
+        if (raster_sample_count != gfx::RasterSampleCount::k1) {
           // Multi-sampling on
 
           if (do_hit_test) {
@@ -486,6 +488,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
 
       auto width = render_context.getWidth();
       auto height = render_context.getHeight();
+      auto raster_sample_count = comp_fbo.getRasterSampleCount();
       auto num_samples = comp_fbo.getNumSamples();
       auto do_hit_test = render_context.doHitTest();
 
@@ -508,7 +511,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
                              buffer_size);
 
         if (do_hit_test) {
-          if (num_samples > 1u) {
+          if (raster_sample_count != gfx::RasterSampleCount::k1) {
             // BLIT the IDs to the single-sample AA FBO
             comp_fbo.copyToFramebuffer(
                 *antialiasing_fbo, 0, 0, width, height, false, true, false);
@@ -529,7 +532,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
                                                    tex_array_data,
                                                    id_buffers);
       } else {
-        if (num_samples > 1u) {
+        if (raster_sample_count != gfx::RasterSampleCount::k1) {
           // Multi-sampling on
 
           if (do_hit_test) {
@@ -643,7 +646,7 @@ RawRenderData Renderer::renderRawData(QueryRendererContext& ctx) const {
                                &comp_gpu_data, &raw_data_rtn, aa_fbo, compositor));
 
         final_id_fbo = &compositor->getFramebuffer();
-        if (final_id_fbo->getNumSamples() > 1) {
+        if (final_id_fbo->getRasterSampleCount() != gfx::RasterSampleCount::k1) {
           // NOTE: any blitting to the aa_fbo would have been done in the
           // render_raw_pass_complete_...() method
           // But we still need to set the fbo to the aa_fbo so pbo copy source is set
@@ -651,7 +654,7 @@ RawRenderData Renderer::renderRawData(QueryRendererContext& ctx) const {
           final_id_fbo = aa_fbo;
         }
 
-        CHECK(final_id_fbo->getNumSamples() == 1);
+        CHECK(final_id_fbo->getRasterSampleCount() == gfx::RasterSampleCount::k1);
       }
 
       if (final_id_fbo && use_pbos) {
@@ -853,7 +856,6 @@ RenderPixels Renderer::compositeRenderDataToPixels(
     // get the FBO the compositor is rendering into
     auto* fbo = dist_compositor->getFramebuffer();
     CHECK(fbo);
-    CHECK(fbo->getNumSamples() == 1 || fbo->getNumSamples() == 4);
 
     device_context.getCommandExecutor().setDefaultViewportAndRenderArea(
         0, 0, width, height);
@@ -864,7 +866,7 @@ RenderPixels Renderer::compositeRenderDataToPixels(
     // do final SMAA and BLIT to single-sample target
     auto* aa_fbo = runAntialiasingPass(
         ctx, gpu_data, *fbo, SeparateMultiSamplesPass::SourceFramebuffer::kRender);
-    if (fbo->getNumSamples() > 1) {
+    if (fbo->getRasterSampleCount() != gfx::RasterSampleCount::k1) {
       fbo = aa_fbo;
     }
 

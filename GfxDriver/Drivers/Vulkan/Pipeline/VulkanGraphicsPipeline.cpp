@@ -216,7 +216,7 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   VkPipelineMultisampleStateCreateInfo multisample_state_ci = {};
   multisample_state_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
   multisample_state_ci.rasterizationSamples =
-      pd.getEnableMultisample() ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
+      raster_sample_count_to_vk_sample_flag_bits(pd.getRasterSampleCount());
   multisample_state_ci.sampleShadingEnable = VK_FALSE;
   multisample_state_ci.minSampleShading = 0.0f;
   multisample_state_ci.pSampleMask = nullptr;  // enable all samples

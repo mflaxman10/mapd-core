@@ -122,6 +122,7 @@ class WSIAppBase {
   // Render targets and framebuffer
   resource_ptr<Framebuffer> framebuffer_;
   RenderTargetReturn render_targets_;
+  gfx::RasterSampleCount raster_sample_count_;
   uint32_t num_samples_;
 
   // Common state

@@ -44,15 +44,19 @@ void main() {
 
     if (src_color.a > 0.0) {
       if (shouldComp == 1) {
+#if doMultiSample == 1
         vec4 dst_color = imageLoad(outputColor, P, s);
+#else
+        vec4 dst_color = imageLoad(outputColor, P);
+#endif
         dst_color = src_color + dst_color * (1.0 - src_color.a);
-#if doMultiSample
+#if doMultiSample == 1
         imageStore(outputColor, P, s, dst_color);
 #else
         imageStore(outputColor, P, dst_color);
 #endif
       } else {
-#if doMultiSample
+#if doMultiSample == 1
         imageStore(outputColor, P, s, src_color);
 #else
         imageStore(outputColor, P, src_color);
@@ -66,7 +70,7 @@ void main() {
         have_ids = true;
       }
 
-#if doMultiSample
+#if doMultiSample == 1
       imageStore(outputIDA, P, s, uvec4(id_a));
       imageStore(outputIDB, P, s, uvec4(id_b));
       imageStore(outputResultCacheId, P, s, uvec4(result_cache_id));

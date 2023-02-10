@@ -75,7 +75,8 @@ class MultiGpuCompositor {
   const RootPerGpuData& comp_gpu_data_;
   const gfx::DeviceContext& comp_device_ctx_;
   GpuId start_gpu_id_;
-  uint32_t num_samples_;
+  const gfx::RasterSampleCount raster_sample_count_;
+  const uint32_t num_samples_;
 
   std::set<GpuId> registered_gpus_;
 

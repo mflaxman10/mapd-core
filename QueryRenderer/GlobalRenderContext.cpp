@@ -42,7 +42,7 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
                                          CudaMgr_Namespace::CudaMgr* const cuda_mgr,
                                          const size_t render_mem_bytes,
                                          const bool use_last_gpu_for_compositor,
-                                         const uint32_t num_samples,
+                                         const gfx::RasterSampleCount raster_sample_count,
                                          const ServerRole server_role)
     : gfx_context_{gfx_context}
     , data_mgr_{data_mgr}
@@ -50,7 +50,8 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
     , query_result_cache_{std::make_unique<QueryResultCache>()}
     , render_mem_bytes_{render_mem_bytes}
     , use_last_gpu_for_compositor_{use_last_gpu_for_compositor}
-    , num_samples_{num_samples}
+    , raster_sample_count_{raster_sample_count}
+    , num_samples_{gfx::raster_sample_count_enum_to_value(raster_sample_count)}
     , server_role_{server_role}
     , render_target_width_{0}
     , render_target_height_{0}
@@ -215,7 +216,7 @@ void GlobalRenderContext::initCachesAndResources(
         QueryFramebuffer::CreateFlags::kSupportStencil;
 
     gpu_data->ms_framebuffer_ = std::make_unique<QueryFramebuffer>(
-        device_context, "Render MS", num_samples_, framebuffer_flags);
+        device_context, "Render MS", raster_sample_count_, framebuffer_flags);
 
     // create a single-sampled framebuffer
     // this is used for accumulation mark passes (needs depth/stencil)
@@ -230,7 +231,7 @@ void GlobalRenderContext::initCachesAndResources(
     }
     framebuffer_flags |= QueryFramebuffer::CreateFlags::kCreateR32UIView;
     gpu_data->aa_framebuffer_ = std::make_unique<QueryFramebuffer>(
-        device_context, "Render SS", 1, framebuffer_flags);
+        device_context, "Render SS", gfx::RasterSampleCount::k1, framebuffer_flags);
 
     // create common RenderPasses
     createCommonRenderPasses(*gpu_data);
@@ -288,7 +289,7 @@ void GlobalRenderContext::initCachesAndResources(
     id_resources.material =
         rsrc_mgr.createMaterial("Accum ID Pass", accum_id_pass_caches);
     id_resources.pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
-    id_resources.pipeline_desc->setEnableMultisample(num_samples_ > 1);
+    id_resources.pipeline_desc->setRasterSampleCount(raster_sample_count_);
     id_resources.pipeline = rsrc_mgr.createGraphicsPipeline(
         "Accum ID Pass", *id_resources.material, *id_resources.pipeline_desc);
     id_resources.pipeline->create(*id_resources.renderpass);
@@ -374,7 +375,7 @@ void GlobalRenderContext::initCachesAndResources(
       QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
       QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
 
-  if (num_samples_ > 1) {
+  if (raster_sample_count_ != gfx::RasterSampleCount::k1) {
     separate_multisamples_pass_ = std::make_unique<SeparateMultiSamplesPass>(
         *this, require_api_export_for_compositing);
   }
@@ -691,7 +692,6 @@ DistributedCompositor* GlobalRenderContext::getDistributedCompositor(
     auto gpu_id_to_use = multi_gpu_compositor_ ? getCompositorGpuId() : getStartGpuId();
     auto* fbo = getGpuData(gpu_id_to_use).getRenderFramebuffer();
     CHECK(fbo);
-    CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
     distributed_compositor_ = std::make_unique<DistributedCompositor>(*this, *fbo);
     CHECK(distributed_compositor_);
   }

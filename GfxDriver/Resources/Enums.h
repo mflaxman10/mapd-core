@@ -196,6 +196,11 @@ enum class IndexBufferDataType {
 enum class AccelerationStructureType { kBottomLevel, kTopLevel };
 
 /**
+ * Rasterization sample counts
+ **/
+enum class RasterSampleCount { k1, k2, k4, k8, k16, k32, k64, kCOUNT };
+
+/**
  * conversions to string
  **/
 
@@ -212,7 +217,8 @@ std::string to_string(const BufferAttrType value);
 std::string to_string(const ShaderBlockStorageQualifierType value);
 std::string to_string(const IndexBufferDataType value);
 std::string to_string(const BufferType value);
-std::string to_string(const AccelerationStructureType type);
+std::string to_string(const AccelerationStructureType value);
+std::string to_string(const RasterSampleCount value);
 
 /**
  * other useful helpers for enums
@@ -222,6 +228,9 @@ uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
 bool is_color_pixel_format(const PixelFormat pixel_format);
 bool is_blendable_pixel_format(PixelFormat pixel_format);
 BufferAttrType getFloatEquivalentType(const BufferAttrType intype);
+// Convert raster sample count enum to the number of samples
+uint32_t raster_sample_count_enum_to_value(const RasterSampleCount enum_value);
+RasterSampleCount value_to_raster_sample_count(const uint32_t value);
 
 /**
  * streaming
@@ -241,6 +250,7 @@ std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType
 std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value);
 std::ostream& operator<<(std::ostream& os, const BufferType value);
 std::ostream& operator<<(std::ostream& os, const AccelerationStructureType value);
+std::ostream& operator<<(std::ostream& os, const RasterSampleCount value);
 
 }  // namespace gfx
 

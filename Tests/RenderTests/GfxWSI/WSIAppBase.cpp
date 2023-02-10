@@ -35,7 +35,7 @@ void WSIAppOptions::setOptions() {
 
 WSIAppBase::WSIAppBase()
     : wsi_{nullptr}
-    , num_samples_{1}
+    , raster_sample_count_{gfx::RasterSampleCount::k1}
     , window_width_{kWindowWidth}
     , window_height_{kWindowHeight}
     , render_frequency_{RenderFrequency::kContinuous}
@@ -103,10 +103,11 @@ bool WSIAppBase::init(int argc, char* argv[]) {
   window_width_ = options_->window_width;
   window_height_ = options_->window_height;
   num_samples_ = options_->num_samples;
+  raster_sample_count_ = value_to_raster_sample_count(num_samples_);
 
   try {
     LOG(INFO) << "Window settings W: " << window_width_ << "  H: " << window_height_
-              << "  samples: " << num_samples_;
+              << "  samples: " << options_->num_samples;
 
     // Create GfxContext and create a DeviceContext
     gfxInit();

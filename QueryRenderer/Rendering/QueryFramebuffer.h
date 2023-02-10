@@ -41,7 +41,7 @@ class QueryFramebuffer {
 
   QueryFramebuffer(const gfx::DeviceContext& device_ctx,
                    std::string_view name,
-                   const uint32_t num_samples,
+                   const gfx::RasterSampleCount raster_sample_count,
                    const CreateFlags flags);
 
   ~QueryFramebuffer();
@@ -85,6 +85,7 @@ class QueryFramebuffer {
   uint32_t getWidth() const;
   uint32_t getHeight() const;
   uint32_t getNumSamples() const;
+  gfx::RasterSampleCount getRasterSampleCount() const;
 
   bool supportsHitTest() const { return supports_hit_test_; }
   bool supportsDepthTest() const { return supports_depth_test_; }
@@ -110,12 +111,13 @@ class QueryFramebuffer {
       FboAttachment texture_type,
       uint32_t width,
       uint32_t height,
-      uint32_t num_samples = 1,
+      uint32_t num_samples = 1u,
       gfx::ImageUsageBits extra_usage_bits = gfx::ImageUsageBits::kNone);
 
  private:
   const gfx::DeviceContext& device_ctx_;
   const std::string name_;
+  gfx::RasterSampleCount raster_sample_count_;
   uint32_t num_samples_;
   bool supports_hit_test_;
   bool supports_depth_test_;

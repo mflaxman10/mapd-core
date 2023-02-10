@@ -190,7 +190,7 @@ void LineMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
+  pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
   pipeline_descriptor_->getPushConstantRanges().clear();
   pipeline_descriptor_->getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));

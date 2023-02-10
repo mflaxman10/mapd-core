@@ -797,7 +797,7 @@ void SymbolMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
+  pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
   pipeline_descriptor_->setEnableDepthTest(true);
   pipeline_descriptor_->setPushConstantRanges(
       {gfx::PushConstantRange{ShaderStageBits::kVertex, 0, sizeof(uint32_t)}});

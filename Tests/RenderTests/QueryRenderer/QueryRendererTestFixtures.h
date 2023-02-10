@@ -12,7 +12,8 @@ using namespace QueryRenderer;
 namespace QueryRendererTests {
 
 // Flag to force writing of all golden image files
-static constexpr bool regenerate_golden_images = false;
+static constexpr bool kRegenerateGoldenImages = false;
+static constexpr gfx::RasterSampleCount kNumSamples = gfx::RasterSampleCount::k4;
 
 template <typename GTEST_BASE,
           typename DRIVER_TYPE,
@@ -36,7 +37,7 @@ class QueryRendererTestBase : public GTEST_BASE {
                                               cuda_mgr_.get(),
                                               100000000,
                                               false,
-                                              4,
+                                              kNumSamples,
                                               QueryRenderer::ServerRole::kSingle);
     ASSERT_NE(nullptr, global_ctx_) << "Failed to create GlobalRenderContext";
 
@@ -46,7 +47,7 @@ class QueryRendererTestBase : public GTEST_BASE {
     golden_image_ = std::make_unique<GoldenImage>(
         std::string(RENDER_TESTS_PATH) + "QueryRenderer/golden_images/",
         driver.getType(),
-        regenerate_golden_images);
+        kRegenerateGoldenImages);
   }
 
   void TearDown() override {

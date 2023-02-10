@@ -16,7 +16,7 @@ class ImGuiBridge_CustomBackend {
  public:
   ImGuiBridge_CustomBackend(const DeviceContext& device);
 
-  void init(const RenderPass& render_pass, const uint32_t num_samples);
+  void init(const RenderPass& render_pass, const RasterSampleCount num_samples);
   void shutdown();
 
   void newFrame() {}

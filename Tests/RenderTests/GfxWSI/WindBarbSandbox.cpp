@@ -179,7 +179,7 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
   //
 
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(num_samples_ > 1);
+  pipeline_desc.setRasterSampleCount(raster_sample_count_);
 
   // Single / grid mode pipeline
   pipeline_ = resource_mgr.createGraphicsPipeline(
@@ -247,7 +247,7 @@ void WindBarbSandbox::appInit() {
                                                 Background::Type::kSolidColor,
                                                 Background::Type::kGridLines};
   background_ = std::make_unique<Background>(*device_, bg_types);
-  background_->init(num_samples_, *render_pass_);
+  background_->init(raster_sample_count_, *render_pass_);
   background_->setType(Background::Type::kSolidColor);
 
   //
@@ -802,7 +802,7 @@ void WindBarbSandbox::reloadShaders() {
       .replaceLibrary(std::move(library));
 
   initMaterialsAndPipelines();
-  background_->init(num_samples_, *render_pass_);
+  background_->init(raster_sample_count_, *render_pass_);
   uniforms_dirty_ = true;
   view_uniforms_dirty_ = true;
 }

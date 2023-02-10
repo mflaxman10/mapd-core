@@ -89,7 +89,7 @@ layout(push_constant) uniform SMAA_EDGE_DETECT_PUSH_CONSTANTS {
 #define numSamples <numSamples>
 
 #if numSamples == 1
-const vec4 subsampleIndicesIndex[1] = {vec4(0,0,0,0)}
+const vec4 subsampleIndices[1] = {vec4(0,0,0,0)};
 #elif numSamples == 2
 const vec4 subsampleIndices[2] = {vec4(1,1,1,0), vec4(2,2,2,0)};
 #elif numSamples == 4

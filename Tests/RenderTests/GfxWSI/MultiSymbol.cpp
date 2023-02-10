@@ -199,7 +199,7 @@ void MultiSymbol::initMaterialsAndPipelines() {
   //
 
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(num_samples_ > 1);
+  pipeline_desc.setRasterSampleCount(raster_sample_count_);
 
   // Points
   pipeline_points_ = resource_mgr.createGraphicsPipeline(
@@ -268,7 +268,7 @@ void MultiSymbol::appInit() {
                                                 Background::Type::kGridLines,
                                                 Background::Type::kSymbolEdit};
   background_ = std::make_unique<Background>(*device_, bg_types);
-  background_->init(num_samples_, *render_pass_);
+  background_->init(raster_sample_count_, *render_pass_);
   background_->setType(Background::Type::kSolidColor);
 
   //
@@ -860,7 +860,7 @@ void MultiSymbol::reloadShaders() {
       .replaceLibrary(std::move(library));
 
   initMaterialsAndPipelines();
-  background_->init(num_samples_, *render_pass_);
+  background_->init(raster_sample_count_, *render_pass_);
   uniforms_dirty_ = true;
   view_uniforms_dirty_ = true;
 }

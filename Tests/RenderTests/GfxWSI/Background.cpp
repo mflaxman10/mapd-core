@@ -26,7 +26,8 @@ Background::Background(const gfx::DeviceContext& device,
   }
 }
 
-void Background::init(uint32_t num_samples, const RenderPass& render_pass) {
+void Background::init(RasterSampleCount raster_sample_count,
+                      const RenderPass& render_pass) {
   auto& resource_mgr = device_.getResourceManager();
 
   auto caches = resource_mgr.getShaderManager().createCacheVectorFromTemplate(
@@ -43,7 +44,7 @@ void Background::init(uint32_t num_samples, const RenderPass& render_pass) {
 
   // pipeline
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(num_samples > 1);
+  pipeline_desc.setRasterSampleCount(raster_sample_count);
   pipeline_desc.setEnableDepthTest(false);
   pipeline_desc.setEnableDepthWrites(false);
   pipeline_ =

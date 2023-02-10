@@ -630,7 +630,7 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
+  pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
 
   // TODO(scb): this is a fix for visible symbol boundaries when rendering binned queries
   // (for heatmaps). We switch to using kMax for the blend equation, which prevents the

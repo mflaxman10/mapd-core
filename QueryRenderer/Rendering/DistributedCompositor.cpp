@@ -47,7 +47,7 @@ DistributedCompositor::DistributedCompositor(const GlobalRenderContext& global_c
     , id2_texture_{nullptr}
     , accumulation_copy_texture_array_{nullptr}
     , accumulation_texture_array_{nullptr}
-    , num_samples_{framebuffer.getNumSamples()} {
+    , raster_sample_count_{global_context.getRasterSampleCount()} {
   initResources();
 }
 
@@ -75,7 +75,7 @@ void DistributedCompositor::initResources() {
       ResourceTrackingString("DistributedCompositor RGBA"),
       width,
       height,
-      num_samples_,
+      gfx::raster_sample_count_enum_to_value(raster_sample_count_),
       PixelFormat::kRGBA8,
       1,
       true,
@@ -112,7 +112,7 @@ void DistributedCompositor::initResources() {
     CHECK(accumulator_pipeline_descriptor_);
   }
 
-  compositor_pipeline_descriptor_->setEnableMultisample(true);
+  compositor_pipeline_descriptor_->setRasterSampleCount(raster_sample_count_);
 
   accumulator_pipeline_descriptor_->setPushConstantRanges(
       {gfx::PushConstantRange{gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t)}});
@@ -181,7 +181,8 @@ uint32_t DistributedCompositor::getHeight() const {
 void DistributedCompositor::prepareRenderTargets(const uint32_t width,
                                                  const uint32_t height) {
   if ((width != getWidth()) || (height != getHeight())) {
-    rgba_texture_array_->resize(width, height, num_samples_);
+    rgba_texture_array_->resize(
+        width, height, gfx::raster_sample_count_enum_to_value(raster_sample_count_));
     id1a_texture_->resize(width, height, 1);
 
     if (id1b_texture_) {
@@ -407,7 +408,11 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
             auto pixels = itr->second.getUncompressedPixels(width, height);
             CHECK(pixels.size());
             rgba_texture_array_->setPixels(
-                width, height, num_samples_, PixelFormat::kRGBA8, pixels.data());
+                width,
+                height,
+                gfx::raster_sample_count_enum_to_value(raster_sample_count_),
+                PixelFormat::kRGBA8,
+                pixels.data());
           } else {
             // avoid UNDEFINED layout Validation Error if the first mark is accumulating
             // this texture is bound even though it's not read when in COLOR mode

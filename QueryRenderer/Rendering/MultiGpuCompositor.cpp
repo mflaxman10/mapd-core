@@ -40,7 +40,8 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
           use_last_gpu ? global_context.getLastGpuId() : global_context.getStartGpuId())}
     , comp_device_ctx_{comp_gpu_data_.getDeviceContext()}
     , start_gpu_id_{global_context.getStartGpuId()}
-    , num_samples_{global_context_.getNumSamples()}
+    , raster_sample_count_{global_context_.getRasterSampleCount()}
+    , num_samples_{gfx::raster_sample_count_enum_to_value(raster_sample_count_)}
     , are_resources_complete_{false}
     , render_target_width_{0}
     , render_target_height_{0} {
@@ -56,7 +57,7 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
   framebuffer_ = std::make_unique<QueryFramebuffer>(
       comp_device_ctx_,
       "MultiGpuCompositor",
-      num_samples_,
+      raster_sample_count_,
       QueryFramebuffer::CreateFlags::kSupportHitTest |
           QueryFramebuffer::CreateFlags::kSupportDepthTest |
           QueryFramebuffer::CreateFlags::kSupportStencil);
@@ -571,7 +572,7 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   } else {
     compositor_material_->setUniformAttribute("shouldComp", should_comp ? 1 : 0);
     RENDER_LOG() << "Compositing rgba texture";
-    if (num_samples_ > 1u) {
+    if (raster_sample_count_ != gfx::RasterSampleCount::k1) {
       transfer_ctx_->copyTexturesFromDevice(
           src_gpu_id, TextureTransferContext::SyncType::kRGBA, rgba_textures_);
 

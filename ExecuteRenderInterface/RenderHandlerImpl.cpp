@@ -4,6 +4,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "QueryEngine/ThriftSerializers.h"
 #include "QueryRenderer/Enums.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"
@@ -122,7 +123,7 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
       max_concurrent_render_sessions,
       renderer_vulkan_timeout_ms,
       compositor_use_last_gpu,
-      4);
+      gfx::RasterSampleCount::k4);
 }
 
 RenderHandler::Impl::~Impl() {}

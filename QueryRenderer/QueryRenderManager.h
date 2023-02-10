@@ -47,7 +47,7 @@ class QueryRenderManager {
                               const size_t render_cache_limit,
                               const uint32_t renderer_vulkan_timeout_ms,
                               const bool compositor_use_last_gpu,
-                              const size_t num_samples);
+                              const gfx::RasterSampleCount raster_sample_count);
 
   ~QueryRenderManager();
 

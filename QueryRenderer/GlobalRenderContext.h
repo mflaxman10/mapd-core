@@ -30,7 +30,7 @@ class GlobalRenderContext : private boost::noncopyable {
                       CudaMgr_Namespace::CudaMgr* const cuda_mgr,
                       const size_t render_mem_bytes,
                       const bool use_last_gpu_for_compositor,
-                      const uint32_t num_samples,
+                      const gfx::RasterSampleCount raster_sample_count,
                       const ServerRole server_role);
   ~GlobalRenderContext();
 
@@ -77,6 +77,9 @@ class GlobalRenderContext : private boost::noncopyable {
   GpuId getCompositorGpuId() const;
 
   inline size_t getRenderMemBytes() const { return render_mem_bytes_; }
+  inline gfx::RasterSampleCount getRasterSampleCount() const {
+    return raster_sample_count_;
+  }
   inline uint32_t getNumSamples() const { return num_samples_; }
 
   // Render targets
@@ -132,6 +135,7 @@ class GlobalRenderContext : private boost::noncopyable {
 
   const size_t render_mem_bytes_;
   const bool use_last_gpu_for_compositor_;
+  const gfx::RasterSampleCount raster_sample_count_;
   const uint32_t num_samples_;
   const ServerRole server_role_;
 

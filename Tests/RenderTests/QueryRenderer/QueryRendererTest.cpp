@@ -142,7 +142,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
       "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(true);
+  pipeline_desc.setRasterSampleCount(kNumSamples);
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "Test", *material, pipeline_desc, primitive_assembly.get());
 
@@ -253,7 +253,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
                                            attr_info,
                                            index_buffer);
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(true);
+  pipeline_desc.setRasterSampleCount(kNumSamples);
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "DrawQuadTest", *material, pipeline_desc, primitive_assembly.get());
 
@@ -454,7 +454,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
       "DrawPointsTest", PrimitiveTopology::kPointList, *material, attr_info);
 
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(kDoMultiSampling);
+  pipeline_desc.setRasterSampleCount(kDoMultiSampling ? kNumSamples
+                                                      : RasterSampleCount::k1);
   pipeline_desc.setEnableDepthTest(kDoDepthClipping);
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "DrawPointsTest", *material, pipeline_desc, primitive_assembly.get());
@@ -499,7 +500,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
 
     if (kDoSaveMultisampleImages) {
       auto& texture = global_ctx.getSeparateMultiSamplesPass()->getTexture(kGpuId);
-      for (uint32_t i = 0; i < global_ctx.getNumSamples(); ++i) {
+      auto const num_samples = global_ctx.getNumSamples();
+      for (uint32_t i = 0; i < num_samples; ++i) {
         global_ctx.getSeparateMultiSamplesPass()->runPass(
             kGpuId,
             cmd_list,
@@ -572,7 +574,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableDepthTest(true);
   pipeline_desc.setFaceCullMode(gfx::FaceCullMode::kBack);
-  pipeline_desc.setEnableMultisample(true);
+  pipeline_desc.setRasterSampleCount(kNumSamples);
 
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "SpheresTest", *material, pipeline_desc, mesh_data.pa.get());
@@ -784,7 +786,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableDepthTest(true);
   pipeline_desc.setFaceCullMode(gfx::FaceCullMode::kBack);
-  pipeline_desc.setEnableMultisample(true);
+  pipeline_desc.setRasterSampleCount(kNumSamples);
 
   // pipeline
   auto pipeline = resource_mgr.createGraphicsPipeline(

@@ -278,6 +278,7 @@ class BaseMark {
   virtual void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj);
 
   bool needsMultisampleEnabled() const;
+  gfx::RasterSampleCount getRasterizationSampleCount() const;
   void updateVisibility(const bool is_visible);
 
   // centralize these for now

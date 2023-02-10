@@ -160,7 +160,7 @@ void Mesh2dMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
+  pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
 }
 
 void Mesh2dMark::buildPipelines(PerGpuData& per_gpu_data) {

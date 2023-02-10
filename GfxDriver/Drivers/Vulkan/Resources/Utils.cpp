@@ -167,6 +167,21 @@ VkSampleCountFlagBits num_samples_to_vk_sample_flag_bits(uint32_t num_samples) {
   return VK_SAMPLE_COUNT_1_BIT;
 }
 
+VkSampleCountFlagBits raster_sample_count_to_vk_sample_flag_bits(
+    RasterSampleCount value) {
+  static constexpr std::array<VkSampleCountFlagBits, 7> vk_bits = {
+      VK_SAMPLE_COUNT_1_BIT,
+      VK_SAMPLE_COUNT_2_BIT,
+      VK_SAMPLE_COUNT_4_BIT,
+      VK_SAMPLE_COUNT_8_BIT,
+      VK_SAMPLE_COUNT_16_BIT,
+      VK_SAMPLE_COUNT_32_BIT,
+      VK_SAMPLE_COUNT_64_BIT};
+  int index = static_cast<int>(value);
+  CHECK_LT(index, 7);
+  return vk_bits[index];
+}
+
 VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_stage) {
   switch (shader_stage) {
     case ShaderStage::kVertex:

@@ -262,7 +262,7 @@ void WindBarbMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
+  pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
 }
 
 void WindBarbMark::buildPipelines(PerGpuData& per_gpu_data) {

@@ -346,14 +346,49 @@ std::string to_string(const BufferType value) {
   return "";
 }
 
-std::string to_string(const AccelerationStructureType type) {
-  switch (type) {
+std::string to_string(const AccelerationStructureType value) {
+  switch (value) {
     case AccelerationStructureType::kBottomLevel:
       return "BLAS";
     case AccelerationStructureType::kTopLevel:
       return "TLAS";
   }
   return "";
+}
+
+std::string to_string(const RasterSampleCount value) {
+  CHECK_NE(value, RasterSampleCount::kCOUNT);
+  static std::array<std::string, static_cast<int>(RasterSampleCount::kCOUNT)> string_lut =
+      {"1", "2", "4", "8", "16", "32", "64"};
+  return string_lut[static_cast<int>(value)];
+}
+
+uint32_t raster_sample_count_enum_to_value(const RasterSampleCount enum_value) {
+  CHECK_NE(enum_value, RasterSampleCount::kCOUNT);
+  static constexpr std::array<uint32_t, static_cast<int>(RasterSampleCount::kCOUNT)>
+      value_lut = {1, 2, 4, 8, 16, 32, 64};
+  return value_lut[static_cast<int>(enum_value)];
+}
+
+RasterSampleCount value_to_raster_sample_count(const uint32_t value) {
+  switch (value) {
+    case 1:
+      return RasterSampleCount::k1;
+    case 2:
+      return RasterSampleCount::k2;
+    case 4:
+      return RasterSampleCount::k4;
+    case 8:
+      return RasterSampleCount::k8;
+    case 16:
+      return RasterSampleCount::k16;
+    case 32:
+      return RasterSampleCount::k32;
+    case 64:
+      return RasterSampleCount::k64;
+  }
+  CHECK(false) << "Invalid sample count. Valid values = 1, 2, 4, 8, 16, 32, 64";
+  return RasterSampleCount::kCOUNT;
 }
 
 uint32_t pixelFormatDataSize(const PixelFormat value) {
@@ -498,6 +533,16 @@ std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const BufferType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const AccelerationStructureType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const RasterSampleCount value) {
   os << to_string(value);
   return os;
 }

@@ -17,7 +17,8 @@ class Background {
 
   explicit Background(const gfx::DeviceContext& device,
                       const std::vector<Type>& supported_types);
-  void init(uint32_t num_samples, const gfx::RenderPass& render_pass);
+  void init(gfx::RasterSampleCount raster_sample_count,
+            const gfx::RenderPass& render_pass);
   void shutdown();
 
   void setImageSize(uint32_t width, uint32_t height);

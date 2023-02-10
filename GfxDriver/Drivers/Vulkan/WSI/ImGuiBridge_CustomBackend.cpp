@@ -39,7 +39,7 @@ void ImGuiBridge_CustomBackend::createFontAtlas() {
 }
 
 void ImGuiBridge_CustomBackend::init(const RenderPass& render_pass,
-                                     const uint32_t num_samples) {
+                                     const RasterSampleCount num_samples) {
   auto& resource_mgr = device_.getResourceManager();
 
   createFontAtlas();
@@ -96,7 +96,7 @@ void ImGuiBridge_CustomBackend::init(const RenderPass& render_pass,
       "ImGui", PrimitiveTopology::kTriangleList, *material_, attr_info);
 
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(num_samples > 1);
+  pipeline_desc.setRasterSampleCount(num_samples);
   pipeline_desc.setFaceCullMode(FaceCullMode::kNone);
   pipeline_desc.setBlendFunc(BlendFunc::kSrcAlpha, BlendFunc::kOneMinusSrcAlpha);
   pipeline_desc.setAlphaBlendFunc(BlendFunc::kOne, BlendFunc::kOneMinusSrcAlpha);

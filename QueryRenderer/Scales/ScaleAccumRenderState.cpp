@@ -170,8 +170,8 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
 
     // Multi-sampling impacts the color subpass only. Extents and stddev subpasses
     // do not write to the framebuffer and their pipelines single sample
-    auto const ms_enabled = render_context.getGlobalContext().getNumSamples() > 1;
-    pipeline_descriptor_->setEnableMultisample(ms_enabled);
+    pipeline_descriptor_->setRasterSampleCount(
+        render_context.getGlobalContext().getRasterSampleCount());
 
     for (auto& gpu_data_itr : per_gpu_data_map_) {
       auto& gpu_data = gpu_data_itr.second;

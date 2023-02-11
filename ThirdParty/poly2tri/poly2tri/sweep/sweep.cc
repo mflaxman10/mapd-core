@@ -52,6 +52,9 @@ void Sweep::SweepPoints(SweepContext& tcx)
   for (int i = 1; i < tcx.point_count(); i++) {
     Point& point = *tcx.GetPoint(i);
     Node* node = &PointEvent(tcx, point);
+    if (!node) {
+      throw std::runtime_error("SweepPoints - null node");
+    }
     for (unsigned int i = 0; i < point.edge_list.size(); i++) {
       EdgeEvent(tcx, point.edge_list[i], node);
     }
@@ -62,11 +65,19 @@ void Sweep::FinalizationPolygon(SweepContext& tcx)
 {
   // Get an Internal triangle to start with
   Triangle* t = tcx.front()->head()->next->triangle;
+  if (!t) {
+    throw std::runtime_error("FinalizationPolygon - null triangle");
+  }
   Point* p = tcx.front()->head()->next->point;
-  while (!t->GetConstrainedEdgeCW(*p)) {
+  if (!p) {
+    throw std::runtime_error("FinalizationPolygon - null point");
+  }
+  while (t && !t->GetConstrainedEdgeCW(*p)) {
     t = t->NeighborCCW(*p);
   }
-
+  if (!t) {
+    throw std::runtime_error("FinalizationPolygon - null triangle");
+  }
   // Collect interior triangles constrained by edges
   tcx.MeshClean(*t);
 }
@@ -785,8 +796,7 @@ Point& Sweep::NextFlipPoint(Point& ep, Point& eq, Triangle& ot, Point& op)
     // Left
     return *ot.PointCW(op);
   } else{
-    //throw new RuntimeException("[Unsupported] Opposing point on constrained edge");
-    abort();
+    throw std::runtime_error("[Unsupported] Opposing point on constrained edge");
   }
 }
 

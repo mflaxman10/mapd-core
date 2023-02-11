@@ -15,18 +15,14 @@
  */
 
 #include "QueryEngine/TableFunctions/SystemFunctions/ee/OmniverseConnector.h"
+#include "Logger/Logger.h"
 
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
 
-#include <cassert>
-
 #include <array>
 #include <chrono>
 #include <cstring>
-#include <filesystem>
-#include <iomanip>
-#include <iostream>
 #include <map>
 #include <memory>
 #include <string>
@@ -72,8 +68,8 @@ bool is_grid_size_valid(const int32_t grid_size_x,
   auto const grid_size =
       static_cast<int64_t>(grid_size_x) * static_cast<int64_t>(grid_size_y);
   if (num_points != grid_size) {
-    std::cerr << "ERROR: grid_size/num_points mismatch (grid_size=" << grid_size
-              << ", num_points=" << num_points << ")" << std::endl;
+    LOG(ERROR) << "grid_size/num_points mismatch (grid_size=" << grid_size
+               << ", num_points=" << num_points << ")";
     return false;
   }
   return true;
@@ -114,14 +110,14 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
                           int32_t& mesh_data_size) {
   // can only generate mesh if the result set fully populates the grid
   if (!is_grid_size_valid(grid_size_x, grid_size_y, num_rows)) {
-    std::cout << "ERROR: invalid grid size" << std::endl;
+    LOG(ERROR) << "export_grid_mesh: invalid grid size";
     mesh_data_size = 0;
     return nullptr;
   }
 
   // any points?
   if (num_rows == 0) {
-    std::cout << "ERROR: invalid num_rows" << std::endl;
+    LOG(ERROR) << "export_grid_mesh: invalid num_rows";
     mesh_data_size = 0;
     return nullptr;
   }
@@ -156,6 +152,7 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
                        face_vertex_counts_block_size + extent_block_size +
                        world_position_block_size;
 
+#if DEBUG_EXPORT_GRID_MESH
   std::cout << "DEBUG: export_grid_mesh_size:" << std::endl;
   std::cout << "DEBUG:   rowid_block_size              = " << rowid_block_size
             << std::endl;
@@ -170,11 +167,12 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
   std::cout << "DEBUG:   world_position_block_size     = " << world_position_block_size
             << std::endl;
   std::cout << "DEBUG:   TOTAL                         = " << total_size << std::endl;
+#endif
 
   // malloc the persistent buffer
   int32_t* mesh_data = static_cast<int32_t*>(malloc(total_size * sizeof(int32_t)));
   if (!mesh_data) {
-    std::cout << "ERROR: failed to allocate mesh_data buffer" << std::endl;
+    LOG(ERROR) << "export_grid_mesh: failed to allocate mesh_data buffer";
     return nullptr;
   }
 
@@ -221,8 +219,8 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
               // compute grid_index from point
               auto const grid_index_x = int((x[i] - x_min) * x_scale_input_to_bin);
               auto const grid_index_y = int((y[i] - y_min) * y_scale_input_to_bin);
-              assert(grid_index_x >= 0 && grid_index_x < grid_size_x);
-              assert(grid_index_y >= 0 && grid_index_y < grid_size_y);
+              CHECK(grid_index_x >= 0 && grid_index_x < grid_size_x);
+              CHECK(grid_index_y >= 0 && grid_index_y < grid_size_y);
               auto const grid_index = (grid_index_y * grid_size_x) + grid_index_x;
               auto const data_index = grid_index * 3;
               p_points_data[data_index] = wx;
@@ -351,8 +349,8 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
               // compute grid_index from point
               auto const grid_index_x = int((x[i] - x_min) * x_scale_input_to_bin);
               auto const grid_index_y = int((y[i] - y_min) * y_scale_input_to_bin);
-              assert(grid_index_x >= 0 && grid_index_x < grid_size_x);
-              assert(grid_index_y >= 0 && grid_index_y < grid_size_y);
+              CHECK(grid_index_x >= 0 && grid_index_x < grid_size_x);
+              CHECK(grid_index_y >= 0 && grid_index_y < grid_size_y);
               auto const grid_index = ((grid_index_y * grid_size_x) + grid_index_x) * 4;
               auto data_index = grid_index * 3;
               // LL
@@ -427,7 +425,7 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
           }
         }
       }
-      assert(indices_index == num_indices);
+      CHECK_EQ(indices_index, num_indices);
 
       p_mesh_data += num_indices;
 
@@ -476,8 +474,7 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
 
       p_mesh_data += 6;
     } else {
-      std::cout << "ERROR: Unknown mesh type" << std::endl;
-      assert(false);
+      CHECK(false);
     }
   }
 
@@ -495,10 +492,9 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
   // did we generate the expected size of data?
   //
 
-  assert(p_mesh_data - mesh_data == total_size);
+  CHECK_EQ(p_mesh_data - mesh_data, total_size);
 
-  std::cout << "DEBUG: export_grid_mesh time: " << timer_stop(total_timer) << "ms"
-            << std::endl;
+  LOG(INFO) << "export_grid_mesh: took " << timer_stop(total_timer) << "ms";
 
   mesh_data_size = total_size;
   return mesh_data;
@@ -539,7 +535,7 @@ template int32_t* export_grid_mesh(const MeshType mesh_type,
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
 void export_free(void* p) {
-  assert(p != nullptr);
+  CHECK(p);
   free(p);
 }
 
@@ -610,8 +606,7 @@ int8_t* export_terrain_texture(const int32_t grid_size_x,
                          image_bytes.data(),
                          grid_size_x * 3);
 
-  std::cout << "DEBUG: export_terrain_texture took: " << timer_stop(total_timer) << " ms"
-            << std::endl;
+  LOG(INFO) << "export_terrain_texture: took " << timer_stop(total_timer) << " ms";
 
   num_png_bytes = context.num_png_bytes;
   return context.png_bytes;
@@ -688,6 +683,7 @@ int8_t* export_buildings_texture(const int64_t* rowid,
         "Cannot export buildings texture; texture size limit exceeded");
   }
 
+#if DEBUG_EXPORT_BUILDINGS_TEXTURE
   std::cout << "DEBUG: Rows        " << num_rows << std::endl;
   std::cout << "DEBUG: Min rowid   " << min_rowid << std::endl;
   std::cout << "DEBUG: Max rowid   " << max_rowid << std::endl;
@@ -696,6 +692,7 @@ int8_t* export_buildings_texture(const int64_t* rowid,
             << std::endl;
   std::cout << "DEBUG: Pixels      " << num_pixels_xy << "x" << num_pixels_xy
             << std::endl;
+#endif
 
   std::vector<uint8_t> image_bytes(num_pixels * 3, 0);
 
@@ -742,8 +739,7 @@ int8_t* export_buildings_texture(const int64_t* rowid,
                          image_bytes.data(),
                          num_pixels_xy * 3);
 
-  std::cout << "DEBUG: export_buildings_texture took: " << timer_stop(total_timer)
-            << " ms" << std::endl;
+  LOG(INFO) << "export_buildings_texture: took " << timer_stop(total_timer) << " ms";
 
   num_png_bytes = context.num_png_bytes;
   return context.png_bytes;
@@ -759,8 +755,6 @@ template int8_t* export_buildings_texture(const int64_t* rowid,
 ////////////////////////////////////////////////////////////////////////////////////////////////
 // EXPORT POLYGONS
 ////////////////////////////////////////////////////////////////////////////////////////////////
-
-#define EXPORT_POLYGONS_DEBUG 0
 
 class Polygon {
  public:
@@ -829,18 +823,21 @@ class Polygon {
     std::map<p2t::Point, int32_t, point_comparator> ring_point_indices;
     std::vector<p2t::Point*> ring_point_ptrs;
 
+    // coords for this ring
+    const double* ring_coords = coords + (ring_start * 2);
+
     // build ring, skipping duplicate points
     int32_t index = points_.size();
     for (int32_t i = 0; i < ring_size; i++) {
-      auto const x = *coords++;
-      auto const y = *coords++;
+      auto const x = *ring_coords++;
+      auto const y = *ring_coords++;
       auto const [itr, emplaced] =
           ring_point_indices.try_emplace(p2t::Point(x, y), index);
       if (!emplaced) {
-        std::cout << "WARNING: Skipping duplicate point in ring" << std::endl;
+        LOG(WARNING) << "export_polygons: skipping duplicate point in ring";
         continue;
       }
-      assert(static_cast<size_t>(index) == points_.size());
+      CHECK_EQ(static_cast<size_t>(index), points_.size());
       points_.emplace_back(x, y);
       ring_point_ptrs.push_back(&points_[index]);
       index++;
@@ -848,14 +845,8 @@ class Polygon {
 
     // add to triangulator
     if (!triangulator_) {
-#if EXPORT_POLYGONS_DEBUG
-      std::cout << "DEBUG:     adding ring with " << ring_size << " points" << std::endl;
-#endif
       triangulator_ = std::make_unique<p2t::CDT>(ring_point_ptrs);
     } else {
-#if EXPORT_POLYGONS_DEBUG
-      std::cout << "DEBUG:     adding hole with " << ring_size << " points" << std::endl;
-#endif
       triangulator_->AddHole(ring_point_ptrs);
     }
 
@@ -863,7 +854,7 @@ class Polygon {
     for (auto const& rpi : ring_point_indices) {
       auto const [itr, emplaced] = point_indices_.try_emplace(rpi.first, rpi.second);
       if (!emplaced) {
-        std::cout << "WARNING: Found duplicate point in hole" << std::endl;
+        LOG(WARNING) << "export_polygons: found duplicate point in hole";
       }
     }
   }
@@ -878,7 +869,7 @@ class Polygon {
       if (static_cast<size_t>(i0) >= points_.size() ||
           static_cast<size_t>(i1) >= points_.size() ||
           static_cast<size_t>(i2) >= points_.size()) {
-        std::cout << "WARNING: skipping bad triangle" << std::endl;
+        LOG(WARNING) << "export_polygons: skipping bad triangle";
         i0 = i1 = i2 = 0;
       }
       triangle_indices_.emplace_back(std::array<int32_t, 3>{i0, i1, i2});
@@ -886,19 +877,15 @@ class Polygon {
   }
 };
 
-void export_polygons(const bool do_heights,
-                     const int64_t num_rows,
+void export_polygons(const int64_t num_rows,
                      const int64_t* rowids,
-                     const double** row_coords,
-                     const int32_t* row_num_coords,
-                     const int32_t** row_ring_sizes,
-                     const int32_t* row_num_ring_sizes,
-                     const int32_t** row_poly_rings,
-                     const int32_t* row_num_poly_rings,
+                     const std::vector<std::vector<double>>& row_coords,
+                     const std::vector<std::vector<int32_t>>& row_ring_sizes,
+                     const std::vector<std::vector<int32_t>>& row_poly_rings,
                      const double* row_centroids_x,
                      const double* row_centroids_y,
                      const float* row_base_elevations,
-                     const float* row_heights,
+                     const std::vector<std::vector<float>>& row_heights,
                      int32_t**& row_mesh_data,
                      int32_t*& row_mesh_data_size) {
   auto poly_timer = timer_start();
@@ -915,7 +902,7 @@ void export_polygons(const bool do_heights,
     }
     row_mesh_data = nullptr;
     row_mesh_data_size = nullptr;
-    std::cout << "ERROR: failed to allocate memory for polygon export" << std::endl;
+    LOG(ERROR) << "export_polygons: failed to allocate memory for polygon export";
     return;
   }
 
@@ -927,14 +914,14 @@ void export_polygons(const bool do_heights,
   for (int64_t row = 0; row < num_rows; row++) {
     // this row
     auto const rowid = rowids[row];
-    auto const* coords = row_coords[row];
-    auto const* ring_sizes = row_ring_sizes[row];
-    auto const* poly_rings = row_poly_rings[row];
-    auto const& num_poly_rings = row_num_poly_rings[row];
+    auto const* coords = row_coords[row].data();
+    auto const* ring_sizes = row_ring_sizes[row].data();
+    auto const* poly_rings = row_poly_rings[row].data();
+    auto const num_polys = row_poly_rings[row].size();
     auto const centroid_x = row_centroids_x[row];
     auto const centroid_y = row_centroids_y[row];
     auto const base_elevation = row_base_elevations[row];
-    auto const height = do_heights ? row_heights[row] : 0.0f;
+    auto const* heights = row_heights[row].data();
 
     //
     // first pass
@@ -948,38 +935,34 @@ void export_polygons(const bool do_heights,
     std::vector<Polygon> polygons;
     try {
       int32_t first_ring = 0;
-      for (int32_t poly = 0; poly < num_poly_rings; poly++) {
+      for (uint32_t poly = 0; poly < num_polys; poly++) {
         // build polygon
         auto const& num_rings = poly_rings[poly];
         polygons.emplace_back(coords, ring_sizes, first_ring, num_rings);
         first_ring += num_rings;
 
         // count points
+        // top and bottom
         auto const& polygon_points = polygons[poly].getPoints();
         auto const num_points = polygon_points.size();
-        total_num_points += num_points;
-        if (do_heights) {
-          total_num_points += num_points;
-        }
+        total_num_points += (num_points * 2);
 
         // count indices
+        // three per triangle
+        // triangles of top and bottom faces
+        // two triangles per side quad face
         auto const& triangle_indices = polygons[poly].getTriangleIndices();
         auto const num_triangles = triangle_indices.size();
-        int32_t num_indices{};
-        num_indices += (num_triangles * 3);
-        if (do_heights) {
-          num_indices += (num_triangles * 3);
-          num_indices += (num_points * 6);
-        }
-        assert(num_indices % 3 == 0);
+        auto const num_indices = (num_triangles * 3 * 2) + (num_points * 3 * 2);
+        CHECK_EQ(num_indices % 3, 0);
         total_num_indices += num_indices;
 
         // count face vertex counts
         total_num_face_vertex_counts += (num_indices / 3);
       }
     } catch (std::runtime_error& e) {
-      std::cout << "DEBUG: failed to triangulate polygon for rowid " << rowid << " ("
-                << e.what() << "), skipping..." << std::endl;
+      LOG(WARNING) << "export_polygons: failed to triangulate polygon for rowid " << rowid
+                   << " (" << e.what() << "), skipping...";
       polygons.clear();
       total_num_points = 0;
       total_num_indices = 0;
@@ -1006,7 +989,7 @@ void export_polygons(const bool do_heights,
     if (!mesh_data) {
       row_mesh_data[row] = nullptr;
       row_mesh_data_size[row] = 0;
-      std::cout << "ERROR: failed to allocate memory for polygon export" << std::endl;
+      LOG(ERROR) << "export_polygons: failed to allocate memory for polygon export";
       return;
     }
 
@@ -1055,7 +1038,8 @@ void export_polygons(const bool do_heights,
 
     if (total_num_points > 0 && total_num_indices > 0 &&
         total_num_face_vertex_counts > 0) {
-      for (int32_t poly = 0; poly < num_poly_rings; poly++) {
+      int32_t indices_base = 0;
+      for (uint32_t poly = 0; poly < num_polys; poly++) {
         // Add the mesh points
         // Convert from Z-up to Y-up
         // x = lon
@@ -1077,50 +1061,49 @@ void export_polygons(const bool do_heights,
           max_y = std::max(max_y, y);
           max_z = std::max(max_z, z);
         }
-        if (do_heights) {
-          for (size_t i = 0; i < num_points; i++) {
-            float x = float(polygon_points[i].x - centroid_x);
-            float y = height;
-            float z = float(centroid_y - polygon_points[i].y);
-            p_points[points_index++] = x;
-            p_points[points_index++] = y;
-            p_points[points_index++] = z;
-            min_y = std::min(min_y, y);
-            max_y = std::max(max_y, y);
-          }
+        for (size_t i = 0; i < num_points; i++) {
+          float x = float(polygon_points[i].x - centroid_x);
+          float y = heights[poly];
+          float z = float(centroid_y - polygon_points[i].y);
+          p_points[points_index++] = x;
+          p_points[points_index++] = y;
+          p_points[points_index++] = z;
+          min_y = std::min(min_y, y);
+          max_y = std::max(max_y, y);
         }
 
         // Calculate indices for each triangle
         auto const& triangle_indices = polygons[poly].getTriangleIndices();
         auto const num_triangles = triangle_indices.size();
-        // 2D/bottom
+        // bottom
         for (size_t i = 0; i < num_triangles; i++) {
-          p_indices[indices_index++] = triangle_indices[i][0];
-          p_indices[indices_index++] = triangle_indices[i][1];
-          p_indices[indices_index++] = triangle_indices[i][2];
+          p_indices[indices_index++] = indices_base + triangle_indices[i][0];
+          p_indices[indices_index++] = indices_base + triangle_indices[i][1];
+          p_indices[indices_index++] = indices_base + triangle_indices[i][2];
         }
-        if (do_heights) {
-          // 3D top
-          for (size_t i = 0; i < num_triangles; i++) {
-            p_indices[indices_index++] = triangle_indices[i][0] + num_points;
-            p_indices[indices_index++] = triangle_indices[i][1] + num_points;
-            p_indices[indices_index++] = triangle_indices[i][2] + num_points;
-          }
-          // 3D sides
-          for (size_t i = 0; i < num_points; i++) {
-            // @TODO(se) is this the right winding order?
-            // rings are clockwise, so start in the lower-right corner of a side quad?
-            // modulo the +1s
-            // first triangle (LR, LL, TR)
-            p_indices[indices_index++] = i;
-            p_indices[indices_index++] = (i + 1) % num_points;
-            p_indices[indices_index++] = i + num_points;
-            // second triangle (LL, TL, TR)
-            p_indices[indices_index++] = (i + 1) % num_points;
-            p_indices[indices_index++] = ((i + 1) % num_points) + num_points;
-            p_indices[indices_index++] = i + num_points;
-          }
+        // top
+        for (size_t i = 0; i < num_triangles; i++) {
+          p_indices[indices_index++] = indices_base + triangle_indices[i][0] + num_points;
+          p_indices[indices_index++] = indices_base + triangle_indices[i][1] + num_points;
+          p_indices[indices_index++] = indices_base + triangle_indices[i][2] + num_points;
         }
+        // sides
+        for (size_t i = 0; i < num_points; i++) {
+          // @TODO(se) is this the right winding order?
+          // rings are clockwise, so start in the lower-right corner of a side quad?
+          // modulo the +1s
+          // first triangle (LR, LL, TR)
+          p_indices[indices_index++] = indices_base + i;
+          p_indices[indices_index++] = indices_base + ((i + 1) % num_points);
+          p_indices[indices_index++] = indices_base + i + num_points;
+          // second triangle (LL, TL, TR)
+          p_indices[indices_index++] = indices_base + (i + 1) % num_points;
+          p_indices[indices_index++] = indices_base + ((i + 1) % num_points) + num_points;
+          p_indices[indices_index++] = indices_base + i + num_points;
+        }
+
+        // offset indices for next poly
+        indices_base += (num_points * 2);
       }
     }
 
@@ -1165,12 +1148,12 @@ void export_polygons(const bool do_heights,
     // progress report
     //
     if (row > 0 && (row % 1000) == 0) {
-      std::cout << "DEBUG: processed " << row << " rows..." << std::endl;
+      LOG(INFO) << "export_polygons: processed " << row << " rows...";
     }
   }
 
-  std::cout << "DEBUG: export " << num_rows
-            << " polygon rows took: " << timer_stop(poly_timer) << " ms" << std::endl;
+  LOG(INFO) << "export_polygons: " << num_rows
+            << " polygon rows, took: " << timer_stop(poly_timer) << " ms";
 }
 
 }  // end namespace omniverse_connector

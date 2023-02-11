@@ -17,6 +17,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace omniverse_connector {
 
@@ -62,19 +63,15 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
 
 void export_free(void* p);
 
-void export_polygons(const bool do_heights,
-                     const int64_t num_rows,
+void export_polygons(const int64_t num_rows,
                      const int64_t* rowids,
-                     const double** row_coords,
-                     const int32_t* row_num_coords,
-                     const int32_t** row_ring_sizes,
-                     const int32_t* row_num_ring_sizes,
-                     const int32_t** row_poly_rings,
-                     const int32_t* row_num_poly_rings,
+                     const std::vector<std::vector<double>>& row_coords,
+                     const std::vector<std::vector<int32_t>>& row_ring_sizes,
+                     const std::vector<std::vector<int32_t>>& row_poly_rings,
                      const double* row_centroids_x,
                      const double* row_centroids_y,
                      const float* row_base_elevations,
-                     const float* row_heights,
+                     const std::vector<std::vector<float>>& row_heights,
                      int32_t**& row_mesh_data,
                      int32_t*& row_mesh_data_size);
 

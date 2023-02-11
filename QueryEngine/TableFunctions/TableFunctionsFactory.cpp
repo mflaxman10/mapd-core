@@ -382,9 +382,9 @@ bool is_table_function_whitelisted(const std::string& function_name) {
       ,
       "tf_export_ov_terrain_texture",
       "tf_export_ov_buildings_texture",
-      "tf_export_ov_polygons_2d",
-      "tf_export_ov_polygons_3d",
-      "tf_export_ov_grid_mesh"
+      "tf_export_ov_buildings_polygons",
+      "tf_export_ov_grid_mesh",
+      "tf_merge_building_polygons"
 #endif
   };
 

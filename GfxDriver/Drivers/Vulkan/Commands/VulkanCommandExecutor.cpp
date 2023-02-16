@@ -688,6 +688,17 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
     VkPipelineStageFlags src_stage_flags = 0u;
     VkPipelineStageFlags dst_stage_flags = 0u;
 
+    // Stage and access flags for fragment shader barriers (attachment vs storage image)
+    auto get_fragment_stage_flags =
+        [&](VkImageLayout layout) -> std::pair<VkPipelineStageFlags, VkAccessFlags> {
+      if (layout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+        return {
+            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT};
+      } else {  // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+        return {VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT};
+      }
+    };
     switch (barrier_type) {
       case ImageMemoryBarrierType::kImageLayout:
         UNREACHABLE();
@@ -697,32 +708,37 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
         src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         break;
+
       case ImageMemoryBarrierType::kComputeToFragmentShader:
         vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
         src_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-        dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+        std::tie(dst_stage_flags, vk_barrier.dstAccessMask) =
+            get_fragment_stage_flags(new_layout);
         break;
+
       case ImageMemoryBarrierType::kFragmentShaderToCompute:
-        vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        std::tie(src_stage_flags, vk_barrier.srcAccessMask) =
+            get_fragment_stage_flags(old_layout);
+
         vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
         dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
         break;
+
       case ImageMemoryBarrierType::kTransferToCompute:
         vk_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
         src_stage_flags = VK_PIPELINE_STAGE_TRANSFER_BIT;
+
+        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
         dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
         break;
+
       case ImageMemoryBarrierType::kTransferToFragmentShader:
         vk_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
         src_stage_flags = VK_PIPELINE_STAGE_TRANSFER_BIT;
-        dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+        std::tie(dst_stage_flags, vk_barrier.dstAccessMask) =
+            get_fragment_stage_flags(new_layout);
         break;
     }
 

@@ -429,7 +429,7 @@ void StagingContext::releaseStagingBuffer(VkImage image,
   image_layout_mgr.transitionToLayout(image,
                                       ImageLayout::kTransferDst,
                                       *cmd_buffer,
-                                      VK_PIPELINE_STAGE_HOST_BIT,
+                                      VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       subresource_range);
 

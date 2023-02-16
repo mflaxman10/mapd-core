@@ -462,13 +462,13 @@ void MultiGpuCompositor::compIDs(uint32_t width, uint32_t height, bool should_cl
   } else {
     cmd_list
         .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID1A),
-                            gfx::ImageMemoryBarrierType::kTransferToCompute,
+                            gfx::ImageMemoryBarrierType::kFragmentShaderToCompute,
                             gfx::ImageLayout::kGeneral)
         .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID1B),
-                            gfx::ImageMemoryBarrierType::kTransferToCompute,
+                            gfx::ImageMemoryBarrierType::kFragmentShaderToCompute,
                             gfx::ImageLayout::kGeneral)
         .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID2),
-                            gfx::ImageMemoryBarrierType::kTransferToCompute,
+                            gfx::ImageMemoryBarrierType::kFragmentShaderToCompute,
                             gfx::ImageLayout::kGeneral);
   }
   auto subgroup_size = comp_device_ctx_.getLimits().subgroup_size;
@@ -627,7 +627,7 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       // (layers bug?)
       comp_device_ctx_.getCommandList()
           .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::Color),
-                              gfx::ImageMemoryBarrierType::kTransferToFragmentShader,
+                              gfx::ImageMemoryBarrierType::kImageLayout,
                               gfx::ImageLayout::kAttachment)
           .flush("Comp accum layout", gfx::CommandList::SubmitType::kImmediateReturn);
       if (!pass_complete_override_cb_) {

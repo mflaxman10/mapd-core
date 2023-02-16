@@ -194,7 +194,7 @@ void VulkanTexture::initResource(const void* pixel_data) {
     sampler_info.compareOp = VK_COMPARE_OP_ALWAYS;
 
     // mip-mapping
-    sampler_info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;  // @TODO support mipmapping
+    sampler_info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;  // @TODO support mipmapping
     sampler_info.mipLodBias = 0;
     sampler_info.minLod = 0.0f;
     sampler_info.maxLod = 1.0f;

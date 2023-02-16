@@ -61,12 +61,8 @@ std::string to_string(const SPIRType& type) {
     // spirv-cross internal
     case spt::ControlPointArray:
       return "ControlPointArray";
-// The glslang version macro logic is wrong in older release (it is reversed, so LESS_OR
-// tests GREATER_OR), so we have to rely on the EQUAL_TO aspect to bridge this release!
-#if GLSLANG_VERSION_LESS_OR_EQUAL_TO(11, 11, 0)
     case spt::Interpolant:
       return "Interpolant";
-#endif
     case spt::Char:
       return "Char";
   }

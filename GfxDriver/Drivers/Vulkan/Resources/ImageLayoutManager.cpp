@@ -152,8 +152,8 @@ void ImageLayoutManager::transitionToLayout(
         in_stage_mask ? *in_stage_mask
                       : get_stage_mask_for_layout(itr->second, is_color_format);
 
-    if (in_stage_mask && in_stage_mask == VK_PIPELINE_STAGE_HOST_BIT) {
-      in_access_mask = VK_ACCESS_HOST_READ_BIT;
+    if (in_stage_mask && in_stage_mask == VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT) {
+      in_access_mask = 0;
     }
 
     VkImageMemoryBarrier barrier = {};

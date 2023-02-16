@@ -2,6 +2,8 @@
 
 #include <sstream>
 
+#include <glslang/build_info.h>
+
 namespace gfx {
 
 const TBuiltInResource DefaultTBuiltInResource = {
@@ -97,8 +99,18 @@ const TBuiltInResource DefaultTBuiltInResource = {
     /* .maxTaskWorkGroupSizeY_NV = */ 1,
     /* .maxTaskWorkGroupSizeZ_NV = */ 1,
     /* .maxMeshViewCountNV = */ 4,
+#if GLSLANG_VERSION_MAJOR > 11
+    /* .maxMeshOutputVerticesEXT = */ 256,
+    /* .maxMeshOutputPrimitivesEXT = */ 256,
+    /* .maxMeshWorkGroupSizeX_EXT = */ 128,
+    /* .maxMeshWorkGroupSizeY_EXT = */ 128,
+    /* .maxMeshWorkGroupSizeZ_EXT = */ 128,
+    /* .maxTaskWorkGroupSizeX_EXT = */ 128,
+    /* .maxTaskWorkGroupSizeY_EXT = */ 128,
+    /* .maxTaskWorkGroupSizeZ_EXT = */ 128,
+    /* .maxMeshViewCountEXT = */ 4,
+#endif
     /* .maxDualSourceDrawBuffersEXT = */ 1,
-
     /* .limits = */
     {
         /* .nonInductiveForLoops = */ 1,
@@ -112,194 +124,148 @@ const TBuiltInResource DefaultTBuiltInResource = {
         /* .generalConstantMatrixVectorIndexing = */ 1,
     }};
 
-std::string GetDefaultTBuiltInResourceString() {
+std::string GetTBuiltInResourceString(const TBuiltInResource& resource) {
   std::ostringstream ostream;
 
-  ostream << "MaxLights " << DefaultTBuiltInResource.maxLights << "\n"
-          << "MaxClipPlanes " << DefaultTBuiltInResource.maxClipPlanes << "\n"
-          << "MaxTextureUnits " << DefaultTBuiltInResource.maxTextureUnits << "\n"
-          << "MaxTextureCoords " << DefaultTBuiltInResource.maxTextureCoords << "\n"
-          << "MaxVertexAttribs " << DefaultTBuiltInResource.maxVertexAttribs << "\n"
-          << "MaxVertexUniformComponents "
-          << DefaultTBuiltInResource.maxVertexUniformComponents << "\n"
-          << "MaxVaryingFloats " << DefaultTBuiltInResource.maxVaryingFloats << "\n"
-          << "MaxVertexTextureImageUnits "
-          << DefaultTBuiltInResource.maxVertexTextureImageUnits << "\n"
-          << "MaxCombinedTextureImageUnits "
-          << DefaultTBuiltInResource.maxCombinedTextureImageUnits << "\n"
-          << "MaxTextureImageUnits " << DefaultTBuiltInResource.maxTextureImageUnits
-          << "\n"
-          << "MaxFragmentUniformComponents "
-          << DefaultTBuiltInResource.maxFragmentUniformComponents << "\n"
-          << "MaxDrawBuffers " << DefaultTBuiltInResource.maxDrawBuffers << "\n"
-          << "MaxVertexUniformVectors " << DefaultTBuiltInResource.maxVertexUniformVectors
-          << "\n"
-          << "MaxVaryingVectors " << DefaultTBuiltInResource.maxVaryingVectors << "\n"
-          << "MaxFragmentUniformVectors "
-          << DefaultTBuiltInResource.maxFragmentUniformVectors << "\n"
-          << "MaxVertexOutputVectors " << DefaultTBuiltInResource.maxVertexOutputVectors
-          << "\n"
-          << "MaxFragmentInputVectors " << DefaultTBuiltInResource.maxFragmentInputVectors
-          << "\n"
-          << "MinProgramTexelOffset " << DefaultTBuiltInResource.minProgramTexelOffset
-          << "\n"
-          << "MaxProgramTexelOffset " << DefaultTBuiltInResource.maxProgramTexelOffset
-          << "\n"
-          << "MaxClipDistances " << DefaultTBuiltInResource.maxClipDistances << "\n"
-          << "MaxComputeWorkGroupCountX "
-          << DefaultTBuiltInResource.maxComputeWorkGroupCountX << "\n"
-          << "MaxComputeWorkGroupCountY "
-          << DefaultTBuiltInResource.maxComputeWorkGroupCountY << "\n"
-          << "MaxComputeWorkGroupCountZ "
-          << DefaultTBuiltInResource.maxComputeWorkGroupCountZ << "\n"
-          << "MaxComputeWorkGroupSizeX "
-          << DefaultTBuiltInResource.maxComputeWorkGroupSizeX << "\n"
-          << "MaxComputeWorkGroupSizeY "
-          << DefaultTBuiltInResource.maxComputeWorkGroupSizeY << "\n"
-          << "MaxComputeWorkGroupSizeZ "
-          << DefaultTBuiltInResource.maxComputeWorkGroupSizeZ << "\n"
-          << "MaxComputeUniformComponents "
-          << DefaultTBuiltInResource.maxComputeUniformComponents << "\n"
-          << "MaxComputeTextureImageUnits "
-          << DefaultTBuiltInResource.maxComputeTextureImageUnits << "\n"
-          << "MaxComputeImageUniforms " << DefaultTBuiltInResource.maxComputeImageUniforms
-          << "\n"
-          << "MaxComputeAtomicCounters "
-          << DefaultTBuiltInResource.maxComputeAtomicCounters << "\n"
-          << "MaxComputeAtomicCounterBuffers "
-          << DefaultTBuiltInResource.maxComputeAtomicCounterBuffers << "\n"
-          << "MaxVaryingComponents " << DefaultTBuiltInResource.maxVaryingComponents
-          << "\n"
-          << "MaxVertexOutputComponents "
-          << DefaultTBuiltInResource.maxVertexOutputComponents << "\n"
-          << "MaxGeometryInputComponents "
-          << DefaultTBuiltInResource.maxGeometryInputComponents << "\n"
-          << "MaxGeometryOutputComponents "
-          << DefaultTBuiltInResource.maxGeometryOutputComponents << "\n"
-          << "MaxFragmentInputComponents "
-          << DefaultTBuiltInResource.maxFragmentInputComponents << "\n"
-          << "MaxImageUnits " << DefaultTBuiltInResource.maxImageUnits << "\n"
-          << "MaxCombinedImageUnitsAndFragmentOutputs "
-          << DefaultTBuiltInResource.maxCombinedImageUnitsAndFragmentOutputs << "\n"
-          << "MaxCombinedShaderOutputResources "
-          << DefaultTBuiltInResource.maxCombinedShaderOutputResources << "\n"
-          << "MaxImageSamples " << DefaultTBuiltInResource.maxImageSamples << "\n"
-          << "MaxVertexImageUniforms " << DefaultTBuiltInResource.maxVertexImageUniforms
-          << "\n"
-          << "MaxTessControlImageUniforms "
-          << DefaultTBuiltInResource.maxTessControlImageUniforms << "\n"
-          << "MaxTessEvaluationImageUniforms "
-          << DefaultTBuiltInResource.maxTessEvaluationImageUniforms << "\n"
-          << "MaxGeometryImageUniforms "
-          << DefaultTBuiltInResource.maxGeometryImageUniforms << "\n"
-          << "MaxFragmentImageUniforms "
-          << DefaultTBuiltInResource.maxFragmentImageUniforms << "\n"
-          << "MaxCombinedImageUniforms "
-          << DefaultTBuiltInResource.maxCombinedImageUniforms << "\n"
-          << "MaxGeometryTextureImageUnits "
-          << DefaultTBuiltInResource.maxGeometryTextureImageUnits << "\n"
-          << "MaxGeometryOutputVertices "
-          << DefaultTBuiltInResource.maxGeometryOutputVertices << "\n"
-          << "MaxGeometryTotalOutputComponents "
-          << DefaultTBuiltInResource.maxGeometryTotalOutputComponents << "\n"
-          << "MaxGeometryUniformComponents "
-          << DefaultTBuiltInResource.maxGeometryUniformComponents << "\n"
-          << "MaxGeometryVaryingComponents "
-          << DefaultTBuiltInResource.maxGeometryVaryingComponents << "\n"
-          << "MaxTessControlInputComponents "
-          << DefaultTBuiltInResource.maxTessControlInputComponents << "\n"
-          << "MaxTessControlOutputComponents "
-          << DefaultTBuiltInResource.maxTessControlOutputComponents << "\n"
-          << "MaxTessControlTextureImageUnits "
-          << DefaultTBuiltInResource.maxTessControlTextureImageUnits << "\n"
-          << "MaxTessControlUniformComponents "
-          << DefaultTBuiltInResource.maxTessControlUniformComponents << "\n"
-          << "MaxTessControlTotalOutputComponents "
-          << DefaultTBuiltInResource.maxTessControlTotalOutputComponents << "\n"
-          << "MaxTessEvaluationInputComponents "
-          << DefaultTBuiltInResource.maxTessEvaluationInputComponents << "\n"
-          << "MaxTessEvaluationOutputComponents "
-          << DefaultTBuiltInResource.maxTessEvaluationOutputComponents << "\n"
-          << "MaxTessEvaluationTextureImageUnits "
-          << DefaultTBuiltInResource.maxTessEvaluationTextureImageUnits << "\n"
-          << "MaxTessEvaluationUniformComponents "
-          << DefaultTBuiltInResource.maxTessEvaluationUniformComponents << "\n"
-          << "MaxTessPatchComponents " << DefaultTBuiltInResource.maxTessPatchComponents
-          << "\n"
-          << "MaxPatchVertices " << DefaultTBuiltInResource.maxPatchVertices << "\n"
-          << "MaxTessGenLevel " << DefaultTBuiltInResource.maxTessGenLevel << "\n"
-          << "MaxViewports " << DefaultTBuiltInResource.maxViewports << "\n"
-          << "MaxVertexAtomicCounters " << DefaultTBuiltInResource.maxVertexAtomicCounters
-          << "\n"
-          << "MaxTessControlAtomicCounters "
-          << DefaultTBuiltInResource.maxTessControlAtomicCounters << "\n"
-          << "MaxTessEvaluationAtomicCounters "
-          << DefaultTBuiltInResource.maxTessEvaluationAtomicCounters << "\n"
-          << "MaxGeometryAtomicCounters "
-          << DefaultTBuiltInResource.maxGeometryAtomicCounters << "\n"
-          << "MaxFragmentAtomicCounters "
-          << DefaultTBuiltInResource.maxFragmentAtomicCounters << "\n"
-          << "MaxCombinedAtomicCounters "
-          << DefaultTBuiltInResource.maxCombinedAtomicCounters << "\n"
-          << "MaxAtomicCounterBindings "
-          << DefaultTBuiltInResource.maxAtomicCounterBindings << "\n"
-          << "MaxVertexAtomicCounterBuffers "
-          << DefaultTBuiltInResource.maxVertexAtomicCounterBuffers << "\n"
-          << "MaxTessControlAtomicCounterBuffers "
-          << DefaultTBuiltInResource.maxTessControlAtomicCounterBuffers << "\n"
-          << "MaxTessEvaluationAtomicCounterBuffers "
-          << DefaultTBuiltInResource.maxTessEvaluationAtomicCounterBuffers << "\n"
-          << "MaxGeometryAtomicCounterBuffers "
-          << DefaultTBuiltInResource.maxGeometryAtomicCounterBuffers << "\n"
-          << "MaxFragmentAtomicCounterBuffers "
-          << DefaultTBuiltInResource.maxFragmentAtomicCounterBuffers << "\n"
-          << "MaxCombinedAtomicCounterBuffers "
-          << DefaultTBuiltInResource.maxCombinedAtomicCounterBuffers << "\n"
-          << "MaxAtomicCounterBufferSize "
-          << DefaultTBuiltInResource.maxAtomicCounterBufferSize << "\n"
-          << "MaxTransformFeedbackBuffers "
-          << DefaultTBuiltInResource.maxTransformFeedbackBuffers << "\n"
-          << "MaxTransformFeedbackInterleavedComponents "
-          << DefaultTBuiltInResource.maxTransformFeedbackInterleavedComponents << "\n"
-          << "MaxCullDistances " << DefaultTBuiltInResource.maxCullDistances << "\n"
-          << "MaxCombinedClipAndCullDistances "
-          << DefaultTBuiltInResource.maxCombinedClipAndCullDistances << "\n"
-          << "MaxSamples " << DefaultTBuiltInResource.maxSamples << "\n"
-          << "MaxMeshOutputVerticesNV " << DefaultTBuiltInResource.maxMeshOutputVerticesNV
-          << "\n"
-          << "MaxMeshOutputPrimitivesNV "
-          << DefaultTBuiltInResource.maxMeshOutputPrimitivesNV << "\n"
-          << "MaxMeshWorkGroupSizeX_NV "
-          << DefaultTBuiltInResource.maxMeshWorkGroupSizeX_NV << "\n"
-          << "MaxMeshWorkGroupSizeY_NV "
-          << DefaultTBuiltInResource.maxMeshWorkGroupSizeY_NV << "\n"
-          << "MaxMeshWorkGroupSizeZ_NV "
-          << DefaultTBuiltInResource.maxMeshWorkGroupSizeZ_NV << "\n"
-          << "MaxTaskWorkGroupSizeX_NV "
-          << DefaultTBuiltInResource.maxTaskWorkGroupSizeX_NV << "\n"
-          << "MaxTaskWorkGroupSizeY_NV "
-          << DefaultTBuiltInResource.maxTaskWorkGroupSizeY_NV << "\n"
-          << "MaxTaskWorkGroupSizeZ_NV "
-          << DefaultTBuiltInResource.maxTaskWorkGroupSizeZ_NV << "\n"
-          << "MaxMeshViewCountNV " << DefaultTBuiltInResource.maxMeshViewCountNV << "\n"
-          << "MaxDualSourceDrawBuffersEXT "
-          << DefaultTBuiltInResource.maxDualSourceDrawBuffersEXT << "\n"
-          << "nonInductiveForLoops "
-          << DefaultTBuiltInResource.limits.nonInductiveForLoops << "\n"
-          << "whileLoops " << DefaultTBuiltInResource.limits.whileLoops << "\n"
-          << "doWhileLoops " << DefaultTBuiltInResource.limits.doWhileLoops << "\n"
-          << "generalUniformIndexing "
-          << DefaultTBuiltInResource.limits.generalUniformIndexing << "\n"
-          << "generalAttributeMatrixVectorIndexing "
-          << DefaultTBuiltInResource.limits.generalAttributeMatrixVectorIndexing << "\n"
-          << "generalVaryingIndexing "
-          << DefaultTBuiltInResource.limits.generalVaryingIndexing << "\n"
-          << "generalSamplerIndexing "
-          << DefaultTBuiltInResource.limits.generalSamplerIndexing << "\n"
-          << "generalVariableIndexing "
-          << DefaultTBuiltInResource.limits.generalVariableIndexing << "\n"
-          << "generalConstantMatrixVectorIndexing "
-          << DefaultTBuiltInResource.limits.generalConstantMatrixVectorIndexing << "\n";
+  ostream
+      << "MaxLights " << resource.maxLights << "\n"
+      << "MaxClipPlanes " << resource.maxClipPlanes << "\n"
+      << "MaxTextureUnits " << resource.maxTextureUnits << "\n"
+      << "MaxTextureCoords " << resource.maxTextureCoords << "\n"
+      << "MaxVertexAttribs " << resource.maxVertexAttribs << "\n"
+      << "MaxVertexUniformComponents " << resource.maxVertexUniformComponents << "\n"
+      << "MaxVaryingFloats " << resource.maxVaryingFloats << "\n"
+      << "MaxVertexTextureImageUnits " << resource.maxVertexTextureImageUnits << "\n"
+      << "MaxCombinedTextureImageUnits " << resource.maxCombinedTextureImageUnits << "\n"
+      << "MaxTextureImageUnits " << resource.maxTextureImageUnits << "\n"
+      << "MaxFragmentUniformComponents " << resource.maxFragmentUniformComponents << "\n"
+      << "MaxDrawBuffers " << resource.maxDrawBuffers << "\n"
+      << "MaxVertexUniformVectors " << resource.maxVertexUniformVectors << "\n"
+      << "MaxVaryingVectors " << resource.maxVaryingVectors << "\n"
+      << "MaxFragmentUniformVectors " << resource.maxFragmentUniformVectors << "\n"
+      << "MaxVertexOutputVectors " << resource.maxVertexOutputVectors << "\n"
+      << "MaxFragmentInputVectors " << resource.maxFragmentInputVectors << "\n"
+      << "MinProgramTexelOffset " << resource.minProgramTexelOffset << "\n"
+      << "MaxProgramTexelOffset " << resource.maxProgramTexelOffset << "\n"
+      << "MaxClipDistances " << resource.maxClipDistances << "\n"
+      << "MaxComputeWorkGroupCountX " << resource.maxComputeWorkGroupCountX << "\n"
+      << "MaxComputeWorkGroupCountY " << resource.maxComputeWorkGroupCountY << "\n"
+      << "MaxComputeWorkGroupCountZ " << resource.maxComputeWorkGroupCountZ << "\n"
+      << "MaxComputeWorkGroupSizeX " << resource.maxComputeWorkGroupSizeX << "\n"
+      << "MaxComputeWorkGroupSizeY " << resource.maxComputeWorkGroupSizeY << "\n"
+      << "MaxComputeWorkGroupSizeZ " << resource.maxComputeWorkGroupSizeZ << "\n"
+      << "MaxComputeUniformComponents " << resource.maxComputeUniformComponents << "\n"
+      << "MaxComputeTextureImageUnits " << resource.maxComputeTextureImageUnits << "\n"
+      << "MaxComputeImageUniforms " << resource.maxComputeImageUniforms << "\n"
+      << "MaxComputeAtomicCounters " << resource.maxComputeAtomicCounters << "\n"
+      << "MaxComputeAtomicCounterBuffers " << resource.maxComputeAtomicCounterBuffers
+      << "\n"
+      << "MaxVaryingComponents " << resource.maxVaryingComponents << "\n"
+      << "MaxVertexOutputComponents " << resource.maxVertexOutputComponents << "\n"
+      << "MaxGeometryInputComponents " << resource.maxGeometryInputComponents << "\n"
+      << "MaxGeometryOutputComponents " << resource.maxGeometryOutputComponents << "\n"
+      << "MaxFragmentInputComponents " << resource.maxFragmentInputComponents << "\n"
+      << "MaxImageUnits " << resource.maxImageUnits << "\n"
+      << "MaxCombinedImageUnitsAndFragmentOutputs "
+      << resource.maxCombinedImageUnitsAndFragmentOutputs << "\n"
+      << "MaxCombinedShaderOutputResources " << resource.maxCombinedShaderOutputResources
+      << "\n"
+      << "MaxImageSamples " << resource.maxImageSamples << "\n"
+      << "MaxVertexImageUniforms " << resource.maxVertexImageUniforms << "\n"
+      << "MaxTessControlImageUniforms " << resource.maxTessControlImageUniforms << "\n"
+      << "MaxTessEvaluationImageUniforms " << resource.maxTessEvaluationImageUniforms
+      << "\n"
+      << "MaxGeometryImageUniforms " << resource.maxGeometryImageUniforms << "\n"
+      << "MaxFragmentImageUniforms " << resource.maxFragmentImageUniforms << "\n"
+      << "MaxCombinedImageUniforms " << resource.maxCombinedImageUniforms << "\n"
+      << "MaxGeometryTextureImageUnits " << resource.maxGeometryTextureImageUnits << "\n"
+      << "MaxGeometryOutputVertices " << resource.maxGeometryOutputVertices << "\n"
+      << "MaxGeometryTotalOutputComponents " << resource.maxGeometryTotalOutputComponents
+      << "\n"
+      << "MaxGeometryUniformComponents " << resource.maxGeometryUniformComponents << "\n"
+      << "MaxGeometryVaryingComponents " << resource.maxGeometryVaryingComponents << "\n"
+      << "MaxTessControlInputComponents " << resource.maxTessControlInputComponents
+      << "\n"
+      << "MaxTessControlOutputComponents " << resource.maxTessControlOutputComponents
+      << "\n"
+      << "MaxTessControlTextureImageUnits " << resource.maxTessControlTextureImageUnits
+      << "\n"
+      << "MaxTessControlUniformComponents " << resource.maxTessControlUniformComponents
+      << "\n"
+      << "MaxTessControlTotalOutputComponents "
+      << resource.maxTessControlTotalOutputComponents << "\n"
+      << "MaxTessEvaluationInputComponents " << resource.maxTessEvaluationInputComponents
+      << "\n"
+      << "MaxTessEvaluationOutputComponents "
+      << resource.maxTessEvaluationOutputComponents << "\n"
+      << "MaxTessEvaluationTextureImageUnits "
+      << resource.maxTessEvaluationTextureImageUnits << "\n"
+      << "MaxTessEvaluationUniformComponents "
+      << resource.maxTessEvaluationUniformComponents << "\n"
+      << "MaxTessPatchComponents " << resource.maxTessPatchComponents << "\n"
+      << "MaxPatchVertices " << resource.maxPatchVertices << "\n"
+      << "MaxTessGenLevel " << resource.maxTessGenLevel << "\n"
+      << "MaxViewports " << resource.maxViewports << "\n"
+      << "MaxVertexAtomicCounters " << resource.maxVertexAtomicCounters << "\n"
+      << "MaxTessControlAtomicCounters " << resource.maxTessControlAtomicCounters << "\n"
+      << "MaxTessEvaluationAtomicCounters " << resource.maxTessEvaluationAtomicCounters
+      << "\n"
+      << "MaxGeometryAtomicCounters " << resource.maxGeometryAtomicCounters << "\n"
+      << "MaxFragmentAtomicCounters " << resource.maxFragmentAtomicCounters << "\n"
+      << "MaxCombinedAtomicCounters " << resource.maxCombinedAtomicCounters << "\n"
+      << "MaxAtomicCounterBindings " << resource.maxAtomicCounterBindings << "\n"
+      << "MaxVertexAtomicCounterBuffers " << resource.maxVertexAtomicCounterBuffers
+      << "\n"
+      << "MaxTessControlAtomicCounterBuffers "
+      << resource.maxTessControlAtomicCounterBuffers << "\n"
+      << "MaxTessEvaluationAtomicCounterBuffers "
+      << resource.maxTessEvaluationAtomicCounterBuffers << "\n"
+      << "MaxGeometryAtomicCounterBuffers " << resource.maxGeometryAtomicCounterBuffers
+      << "\n"
+      << "MaxFragmentAtomicCounterBuffers " << resource.maxFragmentAtomicCounterBuffers
+      << "\n"
+      << "MaxCombinedAtomicCounterBuffers " << resource.maxCombinedAtomicCounterBuffers
+      << "\n"
+      << "MaxAtomicCounterBufferSize " << resource.maxAtomicCounterBufferSize << "\n"
+      << "MaxTransformFeedbackBuffers " << resource.maxTransformFeedbackBuffers << "\n"
+      << "MaxTransformFeedbackInterleavedComponents "
+      << resource.maxTransformFeedbackInterleavedComponents << "\n"
+      << "MaxCullDistances " << resource.maxCullDistances << "\n"
+      << "MaxCombinedClipAndCullDistances " << resource.maxCombinedClipAndCullDistances
+      << "\n"
+      << "MaxSamples " << resource.maxSamples << "\n"
+      << "MaxMeshOutputVerticesNV " << resource.maxMeshOutputVerticesNV << "\n"
+      << "MaxMeshOutputPrimitivesNV " << resource.maxMeshOutputPrimitivesNV << "\n"
+      << "MaxMeshWorkGroupSizeX_NV " << resource.maxMeshWorkGroupSizeX_NV << "\n"
+      << "MaxMeshWorkGroupSizeY_NV " << resource.maxMeshWorkGroupSizeY_NV << "\n"
+      << "MaxMeshWorkGroupSizeZ_NV " << resource.maxMeshWorkGroupSizeZ_NV << "\n"
+      << "MaxTaskWorkGroupSizeX_NV " << resource.maxTaskWorkGroupSizeX_NV << "\n"
+      << "MaxTaskWorkGroupSizeY_NV " << resource.maxTaskWorkGroupSizeY_NV << "\n"
+      << "MaxTaskWorkGroupSizeZ_NV " << resource.maxTaskWorkGroupSizeZ_NV << "\n"
+      << "MaxMeshViewCountNV " << resource.maxMeshViewCountNV << "\n"
+#if GLSLANG_VERSION_MAJOR > 11
+      << "MaxMeshOutputVerticesEXT " << resource.maxMeshOutputVerticesEXT << "\n"
+      << "MaxMeshOutputPrimitivesEXT " << resource.maxMeshOutputPrimitivesEXT << "\n"
+      << "MaxMeshWorkGroupSizeX_EXT " << resource.maxMeshWorkGroupSizeX_EXT << "\n"
+      << "MaxMeshWorkGroupSizeY_EXT " << resource.maxMeshWorkGroupSizeY_EXT << "\n"
+      << "MaxMeshWorkGroupSizeZ_EXT " << resource.maxMeshWorkGroupSizeZ_EXT << "\n"
+      << "MaxTaskWorkGroupSizeX_EXT " << resource.maxTaskWorkGroupSizeX_EXT << "\n"
+      << "MaxTaskWorkGroupSizeY_EXT " << resource.maxTaskWorkGroupSizeY_EXT << "\n"
+      << "MaxTaskWorkGroupSizeZ_EXT " << resource.maxTaskWorkGroupSizeZ_EXT << "\n"
+      << "MaxMeshViewCountEXT " << resource.maxMeshViewCountEXT << "\n"
+#endif
+      << "MaxDualSourceDrawBuffersEXT " << resource.maxDualSourceDrawBuffersEXT << "\n"
+      << "nonInductiveForLoops " << resource.limits.nonInductiveForLoops << "\n"
+      << "whileLoops " << resource.limits.whileLoops << "\n"
+      << "doWhileLoops " << resource.limits.doWhileLoops << "\n"
+      << "generalUniformIndexing " << resource.limits.generalUniformIndexing << "\n"
+      << "generalAttributeMatrixVectorIndexing "
+      << resource.limits.generalAttributeMatrixVectorIndexing << "\n"
+      << "generalVaryingIndexing " << resource.limits.generalVaryingIndexing << "\n"
+      << "generalSamplerIndexing " << resource.limits.generalSamplerIndexing << "\n"
+      << "generalVariableIndexing " << resource.limits.generalVariableIndexing << "\n"
+      << "generalConstantMatrixVectorIndexing "
+      << resource.limits.generalConstantMatrixVectorIndexing << "\n";
 
   return ostream.str();
 }
@@ -513,6 +479,26 @@ void DecodeResourceLimits(TBuiltInResource* resources, char* config) {
       resources->maxTaskWorkGroupSizeZ_NV = value;
     } else if (tokenStr == "MaxMeshViewCountNV") {
       resources->maxMeshViewCountNV = value;
+#if GLSLANG_VERSION_MAJOR > 11
+    } else if (tokenStr == "MaxMeshOutputVerticesEXT") {
+      resources->maxMeshOutputVerticesEXT = value;
+    } else if (tokenStr == "MaxMeshOutputPrimitivesEXT") {
+      resources->maxMeshOutputPrimitivesEXT = value;
+    } else if (tokenStr == "MaxMeshWorkGroupSizeX_EXT") {
+      resources->maxMeshWorkGroupSizeX_EXT = value;
+    } else if (tokenStr == "MaxMeshWorkGroupSizeY_EXT") {
+      resources->maxMeshWorkGroupSizeY_EXT = value;
+    } else if (tokenStr == "MaxMeshWorkGroupSizeZ_EXT") {
+      resources->maxMeshWorkGroupSizeZ_EXT = value;
+    } else if (tokenStr == "MaxTaskWorkGroupSizeX_EXT") {
+      resources->maxTaskWorkGroupSizeX_EXT = value;
+    } else if (tokenStr == "MaxTaskWorkGroupSizeY_EXT") {
+      resources->maxTaskWorkGroupSizeY_EXT = value;
+    } else if (tokenStr == "MaxTaskWorkGroupSizeZ_EXT") {
+      resources->maxTaskWorkGroupSizeZ_EXT = value;
+    } else if (tokenStr == "MaxMeshViewCountEXT") {
+      resources->maxMeshViewCountEXT = value;
+#endif
     } else if (tokenStr == "MaxDualSourceDrawBuffersEXT") {
       resources->maxDualSourceDrawBuffersEXT = value;
     } else if (tokenStr == "nonInductiveForLoops") {

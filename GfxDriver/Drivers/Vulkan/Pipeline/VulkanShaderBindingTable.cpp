@@ -88,7 +88,10 @@ VulkanShaderBindingTable::VulkanShaderBindingTable(const RaytracingPipeline& pip
   index = 0;
   for (auto& r : regions_) {
     // Use the offsets to compute the buffer address for each SBT region
-    r.address = buffer_address + offsets[index++];
+    if (r.size > 0u) {
+      r.address = buffer_address + offsets[index];
+    }
+    index++;
   }
 
   // Loop over all the ShaderGroups, copying the shader handles into their slots

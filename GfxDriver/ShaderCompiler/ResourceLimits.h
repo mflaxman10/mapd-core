@@ -15,8 +15,8 @@ namespace gfx {
 //  - dumping out a template for user construction of a config file.
 extern const TBuiltInResource DefaultTBuiltInResource;
 
-// Returns the DefaultTBuiltInResource as a human-readable string.
-std::string GetDefaultTBuiltInResourceString();
+// Returns TBuiltInResource as a human-readable string.
+std::string GetTBuiltInResourceString(const TBuiltInResource& resource);
 
 // Decodes the resource limits from |config| to |resources|.
 void DecodeResourceLimits(TBuiltInResource* resources, char* config);

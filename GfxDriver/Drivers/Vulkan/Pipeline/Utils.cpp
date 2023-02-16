@@ -64,9 +64,21 @@ std::ostream& operator<<(std::ostream& os, const VkDescriptorType value) {
     case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_NV:
       os << "Acceleration Structure NV";
       break;
-    case VK_DESCRIPTOR_TYPE_MUTABLE_VALVE:
-      os << "Descriptor Mutable Valve";
+#if VK_HEADER_VERSION > 198
+    case VK_DESCRIPTOR_TYPE_SAMPLE_WEIGHT_IMAGE_QCOM:
+      os << "Sample Weight Image QCom";
       break;
+    case VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM:
+      os << "Block Match Image QCom";
+      break;
+    case VK_DESCRIPTOR_TYPE_MUTABLE_EXT:
+      os << "Descriptor Mutable";
+      break;
+#else
+    case VK_DESCRIPTOR_TYPE_MUTABLE_VALVE:
+      os << "Descriptor Valve";
+      break;
+#endif
     case VK_DESCRIPTOR_TYPE_MAX_ENUM:
       UNREACHABLE();
       break;

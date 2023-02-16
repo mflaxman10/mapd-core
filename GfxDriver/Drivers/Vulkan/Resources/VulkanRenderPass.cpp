@@ -234,7 +234,9 @@ VulkanRenderPass::VulkanRenderPass(
 
     vk_attachment_descs.push_back(vk_desc);
     attachment_id_set.insert(attachment_index);
-    vk_clear_values_.push_back(pixel_format_to_vk_clear_value(item.format));
+    if (any_bits_set(clear_bits)) {
+      vk_clear_values_.push_back(pixel_format_to_vk_clear_value(item.format));
+    }
   }
 
   //

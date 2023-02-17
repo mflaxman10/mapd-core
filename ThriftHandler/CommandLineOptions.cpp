@@ -24,7 +24,11 @@
 using namespace std::string_literals;
 
 #include "CommandLineOptions.h"
+#ifdef MAPD_EDITION_EE
 #include "Licensing/AWSMarketplace.h"
+#else
+#include "LeafHostInfo.h"
+#endif
 #include "MapDRelease.h"
 #include "QueryEngine/GroupByAndAggregate.h"
 #include "QueryEngine/JoinHashTable/BaselineJoinHashTable.h"
@@ -108,7 +112,7 @@ void initialize_blosc(std::string& compressor_name) {
   }
 }
 }  // namespace
-#endif
+#endif  //  MAPD_EDITION_EE
 
 void CommandLineOptions::init_logging() {
   if (verbose_logging && logger::Severity::DEBUG1 < log_options_.severity_) {
@@ -682,7 +686,7 @@ void CommandLineOptions::fillOptions() {
   desc.add_options()("encryption-key-store",
                      po::value<std::string>(&encryption_key_store_path),
                      "Path to directory where encryption related keys will reside.");
-#endif  // defined(MAPD_EDITION_EE)
+#endif  // MAPD_EDITION_EE
   desc.add_options()(
       "allow-s3-server-privileges",
       po::value<bool>(&g_allow_s3_server_privileges)
@@ -712,6 +716,7 @@ void CommandLineOptions::fillOptions() {
           ->default_value(system_parameters.calcite_timeout),
       "Calcite server timeout (milliseconds). Increase this on systems with frequent "
       "schema changes or when running large numbers of parallel queries.");
+
   desc.add_options()("calcite-service-keepalive",
                      po::value<size_t>(&system_parameters.calcite_keepalive)
                          ->default_value(system_parameters.calcite_keepalive)
@@ -885,13 +890,13 @@ void CommandLineOptions::fillOptions() {
                        po::value<std::string>(&clusterIds_arg)->default_value(""),
                        "Node Id to start");
   }
-#endif  //  MAPD_EDITION_EE
   desc.add_options()("seek-kafka-commit",
                      po::value<int64_t>(&g_heavydb_kafka_seek)
                          ->default_value(g_heavydb_kafka_seek)
                          ->implicit_value(g_heavydb_kafka_seek),
                      "Seek to kafka commit offset for the HeavyDB server replica. "
                      "Used to skip messages which user don't wish to be replayed");
+#endif  // MAPD_EDITION_EE
   desc.add_options()(
       "stringdict-parallelizm",
       po::value<bool>(&g_enable_stringdict_parallel)
@@ -1235,6 +1240,7 @@ void CommandLineOptions::fillDeveloperOptions() {
                          ->default_value(std::string("")),
                      "SSL Validated public certficate.");
 
+#ifdef MAPD_EDITION_EE
   desc.add_options()(
       "pki-db-client-auth",
       po::value<bool>(&authMetadata.pki_db_client_auth)->default_value(false),
@@ -1254,6 +1260,7 @@ void CommandLineOptions::fillDeveloperOptions() {
       po::value<bool>(&system_parameters.ssl_transport_client_auth)->default_value(false),
       "SSL Use client PKI authentication at the transport layer.");
 
+#endif  //  MAPD_EDITION_EE
 #ifdef X509_CRL
   desc.add_options()("ssl-crl",
                      po::value<std::string>(&system_parameters.ssl_crl_file)
@@ -1469,6 +1476,7 @@ void CommandLineOptions::fillDeveloperOptions() {
       "(ENABLE ONLY ON SYSTEMS WHICH WILL NOT NEED TO BE ROLLED BACK TO 6.4.x!)");
 }
 
+#ifdef MAPD_EDITION_EE
 std::string CommandLineOptions::getNodeIds() {
   std::string returns;
   if (vm.count(nodeIds_token) > 0) {
@@ -1512,6 +1520,7 @@ std::vector<LeafHostInfo> only_string_leaves(
 }
 
 }  // namespace
+#endif  //  MAPD_EDITION_EE
 
 #ifdef HAVE_DISTRIBUTED_5_0
 // TODO Refactor MapDProgramOtions and dependents to the extend possible
@@ -2224,6 +2233,7 @@ boost::optional<int> CommandLineOptions::parse_command_line(
       return 1;
     }
 #endif
+#ifdef MAPD_EDITION_EE
     if (authMetadata.pki_db_client_auth == true && !vm.count("ssl-cert")) {
       std::cerr << "Usage: ERROR db pki auth enabled without supporting options."
                 << "ssl-cert must be specified to allow for an encrypted connection."
@@ -2258,7 +2268,7 @@ boost::optional<int> CommandLineOptions::parse_command_line(
       string_leaves = only_string_leaves(all_nodes);
       g_cluster = true;
     }
-
+#endif  //  MAPD_EDITION_EE
     g_enable_watchdog = enable_watchdog;
     g_watchdog_none_encoded_string_translation_limit =
         watchdog_none_encoded_string_translation_limit;

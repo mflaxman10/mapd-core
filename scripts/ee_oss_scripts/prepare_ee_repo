@@ -36,7 +36,7 @@ function strip_ee_code() {
 
   # strip files
   echo "*** Removing  EE files ***"
-  git rm -rf --ignore-unmatch --pathspec-from-file=$SCRIPT_DIR/config/excluded-paths 1>$LOGFILE 2>&1
+  git rm -rf --ignore-unmatch --pathspec-from-file=$SCRIPT_DIR/config/excluded-paths 1>>$LOGFILE 2>&1
 
   echo "*** Checking for any EE type macros ***"
   if EXCLUDE_MACRO=$(tr '\n' ' ' < $SCRIPT_DIR/config/excluded-defines); then
@@ -44,16 +44,22 @@ function strip_ee_code() {
   else
     echo "Couldn't load EXCLUDE_MACRCOs exiting process" && exit 
   fi
-  coan source $EXCLUDE_MACRO -K --replace --filter cpp,h --recurse --no-transients . 1>$LOGFILE 2>&1; ST=$?
-  if [[ $(( ST & 4 )) ]] ; then
-    echo "ERROR - coan reported errors - maylead to conflicts"
-  elif [[ $(( ST & 8 )) ]]; then
-    echo "ERROR - coan reported errors exiting"
+  coan source $EXCLUDE_MACRO -K --replace --filter cpp,h --recurse --no-transients . 1>>$LOGFILE 2>&1; ST=$?
+  # coan return codes are in the lower byte of the return value.
+  # possible values are 0 4 or 8.
+  BASE_STATUS=$(( ST & 0xF ))
+  if [[ $BASE_STATUS -eq  8 ]] ; then
+    echo "ERROR - coan reported errors $ST. Exiting"
+    exit
+  elif [[ $BASE_STATUS  -eq 4 ]]; then
+    echo "Warning - coan reported warnings - may lead to conflicts $ST"
+  elif [[ $BASE_STATUS  -ne 0 ]]; then
+    echo "ERROR - coan reported an unexpected code $ST. Exiting"
     exit
   fi
 
   echo "*** Running clang-format-diff ***"
-  $SCRIPT_DIR/scripts/clang-format-diff 2>&1 >> $LOGFILE
+  $SCRIPT_DIR/clang-format-diff 1>>$LOGFILE 2>&1
   echo "*** Done clang-format-diff ***"
 }
 

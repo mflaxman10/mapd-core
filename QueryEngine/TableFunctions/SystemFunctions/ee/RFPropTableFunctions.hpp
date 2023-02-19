@@ -970,7 +970,7 @@ class AntennaArrayFlattener {
    int64_t loop_grain_size | default=4) | filter_table_function_transpose=on -> 
    Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
    Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
-   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double], T3=[float, double]
+   S=[int64_t, TextEncodingDict], T1=[double], Z1=[double], T2=[double], Z2=[double], T3=[float, double]
  */
 // clang-format on
 
@@ -1396,7 +1396,7 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
    double ray_step_bin_multiple, int64_t loop_grain_size) | filter_table_function_transpose=on -> 
    Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
    Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
-   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double], T3=[float, double]
+   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[double], T2=[double], Z2=[double], T3=[float, double]
  */
 // clang-format on
 
@@ -1520,7 +1520,7 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
    int64_t loop_grain_size | default = 4) | filter_table_function_transpose=on -> 
    Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
    Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
-   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double], T3=[float, double]
+   S=[int64_t, TextEncodingDict], T1=[double], Z1=[double], T2=[double], Z2=[double], T3=[float, double]
  */
 // clang-format on
 
@@ -1915,7 +1915,7 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
    int64_t loop_grain_size | default = 4) | filter_table_function_transpose=on -> 
    Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
    Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
-   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double], T3=[float, double]
+   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[double], T2=[double], Z2=[double], T3=[float, double]
  */
 // clang-format on
 
@@ -2031,7 +2031,7 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
    int64_t loop_grain_size | default = 4) | filter_table_function_transpose=on -> 
    Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
    Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
-   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+   S=[int64_t, TextEncodingDict], T1=[double], Z1=[double], T2=[double], Z2=[double]
  */
 // clang-format on
 
@@ -2137,7 +2137,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
    int64_t loop_grain_size | default = 4) | filter_table_function_transpose=on -> 
    Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
    Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
-   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+   S=[int64_t, TextEncodingDict], T1=[double], Z1=[double], T2=[double], Z2=[double]
  */
 // clang-format on
 
@@ -2215,7 +2215,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
   double min_receiver_signal_strength_dbm | default = -120.0) | filter_table_function_transpose=on ->
   Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters,
   Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm,
-  S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  S=[int64_t, TextEncodingDict], T1=[double], Z1=[double], T2=[double], Z2=[double]
  */
 // clang-format on
 
@@ -2566,7 +2566,7 @@ void project_filtered_column(Column<T>& data_col,
   Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters,
   Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm,
   Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters,
-  S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  S=[int64_t, TextEncodingDict], T1=[double], Z1=[double], T2=[double], Z2=[double]
  */
 // clang-format on
 
@@ -2796,7 +2796,7 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
   Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters,
   Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm,
   Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters,
-  S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  S=[int64_t, TextEncodingDict], T1=[double], Z1=[double], T2=[double], Z2=[double]
  */
 // clang-format on
 

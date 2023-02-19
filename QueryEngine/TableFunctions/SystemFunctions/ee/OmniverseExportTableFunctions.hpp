@@ -15,7 +15,7 @@
   UDTF: tf_export_ov_terrain_texture__cpu_template(TableFunctionManager, 
   Cursor<Column<TXY> x, Column<TXY> y, ColumnList<TA> attrs> data,
   TextEncodingNone stats_requests) ->
-  Column<TextEncodingDict> stat_name | input_id=args<>, Column<TA> stat_val, Column<Array<int8_t>> png_bytes, TXY=[float, double], TA=[float]
+  Column<TextEncodingDict> stat_name | input_id=args<>, Column<TA> stat_val, Column<Array<int8_t>> png_bytes, TXY=[double], TA=[float]
 */
 // clang-format on
 
@@ -180,7 +180,7 @@ tf_export_ov_buildings_texture__cpu_template(TableFunctionManager& mgr,
   UDTF: tf_export_ov_grid_mesh__cpu_template(TableFunctionManager,
   Cursor<Column<TXY> x, Column<TXY> y, Column<TZ> z> data,
   int32_t mesh_type, double tile_origin_x, double tile_origin_y) ->
-  Column<Array<int32_t>> mesh_data_out, TXY=[float, double], TZ=[float]
+  Column<Array<int32_t>> mesh_data_out, TXY=[double], TZ=[float]
 */
 // clang-format on
 

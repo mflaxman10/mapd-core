@@ -27,8 +27,8 @@ void set_antenna_array(const std::vector<T1>& data,
   Column<T> tx_freq, Column<T> azimuth, Column<T> downtilt, Column<TextEncodingDict> antenna_type> transmitters) ->
   Column<S> site | input_id=args<0>, Column<Array<S>> id | input_id=args<1>, Column<T> x, Column<T> y, Column<Z> z, Column<Array<T>> tx_power,
   Column<Array<T>> tx_freq, Column<Array<T>> azimuth, Column<Array<T>> downtilt,
-  Column<Array<TextEncodingDict>> antenna_type | input_id=args<9>, S=[int32_t, int64_t, TextEncodingDict], 
-  T=[float, double], Z=[float, double]
+  Column<Array<TextEncodingDict>> antenna_type | input_id=args<9>, S=[int64_t, TextEncodingDict], 
+  T=[double], Z=[double]
 */
 // clang-format on
 

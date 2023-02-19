@@ -300,7 +300,7 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
       RFPropFunctionType::
           RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ_ANTENNA_PARAMS_ATTENUATION_ARRAY) {
     repeaters_oss
-        << "CURSOR(SELECT ARRAY[CAST(id AS INTEGER)] AS id, CAST(x AS DOUBLE) AS x, "
+        << "CURSOR(SELECT ARRAY[CAST(id AS BIGINT)] AS id, CAST(x AS DOUBLE) AS x, "
            "CAST(y AS "
            "DOUBLE) AS y, CAST(z AS FLOAT) AS z, ARRAY[CAST(tx_power_watts AS DOUBLE)] "
            "AS tx_power_watts, "
@@ -714,7 +714,7 @@ void validate_rf_prop_max_signal_results(const std::shared_ptr<ResultSet>& resul
       auto crt_row = results->getNextRow(false, false);
       const double grid_x = TestHelpers::v<double>(crt_row[0]);
       const double grid_y = TestHelpers::v<double>(crt_row[1]);
-      const float grid_z = TestHelpers::v<float>(crt_row[2]);
+      const double grid_z = TestHelpers::v<double>(crt_row[2]);
       const int64_t tf_strongest_repeater_id = TestHelpers::v<int64_t>(crt_row[3]);
       const double tf_signal_strength_dbm = TestHelpers::v<double>(crt_row[4]);
       ASSERT_NEAR(grid_x, expected_x_val, XYZ_EPS);
@@ -724,7 +724,7 @@ void validate_rf_prop_max_signal_results(const std::shared_ptr<ResultSet>& resul
       ASSERT_NEAR(grid_z, expected_elevation, XYZ_EPS);
       if (is_bin_obscured(rf_prop_params, obscured_bin_set, x_bin, y_bin)) {
         ASSERT_EQ(tf_strongest_repeater_id,
-                  inline_int_null_val(SQLTypeInfo(kINT, false)));
+                  inline_int_null_val(SQLTypeInfo(kBIGINT, false)));
         ASSERT_EQ(tf_signal_strength_dbm,
                   inline_fp_null_val(SQLTypeInfo(kDOUBLE, false)));
         continue;
@@ -748,7 +748,7 @@ struct RFPropTopKRow {
   int32_t grid_cell_id;
   double grid_x;
   double grid_y;
-  float grid_z;
+  double grid_z;
   int32_t rf_source_id;
   double rf_signal_strength_dbm;
   double rf_signal_z_angle_degrees;
@@ -758,7 +758,7 @@ struct RFPropTopKRow {
     grid_cell_id = TestHelpers::v<int64_t>(row[0]);
     grid_x = TestHelpers::v<double>(row[1]);
     grid_y = TestHelpers::v<double>(row[2]);
-    grid_z = TestHelpers::v<float>(row[3]);
+    grid_z = TestHelpers::v<double>(row[3]);
     rf_source_id = TestHelpers::v<int64_t>(row[4]);
     rf_signal_strength_dbm = TestHelpers::v<double>(row[5]);
     rf_signal_z_angle_degrees = TestHelpers::v<double>(row[6]);
@@ -948,12 +948,12 @@ void compare_rf_prop_max_signal_dbm(const RFPropParams& rf_prop_params_1,
           TestHelpers::v<double>(results_1_row[0]) / rf_prop_params_1.bin_dim_meters;
       const int32_t y_bin =
           TestHelpers::v<double>(results_1_row[1]) / rf_prop_params_1.bin_dim_meters;
-      const float expected_elevation_1 = get_elevation_for_bin(
+      const double expected_elevation_1 = get_elevation_for_bin(
           rf_prop_params_1, variant_elevation_bin_map_1, x_bin, y_bin);
-      ASSERT_EQ(TestHelpers::v<float>(results_1_row[2]), expected_elevation_1);  // z
-      const float expected_elevation_2 = get_elevation_for_bin(
+      ASSERT_EQ(TestHelpers::v<double>(results_1_row[2]), expected_elevation_1);  // z
+      const double expected_elevation_2 = get_elevation_for_bin(
           rf_prop_params_2, variant_elevation_bin_map_2, x_bin, y_bin);
-      ASSERT_EQ(TestHelpers::v<float>(results_2_row[2]), expected_elevation_2);  // z
+      ASSERT_EQ(TestHelpers::v<double>(results_2_row[2]), expected_elevation_2);  // z
 
       switch (comparison_type) {
         case GT:

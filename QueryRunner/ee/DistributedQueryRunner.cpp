@@ -144,10 +144,11 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
     }
 
     if (pw.is_ddl) {
+      std::unique_ptr<Parser::Stmt> stmt =
+          Parser::create_stmt_for_json(query_ra.plan_result);
+
       if (pw.is_copy) {
         // COPY TABLE requires special execution handling via runImport()
-        std::unique_ptr<Parser::Stmt> stmt =
-            Parser::create_stmt_for_json(query_ra.plan_result);
         const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(stmt.get());
         if (import_stmt) {
           runImport(import_stmt);
@@ -155,10 +156,15 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         }
       }
 
-      Parser::execute_stmt_for_json(
-          query_ra.plan_result, session_info_, false /* read only */);
       DdlCommandExecutor executor =
           DdlCommandExecutor(query_ra.plan_result, session_info_);
+      if (stmt) {
+        Parser::execute_stmt_for_json(
+            query_ra.plan_result, session_info_, false /* read only */);
+      } else {
+        // handle cases not supported/implemented in ParserNode
+        executor.execute(false);
+      }
       auto execution_details = executor.getDistributedExecutionDetails();
       if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
           execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {

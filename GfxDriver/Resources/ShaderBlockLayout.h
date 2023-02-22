@@ -18,7 +18,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
     return item_byte_size_;
   }
 
-  uint64_t getNumBytesPerItem() const final { return item_byte_size_; }
+  uint64_t getNumBytesPerItem() const override { return item_byte_size_; }
 
   void beginAddingAttrs();
   void endAddingAttrs();
@@ -66,7 +66,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
                       const uint64_t used_bytes,
                       const std::string& attr = "",
                       const std::string& shader_attr = "",
-                      const uint32_t num_instances_per_attr = 0) const final;
+                      const uint32_t num_instances_per_attr = 0) const override;
 
   BufferType buffer_type_;
   bool adding_attrs_;

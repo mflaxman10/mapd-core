@@ -25,13 +25,13 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
   VulkanPrimitiveAssembly() = delete;
   ~VulkanPrimitiveAssembly() override = default;
 
-  uint32_t numVertices() const final { return num_vertices_; }
-  uint64_t getVertexBufferOffsetBytes() const final { return vertex_buffer_offset_; }
-  uint32_t numIndices() const final { return num_indices_; }
-  uint32_t numInstances() const final { return num_instances_; }
+  uint32_t numVertices() const override { return num_vertices_; }
+  uint64_t getVertexBufferOffsetBytes() const override { return vertex_buffer_offset_; }
+  uint32_t numIndices() const override { return num_indices_; }
+  uint32_t numInstances() const override { return num_instances_; }
 
-  bool isDirty() const final;
-  void markDirty() final;
+  bool isDirty() const override;
+  void markDirty() override;
 
   const VkPipelineVertexInputStateCreateInfo* getPipelineVertexInputStateCI() const {
     return &vertex_input_state_ci_;

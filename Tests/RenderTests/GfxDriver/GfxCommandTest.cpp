@@ -194,13 +194,13 @@ class TextureMock : public Texture {
   void initResource(const void* pixel_data) override {}
 
   ViewCreateResult createView(const uint32_t view_id,
-                              const PixelFormat pixel_format) final {
+                              const PixelFormat pixel_format) override {
     return {0u, false};
   }
-  bool destroyView(const uint32_t view_id) final { return false; }
-  bool hasView(const uint32_t view_id) const final { return false; }
-  ResourceHandle getViewHandle(const uint32_t view_id) const final { return 0u; }
-  PixelFormat getViewPixelFormat(const uint32_t view_id) const final {
+  bool destroyView(const uint32_t view_id) override { return false; }
+  bool hasView(const uint32_t view_id) const override { return false; }
+  ResourceHandle getViewHandle(const uint32_t view_id) const override { return 0u; }
+  PixelFormat getViewPixelFormat(const uint32_t view_id) const override {
     return PixelFormat::kCOUNT;
   }
 

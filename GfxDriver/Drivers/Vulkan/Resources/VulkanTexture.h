@@ -26,7 +26,7 @@ class VulkanTexture : public Texture {
   ~VulkanTexture() override;
   VulkanTexture() = delete;
 
-  ResourceHandle getResourceHandle() const final {
+  ResourceHandle getResourceHandle() const override {
     return reinterpret_cast<ResourceHandle>(vk_image_);
   }
   VkImage getImage() const { return vk_image_; }
@@ -35,17 +35,17 @@ class VulkanTexture : public Texture {
   VulkanAllocation* getMemoryAllocation() const { return vk_memory_allocation_.get(); }
   ImageUsageBits getUsageBits() const { return usage_bits_; }
 
-  uint64_t getGpuAllocationSize() const final;
+  uint64_t getGpuAllocationSize() const override;
 
-  void resize(const uint32_t width, const uint32_t height, const uint32_t depth) final;
+  void resize(const uint32_t width, const uint32_t height, const uint32_t depth) override;
 
-  void clearPixels() final;
+  void clearPixels() override;
 
   void setPixels(const uint32_t width,
                  const uint32_t height,
                  const uint32_t depth,
                  const PixelFormat pixel_format,
-                 const void* pixel_data) final;
+                 const void* pixel_data) override;
 
   // this function can be called on MS textures for debugging purposes
   // but should not be done in normal operation as it is not performant
@@ -57,16 +57,16 @@ class VulkanTexture : public Texture {
                  const uint64_t buffer_size) const override;
 
   ViewCreateResult createView(const uint32_t view_id,
-                              const PixelFormat pixel_format) final;
-  bool destroyView(const uint32_t view_id) final;
-  bool hasView(const uint32_t view_id) const final;
-  ResourceHandle getViewHandle(const uint32_t view_id) const final;
-  PixelFormat getViewPixelFormat(const uint32_t view_id) const final;
+                              const PixelFormat pixel_format) override;
+  bool destroyView(const uint32_t view_id) override;
+  bool hasView(const uint32_t view_id) const override;
+  ResourceHandle getViewHandle(const uint32_t view_id) const override;
+  PixelFormat getViewPixelFormat(const uint32_t view_id) const override;
 
  private:
   void initResource(const void* pixel_data) override;
-  void cleanupResourceBase() final;
-  void makeEmpty() final;
+  void cleanupResourceBase() override;
+  void makeEmpty() override;
   void rebuild(uint32_t width, uint32_t height, uint32_t depth);
 
   VkImage vk_image_;

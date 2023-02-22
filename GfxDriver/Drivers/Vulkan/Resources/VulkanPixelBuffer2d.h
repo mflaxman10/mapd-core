@@ -27,7 +27,7 @@ class VulkanPixelBuffer2d : public PixelBuffer2d {
   void readPixels(uint32_t width,
                   uint32_t height,
                   const PixelFormat pixel_format,
-                  void* data) final;
+                  void* data) override;
 
  private:
   VulkanCommandBuffer* cmd_buffer_;

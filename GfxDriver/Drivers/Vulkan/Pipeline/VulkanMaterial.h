@@ -29,26 +29,27 @@ class VulkanMaterial : public Material {
   //
   // Material
   //
-  void updateDescriptorSets() final;
+  void updateDescriptorSets() override;
 
   void setSamplerAttribute(std::string_view attr_name,
                            const Texture& texture,
-                           const uint32_t view_id = 0) final;
-  void setSamplerArrayAttribute(std::string_view attr_name,
-                                const std::vector<resource_ptr<Texture>>& textures) final;
+                           const uint32_t view_id = 0) override;
+  void setSamplerArrayAttribute(
+      std::string_view attr_name,
+      const std::vector<resource_ptr<Texture>>& textures) override;
   void setImageLoadStoreAttribute(std::string_view attr_name,
                                   const Texture& texture,
-                                  const uint32_t view_id = 0) final;
+                                  const uint32_t view_id = 0) override;
   void setImageLoadStoreArrayAttribute(
       std::string_view attr_name,
-      const std::vector<resource_ptr<Texture>>& textures) final;
+      const std::vector<resource_ptr<Texture>>& textures) override;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                      const BufferWrapper* ssbo) final;
+                                      const BufferWrapper* ssbo) override;
   void bindExternalUniformBufferToBlock(std::string_view block_name,
-                                        const BufferWrapper* ubo) final;
+                                        const BufferWrapper* ubo) override;
   void setAccelerationStructureAttribute(
       std::string_view attr_name,
-      const AccelerationStructure& accel_structure) final;
+      const AccelerationStructure& accel_structure) override;
 
   //
   // VulkanMaterial

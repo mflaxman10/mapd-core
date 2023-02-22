@@ -17,12 +17,12 @@ class VulkanDriver : public BaseDriver {
   ~VulkanDriver() override;
 
   // from BaseDriver
-  std::string_view getName() const final { return "Vulkan"; }
-  DriverType getDriverType() const final { return DriverType::kVulkan; }
+  std::string_view getName() const override { return "Vulkan"; }
+  DriverType getDriverType() const override { return DriverType::kVulkan; }
 
-  uint32_t getNumGpus() const final;
-  bool queryCapabilities(const DeviceCapabilityBits capabilities) const final;
-  const DeviceLimits& getLimits() const final;
+  uint32_t getNumGpus() const override;
+  bool queryCapabilities(const DeviceCapabilityBits capabilities) const override;
+  const DeviceLimits& getLimits() const override;
 
   VulkanDebugUtils& getDebugUtils() const;
 
@@ -31,13 +31,13 @@ class VulkanDriver : public BaseDriver {
   std::vector<heavyai::UUID> getUUIDs() const override;
 
   DeviceContextUqPtr createDeviceContextInternal(const heavyai::UUID& uuid,
-                                                 const DeviceId gpu_id) final;
+                                                 const DeviceId gpu_id) override;
 
-  bool destroyDeviceContextInternal(DeviceContextUqPtr device_ctx) final;
+  bool destroyDeviceContextInternal(DeviceContextUqPtr device_ctx) override;
 
-  WindowSystemIntegration* getWSI() const final;
+  WindowSystemIntegration* getWSI() const override;
 
-  MemoryUsageInfo getPeakMemoryUsage() const final;
+  MemoryUsageInfo getPeakMemoryUsage() const override;
 
   std::unique_ptr<VulkanPlatform> platform_;
 };

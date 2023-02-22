@@ -17,7 +17,7 @@ class Buffer : public Resource {
   Buffer() = delete;
   ~Buffer() override;
 
-  ResourceHandle getResourceHandle() const final { return resource_handle_; }
+  ResourceHandle getResourceHandle() const override { return resource_handle_; }
   BufferType getType() const { return state_.buffer_type; }
   BufferAccessType getAccessType() const { return state_.access_type; }
   inline bool isMappable() const {

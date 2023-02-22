@@ -14,10 +14,10 @@ class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
   void updateSubDataWithLayout(const void* data,
                                const uint64_t num_bytes,
                                const uint64_t offset_bytes,
-                               const BufferLayoutShPtr& layout) final;
+                               const BufferLayoutShPtr& layout) override;
 
  private:
-  void markDirty() final { markPrimitiveAssembliesDirty(); }
+  void markDirty() override { markPrimitiveAssembliesDirty(); }
 };
 
 }  // namespace gfx

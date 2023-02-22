@@ -22,12 +22,12 @@ class VulkanRaytracingPipeline : public RaytracingPipeline {
                                     const PushConstantRanges& push_constant_ranges);
   ~VulkanRaytracingPipeline() override;
 
-  ResourceHandle getPipelineHandle(const uint32_t specialization_id) const final;
-  ResourceHandle getLayout() const final;
+  ResourceHandle getPipelineHandle(const uint32_t specialization_id) const override;
+  ResourceHandle getLayout() const override;
 
-  void create(uint32_t max_ray_recursion_depth) final;
+  void create(uint32_t max_ray_recursion_depth) override;
 
-  const std::vector<ShaderGroup>& getShaderGroups() const final;
+  const std::vector<ShaderGroup>& getShaderGroups() const override;
 
  private:
   std::unique_ptr<VulkanPipelineManager> pipeline_mgr_;
@@ -36,8 +36,8 @@ class VulkanRaytracingPipeline : public RaytracingPipeline {
   std::vector<VkRayTracingShaderGroupCreateInfoKHR> vk_shader_groups_;
   std::vector<ShaderGroup> shader_groups_;
 
-  void cleanupResourceBase() final;
-  void makeEmpty() final;
+  void cleanupResourceBase() override;
+  void makeEmpty() override;
 };
 
 }  // namespace gfx

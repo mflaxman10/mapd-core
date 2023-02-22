@@ -20,13 +20,13 @@ class VulkanFramebuffer : public Framebuffer {
   ~VulkanFramebuffer() override;
   VulkanFramebuffer() = delete;
 
-  ResourceHandle getResourceHandle() const final {
+  ResourceHandle getResourceHandle() const override {
     return reinterpret_cast<ResourceHandle>(vk_framebuffer_);
   }
 
-  void resize(const uint32_t width, const uint32_t height) final;
+  void resize(const uint32_t width, const uint32_t height) override;
 
-  void activateEnabledAttachmentsForDrawing() final {}
+  void activateEnabledAttachmentsForDrawing() override {}
 
   void transitionToImageLayout(VulkanCommandBuffer& cmd_buffer, const ImageLayout layout);
 
@@ -36,7 +36,7 @@ class VulkanFramebuffer : public Framebuffer {
                   const uint32_t width,
                   const uint32_t height,
                   const PixelFormat pixel_format,
-                  void* data) final;
+                  void* data) override;
 
   void copyToFramebuffer(Framebuffer& dst_fbo,
                          const Attachment src_attachment,
@@ -49,7 +49,7 @@ class VulkanFramebuffer : public Framebuffer {
                          const uint32_t dst_y,
                          const uint32_t dst_width,
                          const uint32_t dst_height,
-                         const SamplerFilterMode filter) final;
+                         const SamplerFilterMode filter) override;
 
   void copyToFramebuffer(Framebuffer& dst_fbo,
                          const std::vector<Attachment>& attachments,
@@ -61,7 +61,7 @@ class VulkanFramebuffer : public Framebuffer {
                          const uint32_t dst_y,
                          const uint32_t dst_width,
                          const uint32_t dst_height,
-                         const bool do_async_copy) final;
+                         const bool do_async_copy) override;
 
   void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
                          const Attachment attachment,
@@ -70,7 +70,7 @@ class VulkanFramebuffer : public Framebuffer {
                          const uint32_t width,
                          const uint32_t height,
                          const uint64_t offset_bytes,
-                         const PixelFormat pixel_format) final;
+                         const PixelFormat pixel_format) override;
 
  private:
   VulkanDeviceContext& vk_device_;
@@ -80,10 +80,10 @@ class VulkanFramebuffer : public Framebuffer {
   std::vector<VkImage> vk_color_images_;
   std::optional<ImageLayoutManager::ImageAndFormat> depth_image_and_format_;
 
-  void initResource() final;
+  void initResource() override;
   void destroyResource();
-  void cleanupResourceBase() final;
-  void makeEmpty() final;
+  void cleanupResourceBase() override;
+  void makeEmpty() override;
 };
 
 }  // namespace gfx

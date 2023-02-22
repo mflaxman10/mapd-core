@@ -16,10 +16,10 @@ class VulkanGraphicsPipeline : public GraphicsPipeline {
                                   const PrimitiveAssembly* primitive_assembly);
   ~VulkanGraphicsPipeline() override;
 
-  ResourceHandle getResourceHandle() const final {
+  ResourceHandle getResourceHandle() const override {
     return reinterpret_cast<ResourceHandle>(pipeline_);
   }
-  ResourceHandle getPipelineHandle(uint32_t specialization_id) const final {
+  ResourceHandle getPipelineHandle(uint32_t specialization_id) const override {
     // Allowing this method to be called with 0u simplifies generic usages
     // such as VulkanCommandExecutor::bindPipeline
     CHECK_EQ(specialization_id, 0u)
@@ -27,16 +27,16 @@ class VulkanGraphicsPipeline : public GraphicsPipeline {
     return reinterpret_cast<ResourceHandle>(pipeline_);
   }
 
-  DynamicStateBits getDynamicStateBits() const final;
-  ResourceHandle getLayout() const final;
-  void create(const RenderPass& render_pass_handle) final;
+  DynamicStateBits getDynamicStateBits() const override;
+  ResourceHandle getLayout() const override;
+  void create(const RenderPass& render_pass_handle) override;
 
  private:
   VkPipeline pipeline_;
   VkPipelineLayout pipeline_layout_;
 
-  void cleanupResourceBase() final;
-  void makeEmpty() final;
+  void cleanupResourceBase() override;
+  void makeEmpty() override;
 };
 
 }  // namespace gfx

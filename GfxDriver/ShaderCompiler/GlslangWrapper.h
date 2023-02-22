@@ -20,12 +20,12 @@ class GlslangIncluder : public glslang::TShader::Includer {
   // TODO(scb): any use for system vs local (currently both are treated the same)?
   IncludeResult* includeSystem(const char* header_name,
                                const char* includer_name,
-                               size_t inclusion_depth) final;
+                               size_t inclusion_depth) override;
   IncludeResult* includeLocal(const char* header_name,
                               const char* includer_name,
-                              size_t inclusion_depth) final;
+                              size_t inclusion_depth) override;
 
-  void releaseInclude(IncludeResult*) final;
+  void releaseInclude(IncludeResult*) override;
 
   GlslangIncluder() = delete;
 

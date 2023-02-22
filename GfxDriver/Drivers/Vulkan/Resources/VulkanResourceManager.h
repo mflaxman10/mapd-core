@@ -15,7 +15,7 @@ class VulkanResourceManager : public ResourceManager {
   explicit VulkanResourceManager(const DeviceContext& device_ctx,
                                  const ShaderManager& shader_mgr);
   VulkanResourceManager() = delete;
-  ~VulkanResourceManager() final = default;
+  ~VulkanResourceManager() override = default;
 
   ImageLayoutManager& getImageLayoutManager() { return image_layout_mgr_; }
 
@@ -37,7 +37,7 @@ class VulkanResourceManager : public ResourceManager {
                                       bool is_array_texture,
                                       ImageUsageBits extra_usage_bits,
                                       TextureSamplerState sampler_state,
-                                      const void* pixel_data) final;
+                                      const void* pixel_data) override;
 
   resource_ptr<RenderPass> createRenderPass(
       std::string_view resource_tracking_string,
@@ -46,54 +46,54 @@ class VulkanResourceManager : public ResourceManager {
       ImageLayout initial_layout,
       ImageLayout final_layout,
       const std::vector<SubpassDescriptor>& subpass_descriptors,
-      const AttachmentToImageLayoutMap& unused_attachment_layouts) final;
+      const AttachmentToImageLayoutMap& unused_attachment_layouts) override;
 
   resource_ptr<Framebuffer> createFramebuffer(std::string_view resource_tracking_string,
                                               const RenderPass& render_pass,
                                               AttachmentManager& attachment_mgr,
                                               uint32_t width,
                                               uint32_t height,
-                                              uint32_t num_samples) final;
+                                              uint32_t num_samples) override;
 
-  void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final;
+  void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) override;
 
   resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
-                                        const BufferCreateInfo& create_info) final;
+                                        const BufferCreateInfo& create_info) override;
 
   BufferWrapperUqPtr createPixelBuffer(std::string_view resource_tracking_string,
                                        uint32_t width,
                                        uint32_t height,
-                                       PixelFormat pixel_format) final;
+                                       PixelFormat pixel_format) override;
 
   BufferWrapperUqPtr createPixelBuffer(std::string_view resource_tracking_string,
                                        uint32_t width,
                                        uint32_t height,
                                        PixelFormat pixel_format,
-                                       void* pixel_data) final;
+                                       void* pixel_data) override;
 
   resource_ptr<GraphicsPipeline> createGraphicsPipeline(
       std::string_view resource_tracking_string,
       const Material& material,
       const PipelineDescriptor& pipeline_descriptor,
-      const PrimitiveAssembly* primitive_assembly) final;
+      const PrimitiveAssembly* primitive_assembly) override;
 
   resource_ptr<ComputePipeline> createComputePipeline(
       std::string_view resource_tracking_string,
       const Material& material,
       const std::vector<SpecializationMapEntry>& specializations,
-      const PushConstantRanges& push_constants) final;
+      const PushConstantRanges& push_constants) override;
 
   resource_ptr<RaytracingPipeline> createRaytracingPipeline(
       std::string_view resource_tracking_string,
       const Material& material,
-      const PushConstantRanges& push_constant_ranges) final;
+      const PushConstantRanges& push_constant_ranges) override;
 
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
       const PrimitiveTopology topology,
       const Material& material,
       const PrimitiveAssemblyAttrInfo& attr_info,
-      const IndexBuffer* ibo = nullptr) const final;
+      const IndexBuffer* ibo = nullptr) const override;
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
       const PrimitiveTopology topology,
@@ -101,38 +101,38 @@ class VulkanResourceManager : public ResourceManager {
       const PrimitiveAssemblyAttrInfo& instanced_attr_info,
       const PrimitiveAssemblyAttrInfo& instances_attr_info,
       const uint32_t num_instances_per_attr = 1,
-      const IndexBuffer* instanced_ibo = nullptr) const final;
+      const IndexBuffer* instanced_ibo = nullptr) const override;
 
   MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
                                ShaderCacheShPtrVector& caches,
-                               bool allow_duplicate_shader_stages = false) const final;
-  MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
+                               bool allow_duplicate_shader_stages = false) const override;
+  MaterialUqPtr cloneMaterial(const Material& material_to_clone) const override;
 
   resource_ptr<AccelerationStructure> createAccelerationStructure(
       std::string_view resource_tracking_string,
       AccelerationStructureType type);
 
-  AccelerationStructure::BuilderUqPtr createAccelerationStructureBuilder() const final;
+  AccelerationStructure::BuilderUqPtr createAccelerationStructureBuilder() const override;
   resource_ptr<AccelerationStructure> createTopLevelAccelerationStructure(
       std::string_view resource_tracking_string,
       const AccelerationStructure::Builder& builder,
-      BufferWrapper& instances_buffer) final;
+      BufferWrapper& instances_buffer) override;
   resource_ptr<AccelerationStructure> createBottomLevelAccelerationStructure(
       std::string_view resource_tracking_string,
-      const AccelerationStructure::Builder& builder) final;
-  void destroyAccelerationStructure(resource_ptr<AccelerationStructure>) final;
+      const AccelerationStructure::Builder& builder) override;
+  void destroyAccelerationStructure(resource_ptr<AccelerationStructure>) override;
 
   ShaderBindingTableUqPtr createShaderBindingTable(
-      const RaytracingPipeline& pipeline) const final;
+      const RaytracingPipeline& pipeline) const override;
 
-  void logImageResourceDetails() final;
+  void logImageResourceDetails() override;
 
  private:
   const VulkanDeviceContext& vulkan_device_ctx_;
   ImageLayoutManager image_layout_mgr_;
 
   HostVisibleBufferWrapperUqPtr convertToHostVisibleBufferImpl(
-      BufferWrapperUqPtr source_buffer) final;
+      BufferWrapperUqPtr source_buffer) override;
 };
 
 }  // namespace gfx

@@ -72,7 +72,7 @@ class AccelerationStructure : public Resource {
 
   AccelerationStructureType getType() const { return type_; }
 
-  ResourceHandle getResourceHandle() const final { return resource_handle_; }
+  ResourceHandle getResourceHandle() const override { return resource_handle_; }
   BufferWrapper& getBuffer() const { return *buffer_; }
   DeviceAddress getDeviceAddress() const { return device_address_; }
 

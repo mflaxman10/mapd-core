@@ -74,13 +74,15 @@ class VulkanDeviceContext : public DeviceContext {
   // DeviceContext
   //
 
-  const DeviceId getGpuId() const final { return gpu_id_; }
-  const heavyai::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
-  DeviceVendor getVendor() const final { return physical_device_.getVendor(); }
-  const DeviceLimits& getLimits() const final { return physical_device_.getLimits(); }
-  DeviceCapabilityBits getCapabilityBits() const final { return enabled_capabilities_; };
-  ResourceManager& getResourceManager() const final { return *resource_manager_; }
-  uint64_t getPeakMemoryUsage() const final;
+  const DeviceId getGpuId() const override { return gpu_id_; }
+  const heavyai::UUID& getGpuUUID() const override { return physical_device_.getUUID(); }
+  DeviceVendor getVendor() const override { return physical_device_.getVendor(); }
+  const DeviceLimits& getLimits() const override { return physical_device_.getLimits(); }
+  DeviceCapabilityBits getCapabilityBits() const override {
+    return enabled_capabilities_;
+  };
+  ResourceManager& getResourceManager() const override { return *resource_manager_; }
+  uint64_t getPeakMemoryUsage() const override;
   //
   // VulkanDeviceContext
   //
@@ -138,7 +140,7 @@ class VulkanDeviceContext : public DeviceContext {
     kCOUNT
   };
   VulkanCommandPool& getCommandPool(CommandPoolSelector selector) const;
-  void resetCommandPools() const final;
+  void resetCommandPools() const override;
 
   VulkanDebugUtils& getDebugUtils() const;
 
@@ -150,8 +152,8 @@ class VulkanDeviceContext : public DeviceContext {
                         const std::string& object_name) const;
 
  private:
-  void createResourceManager(const ShaderManager& shader_mgr) final;
-  void createCommandList() final;
+  void createResourceManager(const ShaderManager& shader_mgr) override;
+  void createCommandList() override;
 
   const DeviceId gpu_id_;
   const VulkanPhysicalDevice& physical_device_;

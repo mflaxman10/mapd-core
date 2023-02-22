@@ -150,7 +150,7 @@ class InterleavedBufferLayout : public BaseBufferLayout {
                       const uint64_t used_bytes,
                       const std::string& attr = "",
                       const std::string& shader_attr = "",
-                      const uint32_t num_instances_for_attr = 0) const final;
+                      const uint32_t num_instances_for_attr = 0) const override;
 };
 
 class SequentialBufferLayout : public BaseBufferLayout {
@@ -183,7 +183,7 @@ class SequentialBufferLayout : public BaseBufferLayout {
                       const uint64_t used_bytes,
                       const std::string& attr = "",
                       const std::string& shader_attr = "",
-                      const uint32_t num_instances_for_attr = 0) const final;
+                      const uint32_t num_instances_for_attr = 0) const override;
 };
 
 }  // namespace gfx

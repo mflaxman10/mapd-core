@@ -32,7 +32,7 @@ class BaseIndirectDrawTemplateBuffer : public BaseIndirectDrawBuffer {
 
   ~BaseIndirectDrawTemplateBuffer() override {}
 
-  uint32_t getStructByteSize() const final { return static_cast<uint32_t>(sizeof(T)); }
+  uint32_t getStructByteSize() const override { return static_cast<uint32_t>(sizeof(T)); }
 
   void create(const std::vector<T>& indirectDrawData) {
     BufferWrapper::create(&indirectDrawData[0],

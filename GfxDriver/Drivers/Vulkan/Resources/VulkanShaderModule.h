@@ -15,7 +15,7 @@ class VulkanShaderModule : public Resource {
                               std::string_view resource_tracking_string);
   ~VulkanShaderModule() override;
 
-  ResourceHandle getResourceHandle() const final {
+  ResourceHandle getResourceHandle() const override {
     return ResourceHandle(shader_module_);
   }
 
@@ -29,8 +29,8 @@ class VulkanShaderModule : public Resource {
 
   void initResource(const ShaderCacheShPtr& cache);
   void cloneTo(VulkanShaderModule& dest) const;
-  void cleanupResourceBase() final;
-  void makeEmpty() final;
+  void cleanupResourceBase() override;
+  void makeEmpty() override;
 
   friend class ::gfx::VulkanMaterial;
   friend class ::gfx::VulkanResourceManager;

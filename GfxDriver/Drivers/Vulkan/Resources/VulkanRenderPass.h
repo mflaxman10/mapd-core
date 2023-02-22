@@ -23,7 +23,7 @@ class VulkanRenderPass : public RenderPass {
 
   ~VulkanRenderPass() override;
 
-  void updateImageLayouts(Framebuffer& framebuffer) const final;
+  void updateImageLayouts(Framebuffer& framebuffer) const override;
 
   const std::vector<VkClearValue>& getClearValues() const { return vk_clear_values_; }
 

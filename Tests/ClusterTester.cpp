@@ -113,7 +113,7 @@ bool ClusterTester::is_dynamic(boost::program_options::variables_map& vm) {
 bool ClusterTester::should_fail() {
   //  return true;
 
-  float rand = float(std::rand()) / RAND_MAX;
+  float rand = float(std::rand()) / float(RAND_MAX);
   bool returns = (rand <= failure_probability);
 
   return returns;

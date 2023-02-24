@@ -452,6 +452,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     auto result = ra_executor.executeRelAlgQuery(CompilationOptions::defaults(),
                                                  ExecutionOptions::defaults(),
                                                  /*just_explain_plan=*/true,
+                                                 /*explain_verbose=*/explain.isVerbose(),
                                                  nullptr);
     DBHandler::convertExplain(_return, *result.getDataPtr(), true);
     return;

@@ -974,9 +974,9 @@ ExecutionResult RenderQueryRunner::validateQuery(
     const auto& session_info = render_info.getSessionInfo();
     const auto [compilation_opts, execution_opts] =
         render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
-    result =
-        RelAlgExecutor(executor.get(), std::move(rel_alg_dag))
-            .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
+    result = RelAlgExecutor(executor.get(), std::move(rel_alg_dag))
+                 .executeRelAlgQuery(
+                     compilation_opts, execution_opts, false, false, &render_info);
   };
 
   if (use_parallel_executors_) {
@@ -1021,9 +1021,9 @@ ExecutionResult RenderQueryRunner::executeQuery(
                               render_handler.db_handler_->jit_debug_ ? "/tmp" : "",
                               render_handler.db_handler_->jit_debug_ ? "mapdquery" : "",
                               render_handler.db_handler_->system_parameters_);
-    result =
-        RelAlgExecutor(executor.get(), std::move(rel_alg_dag))
-            .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
+    result = RelAlgExecutor(executor.get(), std::move(rel_alg_dag))
+                 .executeRelAlgQuery(
+                     compilation_opts, execution_opts, false, false, &render_info);
   };
 
   if (use_parallel_executors_) {

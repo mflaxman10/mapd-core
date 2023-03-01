@@ -860,7 +860,9 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
           {
               {SQLTypes::kTEXT, 0, 0, "kTEXT"},
               {SQLTypes::kPOINT, 0, 0, "kPOINT"},
+              {SQLTypes::kMULTIPOINT, 0, 0, "kMULTIPOINT"},
               {SQLTypes::kLINESTRING, 0, 0, "kLINESTRING"},
+              {SQLTypes::kMULTILINESTRING, 0, 0, "kMULTILINESTRING"},
               {SQLTypes::kPOLYGON, 0, 0, "kPOLYGON"},
               {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON"},
           }},
@@ -868,7 +870,9 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
           {
               {SQLTypes::kTEXT, 0, 0, "kTEXT"},
               {SQLTypes::kPOINT, 0, 0, "kPOINT"},
+              {SQLTypes::kMULTIPOINT, 0, 0, "kMULTIPOINT"},
               {SQLTypes::kLINESTRING, 0, 0, "kLINESTRING"},
+              {SQLTypes::kMULTILINESTRING, 0, 0, "kMULTILINESTRING"},
               {SQLTypes::kPOLYGON, 0, 0, "kPOLYGON"},
               {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON"},
           }},
@@ -934,7 +938,9 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
           {
               {SQLTypes::kTEXT, 0, 0, "kTEXT"},
               {SQLTypes::kPOINT, 0, 0, "kPOINT"},
+              {SQLTypes::kMULTIPOINT, 0, 0, "kMULTIPOINT"},
               {SQLTypes::kLINESTRING, 0, 0, "kLINESTRING"},
+              {SQLTypes::kMULTILINESTRING, 0, 0, "kMULTILINESTRING"},
               {SQLTypes::kPOLYGON, 0, 0, "kPOLYGON"},
               {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON"},
           }},
@@ -942,7 +948,9 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
           {
               {SQLTypes::kTEXT, 0, 0, "kTEXT"},
               {SQLTypes::kPOINT, 0, 0, "kPOINT"},
+              {SQLTypes::kMULTIPOINT, 0, 0, "kMULTIPOINT"},
               {SQLTypes::kLINESTRING, 0, 0, "kLINESTRING"},
+              {SQLTypes::kMULTILINESTRING, 0, 0, "kMULTILINESTRING"},
               {SQLTypes::kPOLYGON, 0, 0, "kPOLYGON"},
               {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON"},
           }},

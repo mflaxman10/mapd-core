@@ -796,7 +796,9 @@ class Polygon {
 #endif
   }
 
-  const Points& getPoints() const { return points_; }
+  const Points& getPoints() const {
+    return points_;
+  }
 
   const TriangleIndices& getTriangleIndices() {
     if (triangle_indices_.size() == 0) {

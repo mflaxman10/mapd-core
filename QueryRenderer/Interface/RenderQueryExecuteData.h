@@ -113,19 +113,27 @@ class RenderQueryResult : public heavyai::InSituFlagsOwnerInterface {
  * Utility macro for adding RenderQueryResult data getters for structs/classes that
  * are composed of a nested RenderQueryResult instance.
  */
-#define ADD_RENDER_QUERY_RESULT_INTERFACE(render_query_result)                   \
-  ResultSet* getResultSetPtr() { return render_query_result.getResultSetPtr(); } \
-  const ResultSet* getResultSetPtr() const {                                     \
-    return render_query_result.getResultSetPtr();                                \
-  }                                                                              \
-                                                                                 \
-  size_t getResultSetUseCount() const {                                          \
-    return render_query_result.getResultSetUseCount();                           \
-  }                                                                              \
-                                                                                 \
-  bool isInSitu() const { return render_query_result.isInSitu(); }               \
-  bool couldRunInSitu() const { return render_query_result.couldRunInSitu(); }   \
-  uint64_t numResultRows() const { return render_query_result.num_rows; }
+#define ADD_RENDER_QUERY_RESULT_INTERFACE(render_query_result) \
+  ResultSet* getResultSetPtr() {                               \
+    return render_query_result.getResultSetPtr();              \
+  }                                                            \
+  const ResultSet* getResultSetPtr() const {                   \
+    return render_query_result.getResultSetPtr();              \
+  }                                                            \
+                                                               \
+  size_t getResultSetUseCount() const {                        \
+    return render_query_result.getResultSetUseCount();         \
+  }                                                            \
+                                                               \
+  bool isInSitu() const {                                      \
+    return render_query_result.isInSitu();                     \
+  }                                                            \
+  bool couldRunInSitu() const {                                \
+    return render_query_result.couldRunInSitu();               \
+  }                                                            \
+  uint64_t numResultRows() const {                             \
+    return render_query_result.num_rows;                       \
+  }
 
 /**
  * Composition of data that describes the full output of executing a render query,

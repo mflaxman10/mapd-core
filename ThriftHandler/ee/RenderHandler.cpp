@@ -35,14 +35,13 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                                    renderer_prefer_igpu,
                                    renderer_vulkan_timeout_ms,
                                    renderer_use_parallel_executors,
-                                   system_parameters)) {
-}
+                                   system_parameters)){}
 #else
 {
 }
 #endif  // HAVE_RENDERING
 
-RenderHandler::~RenderHandler() = default;
+    RenderHandler::~RenderHandler() = default;
 
 void RenderHandler::disconnect(const TSessionId& session) {
 #ifdef HAVE_RENDERING

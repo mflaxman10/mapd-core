@@ -4831,14 +4831,22 @@ class ParquetDetectColumnTest : public ThriftTest,
                                 public testing::WithParamInterface<std::string> {
  protected:
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  static void SetUpTestSuite() { heavydb_aws_sdk::init_sdk(); }
+  static void SetUpTestSuite() {
+    heavydb_aws_sdk::init_sdk();
+  }
 
-  static void TearDownTestSuite() { heavydb_aws_sdk::shutdown_sdk(); }
+  static void TearDownTestSuite() {
+    heavydb_aws_sdk::shutdown_sdk();
+  }
 #endif
 
-  void SetUp() override { ThriftTest::SetUp(); }
+  void SetUp() override {
+    ThriftTest::SetUp();
+  }
 
-  void TearDown() override { ThriftTest::TearDown(); }
+  void TearDown() override {
+    ThriftTest::TearDown();
+  }
 
   TDetectResult detectParquet(const std::string& filename) {
     TCopyParams copy_params;
@@ -6756,7 +6764,9 @@ class RefreshTests : public ForeignTableTest, public TempDirManager {
     return {foreign_table->last_refresh_time, foreign_table->next_refresh_time};
   }
 
-  void assertNullRefreshTime(int64_t refresh_time) { ASSERT_EQ(-1, refresh_time); }
+  void assertNullRefreshTime(int64_t refresh_time) {
+    ASSERT_EQ(-1, refresh_time);
+  }
 
   void assertRefreshTimeBetween(int64_t refresh_time,
                                 int64_t start_time,

@@ -2505,9 +2505,13 @@ const char* create_table_example_2 = R"(
 class ImportTest : public ImportExportTestBase {
  protected:
 #ifdef HAVE_AWS_S3
-  static void SetUpTestSuite() { heavydb_aws_sdk::init_sdk(); }
+  static void SetUpTestSuite() {
+    heavydb_aws_sdk::init_sdk();
+  }
 
-  static void TearDownTestSuite() { heavydb_aws_sdk::shutdown_sdk(); }
+  static void TearDownTestSuite() {
+    heavydb_aws_sdk::shutdown_sdk();
+  }
 #endif
 
   void SetUp() override {
@@ -4207,9 +4211,13 @@ class SortedImportTest
       public testing::WithParamInterface<std::tuple<std::string, std::string>> {
  public:
 #ifdef HAVE_AWS_S3
-  static void SetUpTestSuite() { heavydb_aws_sdk::init_sdk(); }
+  static void SetUpTestSuite() {
+    heavydb_aws_sdk::init_sdk();
+  }
 
-  static void TearDownTestSuite() { heavydb_aws_sdk::shutdown_sdk(); }
+  static void TearDownTestSuite() {
+    heavydb_aws_sdk::shutdown_sdk();
+  }
 #endif
 
   void SetUp() override {

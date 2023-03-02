@@ -276,10 +276,18 @@ class SysCatalog : private CommonFileOperations {
                             UserMetadata& user);
   bool getMetadataForDB(const std::string& name, DBMetadata& db);
   bool getMetadataForDBById(const int32_t idIn, DBMetadata& db);
-  Data_Namespace::DataMgr& getDataMgr() const { return *dataMgr_; }
-  Calcite& getCalciteMgr() const { return *calciteMgr_; }
-  const std::string& getCatalogBasePath() const { return basePath_; }
-  SqliteConnector* getSqliteConnector() { return sqliteConnector_.get(); }
+  Data_Namespace::DataMgr& getDataMgr() const {
+    return *dataMgr_;
+  }
+  Calcite& getCalciteMgr() const {
+    return *calciteMgr_;
+  }
+  const std::string& getCatalogBasePath() const {
+    return basePath_;
+  }
+  SqliteConnector* getSqliteConnector() {
+    return sqliteConnector_.get();
+  }
   std::list<DBMetadata> getAllDBMetadata();
   std::list<UserMetadata> getAllUserMetadata();
   /**
@@ -387,14 +395,18 @@ class SysCatalog : private CommonFileOperations {
   // Get all roles that have been created, even roles that have not been assigned to other
   // users or roles.
   std::set<std::string> getCreatedRoles() const;
-  bool isAggregator() const { return aggregator_; }
+  bool isAggregator() const {
+    return aggregator_;
+  }
   void updateLeaf(const LeafHostInfo& host_info);
 
   static SysCatalog& instance();
   static void destroy();
 
   void populateRoleDbObjects(const std::vector<DBObject>& objects);
-  std::string name() const { return shared::kSystemCatalogName; }
+  std::string name() const {
+    return shared::kSystemCatalogName;
+  }
   void renameObjectsInDescriptorMap(DBObject& object,
                                     const Catalog_Namespace::Catalog& cat);
   void syncUserWithRemoteProvider(const std::string& user_name,

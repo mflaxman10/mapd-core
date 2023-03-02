@@ -638,22 +638,18 @@ std::vector<RepeaterSignalInfo> get_top_k_sources_for_terrain_bin(
   const int32_t grid_x_bin = grid_x / rf_prop_params.bin_dim_meters;
   const int32_t grid_y_bin = grid_y / rf_prop_params.bin_dim_meters;
   for (const auto& repeater : enriched_repeaters) {
-    const double closest_x =
-        grid_x_bin == repeater.repeater_x_bin
-            ? grid_x
-            : (grid_x_bin > repeater.repeater_x_bin)
-                  ? std::floor(grid_x / rf_prop_params.bin_dim_meters) *
-                        rf_prop_params.bin_dim_meters
-                  : std::ceil(grid_x / rf_prop_params.bin_dim_meters) *
-                        rf_prop_params.bin_dim_meters;
-    const double closest_y =
-        grid_y_bin == repeater.repeater_y_bin
-            ? grid_y
-            : (grid_y_bin > repeater.repeater_y_bin)
-                  ? std::floor(grid_y / rf_prop_params.bin_dim_meters) *
-                        rf_prop_params.bin_dim_meters
-                  : std::ceil(grid_y / rf_prop_params.bin_dim_meters) *
-                        rf_prop_params.bin_dim_meters;
+    const double closest_x = grid_x_bin == repeater.repeater_x_bin ? grid_x
+                             : (grid_x_bin > repeater.repeater_x_bin)
+                                 ? std::floor(grid_x / rf_prop_params.bin_dim_meters) *
+                                       rf_prop_params.bin_dim_meters
+                                 : std::ceil(grid_x / rf_prop_params.bin_dim_meters) *
+                                       rf_prop_params.bin_dim_meters;
+    const double closest_y = grid_y_bin == repeater.repeater_y_bin ? grid_y
+                             : (grid_y_bin > repeater.repeater_y_bin)
+                                 ? std::floor(grid_y / rf_prop_params.bin_dim_meters) *
+                                       rf_prop_params.bin_dim_meters
+                                 : std::ceil(grid_y / rf_prop_params.bin_dim_meters) *
+                                       rf_prop_params.bin_dim_meters;
     const double x_delta = repeater.repeater_x - closest_x;
     const double y_delta = repeater.repeater_y - closest_y;
     const double z_delta = repeater.repeater_z - grid_z;

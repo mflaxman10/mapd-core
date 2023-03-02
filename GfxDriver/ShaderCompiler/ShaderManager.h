@@ -59,9 +59,8 @@ class ShaderManager : boost::noncopyable {
       ConstructionArgs(std::string template_name,
                        Requires requires = Requires::kNothing,
                        std::string entry_point = std::string())
-          : template_name{std::move(template_name)}
-          , requires {requires}
-          , entry_point{std::move(entry_point)} {}
+          : template_name{std::move(template_name)}, requires {requires}
+      , entry_point{std::move(entry_point)} {}
       ConstructionArgs() = delete;
     };
 

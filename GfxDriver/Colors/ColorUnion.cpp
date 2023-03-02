@@ -239,8 +239,13 @@ void ColorUnion::set(const float chan0,
 }
 
 float ColorUnion::operator[](unsigned int channel) const {
-  return baseColorMemberFuncCallConst(
-      _tag, colorData, &ColorRGBA::operator[], & ColorHSL::operator[], & ColorLAB::operator[], & ColorHCL::operator[], channel);
+  return baseColorMemberFuncCallConst(_tag,
+                                      colorData,
+                                      &ColorRGBA::operator[],
+                                      &ColorHSL::operator[],
+                                      &ColorLAB::operator[],
+                                      &ColorHCL::operator[],
+                                      channel);
 }
 
 void ColorUnion::initFromCSSString(const std::string& colorStr) {
@@ -276,8 +281,12 @@ bool ColorUnion::operator==(const ColorUnion& other) const {
 }
 
 ColorUnion::operator std::string() const {
-  return baseColorMemberFuncCallConst(
-      _tag, colorData, &ColorRGBA::operator std::string, & ColorHSL::operator std::string, & ColorLAB::operator std::string, & ColorHCL::operator std::string);
+  return baseColorMemberFuncCallConst(_tag,
+                                      colorData,
+                                      &ColorRGBA::operator std::string,
+                                      &ColorHSL::operator std::string,
+                                      &ColorLAB::operator std::string,
+                                      &ColorHCL::operator std::string);
 }
 
 std::array<float, 4> ColorUnion::getColorArray() const {

@@ -99,7 +99,7 @@ void VulkanRaytracingPipeline::create(uint32_t max_ray_recursion_depth) {
   auto const& shader_modules = vk_material.getShaderModuleMap();
   bool found_raygen_shader = false;
 
-  auto init_vk_shader_group = [&]() -> auto {
+  auto init_vk_shader_group = [&]() -> auto{
     VkRayTracingShaderGroupCreateInfoKHR group{};
     group.sType = VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR;
     group.generalShader = VK_SHADER_UNUSED_KHR;
@@ -110,7 +110,7 @@ void VulkanRaytracingPipeline::create(uint32_t max_ray_recursion_depth) {
   };
 
   auto init_shader_stage_ci = [&](ShaderStage stage,
-                                  const VulkanShaderModule& module) -> auto {
+                                  const VulkanShaderModule& module) -> auto{
     VkPipelineShaderStageCreateInfo shader_stage_ci = {};
     shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     shader_stage_ci.stage = shader_stage_to_vk_shader_stage_flag(stage);

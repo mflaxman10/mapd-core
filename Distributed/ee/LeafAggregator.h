@@ -187,7 +187,9 @@ class LeafAggregator {
                      std::unique_ptr<PersistentLeafClient> client_no_timeout);
 
   // Workaround to disable distributed if the license disallows it.
-  void clear() { leaves_.clear(); }
+  void clear() {
+    leaves_.clear();
+  }
 
  private:
   void updateLeaf(const LeafHostInfo& host_info,

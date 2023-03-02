@@ -27,8 +27,10 @@ int AppMain(int argc, char* argv[]) {
   return EXIT_SUCCESS;
 }
 
-#define DECLARE_WSI_APP_MAIN(AppClass) \
-  int main(int argc, char* argv[]) { return AppMain<AppClass>(argc, argv); }
+#define DECLARE_WSI_APP_MAIN(AppClass)    \
+  int main(int argc, char* argv[]) {      \
+    return AppMain<AppClass>(argc, argv); \
+  }
 
 //
 // WSIAppOptions class

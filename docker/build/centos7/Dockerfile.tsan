@@ -49,5 +49,5 @@ RUN mkdir -p /etc/vulkan/icd.d && \
 RUN echo > /etc/ld.so.preload
 
 RUN curl -OJ https://internal-dependencies.mapd.com/mapd-deps/mapd-deps-prebuilt.sh \
-    && USER=root sudo bash ./mapd-deps-prebuilt.sh --custom=tsan-latest \
+    && USER=root sudo bash ./mapd-deps-prebuilt.sh \
     && rm mapd-deps-prebuilt.sh

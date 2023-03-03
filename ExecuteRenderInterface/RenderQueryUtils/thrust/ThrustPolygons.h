@@ -855,10 +855,10 @@ void run_thrust_stage_checked(const std::string& stage_name,
 //
 
 template <ThrustDeviceSystem device_system>
-class PolygonDataConverterImpl : public PolygonDataConverterInterface {
+class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
  public:
   PolygonDataConverterImpl() : PolygonDataConverterInterface() {}
-  ~PolygonDataConverterImpl() final = default;
+  ~PolygonDataConverterImpl() = default;
 
   void ConvertStage1(DataMgrThrustContext& thrust_context,
                      uint32_t query_row_count,
@@ -869,7 +869,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
                      uint32_t& row_count,
                      uint32_t& vert_count,
                      uint32_t& poly_count,
-                     int8_t* rings_sizes_buffer_base_ptr) final {
+                     int8_t* rings_sizes_buffer_base_ptr) {
     if (!state_) {
       state_ = std::make_unique<InternalThrustState>(thrust_context);
     }
@@ -1078,7 +1078,7 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
       uint32_t& total_triangles,
       int8_t* bounds_buffer_base_ptr,
       int8_t* coords_buffer_base_ptr,
-      int8_t* ring_sizes_buffer_base_ptr) final {
+      int8_t* ring_sizes_buffer_base_ptr) {
     CHECK(state_ != nullptr);
     //
     // GET RAW BUFFER POINTERS FROM CUDA HANDLES

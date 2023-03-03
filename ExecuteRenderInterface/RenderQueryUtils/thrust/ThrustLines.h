@@ -447,10 +447,10 @@ void run_thrust_stage_checked(const std::string& stage_name,
 //
 
 template <ThrustDeviceSystem device_system>
-class LineDataConverterImpl : public LineDataConverterInterface {
+class LineDataConverterImpl final : public LineDataConverterInterface {
  public:
   LineDataConverterImpl() : LineDataConverterInterface() {}
-  ~LineDataConverterImpl() final = default;
+  ~LineDataConverterImpl() = default;
 
   void ConvertStage1(DataMgrThrustContext& thrust_context,
                      uint32_t query_row_count,
@@ -461,7 +461,7 @@ class LineDataConverterImpl : public LineDataConverterInterface {
                      const EncodingType coords_encoding,
                      uint32_t& row_count,
                      uint32_t& vert_count,
-                     uint32_t& line_count) final {
+                     uint32_t& line_count) {
     if (!state_) {
       state_ = std::make_unique<InternalThrustState>(thrust_context);
     }

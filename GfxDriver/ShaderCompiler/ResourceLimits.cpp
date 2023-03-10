@@ -99,7 +99,7 @@ const TBuiltInResource DefaultTBuiltInResource = {
     /* .maxTaskWorkGroupSizeY_NV = */ 1,
     /* .maxTaskWorkGroupSizeZ_NV = */ 1,
     /* .maxMeshViewCountNV = */ 4,
-#if GLSLANG_VERSION_MAJOR > 11
+#if 11012 <= GLSLANG_VERSION_MAJOR * 1000 + GLSLANG_VERSION_MINOR
     /* .maxMeshOutputVerticesEXT = */ 256,
     /* .maxMeshOutputPrimitivesEXT = */ 256,
     /* .maxMeshWorkGroupSizeX_EXT = */ 128,

@@ -654,8 +654,14 @@ void OdbcDataWrapper::processGeoBuffer(
   auto chunks = initializeGeoChunks(required_buffers, column_descriptors, fragment_id);
 
   auto chunk_metadata = create_geometry_chunk_metadata(chunks);
+  const bool geo_validate_geometry =
+      foreign_table_->getOptionAsBool(ForeignTable::GEO_VALIDATE_GEOMETRY_KEY);
   auto encoder = std::make_unique<foreign_storage::OdbcGeospatialEncoder>(
-      chunks, chunk_metadata, delete_buffer, logical_column_descriptor->columnType);
+      chunks,
+      chunk_metadata,
+      delete_buffer,
+      logical_column_descriptor->columnType,
+      geo_validate_geometry);
 
   std::map<size_t, std::vector<std::string>> geo_string_container;
   std::mutex container_mutex;

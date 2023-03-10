@@ -484,7 +484,7 @@ void ParquetDataWrapper::metadataScanRowGroupMetadata(
 std::list<RowGroupMetadata> ParquetDataWrapper::getRowGroupMetadataForFilePaths(
     const std::vector<std::string>& file_paths) const {
   LazyParquetChunkLoader chunk_loader(
-      file_system_, file_reader_cache_.get(), foreign_table_->tableName);
+      file_system_, file_reader_cache_.get(), foreign_table_);
   return chunk_loader.metadataScan(file_paths, *schema_, do_metadata_stats_validation_);
 }
 
@@ -590,7 +590,7 @@ void ParquetDataWrapper::loadBuffersUsingLazyParquetChunkLoader(
     rejected_row_indices = std::make_unique<RejectedRowIndices>();
   }
   LazyParquetChunkLoader chunk_loader(
-      file_system_, file_reader_cache_.get(), foreign_table_->tableName);
+      file_system_, file_reader_cache_.get(), foreign_table_);
   auto metadata = chunk_loader.loadChunk(row_group_intervals,
                                          parquet_column_index,
                                          chunks,
@@ -766,7 +766,7 @@ bool ParquetDataWrapper::isRestored() const {
 
 DataPreview ParquetDataWrapper::getDataPreview(const size_t num_rows) {
   LazyParquetChunkLoader chunk_loader(
-      file_system_, file_reader_cache_.get(), foreign_table_->tableName);
+      file_system_, file_reader_cache_.get(), foreign_table_);
   auto file_paths = getAllFilePaths();
   if (file_paths.empty()) {
     throw ForeignStorageException{"No file found at \"" +

@@ -10912,7 +10912,7 @@ TEST_F(AlterForeignTableTest, TableDoesNotExist) {
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " RENAME TO renamed_table;",
       "Table/View " + default_table_name + " for catalog " + shared::kDefaultDbName +
-          " does not exist");
+          " does not exist.");
 }
 
 TEST_F(AlterForeignTableTest, Table) {

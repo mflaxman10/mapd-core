@@ -247,10 +247,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
         heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>
             execute_read_lock;
         if (acquire_locks) {
-          execute_read_lock =
-              heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-                  *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-                      legacylockmgr::ExecutorOuterLock, true));
+          execute_read_lock = legacylockmgr::getExecuteReadLock();
         }
 
         TPlanResult parse_result;

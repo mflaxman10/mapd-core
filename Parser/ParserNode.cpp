@@ -2699,10 +2699,7 @@ void InsertValuesStmt::execute(const Catalog_Namespace::SessionInfo& session,
   if (read_only_mode) {
     throw std::runtime_error("INSERT values invalid in read only mode.");
   }
-  auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  auto execute_read_lock = legacylockmgr::getExecuteReadLock();
   auto& catalog = session.getCatalog();
   const auto td_with_lock =
       lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>::acquireTableDescriptor(
@@ -3311,10 +3308,7 @@ void CreateTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
   // Until we create the table we don't have a table descriptor to lock and guarantee
   // exclusive use of.  Because of that we need a global write lock to make sure we have
   // exclusive access to the system for now.
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
   // check access privileges
   if (!session.checkDBAccessPrivileges(DBObjectType::TableDBObjectType,
@@ -3364,10 +3358,7 @@ void CreateDataframeStmt::execute(const Catalog_Namespace::SessionInfo& session,
   }
   auto& catalog = session.getCatalog();
 
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
   // check access privileges
   if (!session.checkDBAccessPrivileges(DBObjectType::TableDBObjectType,
@@ -4238,10 +4229,7 @@ void InsertIntoTableAsSelectStmt::execute(const Catalog_Namespace::SessionInfo& 
   auto stdlog = STDLOG(query_state);
   auto& catalog = session_ptr->getCatalog();
 
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   if (catalog.getMetadataForTable(table_name_) == nullptr) {
     throw std::runtime_error("ITAS failed: table " + table_name_ + " does not exist.");
@@ -4293,10 +4281,7 @@ void CreateTableAsSelectStmt::execute(const Catalog_Namespace::SessionInfo& sess
 
   std::set<std::string> select_tables;
   if (create_table) {
-    const auto execute_write_lock =
-        heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-            *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-                legacylockmgr::ExecutorOuterLock, true));
+    const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
     // check access privileges
     if (!session.checkDBAccessPrivileges(DBObjectType::TableDBObjectType,
@@ -4432,10 +4417,7 @@ void CreateTableAsSelectStmt::execute(const Catalog_Namespace::SessionInfo& sess
 
   // note there is a time where we do not have any executor outer lock here. someone could
   // come along and mess with the data or other tables.
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   auto locks = acquire_query_table_locks(
       catalog.name(), select_query_, query_state->createQueryStateProxy(), table_name_);
@@ -4471,10 +4453,7 @@ void DropTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
   // Because we are able to acquire a unique_lock on the table descriptor to be dropped we
   // can get away with only using a shared_lock on the executor, as anything that will
   // touch the table being dropped with block, but other transactions are ok.
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
   auto& catalog = session.getCatalog();
   const TableDescriptor* td{nullptr};
   std::unique_ptr<lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>> td_with_lock;
@@ -4525,10 +4504,7 @@ void TruncateTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
   if (read_only_mode) {
     throw std::runtime_error("TRUNCATE TABLE invalid in read only mode.");
   }
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
   auto& catalog = session.getCatalog();
   const auto td_with_lock =
       lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
@@ -4596,10 +4572,7 @@ void OptimizeTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
   }
   auto& catalog = session.getCatalog();
 
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   const auto td_with_lock =
       lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
@@ -4726,10 +4699,7 @@ void RenameDBStmt::execute(const Catalog_Namespace::SessionInfo& session,
   Catalog_Namespace::DBMetadata db;
 
   // TODO: use database lock instead
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
   if (!SysCatalog::instance().getMetadataForDB(*database_name_, db)) {
     throw std::runtime_error("Database " + *database_name_ + " does not exist.");
@@ -4841,10 +4811,7 @@ void RenameTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
   auto& catalog = session.getCatalog();
 
   // TODO(adb): the catalog should be handling this locking (see AddColumStmt)
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
   // accumulated vector of table names: oldName->newName
   std::vector<std::pair<std::string, std::string>> names;
@@ -4988,10 +4955,7 @@ void AddColumnStmt::execute(const Catalog_Namespace::SessionInfo& session,
     throw std::runtime_error("ADD COLUMN invalid in read only mode.");
   }
   // TODO: Review add and drop column implementation
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
   auto& catalog = session.getCatalog();
   const auto td_with_lock =
       lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
@@ -5139,10 +5103,7 @@ void DropColumnStmt::execute(const Catalog_Namespace::SessionInfo& session,
     throw std::runtime_error("DROP COLUMN invalid in read only mode.");
   }
   // TODO: Review add and drop column implementation
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
   auto& catalog = session.getCatalog();
   const auto td_with_lock =
       lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
@@ -5222,10 +5183,7 @@ void RenameColumnStmt::execute(const Catalog_Namespace::SessionInfo& session,
   }
   auto& catalog = session.getCatalog();
 
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   const auto td_with_lock =
       lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
@@ -5255,10 +5213,7 @@ void AlterTableParamStmt::execute(const Catalog_Namespace::SessionInfo& session,
       {"max_rollback_epochs", TableParamType::MaxRollbackEpochs},
       {"epoch", TableParamType::Epoch},
       {"max_rows", TableParamType::MaxRows}};
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
   auto& catalog = session.getCatalog();
   const auto td_with_lock =
       lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
@@ -5368,10 +5323,7 @@ void CopyTableStmt::execute(
   size_t total_time = 0;
 
   // Prevent simultaneous import / truncate (see TruncateTableStmt::execute)
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   const TableDescriptor* td{nullptr};
   std::unique_ptr<lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>> td_with_lock;
@@ -6139,10 +6091,7 @@ void ExportQueryStmt::execute(const Catalog_Namespace::SessionInfo& session,
                                           ddl_utils::DataTransferType::EXPORT);
   }
 
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
   auto locks = acquire_query_table_locks(
       session_ptr->getCatalog().name(), *select_stmt_, query_state_proxy);
 
@@ -6398,10 +6347,7 @@ void CreateViewStmt::execute(const Catalog_Namespace::SessionInfo& session,
                        calciteOptimizationOption);
 
   // Take write lock after the query is processed to ensure no deadlocks
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
   TableDescriptor td;
   td.tableName = view_name_;
@@ -6442,10 +6388,7 @@ void DropViewStmt::execute(const Catalog_Namespace::SessionInfo& session,
   }
   auto& catalog = session.getCatalog();
 
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   const TableDescriptor* td{nullptr};
   std::unique_ptr<lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>> td_with_lock;
@@ -6507,10 +6450,7 @@ void CreateDBStmt::execute(const Catalog_Namespace::SessionInfo& session,
         "CREATE DATABASE command can only be executed by super user.");
   }
 
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
   Catalog_Namespace::DBMetadata db_meta;
   if (SysCatalog::instance().getMetadataForDB(*db_name_, db_meta) && if_not_exists_) {
@@ -6552,10 +6492,7 @@ void DropDBStmt::execute(const Catalog_Namespace::SessionInfo& session,
   if (read_only_mode) {
     throw std::runtime_error("DROP DATABASE invalid in read only mode.");
   }
-  const auto execute_write_lock =
-      heavyai::unique_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_write_lock = legacylockmgr::getExecuteWriteLock();
 
   Catalog_Namespace::DBMetadata db;
   if (!SysCatalog::instance().getMetadataForDB(*db_name_, db)) {
@@ -6701,17 +6638,12 @@ void DropUserStmt::execute(const Catalog_Namespace::SessionInfo& session,
   if (read_only_mode) {
     throw std::runtime_error("DROP USER invalid in read only mode.");
   }
+
   if (!session.get_currentUser().isSuper) {
     throw std::runtime_error("Only super user can drop users.");
   }
 
-  // Test to see if the user does not exist *and* if_exists_ flag set
-  Catalog_Namespace::UserMetadata user;
-  if (if_exists_ && !SysCatalog::instance().getMetadataForUser(*user_name_, user)) {
-    return;
-  }
-
-  SysCatalog::instance().dropUser(*user_name_);
+  SysCatalog::instance().dropUser(*user_name_, if_exists_);
 }
 
 namespace Compress {
@@ -6851,10 +6783,7 @@ DumpTableStmt::DumpTableStmt(const rapidjson::Value& payload)
 void DumpTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
                             bool read_only_mode) {
   // valid in read_only_mode
-  const auto execute_read_lock =
-      heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true));
+  const auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   auto& catalog = session.getCatalog();
   // Prevent modification of the table schema during a dump operation, while allowing

@@ -190,9 +190,6 @@ install_go
 # librdkafka
 install_rdkafka
 
-# libuv
-install_libuv
-
 # glslang (with spirv-tools)
 install_glslang
 

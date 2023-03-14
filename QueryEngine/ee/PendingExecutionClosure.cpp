@@ -306,10 +306,9 @@ class RelAlgTableNameVisitor
 // distributed locks for the duration of the PendingExecutionClosure to ensure all query
 // steps have completed before releasing.
 PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_root) {
-  execute_read_lock_.reset(
-      new heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
-          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-              legacylockmgr::ExecutorOuterLock, true)));
+  execute_read_lock_.reset(new legacylockmgr::ExecutorReadLock(
+      *legacylockmgr::LockMgr<std::shared_mutex, bool>::getMutex(
+          legacylockmgr::ExecutorOuterLock, true)));
 
   // TODO(adb): Rework the visitor logic to ensure both sets are disjoint. Perhaps we can
   // even take locking information from the aggregator.

@@ -244,8 +244,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
           bool allow_interrupt = false) {
         auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
-        heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>
-            execute_read_lock;
+        legacylockmgr::ExecutorReadLock execute_read_lock;
         if (acquire_locks) {
           execute_read_lock = legacylockmgr::getExecuteReadLock();
         }

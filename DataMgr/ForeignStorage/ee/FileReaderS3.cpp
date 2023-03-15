@@ -11,9 +11,9 @@
 #include "Catalog/ForeignServer.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
-#include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/FileReaderS3.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#include "Shared/JsonUtils.h"
 #include "Shared/file_type.h"
 #include "Shared/misc.h"
 

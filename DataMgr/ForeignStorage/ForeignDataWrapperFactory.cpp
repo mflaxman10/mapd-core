@@ -15,7 +15,6 @@
  */
 
 #include "ForeignDataWrapperFactory.h"
-#include "FsiJsonUtils.h"
 
 #include "CsvDataWrapper.h"
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
@@ -35,6 +34,7 @@
 #include "ParquetImporter.h"
 #endif
 #include "RegexParserDataWrapper.h"
+#include "Shared/JsonUtils.h"
 #include "Shared/SysDefinitions.h"
 #include "Shared/file_path_util.h"
 #include "Shared/misc.h"

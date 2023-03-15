@@ -12,10 +12,10 @@
 #include "ForeignStorageException.h"
 #include "ForeignTableSchema.h"
 #include "FsiChunkUtils.h"
-#include "FsiJsonUtils.h"
 #include "ImportExport/CopyParams.h"
 #include "Interval.h"
 #include "OdbcGeospatialEncoder.h"
+#include "Shared/JsonUtils.h"
 #include "Shared/misc.h"
 #include "Shared/thread_count.h"
 #include "SharedMetadataValidator.h"
@@ -1072,9 +1072,8 @@ void OdbcDataWrapper::restoreDataWrapperInternals(
   CHECK(cds != document.MemberEnd()) << "restoreDataWrapperInternals error in json "
                                         "format. 'column_values' key not found";
   CHECK(cds->value.IsArray()) << "Error in json format. 'column_values' wrong type "
-                              << foreign_storage::json_utils::get_type_as_string(
-                                     cds->value)
-                              << " [" << cds->value.GetType() << "] found.";
+                              << json_utils::get_type_as_string(cds->value) << " ["
+                              << cds->value.GetType() << "] found.";
   json_extract_column_descriptions(cds->value.GetArray(), remote_column_details_);
   json_utils::get_value_from_object(document, total_row_count_, "total_row_count_");
 

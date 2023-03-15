@@ -5,7 +5,7 @@
 #include "UserMapping.h"
 
 #include "DataMgr/ForeignStorage/ForeignDataWrapperFactory.h"
-#include "DataMgr/ForeignStorage/FsiJsonUtils.h"
+#include "Shared/JsonUtils.h"
 #include "Shared/ee/Encryption.h"
 #include "Shared/misc.h"
 

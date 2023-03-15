@@ -16,10 +16,10 @@
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/ForeignTableSchema.h"
 #include "DataMgr/ForeignStorage/FsiChunkUtils.h"
-#include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 #include "ImportExport/CopyParams.h"
 #include "ImportExport/Importer.h"
+#include "Shared/JsonUtils.h"
 
 extern size_t g_max_import_threads;
 

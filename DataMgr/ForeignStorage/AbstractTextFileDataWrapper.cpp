@@ -32,7 +32,7 @@
 #include "DataMgr/ForeignStorage/ee/FileReaderS3.h"
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "ForeignStorageException.h"
-#include "FsiJsonUtils.h"
+#include "Shared/JsonUtils.h"
 #include "Shared/misc.h"
 
 namespace foreign_storage {

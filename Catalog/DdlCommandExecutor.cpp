@@ -1561,10 +1561,8 @@ ExecutionResult DropForeignTableCommand::execute(bool read_only_mode) {
   ddl_utils::validate_table_type(td, ddl_utils::TableType::FOREIGN_TABLE, "DROP");
   auto table_data_write_lock =
       lockmgr::TableDataLockMgr::getWriteLockForTable(catalog, table_name);
+  Executor::clearExternalCaches(false, td, catalog.getDatabaseId());
   catalog.dropTable(td);
-
-  // TODO(Misiu): Implement per-table cache invalidation.
-  DeleteTriggeredCacheInvalidator::invalidateCaches();
 
   return ExecutionResult();
 }
@@ -2229,10 +2227,6 @@ ExecutionResult RefreshForeignTablesCommand::execute(bool read_only_mode) {
     }
     foreign_storage::refresh_foreign_table(cat, table_name, evict_cached_entries);
   }
-
-  // todo(yoonmin) : allow per-table cache invalidation for the foreign table
-  UpdateTriggeredCacheInvalidator::invalidateCaches();
-
   return ExecutionResult();
 }
 
@@ -2316,9 +2310,7 @@ ExecutionResult DropUserMappingCommand::execute(bool read_only_mode) {
   for (const auto& td : foreign_tables) {
     foreign_storage::refresh_foreign_table(
         catalog, td->tableName, /*evict_cached_entries=*/true);
-    std::vector<int> table_key = {catalog.getCurrentDB().dbId, td->tableId};
-    size_t table_key_hash = boost::hash_value(table_key);
-    UpdateTriggeredCacheInvalidator::invalidateCachesByTable(table_key_hash);
+    Executor::clearExternalCaches(true, td, catalog.getDatabaseId());
   }
 
   catalog.dropUserMapping(user_id, foreign_server->id, ddl_payload["ifExists"].GetBool());
@@ -2517,8 +2509,7 @@ void AlterTableAlterColumnCommand::clearInMemoryData(const TableDescriptor* td,
   auto& catalog = session_ptr_->getCatalog();
 
   ChunkKey column_key{catalog.getCurrentDB().dbId, td->tableId, 0};
-  column_key.resize(2);
-  UpdateTriggeredCacheInvalidator::invalidateCachesByTable(boost::hash_value(column_key));
+  Executor::clearExternalCaches(true, td, catalog.getDatabaseId());
   column_key.resize(3);
   for (auto& [src_cd, _] : src_dst_cds) {
     column_key[2] = src_cd->columnId;

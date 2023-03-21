@@ -48,8 +48,8 @@
 #endif  // defined(HAVE_AWS_S3)
 #endif  // defined(MAPD_EDITION_EE)
 #include "Geospatial/Types.h"
-#include "OdbcFsiTestHelper.h"
 #include "TestHelpers.h"
+#include "ee/OdbcFsiTestHelper.h"
 #ifdef EE_FSI_ODBC
 #include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
@@ -111,7 +111,8 @@ static const std::vector<WrapperType> odbc_wrappers{"snowflake",
                                                     "sqlite",
                                                     "postgres",
                                                     "redshift",
-                                                    "bigquery"};
+                                                    "bigquery",
+                                                    "hive"};
 
 static const std::string default_table_name = "test_foreign_table";
 static const std::string default_table_name_2 = "test_foreign_table_2";
@@ -151,9 +152,7 @@ bool is_regex(const std::string& wrapper_type) {
 }
 
 std::string wrapper_file_type(const std::string& wrapper_type) {
-  return (DBHandlerTestFixture::isOdbc(wrapper_type) || wrapper_type == "regex_parser")
-             ? "csv"
-             : wrapper_type;
+  return (is_odbc(wrapper_type) || wrapper_type == "regex_parser") ? "csv" : wrapper_type;
 }
 
 FileExtType wrapper_ext(const std::string& wrapper_type) {
@@ -267,7 +266,7 @@ std::string get_data_wrapper_name(const std::string& data_wrapper_type) {
     data_wrapper = "delimited_file";
   } else if (data_wrapper_type == "parquet") {
     data_wrapper = "parquet_file";
-  } else if (DBHandlerTestFixture::isOdbc(data_wrapper_type)) {
+  } else if (is_odbc(data_wrapper_type)) {
     data_wrapper = "odbc";
   } else {
     UNREACHABLE() << "Unexpected data wrapper type: " << data_wrapper_type;
@@ -292,7 +291,7 @@ foreign_storage::OptionsMap add_missing_options_for_wrapper(
     }
   }
 
-  if (DBHandlerTestFixture::isOdbc(data_wrapper_type)) {
+  if (is_odbc(data_wrapper_type)) {
     auto odbc_table_name =
         DBHandlerTestFixture::getOdbcTableName(table_name, data_wrapper_type);
     if (options.find("SQL_SELECT") == options.end()) {
@@ -348,7 +347,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
   bool skip_teardown_ = false;
 
   void SetUp() override {
-    if (isOdbc(wrapper_type_)) {
+    if (is_odbc(wrapper_type_)) {
       SKIP_SETUP_IF_ODBC_DISABLED();
     }
     g_enable_fsi = true;
@@ -371,27 +370,27 @@ class ForeignTableTest : public DBHandlerTestFixture {
 
 #ifdef EE_FSI_ODBC
   void setupOdbc() {
-    CHECK(isOdbc(wrapper_type_));
+    CHECK(is_odbc(wrapper_type_));
     createLocalODBCServer(wrapper_type_);
     createODBCUserMapping(wrapper_type_);
     createODBCSchema(wrapper_type_);
   }
 
   void setupOdbcIfEnabled() {
-    if (isOdbc(wrapper_type_)) {
+    if (is_odbc(wrapper_type_)) {
       setupOdbc();
     }
   }
 
   void teardownOdbc() {
-    CHECK(isOdbc(wrapper_type_));
+    CHECK(is_odbc(wrapper_type_));
     dropUserMappingIfExists();
     dropLocalODBCServerIfExists();
     dropODBCSchema(wrapper_type_);
   }
 
   void teardownOdbcIfEnabled() {
-    if (isOdbc(wrapper_type_)) {
+    if (is_odbc(wrapper_type_)) {
       teardownOdbc();
     }
   }
@@ -536,7 +535,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
     ss << column_pairs_to_schema_string(column_pairs) << ") ";
     const auto& stored_column_pairs =
         (db_specific_column_pairs.empty()) ? column_pairs : db_specific_column_pairs;
-    if (isOdbc(data_wrapper_type)) {
+    if (is_odbc(data_wrapper_type)) {
       createODBCSourceTable(table_name, stored_column_pairs, src_path, data_wrapper_type);
       ss << "SERVER temp_odbc WITH (";
     } else {
@@ -690,7 +689,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
                                      size_t fragment_size = DEFAULT_FRAGMENT_ROWS) {
     // geotypes in odbc data wrappers are currently only supported by text data types
     std::vector<NameTypePair> odbc_columns{};
-    if (isOdbc(data_wrapper_type)) {
+    if (is_odbc(data_wrapper_type)) {
       odbc_columns = {{"id", "INT"},
                       {"p", "TEXT"},
                       {"mp", "TEXT"},
@@ -715,7 +714,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
                                 options,
                                 default_table_name,
                                 odbc_columns,
-                                isOdbc(data_wrapper_type) ? true : false));
+                                is_odbc(data_wrapper_type) ? true : false));
   }
 
   void queryAndAssertQuotedIdentifierPairs() {
@@ -1594,7 +1593,7 @@ TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
       "[Column name [txt], dimension [0], type [";
   if (wrapper_type_ == "redshift") {
     msg += "-10";
-  } else if (wrapper_type_ == "bigquery") {
+  } else if (wrapper_type_ == "bigquery" || wrapper_type_ == "hive") {
     msg += "12";
   } else {
     msg += "-1";
@@ -1643,7 +1642,16 @@ TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
         "SQLSTATE = [42000]. Native Error Code = [70]. Details:\"[Simba][BigQuery] (70) "
         "Invalid query: Unrecognized name: invalid_column at [1:8]\"] .Extra details "
         "[select invalid_column from " +
-            getOdbcTableName(table_name, "bigquery") + "]"}});
+            getOdbcTableName(table_name, "bigquery") + "]"},
+       {"hive",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [HY000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
+        "Syntax or semantic analysis error thrown in server while executing query. Error "
+        "message from server: Error while compiling statement: FAILED: SemanticException "
+        "[Error 10004]: Line 1:7 Invalid table alias or column reference "
+        "'invalid_column': (possible column names are: t, i, f)\"] .Extra details "
+        "[select invalid_column from " +
+            getOdbcTableName(table_name, "hive") + "]"}});
 }
 
 TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
@@ -1659,7 +1667,7 @@ TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
   sql("DROP USER MAPPING FOR PUBLIC SERVER temp_odbc;");
 
   std::regex pattern;
-  if (wrapper_type_ == "postgres") {
+  if (wrapper_type_ == "postgres" || wrapper_type_ == "hive") {
     pattern = "role \".*\" does not exist";
   } else if (wrapper_type_ == "redshift") {
     pattern =
@@ -2356,7 +2364,7 @@ class OdbcThriftTest : public ThriftTest {
       {"bi", "BIGINT"},
       {"f", (dsn_ == "sqlite" || dsn_ == "bigquery") ? "DOUBLE" : "FLOAT"},
       {"dc", (dsn_ == "sqlite") ? "DOUBLE" : (dsn_ == "bigquery") ? "DECIMAL(18, 9)" : "DECIMAL(10, 5)"},
-      {"tm", "TIME"},
+      {"tm", dsn_ == "hive" ? "TEXT" : "TIME"},
       {"tp", "TIMESTAMP"},
       {"d", "DATE"},
       {"txt", "TEXT"},
@@ -2376,7 +2384,7 @@ class OdbcThriftTest : public ThriftTest {
        dsn_ == "sqlite" ? "2.123400" : (dsn_ == "bigquery" ? "2.123400000" : "2.12340"), "00:10:00",
        "2020-06-15 00:59:59", "2020-06-15", "text_2", "quoted text 2"},
       {"true", "120", "31000", "2100000000", "9100000000000000000",
-       (dsn_ == "bigquery" ? "1000.123000" : (dsn_ == "sqlite" || dsn_ == "snowflake" ? "1000.123000" : (dsn_ == "postgres" ? "1000.122986" : "1000.119995"))),
+       (dsn_ == "bigquery" ? "1000.123000" : (dsn_ == "sqlite" || dsn_ == "snowflake" ? "1000.123000" : (dsn_ == "postgres" || dsn_ == "hive" ? "1000.122986" : "1000.119995"))),
        dsn_ == "sqlite" ? "100.100000" : (dsn_ == "bigquery" ? "100.100000000" : "100.10000"), "10:00:00",
        "2500-12-31 23:59:59", "2500-12-31", "text_3", "quoted text 3"},
       {"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL",
@@ -2433,6 +2441,11 @@ class OdbcThriftTest : public ThriftTest {
 
   std::string getSqliteConnectionString() {
     return "Driver=SQLite;Database=/odbc-fsi-src/Tests/FsiDataFiles/sqlite.db";
+  }
+
+  std::string getHiveConnectionString() {
+    return "Driver=ApacheHive;HiveServerType=2;ServiceDiscoveryMode=0;Host=hive;Port="
+           "10000";
   }
 
   void dropTableIfExists() { sql("DROP TABLE IF EXISTS " + default_table_name + ";"); }
@@ -2621,6 +2634,7 @@ class OdbcDetectColumnTestParamaterized
   bool isSnowflakeDsn() { return GetParam() == "snowflake"; }
   bool isBigQueryDsn() { return GetParam() == "bigquery"; }
   bool isRedShiftDsn() { return GetParam() == "redshift"; }
+  bool isHiveDsn() { return GetParam() == "hive"; }
 
   std::vector<std::string> getColumnNames(const std::vector<NameTypePair>& column_types) {
     std::vector<std::string> column_names;
@@ -2628,7 +2642,7 @@ class OdbcDetectColumnTestParamaterized
       std::string column_name;
       // Check for quoted identifier
       if (is_quoted_identifier(name)) {
-        if (!isRedShiftDsn()) {
+        if (!isRedShiftDsn() && !isHiveDsn()) {
           column_name = strip_quoted_identifier(name);
         } else {
           // redshift: unless `enable_case_sensitive_identifier` is enabled,
@@ -2636,6 +2650,7 @@ class OdbcDetectColumnTestParamaterized
           // identifiers and they are case insensitive. Note, this is in direct
           // contradiction to SQL-92, which requires any entry level-conformant
           // driver to to use the SQL_IC_SENSITIVE convention.
+          // hive: also follow the SQL_IC_LOWER convention for quoted identifiers.
           column_name = strip_quoted_identifier(to_lower(name));
         }
       } else {
@@ -2733,6 +2748,8 @@ TEST_P(OdbcDetectColumnTestParamaterized, VariableLengthCharacterColumn) {
     remote_column_pairs = {{"txt_1", "VARCHAR(12600)"}, {"txt_2", "VARCHAR(12600)"}};
   } else if (wrapper_type_ == "bigquery") {
     remote_column_pairs = {{"txt_1", "STRING"}, {"txt_2", "STRING(12600)"}};
+  } else if (wrapper_type_ == "hive") {
+    remote_column_pairs = {{"txt_1", "STRING"}, {"txt_2", "VARCHAR(12600)"}};
   }
   createODBCSourceTable(default_table_name,
                         remote_column_pairs,
@@ -2805,6 +2822,8 @@ TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
     copy_params.odbc_credential_string = getODBCCredentialString("postgres");
   } else if (dsn == "sqlite") {
     copy_params.odbc_connection_string = getSqliteConnectionString();
+  } else if (dsn == "hive") {
+    copy_params.odbc_connection_string = getHiveConnectionString();
   } else if (dsn == "redshift" || dsn == "snowflake" || dsn == "bigquery") {
     GTEST_SKIP() << "Connection string test case skipped for cloud/custom endpoints";
   } else {
@@ -2856,8 +2875,8 @@ TEST_P(OdbcDetectColumnTestParamaterized, HighPrecisionDecimal) {
   assertExpectedSampleRowsUnordered(
       result,
       {{dsn_ == "bigquery" ? "-123456789.234560000" : "-123456789.23456"},
-       {dsn_ == "bigquery" ? "-.123000000" : "-0.12300"},
-       {dsn_ == "bigquery" ? ".234560000" : "0.23456"},
+       {dsn_ == "bigquery" ? "-.123000000" : (dsn_ == "hive" ? "-.12300" : "-0.12300")},
+       {dsn_ == "bigquery" ? ".234560000" : (dsn_ == "hive" ? ".23456" : "0.23456")},
        {dsn_ == "bigquery" ? "123456789.123450000" : "123456789.12345"}});
 }
 
@@ -2913,8 +2932,9 @@ TEST_P(OdbcImportTableTest, ScalarTypes) {
   sql("CREATE TABLE " + default_table_name +
       " (b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
       "dc " +
-      (dsn_ == "sqlite" ? "DOUBLE" : "DECIMAL(10, 5)") +
-      ", tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
+      (dsn_ == "sqlite" ? "DOUBLE" : "DECIMAL(10, 5)") + ", tm " +
+      (dsn_ == "hive" ? "TEXT" : "TIME") +
+      ", tp TIMESTAMP, d DATE, txt TEXT, "
       "txt_2 TEXT ENCODING NONE);");
   import(getSqlSelectQuery(column_pairs, dsn_), "t");
   queryAndAssertScalarTypesResult(true);
@@ -2948,7 +2968,8 @@ class OdbcCoercionSelectTest : public SelectQueryTest,
 
 TEST_P(OdbcCoercionSelectTest, CoercionUnsignedIntegersToWiderInteger) {
   if (wrapper_type_ == "redshift" || wrapper_type_ == "postgres" ||
-      wrapper_type_ == "snowflake" || wrapper_type_ == "bigquery") {
+      wrapper_type_ == "snowflake" || wrapper_type_ == "bigquery" ||
+      wrapper_type_ == "hive") {
     GTEST_SKIP() << "Data wrapper does not support unsigned integers";
   }
 
@@ -2979,7 +3000,7 @@ TEST_P(OdbcCoercionSelectTest, CoercionDoubleToFloat) {
 
 TEST_P(OdbcCoercionSelectTest, CoercionFloatToDouble) {
   if (wrapper_type_ == "redshift" || wrapper_type_ == "postgres" ||
-      wrapper_type_ == "bigquery") {
+      wrapper_type_ == "bigquery" || wrapper_type_ == "hive") {
     GTEST_SKIP() << (wrapper_type_ == "bigquery"
                          ? "Data wrapper does not have floating point"
                          : "Data wrapper does not map floating point to sql_float");
@@ -3199,7 +3220,7 @@ class OdbcInvalidCoercionSelectTest
       std::string odbc_type_code;
       if (wrapper_type_ == "sqlite") {
         odbc_type_code = "8";  // SQL_DOUBLE
-      } else if (wrapper_type_ == "snowflake") {
+      } else if (wrapper_type_ == "snowflake" || wrapper_type_ == "hive") {
         odbc_type_code = "3";  // SQL_DECIMAL
       } else {
         odbc_type_code = "2";  // SQL_NUMERIC
@@ -3254,7 +3275,8 @@ class OdbcInvalidCoercionSelectTest
   inline static const std::set<WrapperType> no_unsigned_ = {"postgres",
                                                             "redshift",
                                                             "snowflake",
-                                                            "bigquery"};
+                                                            "bigquery",
+                                                            "hive"};
 };
 
 TEST_P(OdbcInvalidCoercionSelectTest, InvalidCoercion) {
@@ -4548,12 +4570,12 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST_P(CacheChunkSizeDataWrapperControllingTest, ChunkSizeTooLarge) {
 #ifndef EE_FSI_ODBC
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "ODBC disabled, skipping test.";
   }
 #endif
   std::string file_extension = wrapper_type_;
-  if (is_regex(wrapper_type_) || isOdbc(wrapper_type_)) {
+  if (is_regex(wrapper_type_) || is_odbc(wrapper_type_)) {
     file_extension = "csv";
   }
   sql(createForeignTableQuery(
@@ -4606,15 +4628,8 @@ class DataTypeFragmentSizeAndDataWrapperTest
 
     size_t num_elems = 4;
 
-    // sqlite does not encode NULL boolean
-    if (wrapper_type_ == "sqlite" && !data_loaded) {
-      // sqlite does not cast boolean to integer correctly
-      test_chunk_metadata_map[{0, 1}] =
-          createChunkMetadata<int8_t>(1, num_elems, num_elems, 0, 0, true);
-    } else {
-      test_chunk_metadata_map[{0, 1}] =
-          createChunkMetadata<int8_t>(1, num_elems, num_elems, 0, 1, true);
-    }
+    test_chunk_metadata_map[{0, 1}] =
+        createChunkMetadata<int8_t>(1, num_elems, num_elems, 0, 1, true);
     if (wrapper_type_ == "postgres") {
       // Postgres does not support tinyint
       test_chunk_metadata_map[{0, 2}] =
@@ -5509,7 +5524,7 @@ TEST_P(DataWrapperSelectQueryTest, SelectCount) {
 
 TEST_P(DataWrapperSelectQueryTest, Int8EmptyAndNullArrayPermutations) {
   auto wrapper_type = GetParam();
-  if (isOdbc(wrapper_type)) {
+  if (is_odbc(wrapper_type)) {
     GTEST_SKIP()
         << "Sqlite does not support array types; Postgres arrays currently unsupported";
   }
@@ -5721,7 +5736,7 @@ TEST_P(DataWrapperSelectQueryTest, null_values_for_non_encoded_types) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, ArrayWithNullValues) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP()
         << "Sqlite does notsupport array types; Postgres arrays currently unsupported";
   }
@@ -5746,7 +5761,7 @@ TEST_P(DataWrapperSelectQueryTest, ArrayWithNullValues) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, MissingFileOnCreateTable) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   auto file_path = getDataFilesPath() + "missing_file" + wrapper_ext(GetParam());
@@ -5755,7 +5770,7 @@ TEST_P(DataWrapperSelectQueryTest, MissingFileOnCreateTable) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, MissingFileOnSelectQuery) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   auto file_path = boost::filesystem::absolute("missing_file");
@@ -5773,7 +5788,7 @@ TEST_P(DataWrapperSelectQueryTest, MissingFileOnSelectQuery) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, EmptyDirectory) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   auto dir_path = boost::filesystem::absolute("empty_dir");
@@ -5786,7 +5801,7 @@ TEST_P(DataWrapperSelectQueryTest, EmptyDirectory) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, RecursiveDirectory) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5798,7 +5813,7 @@ TEST_P(DataWrapperSelectQueryTest, RecursiveDirectory) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, FilePathWithLeadingSlash) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid test case for ODBC wrappers";
   }
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER " +
@@ -5814,7 +5829,7 @@ TEST_P(DataWrapperSelectQueryTest, FilePathWithLeadingSlash) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, NoMatchWildcard) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   queryAndAssertException(
@@ -5824,7 +5839,7 @@ TEST_P(DataWrapperSelectQueryTest, NoMatchWildcard) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, WildcardOnFiles) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5843,7 +5858,7 @@ TEST_P(DataWrapperSelectQueryTest, WildcardOnFiles) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, WildcardOnDirectory) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5854,7 +5869,7 @@ TEST_P(DataWrapperSelectQueryTest, WildcardOnDirectory) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, NoMatchRegexPathFilter) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery({{"i1", "INT"}},
@@ -5867,7 +5882,7 @@ TEST_P(DataWrapperSelectQueryTest, NoMatchRegexPathFilter) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, RegexPathFilterOnFiles) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5887,7 +5902,7 @@ TEST_P(DataWrapperSelectQueryTest, RegexPathFilterOnFiles) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, SortedOnPathname) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5901,7 +5916,7 @@ TEST_P(DataWrapperSelectQueryTest, SortedOnPathname) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, SortedOnDateModified) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   auto source_dir =
@@ -5939,7 +5954,7 @@ TEST_P(DataWrapperSelectQueryTest, SortedOnDateModified) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, SortedOnRegex) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5952,7 +5967,7 @@ TEST_P(DataWrapperSelectQueryTest, SortedOnRegex) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, SortedOnRegexDate) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5966,7 +5981,7 @@ TEST_P(DataWrapperSelectQueryTest, SortedOnRegexDate) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, SortedOnRegexNumberAndMultiCaptureGroup) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   sql(createForeignTableQuery(
@@ -5980,7 +5995,7 @@ TEST_P(DataWrapperSelectQueryTest, SortedOnRegexNumberAndMultiCaptureGroup) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, SortedOnNonRegexWithSortRegex) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   queryAndAssertException(
@@ -5994,7 +6009,7 @@ TEST_P(DataWrapperSelectQueryTest, SortedOnNonRegexWithSortRegex) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, SortedOnRegexWithoutSortRegex) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid testcase for ODBC wrappers";
   }
   queryAndAssertException(createForeignTableQuery({{"i", "INT"}},
@@ -6129,7 +6144,7 @@ TEST_P(DataWrapperSelectQueryTest, InvalidMultiPolygon) {
 }
 
 TEST_P(DataWrapperSelectQueryTest, NullTextArray) {
-  if (isOdbc(GetParam())) {
+  if (is_odbc(GetParam())) {
     GTEST_SKIP()
         << "Sqlite does not support array types; Postgres arrays currently unsupported";
   }
@@ -6911,7 +6926,7 @@ class RefreshTests : public ForeignTableTest, public TempDirManager {
                     bf::copy_option::overwrite_if_exists
 #endif
       );
-      if (isOdbc(wrapper_type_)) {
+      if (is_odbc(wrapper_type_)) {
         // If we are in ODBC we need to recreate the ODBC table as well.
         createODBCSourceTable(
             table_names_[i], column_pairs, tmp_file_names_[i], wrapper_type_);
@@ -6972,7 +6987,7 @@ class AlteredSourceTest : public RefreshTests,
     if (wrapper_type_ == "csv" || wrapper_type_ == "parquet") {
       file_ext_ = wrapper_type_;
     } else {
-      CHECK(wrapper_type_ == "regex_parser" || isOdbc(wrapper_type_));
+      CHECK(wrapper_type_ == "regex_parser" || is_odbc(wrapper_type_));
       file_ext_ = "csv";
     }
     auto cat = &getCatalog();
@@ -7027,7 +7042,7 @@ TEST_P(AlteredSourceTest, FragmentRemoved) {
         "change of source. Please use the \"REFRESH FOREIGN TABLES\" command on the "
         "foreign table if data source has been updated. Foreign table: "
         "test_foreign_table0";
-  } else if (isOdbc(wrapper_type_)) {
+  } else if (is_odbc(wrapper_type_)) {
     expected_exception =
         "Unexpected number of records while loading from foreign data source: "
         "expected 1 , obtained 0 records. Please use the \"REFRESH FOREIGN TABLES\" "
@@ -7313,7 +7328,7 @@ TEST_P(RefreshParamTests, ChangeSchema) {
   ASSERT_TRUE(isChunkAndMetadataCached(orig_key));
 
   // Refresh command
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     // ODBC can handle this case fine, since it can select individual columns.
     sql("REFRESH FOREIGN TABLES " + table_names_[0] + ";");
   } else if (is_regex(wrapper_type_)) {
@@ -7624,7 +7639,7 @@ class AppendRefreshBase : public RecoverCacheQueryTest, public TempDirManager {
 
   void overwriteSourceDir(const std::vector<ColumnPair>& column_pairs) {
     overwriteTempDir(getDataFilesPath() + "append_after");
-    if (isOdbc(wrapper_type_)) {
+    if (is_odbc(wrapper_type_)) {
       createODBCSourceTable(
           table_name_, column_pairs, test_temp_dir + file_name_, wrapper_type_);
     }
@@ -7977,7 +7992,7 @@ TEST_P(StringDictAppendTest, AppendStringDictJoin) {
   overwriteSourceDir(table_schema);
   // Need an extra createODBCSourceTable() call as only the first table is handled by
   // overwriteSourceDir()
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     createODBCSourceTable(
         name_2, table_schema, test_temp_dir + file_name_, wrapper_type_);
   }
@@ -8057,7 +8072,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendNothingGeo) {
 
   file_name_ = "geo_types_valid"s + wrapper_ext(wrapper_type_);
   std::vector<NameTypePair> odbc_columns{};
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     odbc_columns = {{"id", "INT"},
                     {"p", "TEXT"},
                     {"mp", "TEXT"},
@@ -8110,7 +8125,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRows) {
   overwriteSourceDir({{"i", "BIGINT"}});
 
   // Refresh command
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     auto schema_name_table_name = getOdbcTableName(table_name_, wrapper_type_);
     queryAndAssertException("REFRESH FOREIGN TABLES " + table_name_ + ";",
                             "Refresh of foreign table created with \"APPEND\" update "
@@ -8136,7 +8151,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRowsEvict) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, MissingFile) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_missing_file";
@@ -8148,7 +8163,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingFile) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, MissingFileAlterFromAppendToAll) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_missing_file";
@@ -8163,7 +8178,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingFileAlterFromAppendToAll) {
 // This tests the use case where there are multiple files in a
 // directory but an update is made to only one of the files.
 TEST_P(DataWrapperAppendRefreshTest, MultifileAppendtoFile) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_multi_bad_append";
@@ -8175,7 +8190,7 @@ TEST_P(DataWrapperAppendRefreshTest, MultifileAppendtoFile) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, SortedFiles) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This test case is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file";
@@ -8188,7 +8203,7 @@ TEST_P(DataWrapperAppendRefreshTest, SortedFiles) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, FilteredFiles) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This test case is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file";
@@ -8200,7 +8215,7 @@ TEST_P(DataWrapperAppendRefreshTest, FilteredFiles) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, FileRollOffOnly) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8214,7 +8229,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffOnly) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, FileRollOffAppend) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8228,7 +8243,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffAppend) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AllFilesRolledOff) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8242,7 +8257,7 @@ TEST_P(DataWrapperAppendRefreshTest, AllFilesRolledOff) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AllFilesRolledOffAndNewFiles) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8256,7 +8271,7 @@ TEST_P(DataWrapperAppendRefreshTest, AllFilesRolledOffAndNewFiles) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, FileRollOffMultipleFragments) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8270,7 +8285,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffMultipleFragments) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, FileRollOffOptionSetAndRegularAppend) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_multi";
@@ -8283,7 +8298,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffOptionSetAndRegularAppend) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, FileRollOffOptionSetAndOldestFileNotRemoved) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8296,7 +8311,7 @@ TEST_P(DataWrapperAppendRefreshTest, FileRollOffOptionSetAndOldestFileNotRemoved
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AlterAddFileRollOff) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8312,7 +8327,7 @@ TEST_P(DataWrapperAppendRefreshTest, AlterAddFileRollOff) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AlterRemoveFileRollOff) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_roll_off";
@@ -8326,7 +8341,7 @@ TEST_P(DataWrapperAppendRefreshTest, AlterRemoveFileRollOff) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AppendToLastFile) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_last_file_append";
@@ -8339,7 +8354,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendToLastFile) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileThatSpansMultipleFragments) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_last_file_append_multi_fragment";
@@ -8352,7 +8367,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileThatSpansMultipleFragments)
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileAndNewFileAdded) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_last_file_append";
@@ -8366,7 +8381,7 @@ TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileAndNewFileAdded) {
 }
 
 TEST_P(DataWrapperAppendRefreshTest, AppendToLastFileAndRollOff) {
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     GTEST_SKIP() << "This testcase is not relevant to ODBC";
   }
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_last_file_append";
@@ -9053,7 +9068,7 @@ TEST_F(SelectQueryTest, ParquetFixedLengthArrayUnsignedIntegerTypes) {
 
 TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ArrayTypes) {
   auto [fragment_size, data_wrapper_type, extension] = GetParam();
-  if (isOdbc(data_wrapper_type)) {
+  if (is_odbc(data_wrapper_type)) {
     GTEST_SKIP()
         << "Sqlite does notsupport array types; Postgres arrays currently unsupported";
   }
@@ -9105,7 +9120,7 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ArrayTypes) {
 
 TEST_P(DataTypeFragmentSizeAndDataWrapperTest, FixedLengthArrayTypes) {
   auto [fragment_size, data_wrapper_type, extension] = GetParam();
-  if (isOdbc(data_wrapper_type)) {
+  if (is_odbc(data_wrapper_type)) {
     GTEST_SKIP()
         << "Sqlite does notsupport array types; Postgres arrays currently unsupported";
   }
@@ -9769,7 +9784,7 @@ TEST_P(DataWrapperRecoverCacheQueryTest, AppendData) {
   bf::remove_all(getDataFilesPath() + "append_tmp");
   recursive_copy(getDataFilesPath() + "append_after", getDataFilesPath() + "append_tmp");
   // Recreate table for ODBC data wrappers
-  if (isOdbc(wrapper_type_)) {
+  if (is_odbc(wrapper_type_)) {
     createODBCSourceTable(
         default_table_name, {{"i", "BIGINT"}}, file_path, wrapper_type_);
   }
@@ -10460,7 +10475,7 @@ class DifferentTableSchemaOdbcTest : public SchemaMismatchTest {
                    const std::string& ext,
                    const std::vector<ColumnPair>& table_schema) override {
     SchemaMismatchTest::setTestFile(file_name, ext, table_schema);
-    if (isOdbc(GetParam())) {
+    if (is_odbc(GetParam())) {
       createODBCSourceTable(
           default_table_name, table_schema, test_temp_dir + TEMP_FILE + ext, GetParam());
     }
@@ -10525,7 +10540,15 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
         "SQLSTATE = [42000]. Native Error Code = [70]. Details:\"[Simba][BigQuery] (70) "
         "Invalid query: Unrecognized name: i2 at [1:11]\"] .Extra details [select i, i2 "
         "from " +
-            getOdbcTableName(default_table_name, "bigquery") + "]"}});
+            getOdbcTableName(default_table_name, "bigquery") + "]"},
+       {"hive",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [HY000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
+        "Syntax or semantic analysis error thrown in server while executing query. Error "
+        "message from server: Error while compiling statement: FAILED: SemanticException "
+        "[Error 10004]: Line 1:10 Invalid table alias or column reference 'i2': "
+        "(possible column names are: i)\"] .Extra details [select i, i2 from " +
+            getOdbcTableName(default_table_name, "hive") + "]"}});
 }
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Refresh) {
@@ -10583,7 +10606,15 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
         "SQLSTATE = [42000]. Native Error Code = [70]. Details:\"[Simba][BigQuery] (70) "
         "Invalid query: Unrecognized name: i2 at [1:11]\"] .Extra details [select i, i2 "
         "from " +
-            getOdbcTableName(default_table_name, "bigquery") + "]"}});
+            getOdbcTableName(default_table_name, "bigquery") + "]"},
+       {"hive",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [HY000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
+        "Syntax or semantic analysis error thrown in server while executing query. Error "
+        "message from server: Error while compiling statement: FAILED: SemanticException "
+        "[Error 10004]: Line 1:10 Invalid table alias or column reference 'i2': "
+        "(possible column names are: i)\"] .Extra details [select i, i2 from " +
+            getOdbcTableName(default_table_name, "hive") + "]"}});
 }
 #endif
 

@@ -15,6 +15,8 @@ RUN apt-get update && \
   gdb \
   vim \
   unixodbc \
+  libsasl2-2 \
+  libsasl2-modules-gssapi-mit \
   && rm -rf /var/lib/apt/lists/*
 
 RUN wget https://s3.amazonaws.com/redshift-downloads/drivers/odbc/1.4.45.1000/AmazonRedshiftODBC-64-bit-1.4.45.1000-1.x86_64.deb
@@ -31,6 +33,9 @@ RUN tar -xzf ./SimbaODBCDriverforGoogleBigQuery_2.5.0.1001-Linux.tar.gz && \
   sudo cp ./SimbaODBCDriverforGoogleBigQuery_2.5.0.1001-Linux/GoogleBigQueryODBC.did /opt/simba/bigqueryodbc/lib && \
   sudo cp -r /opt/simba/bigqueryodbc/ErrorMessages/en-US /opt/simba/bigqueryodbc/lib/
 ENV bigquery_project="mapd-engineering"
+
+RUN wget https://downloads.cloudera.com/connectors/hive-2.5.25.1020/Debian/clouderahiveodbc_2.5.25.1020-2_amd64.deb
+RUN sudo dpkg -i ./clouderahiveodbc_2.5.25.1020-2_amd64.deb
 
 RUN mkdir -p /usr/lib/odbc-drivers
 

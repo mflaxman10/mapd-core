@@ -24,6 +24,9 @@
 #ifdef EE_FSI_ODBC
 #include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
+// TODO: remove OdbcFsiTestHelper.h dependency once all ODBC related functionality has
+// been moved out of here and into OdbcFsiTestHelper
+#include "ee/OdbcFsiTestHelper.h"
 #endif  // EE_FSI_ODBC
 #include "QueryRunner/TestProcessSignalHandler.h"
 #include "Shared/clean_boost_regex.hpp"
@@ -51,164 +54,12 @@ extern bool g_enable_system_tables;
 extern bool g_read_only;
 
 namespace {
-using ColumnPair = std::pair<std::string, std::string>;
 
 std::vector<std::string> split_on_regex(const std::string& in, const std::string& regex) {
   std::vector<std::string> tokens;
   boost::split_regex(tokens, in, boost::regex{regex});
   return tokens;
 }
-
-#ifdef EE_FSI_ODBC
-std::string parse_next_field(const std::string& record, size_t& pos) {
-  while (pos < record.size() && record[pos] == ' ') {
-    pos++;
-  }
-  if (pos == record.size()) {
-    return "NULL";
-  }
-
-  // determine wrapper for the next data field
-  bool is_wrapped = false;
-  char field_wrapper;
-  if (record[pos] == '\'' || record[pos] == '"') {
-    is_wrapped = true;
-    field_wrapper = record[pos];
-    pos++;
-  }
-
-  // determine the length of the next data field
-  size_t field_length, end_pos;
-  if (is_wrapped) {
-    end_pos = record.find(field_wrapper, pos);
-    CHECK(end_pos < record.size()) << "Expected a terminating " << field_wrapper
-                                   << " in the record '" << record << "'.";
-  } else {
-    end_pos = record.find(',', pos);
-  }
-  field_length = end_pos - pos;
-
-  auto field_value = record.substr(pos, field_length);
-  pos = end_pos + (is_wrapped ? 2 : 1);
-
-  // determine if the data is nulled
-  if ((!is_wrapped && field_value.empty()) || field_value == "NULL" ||
-      field_value == "\\N") {
-    field_value = "NULL";
-  }
-
-  return field_value;
-}
-
-void apply_mods_to_insert_record(std::string& record,
-                                 const std::vector<ColumnPair>& column_pairs,
-                                 const std::string& data_wrapper_type) {
-  const std::vector<std::string> data_wrapper_requires_all_wrapped_fields = {
-      "sqlite", "postgres", "redshift", "snowflake"};
-  const std::vector<std::string> column_type_requires_wrapped_field = {
-      "timestamp", "string", "time", "date", "char", "string(12600)"};
-  const std::vector<std::string> is_geography_column_type = {"point",
-                                                             "multipoint",
-                                                             "linestring",
-                                                             "multilinestring",
-                                                             "polygon",
-                                                             "multipolygon",
-                                                             "geography",
-                                                             "geometry"};
-  const std::map<std::string, std::string> data_wrapper_to_geography_function = {
-      {"bigquery", "ST_GEOGFROMTEXT"}, {"redshift", "ST_GeomFromText"}};
-  const std::vector<std::string> is_bignumeric_column_type = {
-      "bignumeric(38)", "bigdecimal(38)", "bignumeric (38)", "bigdecimal (38)"};
-  const std::map<std::string, std::string> data_wrapper_to_bignumeric_literal_function = {
-      {"bigquery", "BIGNUMERIC"}};
-
-  std::stringstream ss;
-  size_t pos = 0;
-  for (size_t i = 0; i < column_pairs.size(); i++) {
-    auto field_value = parse_next_field(record, pos);
-    auto col_type = to_lower(column_pairs[i].second);
-    auto is_null = field_value == "NULL";
-
-    if (!is_null && shared::contains(is_geography_column_type, col_type)) {
-      if (data_wrapper_to_geography_function.find(data_wrapper_type) !=
-          data_wrapper_to_geography_function.end()) {
-        ss << data_wrapper_to_geography_function.at(data_wrapper_type) << "('"
-           << field_value << "')";
-      } else {
-        ss << "'" << field_value << "'";
-      }
-    } else if (!is_null && shared::contains(is_bignumeric_column_type, col_type)) {
-      if (data_wrapper_to_bignumeric_literal_function.find(data_wrapper_type) !=
-          data_wrapper_to_bignumeric_literal_function.end()) {
-        ss << data_wrapper_to_bignumeric_literal_function.at(data_wrapper_type) << " '"
-           << field_value << "'";
-      } else {
-        ss << field_value;
-      }
-
-    } else if (!is_null &&
-               (shared::contains(data_wrapper_requires_all_wrapped_fields,
-                                 data_wrapper_type) ||
-                shared::contains(column_type_requires_wrapped_field, col_type))) {
-      ss << "'" << field_value << "'";
-    } else {
-      ss << field_value;
-    }
-
-    if (i < column_pairs.size() - 1) {
-      ss << ",";
-    }
-  }
-  record = ss.str();
-}
-#endif
-
-boost::regex make_regex(const std::string& pattern) {
-  std::string whitespace_wrapper = "\\s*" + pattern + "\\s*";
-  return boost::regex(whitespace_wrapper, boost::regex::icase);
-}
-
-const std::map<std::string, std::map<boost::regex, std::string>>
-    k_rdms_column_type_substitutes = {
-        {"sqlite",
-         {{make_regex("TEXT.*"), "text"},
-          {make_regex("DECIMAL\\s*\\(\\d+,\\s*\\d+\\)\\s*(\\[\\d*\\])?"), "double"},
-          {make_regex("FLOAT"), "double"}}},
-        {"postgres",
-         {{make_regex("TEXT.*"), "text"},
-          {make_regex("FLOAT"), "real"},
-          {make_regex("DOUBLE"), "double precision"},
-          {make_regex("TINYINT"), "smallint"},
-          {make_regex("TIME\\b"), "time(0)"},
-          {make_regex("TIMESTAMP"), "timestamp(0)"},
-          {make_regex("TIMESTAMP\\s*\\(6\\)"), "timestamp"},
-          {make_regex("(MULTI)?POINT"), "geometry"},
-          {make_regex("(MULTI)?LINESTRING"), "geometry"},
-          {make_regex("(MULTI)?POLYGON"), "geometry"}}},
-        {"redshift",
-         {{make_regex("TEXT.*"), "text"},
-          {make_regex("FLOAT"), "real"},
-          {make_regex("DOUBLE"), "double precision"},
-          {make_regex("TIMESTAMP\\s*\\(\\d+\\)"), "timestamp"},
-          {make_regex("TINYINT"), "smallint"},
-          {make_regex("(MULTI)?POINT"), "geometry"},
-          {make_regex("(MULTI)?LINESTRING"), "geometry"},
-          {make_regex("(MULTI)?POLYGON"), "geometry"}}},
-        {"snowflake",
-         {{make_regex("TEXT.*"), "text"},
-          {make_regex("TIME\\b"), "time(0)"},
-          {make_regex("(MULTI)?POINT"), "geography"},
-          {make_regex("(MULTI)?LINESTRING"), "geography"},
-          {make_regex("(MULTI)?POLYGON"), "geography"}}},
-        {"bigquery",
-         {{make_regex("TEXT.*"), "string"},
-          {make_regex("TIMESTAMP\\s*\\(\\d+\\)"), "timestamp"},
-          {make_regex("TIME\\s*\\(\\d+\\)"), "time"},
-          {make_regex("FLOAT"), "float64"},
-          {make_regex("DOUBLE"), "float64"},
-          {make_regex("(MULTI)?POINT"), "geography"},
-          {make_regex("(MULTI)?LINESTRING"), "geography"},
-          {make_regex("(MULTI)?POLYGON"), "geography"}}}};
 
 const std::map<std::string, std::map<boost::regex, std::string>>
     k_rdms_column_type_prepend = {
@@ -413,13 +264,6 @@ class DBHandlerTestFixture : public testing::Test {
     db_leaves_ = leaf_servers;
   }
 
-  static bool isOdbc(const std::string& data_wrapper_type) {
-    static const std::vector<std::string> odbc_wrappers{
-        "sqlite", "postgres", "redshift", "snowflake", "bigquery"};
-    return std::find(odbc_wrappers.begin(), odbc_wrappers.end(), data_wrapper_type) !=
-           odbc_wrappers.end();
-  }
-
   static bool isFileBased(const std::string& data_wrapper_type) {
     static const std::vector<std::string> file_based_wrappers{
         "regex_parser", "csv", "parquet"};
@@ -431,7 +275,8 @@ class DBHandlerTestFixture : public testing::Test {
   static std::string getOdbcTableName(const std::string& table_name,
                                       const std::string& data_wrapper_type) {
 #ifdef EE_FSI_ODBC
-    if (data_wrapper_type == "postgres" || data_wrapper_type == "redshift") {
+    if (data_wrapper_type == "postgres" || data_wrapper_type == "redshift" ||
+        data_wrapper_type == "hive") {
       auto schema_name = getOdbcSchemaName(data_wrapper_type);
       return schema_name + "." + table_name;
     }

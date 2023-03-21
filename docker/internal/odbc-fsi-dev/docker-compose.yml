@@ -19,6 +19,7 @@ services:
     depends_on:
       - postgis
       - omnisci
+      - hive
 
   postgis:
     image: postgis/postgis
@@ -40,3 +41,11 @@ services:
               capabilities: [gpu]
     ports:
       - 33334:6274
+
+  hive:
+    build: ./hive
+    ports:
+      - 10000:10000
+      - 10002:10002
+    command: hiveserver2
+    

@@ -34,7 +34,6 @@
 
 #include "Archive/PosixFileArchive.h"
 #include "Catalog/Catalog.h"
-#include "OdbcFsiTestHelper.h"
 #ifdef HAVE_AWS_S3
 #include "AwsHelpers.h"
 #include "DataMgr/HeavyDbAwsSdk.h"
@@ -63,6 +62,7 @@
 
 #ifdef EE_FSI_ODBC
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
+#include "ee/OdbcFsiTestHelper.h"
 #endif  // def(EE_FSI_ODBC)
 
 #ifndef BASE_PATH
@@ -1045,7 +1045,7 @@ class ImportAndSelectTestBase : public ImportExportTestBase, public FsiImportTes
     enableAllFsiImportCodePaths();
     ImportExportTestBase::SetUp();
     ASSERT_NO_THROW(sql("DROP TABLE IF EXISTS import_test_new;"));
-    if (g_run_odbc && isOdbc(param_.import_type)) {
+    if (g_run_odbc && is_odbc(param_.import_type)) {
 #ifdef EE_FSI_ODBC
       ASSERT_NO_THROW(createODBCSchema(param_.import_type));
 #endif  // EE_FSI_ODBC
@@ -1053,7 +1053,7 @@ class ImportAndSelectTestBase : public ImportExportTestBase, public FsiImportTes
   }
 
   void TearDown() override {
-    if (g_run_odbc && isOdbc(param_.import_type)) {
+    if (g_run_odbc && is_odbc(param_.import_type)) {
 #ifdef EE_FSI_ODBC
       ASSERT_NO_THROW(dropODBCSchema(param_.import_type));
 #endif  // EE_FSI_ODBC
@@ -1071,12 +1071,12 @@ class ImportAndSelectTestBase : public ImportExportTestBase, public FsiImportTes
 #endif
 
   bool testShouldBeSkipped() {
-    if (!g_run_odbc && isOdbc(param_.import_type)) {
+    if (!g_run_odbc && is_odbc(param_.import_type)) {
       return true;
     }
     if (param_.data_source_type != "local" &&
-        isOdbc(param_.import_type)) {  // ODBC tests only support populating tables from
-                                       // local files
+        is_odbc(param_.import_type)) {  // ODBC tests only support populating tables from
+                                        // local files
       return true;
     }
     if (param_.data_source_type == "s3_private") {
@@ -1177,7 +1177,7 @@ class ImportAndSelectTestBase : public ImportExportTestBase, public FsiImportTes
       file_path = file_id;
     } else {
       std::string extension =
-          isOdbc(import_type) || import_type == "regex_parser" ? "csv" : import_type;
+          is_odbc(import_type) || import_type == "regex_parser" ? "csv" : import_type;
       std::string base_name = file_id + "." + extension;
       if (is_dir) {
         base_name = file_id + "_" + extension + "_dir";
@@ -1194,7 +1194,7 @@ class ImportAndSelectTestBase : public ImportExportTestBase, public FsiImportTes
 
     auto copy_from_source = "'" + file_path + "'";
 
-    if (isOdbc(import_type)) {
+    if (is_odbc(import_type)) {
 #ifdef MAPD_EDITION_EE
       auto column_pairs =
           DBHandlerTestFixture::schema_string_to_column_pairs(odbc_schema);
@@ -1266,7 +1266,7 @@ class ImportAndSelectTestBase : public ImportExportTestBase, public FsiImportTes
     if (import_type == "parquet") {
       options.emplace_back("source_type='parquet_file'");
     }
-    if (isOdbc(import_type)) {
+    if (is_odbc(import_type)) {
 #ifdef EE_FSI_ODBC
       options.emplace_back("source_type='odbc'");
       options.emplace_back("data_source_name='" + import_type + "'");
@@ -1364,10 +1364,9 @@ class ImportAndSelectTest
 };
 
 TEST_P(ImportAndSelectTest, GeoTypes) {
-  if (param_.import_type == "sqlite") {
-    GTEST_SKIP() << "sqlite does not support geometry types";
+  if (!does_wrapper_support_geo_type(param_.import_type)) {
+    GTEST_SKIP() << param_.import_type << " does not support geometry types";
   }
-
   std::string sql_select_stmt =
 #ifdef EE_FSI_ODBC
       "'SELECT index, ST_AsText(p) as p, ST_AsText(mp) as mp, ST_AsText(l) as l, ST_AsText(mlinestring) as mlinestring, ST_AsText(poly) as poly, ST_AsText(multipoly) as multipoly FROM "s +
@@ -1420,7 +1419,7 @@ TEST_P(ImportAndSelectTest, GeoTypes) {
 }
 
 TEST_P(ImportAndSelectTest, ArrayTypes) {
-  if (isOdbc(param_.import_type)) {
+  if (is_odbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
   auto query = createTableCopyFromAndSelect(
@@ -1457,7 +1456,7 @@ TEST_P(ImportAndSelectTest, ArrayTypes) {
 }
 
 TEST_P(ImportAndSelectTest, FixedLengthArrayTypes) {
-  if (isOdbc(param_.import_type)) {
+  if (is_odbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
   auto query = createTableCopyFromAndSelect(
@@ -1494,7 +1493,7 @@ TEST_P(ImportAndSelectTest, FixedLengthArrayTypes) {
 }
 
 TEST_P(ImportAndSelectTest, QuotedIdentifier) {
-  if (!isOdbc(param_.import_type)) {
+  if (!is_odbc(param_.import_type)) {
     GTEST_SKIP() << " quoted identifier test supported for ODBC data sources only.";
   }
 
@@ -1529,17 +1528,19 @@ TEST_P(ImportAndSelectTest, ScalarTypes) {
 #else
       "";
 #endif
-  auto query = createTableCopyFromAndSelect(
-      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
-      "dc DECIMAL(10,5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
-      "txt_2 TEXT ENCODING NONE",
-      "scalar_types",
-      "SELECT * FROM import_test_new ORDER BY s;",
-      get_line_regex(12),
-      14,
-      false,
-      sql_select_stmt,
-      "s");
+  std::string schema =
+      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, dc "
+      "DECIMAL(10,5), tm " +
+      std::string(param_.import_type == "hive" ? "TEXT" : "TIME") +
+      ", tp TIMESTAMP, d DATE, txt TEXT, txt_2 TEXT ENCODING NONE";
+  auto query = createTableCopyFromAndSelect(schema,
+                                            "scalar_types",
+                                            "SELECT * FROM import_test_new ORDER BY s;",
+                                            get_line_regex(12),
+                                            14,
+                                            false,
+                                            sql_select_stmt,
+                                            "s");
 
   // clang-format off
   auto expected_values = std::vector<std::vector<NullableTargetValue>>{
@@ -1570,18 +1571,20 @@ TEST_P(ImportAndSelectTest, Sharded) {
 #else
       "";
 #endif
-  auto query = createTableCopyFromAndSelect(
-      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
-      "dc DECIMAL(10,5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
-      "txt_2 TEXT ENCODING NONE, shard key(txt)",
-      "scalar_types",
-      "SELECT * FROM import_test_new ORDER BY s;",
-      get_line_regex(12),
-      14,
-      false,
-      sql_select_stmt,
-      "s",
-      "SHARD_COUNT=2");
+  std::string schema =
+      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, dc "
+      "DECIMAL(10,5), tm " +
+      std::string(param_.import_type == "hive" ? "TEXT" : "TIME") +
+      ", tp TIMESTAMP, d DATE, txt TEXT, txt_2 TEXT ENCODING NONE, shard key(txt)";
+  auto query = createTableCopyFromAndSelect(schema,
+                                            "scalar_types",
+                                            "SELECT * FROM import_test_new ORDER BY s;",
+                                            get_line_regex(12),
+                                            14,
+                                            false,
+                                            sql_select_stmt,
+                                            "s",
+                                            "SHARD_COUNT=2");
 
   // clang-format off
   auto expected_values = std::vector<std::vector<NullableTargetValue>>{
@@ -1608,7 +1611,7 @@ TEST_P(ImportAndSelectTest, Sharded) {
 }
 
 TEST_P(ImportAndSelectTest, Multifile) {
-  if (isOdbc(param_.import_type)) {
+  if (is_odbc(param_.import_type)) {
     GTEST_SKIP() << " multifile support not tested for ODBC";
   }
   auto query = createTableCopyFromAndSelect("t TEXT, i INT, f FLOAT",
@@ -1636,8 +1639,8 @@ TEST_P(ImportAndSelectTest, Multifile) {
 }
 
 TEST_P(ImportAndSelectTest, InvalidGeoTypesRecord) {
-  if (param_.import_type == "sqlite") {
-    GTEST_SKIP() << "sqlite does not support geometry types";
+  if (!does_wrapper_support_geo_type(param_.import_type)) {
+    GTEST_SKIP() << param_.import_type << " does not support geometry types";
   }
   std::string sql_select_stmt =
 #ifdef EE_FSI_ODBC
@@ -1747,8 +1750,8 @@ TEST_P(ImportAndSelectTest, NotNullGeoTypeColumns) {
   if (param_.data_source_type != "local") {
     GTEST_SKIP();
   }
-  if (param_.import_type == "sqlite") {
-    GTEST_SKIP() << "sqlite does not support geometry types";
+  if (!does_wrapper_support_geo_type(param_.import_type)) {
+    GTEST_SKIP() << param_.import_type << " does not support geometry types";
   }
   std::string sql_select_stmt =
 #ifdef EE_FSI_ODBC
@@ -1785,7 +1788,7 @@ TEST_P(ImportAndSelectTest, NotNullGeoTypeColumns) {
 }
 
 TEST_P(ImportAndSelectTest, InvalidArrayTypesRecord) {
-  if (isOdbc(param_.import_type)) {
+  if (is_odbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
@@ -1859,7 +1862,7 @@ TEST_P(ImportAndSelectTest, NotNullArrayTypeColumns) {
 }
 
 TEST_P(ImportAndSelectTest, InvalidFixedLengthArrayTypesRecord) {
-  if (isOdbc(param_.import_type)) {
+  if (is_odbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
@@ -1939,21 +1942,23 @@ TEST_P(ImportAndSelectTest, InvalidScalarTypesRecord) {
 #else
       "";
 #endif
-  auto query = createTableCopyFromAndSelect(
-      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
-      "dc DECIMAL(10,5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
-      "txt_2 TEXT ENCODING NONE",
-      "invalid_records/scalar_types",
-      "SELECT * FROM import_test_new ORDER BY s;",
-      get_line_regex(12),
-      14,
-      false,
-      sql_select_stmt,
-      "s",
-      {},
-      false,
-      std::nullopt,
-      {{"INTEGER", "BIGINT"}});
+  std::string schema =
+      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, dc "
+      "DECIMAL(10,5), tm " +
+      std::string(param_.import_type == "hive" ? "TEXT" : "TIME") +
+      ", tp TIMESTAMP, d DATE, txt TEXT, txt_2 TEXT ENCODING NONE";
+  auto query = createTableCopyFromAndSelect(schema,
+                                            "invalid_records/scalar_types",
+                                            "SELECT * FROM import_test_new ORDER BY s;",
+                                            get_line_regex(12),
+                                            14,
+                                            false,
+                                            sql_select_stmt,
+                                            "s",
+                                            {},
+                                            false,
+                                            std::nullopt,
+                                            {{"INTEGER", "BIGINT"}});
 
   // clang-format off
   auto expected_values = std::vector<std::vector<NullableTargetValue>>{
@@ -1982,23 +1987,25 @@ TEST_P(ImportAndSelectTest, NotNullScalarTypeColumns) {
 #else
       "";
 #endif
-  auto query = createTableCopyFromAndSelect(
+  std::string schema =
       "b BOOLEAN NOT NULL, t TINYINT NOT NULL, s SMALLINT NOT NULL, i INTEGER NOT NULL, "
-      "bi BIGINT NOT NULL, f FLOAT NOT NULL, "
-      "dc DECIMAL(10,5) NOT NULL, tm TIME NOT NULL, tp TIMESTAMP NOT NULL, d DATE NOT "
-      "NULL, txt TEXT NOT NULL, "
-      "txt_2 TEXT NOT NULL ENCODING NONE",
-      "invalid_records/scalar_types_not_null",
-      "SELECT * FROM import_test_new ORDER BY s;",
-      get_line_regex(12),
-      14,
-      false,
-      sql_select_stmt,
-      "s",
-      {},
-      false,
-      std::nullopt,
-      {{"INTEGER", "BIGINT"}});
+      "bi BIGINT NOT NULL, f FLOAT NOT NULL, dc "
+      "DECIMAL(10,5) NOT NULL, tm " +
+      std::string(param_.import_type == "hive" ? "TEXT" : "TIME") +
+      " NOT NULL, tp TIMESTAMP NOT NULL, d DATE NOT NULL, txt TEXT NOT NULL, txt_2 TEXT "
+      "NOT NULL ENCODING NONE";
+  auto query = createTableCopyFromAndSelect(schema,
+                                            "invalid_records/scalar_types_not_null",
+                                            "SELECT * FROM import_test_new ORDER BY s;",
+                                            get_line_regex(12),
+                                            14,
+                                            false,
+                                            sql_select_stmt,
+                                            "s",
+                                            {},
+                                            false,
+                                            std::nullopt,
+                                            {{"INTEGER", "BIGINT"}});
 
   auto expected_values =
       std::vector<std::vector<NullableTargetValue>>{{True,
@@ -2026,21 +2033,23 @@ TEST_P(ImportAndSelectTest, ShardedWithInvalidRecord) {
 #else
       "";
 #endif
-  auto query = createTableCopyFromAndSelect(
-      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
-      "dc DECIMAL(10,5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
-      "txt_2 TEXT ENCODING NONE, shard key(txt)",
-      "invalid_records/scalar_types",
-      "SELECT * FROM import_test_new ORDER BY s;",
-      get_line_regex(12),
-      14,
-      false,
-      sql_select_stmt,
-      "s",
-      "SHARD_COUNT=2",
-      false,
-      std::nullopt,
-      {{"INTEGER", "BIGINT"}});
+  std::string schema =
+      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, dc "
+      "DECIMAL(10,5), tm " +
+      std::string(param_.import_type == "hive" ? "TEXT" : "TIME") +
+      ", tp TIMESTAMP, d DATE, txt TEXT, txt_2 TEXT ENCODING NONE, shard key(txt)";
+  auto query = createTableCopyFromAndSelect(schema,
+                                            "invalid_records/scalar_types",
+                                            "SELECT * FROM import_test_new ORDER BY s;",
+                                            get_line_regex(12),
+                                            14,
+                                            false,
+                                            sql_select_stmt,
+                                            "s",
+                                            "SHARD_COUNT=2",
+                                            false,
+                                            std::nullopt,
+                                            {{"INTEGER", "BIGINT"}});
 
   // clang-format off
   auto expected_values = std::vector<std::vector<NullableTargetValue>>{
@@ -2064,21 +2073,23 @@ TEST_P(ImportAndSelectTest, MaxRejectReached) {
 #else
       "";
 #endif
-  auto query = createTableCopyFromAndSelect(
-      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
-      "dc DECIMAL(10,5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
-      "txt_2 TEXT ENCODING NONE",
-      "invalid_records/scalar_types",
-      "SELECT * FROM import_test_new ORDER BY s;",
-      get_line_regex(12),
-      14,
-      false,
-      sql_select_stmt,
-      "s",
-      {},
-      false,
-      /*max_reject=*/0,
-      {{"INTEGER", "BIGINT"}});
+  std::string schema =
+      "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, dc "
+      "DECIMAL(10,5), tm " +
+      std::string(param_.import_type == "hive" ? "TEXT" : "TIME") +
+      ", tp TIMESTAMP, d DATE, txt TEXT, txt_2 TEXT ENCODING NONE";
+  auto query = createTableCopyFromAndSelect(schema,
+                                            "invalid_records/scalar_types",
+                                            "SELECT * FROM import_test_new ORDER BY s;",
+                                            get_line_regex(12),
+                                            14,
+                                            false,
+                                            sql_select_stmt,
+                                            "s",
+                                            {},
+                                            false,
+                                            /*max_reject=*/0,
+                                            {{"INTEGER", "BIGINT"}});
 
   auto expected_values = std::vector<std::vector<NullableTargetValue>>{};
 
@@ -2099,7 +2110,7 @@ std::string duplicate(unsigned const dup, std::string const& str) {
 
 // Test TEXT ENCODING NONE columns can import strings longer than 32k.
 TEST_P(ImportAndSelectTest, LongerNoneEncodedString) {
-  if (isOdbc(param_.import_type)) {
+  if (is_odbc(param_.import_type)) {
     GTEST_SKIP() << " this test is currently not checked to work with ODBC";
   }
 
@@ -2158,7 +2169,8 @@ INSTANTIATE_TEST_SUITE_P(FileAndDataSourceTypes,
                                                               "sqlite",
                                                               "redshift",
                                                               "snowflake",
-                                                              "bigquery"
+                                                              "bigquery",
+                                                              "hive"
 #endif
                                                               ),
                                             ::testing::Values("local"

@@ -3141,6 +3141,7 @@ TEST_F(ShowSupportedDataSourcesTest, FsiEnabled) {
     {"FILE", "RASTER_FILE", "ZARR"}
 #if defined(EE_FSI_ODBC)
     ,
+    {"RDMS", "ODBC", "ApacheHive"},
     {"RDMS", "ODBC", "BigQuery"},
     {"RDMS", "ODBC", "PostgreSQL"},
     {"RDMS", "ODBC", "Redshift"},

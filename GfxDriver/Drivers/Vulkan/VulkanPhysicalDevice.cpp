@@ -418,8 +418,10 @@ void VulkanPhysicalDevice::findQueueFamilies(const VkSurfaceKHR surface) {
       vk_physical_device_, &queue_family_count, queue_family_props_.data());
 
   int i = 0;
+  static constexpr VkQueueFlags invalid_transfer_queue_flags =
+      VK_QUEUE_VIDEO_DECODE_BIT_KHR | VK_QUEUE_OPTICAL_FLOW_BIT_NV;
   for (const auto& queue_family : queue_family_props_) {
-    if (queue_family.queueCount > 0) {
+    if (queue_family.queueCount > 0 && queue_family.timestampValidBits == 64) {
       if ((queue_family.queueFlags & VK_QUEUE_GRAPHICS_BIT) &&
           (queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) &&
           (queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT)) {
@@ -441,7 +443,8 @@ void VulkanPhysicalDevice::findQueueFamilies(const VkSurfaceKHR surface) {
       } else if (queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) {
         // Found dedicated compute queue
         queue_family_indices_.compute = i;
-      } else if (queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT) {
+      } else if (queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT &&
+                 ((queue_family.queueFlags & invalid_transfer_queue_flags) == 0)) {
         // Found dedicated transfer queues
         queue_family_indices_.transfer = i;
       }
@@ -480,6 +483,12 @@ static void logQueueFamilyProperties(std::stringstream& stream,
     }
     if ((p.queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) == VK_QUEUE_SPARSE_BINDING_BIT) {
       stream << "[SpB]";
+    }
+    if ((p.queueFlags & VK_QUEUE_VIDEO_DECODE_BIT_KHR) == VK_QUEUE_VIDEO_DECODE_BIT_KHR) {
+      stream << "[VDc]";
+    }
+    if ((p.queueFlags & VK_QUEUE_VIDEO_DECODE_BIT_KHR) == VK_QUEUE_OPTICAL_FLOW_BIT_NV) {
+      stream << "[OFl]";
     }
     stream << '\n';
   }

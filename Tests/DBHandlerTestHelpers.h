@@ -24,13 +24,13 @@
 #ifdef EE_FSI_ODBC
 #include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
-// TODO: remove OdbcFsiTestHelper.h dependency once all ODBC related functionality has
-// been moved out of here and into OdbcFsiTestHelper
-#include "ee/OdbcFsiTestHelper.h"
 #endif  // EE_FSI_ODBC
 #include "QueryRunner/TestProcessSignalHandler.h"
 #include "Shared/clean_boost_regex.hpp"
 #include "ThriftHandler/DBHandler.h"
+// TODO: remove OdbcFsiTestHelper.h dependency once all ODBC related functionality has
+// been moved out of here and into OdbcFsiTestHelper
+#include "ee/OdbcFsiTestHelper.h"
 
 #include <gtest/gtest.h>
 #include <boost/algorithm/string.hpp>

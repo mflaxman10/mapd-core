@@ -14,8 +14,15 @@
  * limitations under the License.
  */
 
+#pragma once
+
 #if defined(MAPD_EDITION_EE) && !defined(_WIN32)
 #include "OSDependent/ee/heavyai_locks.h"
 #else
 #include "OSDependent/os/heavyai_locks.h"
 #endif
+
+inline bool g_read_only{false};
+inline bool g_multi_instance{
+    false};  // TODO(sy): set true after internal testing is complete
+inline size_t g_lockfile_lock_extension_milliseconds{1000};

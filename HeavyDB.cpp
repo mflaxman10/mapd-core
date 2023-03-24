@@ -303,8 +303,6 @@ extern bool g_enable_foreign_table_scheduled_refresh;
 
 class CommandLineOptions;
 
-std::string cluster_command_line_arg{"cluster_topology"};
-
 class ServerCluster : public Distributed::Cluster {
  public:
   bool validate(CommandLineOptions& opts, const LeafHostInfo& host);
@@ -329,7 +327,7 @@ class ServerCluster : public Distributed::Cluster {
   // boost program options parsing can not always do that because of positional args
   // Should be temporary, not to be released, to avoid qa/system upgrade issues
   static bool hasClusterTopology(int argc, char** argv) {
-    std::string clust_topo("--" + cluster_command_line_arg);
+    std::string clust_topo("--" + CommandLineOptions::cluster_command_line_arg);
     for (int n = 0; n < argc; n++) {
       if (argv[n] == clust_topo) {
         return true;
@@ -761,8 +759,9 @@ void ServerCluster::onMemberUpdated(const LeafHostInfo& host_info) {
 
 int start_nodes(CommandLineOptions& opts, int argc, char** argv) {
   std::string cluster_conf;
-  if (opts.vm.count(cluster_command_line_arg)) {
-    cluster_conf = opts.vm[cluster_command_line_arg].as<std::string>();
+  if (opts.vm.count(CommandLineOptions::cluster_command_line_arg)) {
+    cluster_conf =
+        opts.vm[CommandLineOptions::cluster_command_line_arg].as<std::string>();
   }
 
   rapidjson::Document cluster_json;

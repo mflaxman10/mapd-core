@@ -151,7 +151,7 @@ class CommandLineOptions {
 
   std::string getNodeIds();
   std::vector<std::string> getNodeIdsArray();
-  static const std::string nodeIds_token;
+  static const std::string nodeIds_token, cluster_command_line_arg;
 
 #if defined(HAVE_DISTRIBUTED_5_0)
   void overrideFrom(const Distributed::ClusterOptions& options,

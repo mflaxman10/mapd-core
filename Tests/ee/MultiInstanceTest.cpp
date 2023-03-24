@@ -1108,6 +1108,27 @@ class ForeignTableTest : public TableTest {
   ObjectType type() override { return ObjectType::ForeignTable; }
 };
 
+TEST(DatabaseTest, RecreateDB) {
+  sql_execute("DROP DATABASE IF EXISTS db1;");
+  sql_execute("CREATE DATABASE db1;");
+  g_cloud_env->servers_[0].client->connect(
+      g_cloud_env->servers_[0].session, "admin", "HyperInteractive", "db1");
+  sql_execute("CREATE TABLE tb1 (i int)");
+  g_cloud_env->servers_[1].client->connect(
+      g_cloud_env->servers_[1].session, "admin", "HyperInteractive", "db1");
+  EXPECT_NO_THROW(sql_execute("SHOW CREATE TABLE tb1;", 1));
+  sql_execute("DROP TABLE tb1;");
+  sql_execute("DROP DATABASE db1;");
+  sql_execute("CREATE DATABASE db1;");
+  g_cloud_env->servers_[0].client->connect(
+      g_cloud_env->servers_[0].session, "admin", "HyperInteractive", "db1");
+  sql_execute("CREATE TABLE tb1 (i int)");
+  g_cloud_env->servers_[1].client->connect(
+      g_cloud_env->servers_[1].session, "admin", "HyperInteractive", "db1");
+  EXPECT_NO_THROW(sql_execute("SHOW CREATE TABLE tb1;", 1));
+  sql_execute("DROP DATABASE IF EXISTS db1;");
+}
+
 /*
   TODO(Misiu):
   Add tests for untested thrift API functions.

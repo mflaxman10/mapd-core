@@ -17,7 +17,8 @@ const std::thread::id DriverInstance::main_thread_id_ = std::this_thread::get_id
 DriverInstance::DriverInstance(DriverType type,
                                GfxUsage usage,
                                const GfxContext& gfx_context,
-                               const WindowSystemCreateInfo* wsi_ci)
+                               const WindowSystemCreateInfo* wsi_ci,
+                               bool allow_raytracing_init)
     : driver_{nullptr}, gfx_context_{gfx_context} {
   // TODO(scb): can we lift this restriction?
   if (std::this_thread::get_id() != main_thread_id_) {
@@ -27,8 +28,8 @@ DriverInstance::DriverInstance(DriverType type,
   switch (type) {
     case DriverType::kVulkan:
       LOG(INFO) << "Using GfxDriver: Vulkan";
-      driver_ =
-          std::make_unique<VulkanDriver>(usage, gfx_context_.getCommandTimeout(), wsi_ci);
+      driver_ = std::make_unique<VulkanDriver>(
+          usage, gfx_context_.getCommandTimeout(), wsi_ci, allow_raytracing_init);
       break;
     default:
       CHECK(false);

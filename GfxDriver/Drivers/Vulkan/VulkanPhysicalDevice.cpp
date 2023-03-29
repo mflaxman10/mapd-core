@@ -28,7 +28,8 @@ static std::array<std::string_view, 5> g_device_type_to_string = {"Other",
 }  // namespace
 
 VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
-                                           const VkSurfaceKHR surface)
+                                           const VkSurfaceKHR surface,
+                                           const bool allow_raytracing_init)
     : vk_physical_device_{device}
     , are_extensions_enumerated_{false}
     , capability_bits_{0}
@@ -85,6 +86,7 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
 
   // Check for raytracing support
   bool supports_raytracing =
+      allow_raytracing_init &&
       supportsExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
       supportsExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
   bool supports_ray_query =

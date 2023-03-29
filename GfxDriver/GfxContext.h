@@ -17,7 +17,8 @@ class GfxContext : boost::noncopyable {
                       GfxUsage usage,
                       LibraryUqPtr shader_library,
                       uint32_t command_timeout_ms,
-                      const WindowSystemCreateInfo* wsi_ci = nullptr);
+                      const WindowSystemCreateInfo* wsi_ci = nullptr,
+                      bool allow_raytracing_init = true);
   GfxContext() = delete;
   ~GfxContext();
 

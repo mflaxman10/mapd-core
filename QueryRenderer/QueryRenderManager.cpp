@@ -87,7 +87,9 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
   gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kVulkan,
                                                    gfx_usage,
                                                    std::move(shader_library),
-                                                   renderer_vulkan_timeout_ms);
+                                                   renderer_vulkan_timeout_ms,
+                                                   nullptr,
+                                                   false);
 
   global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
                                                           data_mgr,

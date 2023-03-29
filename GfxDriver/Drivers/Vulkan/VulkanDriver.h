@@ -13,7 +13,8 @@ class VulkanDriver : public BaseDriver {
  public:
   explicit VulkanDriver(GfxUsage usage,
                         uint32_t command_timeout,
-                        const WindowSystemCreateInfo* wsi_ci);
+                        const WindowSystemCreateInfo* wsi_ci,
+                        bool allow_raytracing_init);
   ~VulkanDriver() override;
 
   // from BaseDriver

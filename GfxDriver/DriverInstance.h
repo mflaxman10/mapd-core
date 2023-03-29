@@ -33,7 +33,8 @@ class DriverInstance : boost::noncopyable {
   explicit DriverInstance(DriverType type,
                           GfxUsage usage,
                           const GfxContext& gfx_context,
-                          const WindowSystemCreateInfo* wsi_ci);
+                          const WindowSystemCreateInfo* wsi_ci,
+                          bool allow_raytracing_init);
   DriverInstance() = delete;
   ~DriverInstance() = default;
 

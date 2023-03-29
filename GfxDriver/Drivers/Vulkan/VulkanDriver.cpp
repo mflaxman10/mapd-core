@@ -7,8 +7,13 @@ namespace gfx {
 
 VulkanDriver::VulkanDriver(GfxUsage usage,
                            uint32_t command_timeout,
-                           const WindowSystemCreateInfo* wsi_ci)
-    : platform_(std::make_unique<VulkanPlatform>(*this, usage, command_timeout, wsi_ci)) {
+                           const WindowSystemCreateInfo* wsi_ci,
+                           bool allow_raytracing_init)
+    : platform_(std::make_unique<VulkanPlatform>(*this,
+                                                 usage,
+                                                 command_timeout,
+                                                 wsi_ci,
+                                                 allow_raytracing_init)) {
   CHECK(platform_);
 }
 

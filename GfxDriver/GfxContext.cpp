@@ -17,14 +17,15 @@ GfxContext::GfxContext(DriverType primary_driver,
                        GfxUsage usage,
                        LibraryUqPtr shader_library,
                        uint32_t command_timeout_ms,
-                       const WindowSystemCreateInfo* wsi_ci)
+                       const WindowSystemCreateInfo* wsi_ci,
+                       bool allow_raytracing_init)
     : primary_driver_{primary_driver}, command_timeout_ms_{command_timeout_ms} {
   auto primary_driver_index = static_cast<int>(primary_driver);
   CHECK_LE(primary_driver_index, max_driver_index)
       << "Invalid primary gfxdriver selected";
 
-  drivers_[primary_driver_index] =
-      std::make_unique<DriverInstance>(primary_driver, usage, *this, wsi_ci);
+  drivers_[primary_driver_index] = std::make_unique<DriverInstance>(
+      primary_driver, usage, *this, wsi_ci, allow_raytracing_init);
   CHECK(drivers_[primary_driver_index]);
 
   CHECK(shader_library);

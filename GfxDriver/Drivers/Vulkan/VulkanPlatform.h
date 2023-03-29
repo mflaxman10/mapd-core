@@ -32,7 +32,8 @@ class VulkanPlatform : boost::noncopyable {
   explicit VulkanPlatform(const BaseDriver& driver,
                           GfxUsage usage,
                           uint32_t commmand_timeout,
-                          const WindowSystemCreateInfo* wsi_ci);
+                          const WindowSystemCreateInfo* wsi_ci,
+                          bool allow_raytracing_init);
   VulkanPlatform() = delete;
   ~VulkanPlatform();
 
@@ -91,6 +92,8 @@ class VulkanPlatform : boost::noncopyable {
 
   // Window system integration
   std::unique_ptr<VulkanWSI> wsi_;
+
+  bool allow_raytracing_init_;
 
   // Vulkan loader
   void initLoader();

@@ -95,12 +95,14 @@ static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_info
 VulkanPlatform::VulkanPlatform(const BaseDriver& driver,
                                GfxUsage usage,
                                uint32_t command_timeout,
-                               const WindowSystemCreateInfo* wsi_ci)
+                               const WindowSystemCreateInfo* wsi_ci,
+                               bool allow_raytracing_init)
     : loader_{}
     , driver_{driver}
     , vk_instance_{VK_NULL_HANDLE}
     , capability_bits_{0}
-    , command_timeout_{command_timeout} {
+    , command_timeout_{command_timeout}
+    , allow_raytracing_init_{allow_raytracing_init} {
   // Initialize the Vulkan loader
   initLoader();
 
@@ -400,7 +402,8 @@ void VulkanPlatform::enumerateDevices(GfxUsage usage, VkSurfaceKHR surface) {
   // filtering by type
   std::multimap<DeviceType, heavyai::UUID> devices_by_type_map;
   for (auto const& vk_device : vk_devices) {
-    auto physical_device_ptr = std::make_unique<VulkanPhysicalDevice>(vk_device, surface);
+    auto physical_device_ptr = std::make_unique<VulkanPhysicalDevice>(
+        vk_device, surface, allow_raytracing_init_);
     CHECK(physical_device_ptr);
     if (isDeviceSuitable(*physical_device_ptr, usage, enable_extensions_)) {
       auto uuid = physical_device_ptr->getUUID();

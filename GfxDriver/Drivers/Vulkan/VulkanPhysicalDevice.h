@@ -30,7 +30,8 @@ struct QueueFamilyIndices {
 class VulkanPhysicalDevice : boost::noncopyable {
  public:
   explicit VulkanPhysicalDevice(const VkPhysicalDevice device,
-                                const VkSurfaceKHR surface);
+                                const VkSurfaceKHR surface,
+                                const bool allow_raytracing_init);
   VulkanPhysicalDevice() = delete;
   ~VulkanPhysicalDevice() = default;
 

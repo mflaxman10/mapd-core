@@ -1174,6 +1174,11 @@ void DBHandler::get_status(std::vector<TServerStatus>& _return,
   ret.role = getServerRole();
   ret.renderer_status_json =
       render_handler_ ? render_handler_->get_renderer_status_json() : "";
+#ifdef HAVE_LICENSING
+  ret.host_id = Licensing::get_host_id();
+#else
+  ret.host_id = "";
+#endif
 
   _return.push_back(ret);
   if (leaf_aggregator_.leafCount() > 0) {

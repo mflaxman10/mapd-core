@@ -108,6 +108,8 @@ type MapDClaims struct {
 	ImmerseEdition   string `json:"immerse_edition"`
 	Nonce            string `json:"nonce"`
 	UserID           string `json:"uid"`
+	ValidationType   string `json:"validation_type"`
+	HostID           string `json:"host_id"`
 	jwt.StandardClaims
 }
 
@@ -139,6 +141,8 @@ func ValidateToken(Token string) (*C.char, *C.char) {
 		AllowHA:          false,
 		AllowRendering:   true,
 		UserID:           "",
+		ValidationType:   "",
+		HostID:           "",
 	}
 
 	var jwtp jwt.Parser

@@ -12,10 +12,18 @@
 
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/regex.hpp>
+
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <vector>
+
+#ifdef __linux__
+#include <cpuid.h>
+#endif
+#include <openssl/sha.h>
 
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
 #include "Licensing/AWSMarketplace.h"
@@ -123,6 +131,123 @@ void License::updateClaimsFromPath(const std::string& license_path,
 #endif  // HAVE_LICENSING
 }
 
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+namespace {
+const std::string kNodeLockedValidationType{"NODE_LOCKED"};
+const std::string kProductSerialFilePath{"/sys/class/dmi/id/product_serial"};
+const std::string kProductUuidFilePath{"/sys/class/dmi/id/product_uuid"};
+constexpr int32_t kProductSerialFileId{1};
+constexpr int32_t kProductUuidFileId{2};
+constexpr uint32_t kCpuIdManufacturerInfoLevel{0};
+constexpr uint32_t kCpuIdProcessorInfoLevel{1};
+
+void validate_host_id(const std::string& host_id_claim) {
+  auto host_id = get_host_id();
+  if (host_id.empty()) {
+    throw std::runtime_error("Node locked licenses cannot be used on this machine.");
+  }
+  if (host_id != host_id_claim) {
+    LOG(ERROR) << "HostID mismatch. Expected HostID: " << host_id
+               << ", License HostID Claim: " << host_id_claim;
+    throw std::runtime_error("License is not valid for this machine.");
+  }
+}
+
+#ifdef __linux__
+std::string get_cpu_id(uint32_t level, bool skip_ebx_output) {
+  std::string cpu_id;
+  uint32_t eax{0}, ebx{0}, ecx{0}, edx{0};
+  auto result = __get_cpuid(level, &eax, &ebx, &ecx, &edx);
+  if (result && (eax != 0 || ebx != 0 || ecx != 0 || edx != 0)) {
+    cpu_id = std::to_string(eax);
+    if (!skip_ebx_output) {
+      cpu_id += "-" + std::to_string(ebx);
+    }
+    cpu_id += "-" + std::to_string(ecx) + "-" + std::to_string(edx);
+  } else {
+    LOG(ERROR) << "Could not get CPU information for " << level << ", result: " << result;
+  }
+  return cpu_id;
+}
+#endif
+
+std::string sha256_hash_text(const std::string& plain_text) {
+  if (plain_text.empty()) {
+    return plain_text;
+  }
+  unsigned char hash[SHA256_DIGEST_LENGTH];
+  auto result = SHA256(reinterpret_cast<const unsigned char*>(plain_text.c_str()),
+                       plain_text.length(),
+                       hash);
+  if (result) {
+    std::stringstream ss;
+    for (int32_t i = 0; i < SHA256_DIGEST_LENGTH; i++) {
+      ss << std::hex << std::setw(2) << std::setfill('0')
+         << static_cast<int32_t>(hash[i]);
+    }
+    return ss.str();
+  } else {
+    throw std::runtime_error{"An error occurred when attempting to hash plain text."};
+  }
+}
+
+// The file_id parameter is used for logging, since logging the file_path can leak
+// implementation details.
+std::string get_file_content(const std::string& file_path, int32_t file_id) {
+  if (!std::filesystem::exists(file_path)) {
+    LOG(ERROR) << "File does not exist. File id: " << file_id;
+    return {};
+  }
+  std::ifstream file{file_path};
+  if (!file.good()) {
+    LOG(ERROR) << "An error occurred when attempting to open file. File id: " << file_id;
+    return {};
+  }
+  return {std::istream_iterator<char>{file}, {}};
+}
+
+std::string generate_host_id() {
+  std::string host_id;
+#ifdef __linux__
+  auto host_id_component = get_cpu_id(kCpuIdManufacturerInfoLevel, false);
+  if (host_id_component.empty()) {
+    return {};
+  }
+  host_id += host_id_component;
+
+  // Skip non-static information that is contained in the EBX register.
+  host_id_component = get_cpu_id(kCpuIdProcessorInfoLevel, true);
+  if (host_id_component.empty()) {
+    return {};
+  }
+  host_id += ":" + host_id_component;
+  host_id_component = get_file_content(kProductSerialFilePath, kProductSerialFileId);
+  if (host_id_component.empty()) {
+    return {};
+  }
+  host_id += ":" + host_id_component;
+  host_id_component = get_file_content(kProductUuidFilePath, kProductUuidFileId);
+  if (host_id_component.empty()) {
+    return {};
+  }
+  host_id += ":" + host_id_component;
+#else
+  LOG(WARNING) << "Host ID is not supported for this operating system.";
+#endif
+  return host_id;
+}
+}  // namespace
+#endif
+
+std::string get_host_id() {
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+  static auto host_id = sha256_hash_text(generate_host_id());
+#else
+  static auto host_id = "";
+#endif
+  return host_id;
+}
+
 void License::updateClaims(const std::string& token, bool ignore_expiration) {
 #ifndef _WIN32
   heavyai::lock_guard<heavyai::shared_mutex> write_lock(claims_mutex_);
@@ -155,6 +280,18 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   } else if (!ignore_expiration && cur_ts > exp && iss != "MapD-QA-Override") {
     throw std::runtime_error("license expired: current time: " + std::to_string(cur_ts) +
                              " expiration: " + std::to_string(exp));
+  }
+
+  std::string validation_type;
+  if (document.HasMember("validation_type")) {
+    validation_type = document["validation_type"].GetString();
+  }
+  std::string host_id;
+  if (document.HasMember("host_id")) {
+    host_id = document["host_id"].GetString();
+  }
+  if (validation_type == kNodeLockedValidationType) {
+    validate_host_id(host_id);
   }
 
   claims_.json = claims_json.r0;
@@ -214,6 +351,9 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   CLAIMS_HAS_MEMBER("immerse_edition",
                     claims_.immerse_edition = document["immerse_edition"].GetString());
   CLAIMS_HAS_MEMBER("user_id", claims_.user_id = document["user_id"].GetString());
+  CLAIMS_HAS_MEMBER("validation_type",
+                    claims_.validation_type = document["validation_type"].GetString());
+  CLAIMS_HAS_MEMBER("host_id", claims_.host_id = document["host_id"].GetString());
 
   claims_.edition = to_lower(claims_.edition);
 
@@ -245,6 +385,8 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   VLOG(1) << "    ImmerseEdition: " << claims_.immerse_edition;
   VLOG(1) << "    Nonce: " << claims_.nonce;
   VLOG(1) << "    UserID: " << claims_.user_id;
+  VLOG(1) << "    ValidationType: " << claims_.validation_type;
+  VLOG(1) << "    HostID: " << claims_.host_id;
 
   // 2021-03-01: Desktop licenses are only valid on macOS
 #ifndef __APPLE__

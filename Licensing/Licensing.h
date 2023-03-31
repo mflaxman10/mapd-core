@@ -30,6 +30,8 @@ struct Claims {
   std::string json;
   std::string nonce;
   std::string user_id;
+  std::string validation_type;
+  std::string host_id;
 
   Claims()
       : edition("ce")
@@ -49,7 +51,9 @@ struct Claims {
       , allow_rf_prop(true)
       , json("")
       , nonce("")
-      , user_id("") {}
+      , user_id("")
+      , validation_type("")
+      , host_id("") {}
 };
 
 class License {
@@ -71,6 +75,8 @@ class License {
   Claims getClaims() const;
   virtual std::string getSignedClaims(const std::string& nonce);
 };
+
+std::string get_host_id();
 
 }  // namespace Licensing
 

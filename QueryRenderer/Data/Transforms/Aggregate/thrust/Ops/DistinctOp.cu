@@ -3,6 +3,9 @@
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
+#include <thrust/count.h>
+#include <thrust/sort.h>
+#include <thrust/unique.h>
 
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/AnyDataType.h"

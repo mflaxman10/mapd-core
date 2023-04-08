@@ -3,11 +3,15 @@
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
+#include <thrust/adjacent_difference.h>
 #include <thrust/binary_search.h>
+#include <thrust/count.h>
 #include <thrust/gather.h>
 #include <thrust/inner_product.h>
 #include <thrust/iterator/constant_iterator.h>
 #include <thrust/sequence.h>
+#include <thrust/sort.h>
+#include <thrust/unique.h>
 
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramProps.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"

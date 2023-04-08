@@ -3,6 +3,7 @@
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
+#include <thrust/sort.h>
 
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"

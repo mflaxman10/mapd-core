@@ -3,6 +3,8 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 
+#include <thrust/count.h>
+
 namespace QueryRenderer {
 
 AggDataList ThrustOpExecutorImpl<active_device_system>::executeCountOp(

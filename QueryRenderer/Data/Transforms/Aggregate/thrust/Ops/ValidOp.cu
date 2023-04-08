@@ -2,6 +2,8 @@
 
 #include "QueryRenderer/Utils/AnyDataType.h"
 
+#include <thrust/count.h>
+
 namespace QueryRenderer {
 
 namespace {

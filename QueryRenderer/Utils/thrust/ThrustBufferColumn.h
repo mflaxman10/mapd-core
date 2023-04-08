@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cuda_runtime.h>
 #include <thrust/device_ptr.h>
 
 #include "GfxDriver/Resources/LayoutBuffer.h"

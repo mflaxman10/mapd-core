@@ -82,7 +82,8 @@ bool DistributedSharedMutex::takeLock(Mode mode, Block block) {
     callbacks_.pre_lock_callback(mode == Mode::RW);
   }
   bool flag = innerTakeLock(mode, block);
-  if (callbacks_.post_lock_callback) {
+  if (flag && callbacks_.post_lock_callback) {
+    // Only run callback if we successfully acquired lock.
     callbacks_.post_lock_callback(mode == Mode::RW);
   }
   return flag;
@@ -302,13 +303,14 @@ void DistributedSharedMutex::releaseLock() {
   if (callbacks_.pre_unlock_callback) {
     callbacks_.pre_unlock_callback(mode == Mode::RW);
   }
-  innerReleaseLock();
-  if (callbacks_.post_unlock_callback) {
+  bool flag = innerReleaseLock();
+  if (flag && callbacks_.post_unlock_callback) {
+    // Only run callback if lock was ssuccessfully released (it could still be shared).
     callbacks_.post_unlock_callback(mode == Mode::RW);
   }
 }  // releaseLock()
 
-void DistributedSharedMutex::innerReleaseLock() {
+bool DistributedSharedMutex::innerReleaseLock() {
   // Critical section.
   auto timer = DEBUG_TIMER(__func__);
   std::unique_lock lk(mutex_);
@@ -319,7 +321,7 @@ void DistributedSharedMutex::innerReleaseLock() {
   if (ref_count_ > 1) {
     decrementRefCount();
     VLOG(2) << "decrementing [" << lockfilename_ << "] " << modeString(mode_) << " lock";
-    return;
+    return false;
   }
   CHECK_EQ(ref_count_, 1U);
 
@@ -368,6 +370,7 @@ void DistributedSharedMutex::innerReleaseLock() {
   } else {
     mode_ = Mode::UNDEFINED;
   }
+  return true;
 }  // innerReleaseLock()
 
 void DistributedSharedMutex::maybeExtendLockDuration() {

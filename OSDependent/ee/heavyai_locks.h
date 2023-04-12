@@ -164,7 +164,7 @@ class DistributedSharedMutex final : public SharedMutexInterface {
                                         Block const block,
                                         std::unique_lock<std::recursive_mutex>& lk);
   virtual void releaseLock();
-  virtual void innerReleaseLock();
+  virtual bool innerReleaseLock();
   virtual void maybeExtendLockDuration();
   virtual bool convertLock(Mode const mode, Block const block);
   static std::pair<struct flock, int> prepareLockSettings(Mode const mode,

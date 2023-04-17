@@ -509,11 +509,12 @@ void propagate_ray(const S source_id,
     }
 
     const auto vertical_direction_tx_power_component =
-        antenna_pattern.is_isotropic ? 0.0
-                                     : antenna_pattern.get_directional_tx_power_component(
-                                           -source_antenna_downtilt_degrees,
-                                           std::atan(ray_step_receiver_z_slope),
-                                           AntennaAxis::VERTICAL);
+        antenna_pattern.is_isotropic
+            ? 0.0
+            : antenna_pattern.get_directional_tx_power_component(
+                  -source_antenna_downtilt_degrees,
+                  static_cast<T1>(std::atan(ray_step_receiver_z_slope) * 180.0 / M_PI),
+                  AntennaAxis::VERTICAL);
     const T1 ray_step_distance_squared =
         xy_meters_from_source * xy_meters_from_source +
         receiver_z_meters_from_source * receiver_z_meters_from_source;
@@ -695,11 +696,12 @@ void propagate_ray_with_attenuation(
     }
 
     const auto vertical_direction_tx_power_component =
-        antenna_pattern.is_isotropic ? 0.0
-                                     : antenna_pattern.get_directional_tx_power_component(
-                                           -source_antenna_downtilt_degrees,
-                                           atan(ray_step_receiver_z_slope),
-                                           AntennaAxis::VERTICAL);
+        antenna_pattern.is_isotropic
+            ? 0.0
+            : antenna_pattern.get_directional_tx_power_component(
+                  -source_antenna_downtilt_degrees,
+                  static_cast<T1>(atan(ray_step_receiver_z_slope) * 180.0 / M_PI),
+                  AntennaAxis::VERTICAL);
     const T1 ray_step_distance =
         sqrt(xy_meters_from_source * xy_meters_from_source +
              receiver_z_meters_from_source * receiver_z_meters_from_source);

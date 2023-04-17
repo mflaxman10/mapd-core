@@ -25,8 +25,10 @@ void AntennaPattern::parse_2d_antenna_pattern(const Array<T>& antenna_degrees,
   max_gain = std::numeric_limits<double>::lowest();
   for (int64_t entry_idx = 0; entry_idx < num_entries; ++entry_idx) {
     int64_t rounded_degree =
-        static_cast<int64_t>(std::round(std::fmod(antenna_degrees[entry_idx], 360.0))) %
-        360;
+        static_cast<int64_t>(std::round(std::fmod(antenna_degrees[entry_idx], 360.0)));
+    if (rounded_degree < 0) {
+      rounded_degree += 360;
+    }
     const auto gain = -antenna_attenuations[entry_idx];
     antenna_pattern[rounded_degree] = gain;
     if (gain > max_gain) {

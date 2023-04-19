@@ -117,8 +117,25 @@ struct GfxContextFactory {
     auto library = std::make_unique<Library>();
     SHADER_LIBRARY::init(*library);
     auto driver_type = DriverTypeEnum<DRIVER_TYPE>::type_enum;
-    return std::make_unique<GfxContext>(
-        driver_type, kGfxUsage, std::move(library), 60000u);
+
+    // temporary env-var to control ray-tracing initialization
+    // here, the default must be true
+    // please forgive any and all double negatives
+    auto* heavyai_allow_raytracing_init = getenv("HEAVYAI_ALLOW_RAYTRACING_INIT");
+    if (heavyai_allow_raytracing_init) {
+      std::cout << "**** DEBUG **** GfxContextFactory: HEAVYAI_ALLOW_RAYTRACING_INIT = "
+                << heavyai_allow_raytracing_init << std::endl;
+    }
+    const bool allow_raytracing_init =
+        heavyai_allow_raytracing_init ? (std::stoi(heavyai_allow_raytracing_init) == 1)
+                                      : true;
+
+    return std::make_unique<GfxContext>(driver_type,
+                                        kGfxUsage,
+                                        std::move(library),
+                                        60000u,
+                                        nullptr,
+                                        allow_raytracing_init);
   }
 };
 

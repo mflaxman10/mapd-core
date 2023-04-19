@@ -41,9 +41,26 @@ TEST(GfxContextTest, CanInitVulkan) {
   auto library = std::make_unique<Library>();
   ASSERT_NE(nullptr, library) << "Failed to create Library";
   EmptyShaderLibrary::init(*library);
+
+  // temporary env-var to control ray-tracing initialization
+  // here, the default must be true
+  // please forgive any and all double negatives
+  auto* heavyai_allow_raytracing_init = getenv("HEAVYAI_ALLOW_RAYTRACING_INIT");
+  if (heavyai_allow_raytracing_init) {
+    std::cout << "**** DEBUG **** GfxContextTest: HEAVYAI_ALLOW_RAYTRACING_INIT = "
+              << heavyai_allow_raytracing_init << std::endl;
+  }
+  const bool allow_raytracing_init = heavyai_allow_raytracing_init
+                                         ? (std::stoi(heavyai_allow_raytracing_init) == 1)
+                                         : true;
+
   std::unique_ptr<GfxContext> gfx_context;
-  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(
-                      DriverType::kVulkan, kGfxUsage, std::move(library), 60000u));
+  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(DriverType::kVulkan,
+                                                             kGfxUsage,
+                                                             std::move(library),
+                                                             60000u,
+                                                             nullptr,
+                                                             allow_raytracing_init));
   auto const& driver = gfx_context->getPrimaryDriver();
   EXPECT_EQ(std::string("Vulkan"), driver.getName());
   EXPECT_NE(0u, driver.getNumGpus());

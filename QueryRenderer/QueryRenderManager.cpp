@@ -84,12 +84,24 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                      : gfx::GfxUsage::kSingleGpuPreferDiscreet;
   }
 
+  // temporary env-var to control ray-tracing initialization
+  // here, the default must be false
+  // please forgive any and all double negatives
+  auto* heavyai_allow_raytracing_init = getenv("HEAVYAI_ALLOW_RAYTRACING_INIT");
+  if (heavyai_allow_raytracing_init) {
+    std::cout << "**** DEBUG **** QueryRenderManager: HEAVYAI_ALLOW_RAYTRACING_INIT = "
+              << heavyai_allow_raytracing_init << std::endl;
+  }
+  const bool allow_raytracing_init = heavyai_allow_raytracing_init
+                                         ? (std::stoi(heavyai_allow_raytracing_init) == 1)
+                                         : false;
+
   gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kVulkan,
                                                    gfx_usage,
                                                    std::move(shader_library),
                                                    renderer_vulkan_timeout_ms,
                                                    nullptr,
-                                                   false);
+                                                   allow_raytracing_init);
 
   global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
                                                           data_mgr,

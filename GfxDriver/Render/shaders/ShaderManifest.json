@@ -43,6 +43,34 @@
       "class": "glsl"
     },
     {
+      "filename": "randomGenerators.glsl",
+      "file_path": "./",
+      "internal_path": "Sampling/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "sampleTransformations.glsl",
+      "file_path": "./",
+      "internal_path": "Sampling/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "reconstructionFilters.glsl",
+      "file_path": "./",
+      "internal_path": "Filtering/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "rtUtils.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
       "filename": "rtShadowsSimple.glsl",
       "file_path": "./",
       "internal_path": "Shading/",

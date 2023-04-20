@@ -100,6 +100,8 @@ class Mesh {
   virtual void reserveIndices(uint32_t num_indices) = 0;
   // Get raw index data pointer
   virtual uint32_t* indexData() const = 0;
+  // Get size of index data in bytes
+  virtual size_t indexDataSize() const = 0;
 
   // Add a single index
   virtual void addIndex(uint32_t i) = 0;
@@ -123,6 +125,8 @@ class Mesh {
   virtual void appendMesh(const Mesh& src,
                           const std::vector<float>& position_offsets,
                           const float scale) = 0;
+
+  virtual InterleavedBufferLayoutShPtr buildVertexBufferLayout() const = 0;
 
   // Build the vertex buffer only
   virtual VertexResources buildVertexResources(
@@ -191,5 +195,75 @@ std::unique_ptr<Mesh> build_heightfield(
     uint32_t u_segments,
     uint32_t v_segments,
     HeightFieldCB compute_height_callback);  // always builds normals
+
+//
+// MeshObjectDesc
+//
+struct MeshObjectDesc {
+  DeviceAddress vbo_address;
+  DeviceAddress ibo_address;
+  DeviceAddress model_transform_address;
+  DeviceAddress normal_transform_address;
+
+  MeshObjectDesc(DeviceAddress vbo_address,
+                 DeviceAddress ibo_address,
+                 DeviceAddress model_transform_address,
+                 DeviceAddress normal_transform_address)
+      : vbo_address{vbo_address}
+      , ibo_address{ibo_address}
+      , model_transform_address{model_transform_address}
+      , normal_transform_address{normal_transform_address} {}
+};
+
+//
+// BLASMeshAssembly
+//
+// Helper class for building a single BLAS with multiple meshes
+// Multiple BLASMeshAssemblies can be added to the same BLAS
+// Meshes must have the same attribute structure as vertex stride is fixed
+// Meshes can provide a vertex and index buffer
+//   Meshes without vertex and index buffers will be added to shared buffers
+// Buffers will be created for:
+//   - BLAS transform (3x4 row major)
+//   - Model transform (4x4 column major version of BLAS transform)
+//   - Normal transform (3x3 inverse transpose of model)
+class BLASMeshAssembly {
+ public:
+  void addMesh(const Mesh& mesh, const glm::mat4& transform);
+  void addMesh(const Mesh& mesh,
+               DeviceAddress vbo_address,
+               DeviceAddress ibo_address,
+               const glm::mat4& model_transform);
+
+  struct BuildResult {
+    BufferWrapperUqPtr shared_vbo;
+    BufferWrapperUqPtr shared_ibo;
+    BufferWrapperUqPtr blas_transform_buffer;
+    BufferWrapperUqPtr model_transform_buffer;
+    BufferWrapperUqPtr normal_transform_buffer;
+
+    void destroyBuffers(ResourceManager& resource_mgr);
+  };
+
+  BuildResult build(ResourceManager& resource_mgr,
+                    AccelerationStructure::Builder& accel_builder,
+                    std::vector<MeshObjectDesc>& obj_descs) const;
+  void clear();
+
+ private:
+  struct MeshInfo {
+    const Mesh* mesh{nullptr};
+    DeviceAddress vbo_address{0};
+    DeviceAddress ibo_address{0};
+    MeshInfo(const Mesh* mesh, DeviceAddress vbo_address, DeviceAddress ibo_address)
+        : mesh{mesh}, vbo_address{vbo_address}, ibo_address{ibo_address} {}
+  };
+  std::vector<MeshInfo> mesh_infos_;
+  std::vector<glm::mat3x4> blas_transforms_;  // row major (vulkan)
+  std::vector<glm::mat4> model_transforms_;   // column major (glsl)
+  std::vector<glm::mat3> normal_transforms_;
+
+  void addTransform(const glm::mat4& transform);
+};
 
 }  // namespace gfx

@@ -53,7 +53,7 @@ VkPipelineLayout VulkanPipelineManager::createPipelineLayout(
   VkPipelineLayout pipeline_layout{VK_NULL_HANDLE};
   CHECK_VKRESULT(vkCreatePipelineLayout(
                      vk_device_.getHandle(), &pipeline_layout_ci, NULL, &pipeline_layout),
-                 "creating Compute Pipeline Layout");
+                 "creating PipelineLayout");
 
   vk_device_.nameVulkanObject(
       VK_OBJECT_TYPE_PIPELINE_LAYOUT, pipeline_layout, name_base_);
@@ -67,8 +67,8 @@ VkPipeline VulkanPipelineManager::getPipelineHandle(
     try {
       return pipeline_map_.at(specialization_id);
     } catch (std::out_of_range& err) {
-      THROW_RUNTIME_EX("Compute pipeline specialization " +
-                       std::to_string(specialization_id) + " out of range");
+      THROW_RUNTIME_EX("Pipeline specialization " + std::to_string(specialization_id) +
+                       " out of range");
     }
   }
   return VK_NULL_HANDLE;

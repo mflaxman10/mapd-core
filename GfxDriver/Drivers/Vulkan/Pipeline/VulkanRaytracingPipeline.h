@@ -32,7 +32,6 @@ class VulkanRaytracingPipeline : public RaytracingPipeline {
  private:
   std::unique_ptr<VulkanPipelineManager> pipeline_mgr_;
   VkPipelineLayout pipeline_layout_;
-  PushConstantRanges push_constant_ranges_;
   std::vector<VkRayTracingShaderGroupCreateInfoKHR> vk_shader_groups_;
   std::vector<ShaderGroup> shader_groups_;
 

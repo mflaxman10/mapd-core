@@ -59,28 +59,11 @@ void VulkanRaytracingPipeline::create(uint32_t max_ray_recursion_depth) {
   // Destroy all pipelines and the layout
   cleanupResourceBase();
 
-  //
-  // pipeline layout
-  //
-
-  VkDescriptorSetLayout vk_descriptor_set_layout = vk_material.getDescriptorSetLayout();
-
-  VkPipelineLayoutCreateInfo pipeline_layout_ci = {};
-  pipeline_layout_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-  pipeline_layout_ci.setLayoutCount = 1;
-  pipeline_layout_ci.pSetLayouts = &vk_descriptor_set_layout;
-  auto push_constant_ranges =
-      push_constant_ranges_to_vk_push_constant_ranges(push_constant_ranges_);
-  pipeline_layout_ci.pushConstantRangeCount = push_constant_ranges.size();
-  pipeline_layout_ci.pPushConstantRanges = push_constant_ranges.data();
-
-  result = vkCreatePipelineLayout(
-      vk_device.getHandle(), &pipeline_layout_ci, nullptr, &pipeline_layout_);
-  CHECK_VKRESULT(result, "creating PipelineLayout");
-
-  // name it
-  vk_device.nameVulkanObject(
-      VK_OBJECT_TYPE_PIPELINE_LAYOUT, pipeline_layout_, getTrackingData().origin);
+  // create pipeline layout
+  if (pipeline_layout_ == VK_NULL_HANDLE) {
+    pipeline_layout_ =
+        pipeline_mgr_->createPipelineLayout(vk_material.getDescriptorSetLayout());
+  }
 
   //
   // Iterate ShaderModules and build ShaderGroup infos

@@ -71,6 +71,7 @@ class MeshImpl : public Mesh {
     indices_.resize(indices_.size() + num_indices);
   }
   uint32_t* indexData() const override { return const_cast<uint32_t*>(indices_.data()); }
+  size_t indexDataSize() const override { return sizeof(uint32_t) * indices_.size(); }
   void addIndex(uint32_t i) override { indices_.emplace_back(i); }
 
   void setIndices(std::vector<uint32_t> indices) override {
@@ -134,6 +135,15 @@ class MeshImpl : public Mesh {
     }
   }
 
+  InterleavedBufferLayoutShPtr buildVertexBufferLayout() const override {
+    auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+    CHECK(buffer_layout != nullptr);
+    for (auto const& [name, type] : attrs_) {
+      buffer_layout->addAttribute(name, type);
+    }
+    return buffer_layout;
+  }
+
   VertexResources buildVertexResources(ResourceManager& resource_mgr,
                                        const std::string& name,
                                        BufferUsageBits extra_usage_bits) const override {
@@ -147,12 +157,7 @@ class MeshImpl : public Mesh {
                                    BufferAccessType::kDeviceLocal});
 
     CHECK(vertex_buffer_wrapper != nullptr);
-
-    auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
-    CHECK(buffer_layout != nullptr);
-    for (auto const& [name, type] : attrs_) {
-      buffer_layout->addAttribute(name, type);
-    }
+    auto buffer_layout = buildVertexBufferLayout();
 
     auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
     vertex_buffer->createWithLayout(vertexData(), vertexDataSize(), buffer_layout);
@@ -518,6 +523,160 @@ MeshDrawData build_mesh_draw_data(ResourceManager& resource_mgr,
                                                       mesh_data.ibo);
 
   return mesh_data;
+}
+
+//
+// BLASMeshAssembly
+//
+void BLASMeshAssembly::clear() {
+  mesh_infos_.clear();
+  blas_transforms_.clear();
+  model_transforms_.clear();
+  normal_transforms_.clear();
+}
+
+void BLASMeshAssembly::addTransform(const glm::mat4& transform) {
+  blas_transforms_.emplace_back(glm::transpose(transform));
+  model_transforms_.emplace_back(transform);
+  normal_transforms_.emplace_back(glm::transpose(glm::inverse(glm::mat3(transform))));
+}
+
+void BLASMeshAssembly::addMesh(const Mesh& mesh, const glm::mat4& transform) {
+  mesh_infos_.emplace_back(&mesh, 0u, 0u);
+  addTransform(transform);
+}
+
+void BLASMeshAssembly::addMesh(const Mesh& mesh,
+                               DeviceAddress vbo_address,
+                               DeviceAddress ibo_address,
+                               const glm::mat4& transform) {
+  mesh_infos_.emplace_back(&mesh, vbo_address, ibo_address);
+  addTransform(transform);
+}
+
+BLASMeshAssembly::BuildResult BLASMeshAssembly::build(
+    ResourceManager& resource_mgr,
+    AccelerationStructure::Builder& accel_builder,
+    std::vector<MeshObjectDesc>& obj_descs) const {
+  CHECK(!mesh_infos_.empty());
+  BuildResult build_result;
+  auto layout = mesh_infos_[0].mesh->buildVertexBufferLayout();
+  auto num_meshes = mesh_infos_.size();
+
+  // Find meshes without vertex and index buffers and add them to
+  // the shared buffer sizes
+  uint64_t shared_vbo_size{0};
+  uint64_t shared_ibo_size{0};
+  for (auto const& info : mesh_infos_) {
+    if (info.vbo_address == 0u) {
+      shared_vbo_size += info.mesh->vertexDataSize();
+      shared_ibo_size += info.mesh->indexDataSize();
+    }
+  }
+
+  // Create the shared buffers
+  constexpr auto kAccelInputBits = BufferUsageBits::kTransferDestBit |
+                                   BufferUsageBits::kDeviceAddressBit |
+                                   BufferUsageBits::kAccelerationStructureReadOnlyBit |
+                                   BufferUsageBits::kStorageBufferBit;
+
+  build_result.shared_vbo = resource_mgr.createBuffer(
+      "shared VBO", {BufferType::kVertexBuffer, shared_vbo_size, kAccelInputBits});
+
+  build_result.shared_ibo = resource_mgr.createIndexBuffer(
+      "shared IBO",
+      IndexBufferCreateInfo{
+          IndexBufferDataType::kUnsigned32, shared_ibo_size, kAccelInputBits});
+
+  // Create secondary buffers:
+  //  - BLAS transform (places object into BLAS space). This is a 3x4 row major matrix
+  //  - Model transform: 4x4 column major matrix equivalent to BLAS transform
+  //    The BLAS transform is NOT provided as a built-in during shading
+  //  - Normal transform: 3x3 inverse transpose of model matrix (for shading)
+  auto create_buffer = [&resource_mgr](std::string_view name,
+                                       const void* data,
+                                       size_t num_bytes) -> BufferWrapperUqPtr {
+    auto buffer = resource_mgr.createBuffer(
+        name, {BufferType::kShaderStorageBuffer, num_bytes, kAccelInputBits});
+    buffer->updateSubData(data, num_bytes, 0);
+    return buffer;
+  };
+
+  build_result.blas_transform_buffer =
+      create_buffer("blas transforms",
+                    blas_transforms_.data(),
+                    blas_transforms_.size() * sizeof(glm::mat3x4));
+
+  auto model_transform_size = num_meshes * sizeof(glm::mat4);
+  build_result.model_transform_buffer =
+      create_buffer("model transforms", model_transforms_.data(), model_transform_size);
+
+  auto normal_transform_size = num_meshes * sizeof(glm::mat3);
+  build_result.normal_transform_buffer = create_buffer(
+      "normal transforms", normal_transforms_.data(), normal_transform_size);
+
+  // Get base device addresses for each buffer
+  auto shared_vbo_address = build_result.shared_vbo->getDeviceAddress();
+  auto shared_ibo_address = build_result.shared_ibo->getDeviceAddress();
+  auto blas_transform_address = build_result.blas_transform_buffer->getDeviceAddress();
+  auto model_transform_address = build_result.model_transform_buffer->getDeviceAddress();
+  auto normal_transform_address =
+      build_result.normal_transform_buffer->getDeviceAddress();
+
+  // Add objects to the BLAS and the MeshObjectDescs vector
+  // The latter is used by the calling application to build the final MeshObjectDesc
+  // buffer
+  uint64_t shared_vbo_offset{0};
+  uint64_t shared_ibo_offset{0};
+  auto vbo_stride = layout->getNumBytesPerItem();
+  for (auto const& info : mesh_infos_) {
+    auto const* mesh = info.mesh;
+
+    auto add_mesh = [&](DeviceAddress vbo_address, DeviceAddress ibo_address) {
+      obj_descs.emplace_back(
+          vbo_address, ibo_address, model_transform_address, normal_transform_address);
+      accel_builder.addTriangleData({vbo_address,
+                                     mesh->numVertices(),
+                                     vbo_stride,
+                                     ibo_address,
+                                     IndexBufferDataType::kUnsigned32,
+                                     mesh->numIndices(),
+                                     blas_transform_address,
+                                     mesh->numTriangles()});
+    };
+
+    if (info.vbo_address == 0u) {
+      auto mesh_vbo_size = mesh->vertexDataSize();
+      auto mesh_ibo_size = mesh->indexDataSize();
+
+      build_result.shared_vbo->updateSubData(
+          mesh->vertexData(), mesh_vbo_size, shared_vbo_offset);
+      build_result.shared_ibo->updateSubData(
+          mesh->indexData(), mesh_ibo_size, shared_ibo_offset);
+
+      add_mesh(shared_vbo_address + shared_vbo_offset,
+               shared_ibo_address + shared_ibo_offset);
+
+      shared_vbo_offset += mesh_vbo_size;
+      shared_ibo_offset += mesh_ibo_size;
+    } else {
+      add_mesh(info.vbo_address, info.ibo_address);
+    }
+
+    blas_transform_address += sizeof(glm::mat3x4);
+    model_transform_address += sizeof(glm::mat4);
+    normal_transform_address += sizeof(glm::mat3);
+  }
+
+  return build_result;
+}
+
+void BLASMeshAssembly::BuildResult::destroyBuffers(ResourceManager& resource_mgr) {
+  resource_mgr.destroyBuffer(std::move(shared_vbo));
+  resource_mgr.destroyBuffer(std::move(shared_ibo));
+  resource_mgr.destroyBuffer(std::move(blas_transform_buffer));
+  resource_mgr.destroyBuffer(std::move(model_transform_buffer));
+  resource_mgr.destroyBuffer(std::move(normal_transform_buffer));
 }
 
 }  // namespace gfx

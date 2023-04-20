@@ -6,6 +6,8 @@
 #include <string>
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <glm/gtx/transform.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
 
@@ -678,6 +680,274 @@ TEST_F(RaytracingTest, AABBTest) {
   resource_mgr.destroyBuffer(std::move(instances_buffer));
   resource_mgr.destroyBuffer(std::move(bounds_buffer));
   resource_mgr.destroyBuffer(std::move(spheres_buffer));
+  resource_mgr.destroyBuffer(std::move(projection_ubo));
+  resource_mgr.destroyBuffer(std::move(light_data_ssbo));
+  resource_mgr.destroyBuffer(std::move(material_data_ssbo));
+  resource_mgr.destroyTexture(std::move(output_texture));
+}
+
+//
+// BLASMultiMeshTest
+//
+TEST_F(RaytracingTest, BLASMultiMeshTest) {
+  static constexpr std::string_view kTestName = "BLASMultiMeshTest";
+
+  auto [device_ptr, output_texture] =
+      this->getDeviceAndOutput(kTestName, render_width, render_height);
+  if (!device_ptr) {
+    GTEST_SKIP() << "Could not find raytracing capable device";
+  }
+  auto& device = *device_ptr;
+
+  auto& resource_mgr = device.getResourceManager();
+  // Generate shader spir-v
+  auto const& shader_mgr = this->gfx_context_->getShaderManager();
+
+  auto builders =
+      shader_mgr.createBuilderVector({{"RaytracingTest/BlasMultiMesh.raygen"},
+                                      {"RaytracingTest/BlasMultiMesh.miss"},
+                                      {"RaytracingTest/BlasMultiMesh.closest"},
+                                      {"Shading/rtShadowsSimple.miss"}});
+  builders[0]->setExternalUniformBuffers({"PROJECTION_UBO_TYPE"});
+
+  auto caches = shader_mgr.createCacheVector(std::move(builders));
+  ASSERT_TRUE(validate_shader_caches(caches));
+
+  // Material
+  auto material = resource_mgr.createMaterial(kTestName, caches, true);
+
+  //
+  // Geometry - meshes
+  //
+
+  constexpr auto kAccelInputBits = BufferUsageBits::kTransferDestBit |
+                                   BufferUsageBits::kDeviceAddressBit |
+                                   BufferUsageBits::kAccelerationStructureReadOnlyBit |
+                                   BufferUsageBits::kStorageBufferBit;
+
+  // Build a fractal noise driven heightfield mesh
+  auto height_mesh =
+      build_heightfield(2.f, 2.f, 5, 5, [](float u, float v) { return 0.0f; });
+  auto sphere_mesh = build_uv_sphere(40, 40, true);
+
+  // Create a cube with its own vbo and ibo
+  auto box_mesh = build_cube(true);
+  auto [box_mesh_layout, box_mesh_vbo, box_mesh_ibo] =
+      box_mesh->buildResources(resource_mgr, "box", kAccelInputBits);
+
+  //
+  // BLAS
+  //
+
+  // Create acceleration structure builder
+  auto accel_builder = resource_mgr.createAccelerationStructureBuilder();
+  std::vector<MeshObjectDesc> obj_descs;
+
+  // We'll populate 2 separate mesh assemblies and add them both to the
+  // same BLAS. Additional meshes could be added without using an assembly
+  // but we'd have to manage the secondary transform buffers
+  std::vector<BLASMeshAssembly> mesh_assembly(2);
+  std::vector<glm::vec3> mesh_colors;
+
+  //
+  // Assembly 1
+  //
+
+  // Use undisplaced heightfield as a ground plane
+  mesh_assembly[0].addMesh(*height_mesh, glm::mat4{1});
+  mesh_colors.emplace_back(0.8f);
+
+  // Sphere
+  auto mesh_tm = glm::translate(glm::mat4{1}, glm::vec3(-0.6f, -0.4f, 0.2f));
+  mesh_tm = glm::scale(mesh_tm, glm::vec3{0.4f});
+  mesh_tm = glm::rotate(mesh_tm, 0.0f, glm::vec3{0.0f, 1.0f, 0.0f});
+  mesh_assembly[0].addMesh(*sphere_mesh, mesh_tm);
+  mesh_colors.emplace_back(0.8f, 0.5f, 0.4f);
+
+  // Boxes
+  // Add mesh with pre-existing vbo and ibo
+  auto box_vbo_address = box_mesh_vbo->getDeviceAddress();
+  auto box_ibo_address = box_mesh_ibo->getDeviceAddress();
+
+  mesh_tm = glm::translate(glm::mat4{1}, glm::vec3{0.6f, -0.2f, 0.2f});
+  mesh_tm = glm::rotate(mesh_tm, -0.6f, glm::vec3{0.0f, 1.0f, 0.0f});
+  mesh_tm = glm::scale(mesh_tm, glm::vec3{0.1f});
+  mesh_assembly[0].addMesh(*box_mesh, box_vbo_address, box_ibo_address, mesh_tm);
+  mesh_colors.emplace_back(0.2f, 0.7f, 0.3f);
+
+  // Add a second one (instancing into the BLAS)
+  mesh_tm = glm::translate(glm::mat4{1}, glm::vec3{0.2f, -0.175f, -0.2f});
+  mesh_tm = glm::rotate(mesh_tm, 0.5f, glm::vec3{0.0f, 1.0f, 0.0f});
+  mesh_tm = glm::scale(mesh_tm, glm::vec3{0.15f});
+  mesh_assembly[0].addMesh(*box_mesh, box_vbo_address, box_ibo_address, mesh_tm);
+  mesh_colors.emplace_back(0.5f, 0.7f, 0.2f);
+
+  // Build the mesh assembly buffers, which will also add the objects to the
+  // MeshObjectDesc vector
+  std::vector<BLASMeshAssembly::BuildResult> mesh_assembly_result(2);
+  mesh_assembly_result[0] =
+      mesh_assembly[0].build(resource_mgr, *accel_builder, obj_descs);
+
+  //
+  // Assembly 2
+  //
+
+  // Sphere
+  mesh_tm = glm::translate(glm::mat4{1}, glm::vec3{0.3f, -0.6f, 0.0f});
+  mesh_tm = glm::scale(mesh_tm, glm::vec3{0.15f});
+  mesh_assembly[1].addMesh(*sphere_mesh, mesh_tm);
+  mesh_colors.emplace_back(0.2f, 0.2f, 0.5f);
+
+  // Box
+  mesh_tm = glm::translate(glm::mat4{1}, glm::vec3{0.8f, -0.6f, 0.0f});
+  mesh_tm = glm::rotate(mesh_tm, -0.4f, glm::vec3{1.0f, 0.0f, 0.0f});
+  mesh_tm = glm::scale(mesh_tm, glm::vec3{0.075f});
+  mesh_assembly[1].addMesh(*box_mesh, box_vbo_address, box_ibo_address, mesh_tm);
+  mesh_colors.emplace_back(0.7f, 0.7f, 0.1f);
+
+  mesh_assembly_result[1] =
+      mesh_assembly[1].build(resource_mgr, *accel_builder, obj_descs);
+
+  // Make sure we have a color for each mesh!
+  EXPECT_EQ(obj_descs.size(), mesh_colors.size());
+
+  // Build MeshObjectDesc buffer, which stores the device addresses of the
+  // mesh components
+  auto obj_desc_buffer = resource_mgr.createBuffer(
+      "Obj info",
+      {BufferType::kUnspecified,
+       sizeof(MeshObjectDesc) * obj_descs.size(),
+       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit});
+  obj_desc_buffer->updateSubData(
+      obj_descs.data(), sizeof(MeshObjectDesc) * obj_descs.size(), 0);
+
+  auto colors_buffer = resource_mgr.createBuffer(
+      "colors",
+      {BufferType::kUnspecified,
+       sizeof(MeshObjectDesc) * obj_descs.size(),
+       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit});
+  colors_buffer->updateSubData(
+      mesh_colors.data(), sizeof(glm::vec3) * mesh_colors.size(), 0);
+
+  resource_ptr<AccelerationStructure> mesh_blas;
+  ASSERT_NO_THROW(mesh_blas = resource_mgr.createBottomLevelAccelerationStructure(
+                      "Mesh BLAS", *accel_builder));
+
+  //
+  // TLAS
+  //
+  // Mesh instances
+  auto tm = glm::scale(glm::mat4{1}, glm::vec3{1.25f});
+
+  ASSERT_NO_THROW(
+      accel_builder->addInstanceData(tm, mesh_blas->getDeviceAddress(), 0xff, 0, 0));
+
+  // Create required instances buffer
+  auto instances_buffer =
+      resource_mgr.createBuffer("instance data",
+                                {BufferType::kShaderStorageBuffer,
+                                 accel_builder->getInstancesBufferSize(),
+                                 kAccelInputBits});
+
+  // Top level acceleration structure
+  resource_ptr<AccelerationStructure> tlas;
+  ASSERT_NO_THROW(tlas = resource_mgr.createTopLevelAccelerationStructure(
+                      "Test TLAS", *accel_builder, *instances_buffer));
+
+  //
+  // Pipeline and SBT
+  //
+  struct {
+    DeviceAddress obj_descs;
+    DeviceAddress colors;
+  } push_constants;
+  push_constants.obj_descs = obj_desc_buffer->getDeviceAddress();
+  push_constants.colors = colors_buffer->getDeviceAddress();
+
+  auto pipeline = resource_mgr.createRaytracingPipeline(
+      kTestName,
+      *material,
+      {PushConstantRange{ShaderStageBits::kClosestHit, 0u, sizeof(push_constants)}});
+  pipeline->create(2);
+
+  auto sbt = resource_mgr.createShaderBindingTable(*pipeline);
+
+  //
+  // Scene components
+  //
+
+  // Camera
+  Camera camera(Camera::Projection::kPerspective, Camera::Type::kLookAt);
+  camera.setPerspectiveParams(
+      60.0f, (float)render_width / (float)render_height, 0.1f, 512.0f);
+  camera.setPosition({0.1f, -1.f, 2.5f});
+  camera.setTarget(glm::vec3{0.0f});
+
+  auto projection_ubo = resource_mgr.createBuffer("Projection UBO",
+                                                  {BufferType::kUniformBuffer,
+                                                   Camera::getBufferDataSize(),
+                                                   BufferUsageBits::kTransferDestBit,
+                                                   BufferAccessType::kHostVisible});
+
+  camera.updateBufferData(*projection_ubo);
+
+  // Lights
+  LightManager light_mgr;
+  light_mgr.addPointLight({-20, -30, 20}, {0.8f, 0.75f, 0.7f}, 1.0f, false);
+  light_mgr.addPointLight({5, -2, 1}, {0.3, 0.5, 0.7}, 1.0f, false);
+
+  auto light_data_ssbo = light_mgr.createBuffer(resource_mgr);
+  light_mgr.updateBufferData(*light_data_ssbo);
+  light_mgr.bindToMaterial(*material, *light_data_ssbo, 0.01f);
+
+  // PBRMaterial properties
+  PBRMaterialManager material_mgr;
+  material_mgr.addCookTorranceMaterial(
+      PBRMaterialDescriptor::ColorSource::kConstant, glm::vec4{0.f}, 1.0f, 0.25f, 0.6f);
+  auto material_data_ssbo = material_mgr.createBuffer(resource_mgr);
+  material_mgr.updateBufferData(*material_data_ssbo);
+  material_mgr.bindToMaterial(*material, *material_data_ssbo);
+
+  // Update Material descriptors
+  material->setAccelerationStructureAttribute("topLevelAS", *tlas);
+  material->setImageLoadStoreAttribute("outputImage", *output_texture);
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
+
+  material->updateDescriptorSets();
+
+  //
+  // Render
+  //
+  device.getCommandList()
+      .setPushConstants(*pipeline,
+                        "push constants",
+                        ShaderStageBits::kClosestHit,
+                        &push_constants,
+                        sizeof(push_constants))
+      .traceRays(*pipeline, *sbt, render_width, render_height, 1)
+      .flush("trace");
+
+  // Golden image generated with 520 drivers
+  if (any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kRayQuery)) {
+    EXPECT_TRUE(
+        this->golden_image_->compare(*output_texture, "rt_blas_multi_mesh", false, 3, 1));
+  } else {
+    // Running with compute emulation (1080s)
+    LOG(ERROR) << "compute raytracing detected, using tolerance";
+    EXPECT_TRUE(this->golden_image_->compare(
+        *output_texture, "rt_blas_multi_mesh", false, 20355, 21));
+  }
+
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  resource_mgr.destroyAccelerationStructure(std::move(mesh_blas));
+  resource_mgr.destroyAccelerationStructure(std::move(tlas));
+  resource_mgr.destroyBuffer(std::move(box_mesh_vbo));
+  resource_mgr.destroyBuffer(std::move(box_mesh_ibo));
+  mesh_assembly_result[0].destroyBuffers(resource_mgr);
+  mesh_assembly_result[1].destroyBuffers(resource_mgr);
+  resource_mgr.destroyBuffer(std::move(obj_desc_buffer));
+  resource_mgr.destroyBuffer(std::move(colors_buffer));
+  resource_mgr.destroyBuffer(std::move(instances_buffer));
   resource_mgr.destroyBuffer(std::move(projection_ubo));
   resource_mgr.destroyBuffer(std::move(light_data_ssbo));
   resource_mgr.destroyBuffer(std::move(material_data_ssbo));

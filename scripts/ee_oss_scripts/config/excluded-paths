@@ -42,6 +42,7 @@ run_sanity_tests
 scripts/generate_shader_templates.py
 scripts/pdal-2.4.2-static-linking.patch
 scripts/ee_oss_scripts
+scripts/mapd-deps-jenkins-wrapper.sh
 Shared/ee
 Shared/ShapeDrawData.h
 StringDictionary/SDSProgramOptions.hpp

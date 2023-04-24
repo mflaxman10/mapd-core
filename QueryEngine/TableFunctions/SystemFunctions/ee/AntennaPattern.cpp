@@ -13,8 +13,8 @@ void AntennaPattern::parse_2d_antenna_pattern(const Array<T>& antenna_degrees,
                                               const Array<T>& antenna_attenuations,
                                               std::vector<double>& antenna_pattern,
                                               double& max_gain) {
-  const int64_t num_entries = antenna_degrees.getSize();
-  if (num_entries != antenna_attenuations.getSize()) {
+  const auto num_entries = antenna_degrees.size();
+  if (num_entries != antenna_attenuations.size()) {
     throw std::runtime_error(
         "Number of entries in antenna degrees and attenuations array do not match.");
   }
@@ -23,7 +23,7 @@ void AntennaPattern::parse_2d_antenna_pattern(const Array<T>& antenna_degrees,
   }
   antenna_pattern.resize(360, std::numeric_limits<double>::lowest());
   max_gain = std::numeric_limits<double>::lowest();
-  for (int64_t entry_idx = 0; entry_idx < num_entries; ++entry_idx) {
+  for (size_t entry_idx = 0; entry_idx < num_entries; ++entry_idx) {
     int64_t rounded_degree =
         static_cast<int64_t>(std::round(std::fmod(antenna_degrees[entry_idx], 360.0)));
     if (rounded_degree < 0) {
@@ -220,10 +220,10 @@ AntennaPatternMap generate_antenna_pattern_map(
     default_ant_pattern_idx = default_itr->second;
     antenna_pattern_map.antenna_patterns_storage.emplace_back(
         antenna_gain[default_ant_pattern_idx],
-        antenna_horizontal_degrees[default_ant_pattern_idx],
-        antenna_horizontal_attenuations[default_ant_pattern_idx],
-        antenna_vertical_degrees[default_ant_pattern_idx],
-        antenna_vertical_attenuations[default_ant_pattern_idx]);
+        antenna_horizontal_degrees(default_ant_pattern_idx),
+        antenna_horizontal_attenuations(default_ant_pattern_idx),
+        antenna_vertical_degrees(default_ant_pattern_idx),
+        antenna_vertical_attenuations(default_ant_pattern_idx));
     // ant_pattern_idx_to_antenna_pattern_map.insert(std::make_pair(
     //    default_ant_pattern_idx, &antenna_pattern_map.antenna_patterns.back()));
   } else {
@@ -257,10 +257,10 @@ AntennaPatternMap generate_antenna_pattern_map(
       // If here we haven't read in the pattern yet
       antenna_pattern_map.antenna_patterns_storage.emplace_back(
           antenna_gain[pattern_idx],
-          antenna_horizontal_degrees[pattern_idx],
-          antenna_horizontal_attenuations[pattern_idx],
-          antenna_vertical_degrees[pattern_idx],
-          antenna_vertical_attenuations[pattern_idx]);
+          antenna_horizontal_degrees(pattern_idx),
+          antenna_horizontal_attenuations(pattern_idx),
+          antenna_vertical_degrees(pattern_idx),
+          antenna_vertical_attenuations(pattern_idx));
       antenna_pattern_map.antenna_pattern_map.emplace_back(
           static_cast<int64_t>(antenna_pattern_map.antenna_patterns_storage.size() - 1));
       ant_pattern_idx_to_antenna_pattern_map.insert(std::make_pair(

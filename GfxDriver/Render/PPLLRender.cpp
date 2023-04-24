@@ -596,7 +596,7 @@ void PPLLRender::captureAndComposite(
           // flush commands and wait to retrieve stats
           cmd_list.flush("Comp fragments 2", gfx::CommandList::SubmitType::kWaitComplete);
           // Retrieve the shared memory overflow pixel count
-          stats_buffer->getData(&composite_stats, sizeof(PPLLFragmentStats));
+          stats_buffer->getData(&composite_stats, sizeof(composite_stats));
           max_sort_array_items =
               std::max(max_sort_array_items, composite_stats.max_sort_array_items);
           max_complex_pixel_count =

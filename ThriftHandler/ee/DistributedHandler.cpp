@@ -607,7 +607,8 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     CHECK(ddl_query.HasMember("payload"));
     CHECK(ddl_query["payload"].IsObject());
     rapidjson::Value payload = ddl_query["payload"].GetObject();
-    Parser::InsertValuesStmt insert_stmt(payload);
+    const auto& cat = session_ptr->getCatalog();
+    Parser::InsertValuesStmt insert_stmt(cat, payload);
     insert_stmt.leafs_connector_ = create_distributed_insert_connector(&leaf_aggregator);
     const auto clock_begin = timer_start();
     insert_stmt.execute(*session_ptr, false /* read only */);

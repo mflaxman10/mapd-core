@@ -135,7 +135,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
       CHECK(ddl_query.HasMember("payload"));
       CHECK(ddl_query["payload"].IsObject());
       rapidjson::Value payload = ddl_query["payload"].GetObject();
-      Parser::InsertValuesStmt insert_stmt(payload);
+      Parser::InsertValuesStmt insert_stmt(cat, payload);
       insert_stmt.leafs_connector_ =
           std::make_unique<Fragmenter_Namespace::DistributedInsertConnector>(
               leaf_aggregator_.get());

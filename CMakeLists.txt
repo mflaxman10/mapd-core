@@ -938,6 +938,10 @@ if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   endif()
 endif()
 
+# Some subdirectories will add optional dependencies to initheavy so we want to declare
+# it before subdirs since it is otherwise independent.
+add_executable(initheavy initdb.cpp)
+
 add_subdirectory(SqliteConnector)
 
 option(ENABLE_KRB5 "Enable Kerberos support" OFF)
@@ -1095,8 +1099,6 @@ endif()
 if (ENABLE_MEMKIND OR ENABLE_RENDERING)
   set(CMAKE_INSTALL_RPATH "$ORIGIN/../ThirdParty/lib")
 endif()
-
-add_executable(initheavy initdb.cpp)
 
 add_executable(heavydb HeavyDB.cpp ${CMAKE_BINARY_DIR}/MapDRelease.h)
 set_target_properties(heavydb PROPERTIES COMPILE_DEFINITIONS "${TIME_LIMITED_DEFINITIONS}")

@@ -33,3 +33,4 @@ add_custom_target(system_dashboard_data ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_SOURCE_DIR}/Catalog/ee/SystemDashboards/DashboardContent"
     "${CMAKE_BINARY_DIR}/Catalog/ee/SystemDashboards/DashboardContent")
+add_dependencies(Catalog system_dashboard_data)

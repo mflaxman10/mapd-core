@@ -21,7 +21,9 @@
 #include <vector>
 
 #ifdef __linux__
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
 #include <cpuid.h>
+#endif
 #endif
 #include <openssl/sha.h>
 

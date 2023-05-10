@@ -1407,6 +1407,17 @@ INSTANTIATE_TEST_SUITE_P(OdbcSelect,
                          ::testing::ValuesIn(odbc_wrappers),
                          [](const auto& info) { return info.param; });
 
+TEST_P(OdbcSelectTest, SmallDictNulls) {
+  sql(createForeignTableQuery({{"a", "TEXT ENCODING DICT(8)"},
+                               {"b", "TEXT ENCODING DICT(16)"},
+                               {"c", "TEXT ENCODING DICT(32)"},
+                               {"d", "TEXT"}},
+                              getDataFilesPath() + "csv_nulls.csv",
+                              GetParam()));
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY a;",
+                      {{Null, Null, Null, Null}});
+}
+
 TEST_P(OdbcSelectTest, SelectCharColumn) {
   if (wrapper_type_ == "bigquery") {
     GTEST_SKIP() << "char data type not supported.";

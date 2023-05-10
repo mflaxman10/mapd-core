@@ -219,7 +219,25 @@ void load_strings_into_data_block(const foreign_storage::RemoteData& remote_data
     handle_errors_with_strings_if_applicable(strings, result, sql_type_info);
     StringDictionary* string_dictionary = dict_descriptor->stringDict.get();
     result.string_ids.resize(strings.size());
-    string_dictionary->getOrAddBulk(strings, &result.string_ids[0]);
+
+    // getOrAddBulk() infers the encoding size based on the type of the result pointer we
+    // pass in.  This matters because the value we use to represent nulls is different for
+    // each type, so we need to make sure to cast to the correct size depending on the
+    // column type.
+    // TODO(Misiu): This is an easy to misuse inferface for getOrAddBulk().  We should fix
+    // this to avoid further issues.
+    if (auto encoding_size = sql_type_info.get_size(); encoding_size == 1) {
+      string_dictionary->getOrAddBulk(strings,
+                                      reinterpret_cast<uint8_t*>(&result.string_ids[0]));
+    } else if (encoding_size == 2) {
+      string_dictionary->getOrAddBulk(strings,
+                                      reinterpret_cast<uint16_t*>(&result.string_ids[0]));
+    } else if (encoding_size == 4) {
+      string_dictionary->getOrAddBulk(strings, &result.string_ids[0]);
+    } else {
+      UNREACHABLE() << "Unsupported dictionary size: " << sql_type_info.get_size();
+    }
+
     result.data_block_ptr.numbersPtr = reinterpret_cast<int8_t*>(&result.string_ids[0]);
   } else {
     // Append string vector to chunk

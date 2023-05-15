@@ -458,7 +458,7 @@ class UserMappingOptionObfuscationTest : public testing::TestWithParam<std::stri
       auto& data_wrapper_options =
           foreign_storage::ForeignDataWrapperFactory::createForValidation(
               std::string{data_wrapper})
-              .getSupportedUserMappingOptions();
+              ->getSupportedUserMappingOptions();
       for (const auto& option : data_wrapper_options) {
         user_mapping_options.emplace(option);
       }

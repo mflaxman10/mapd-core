@@ -29,10 +29,10 @@ OptionsMap UserMapping::getUnencryptedOptions() const {
 }
 
 void UserMapping::validate(const ForeignServer* foreign_server) {
-  const auto& data_wrapper =
+  const auto* data_wrapper =
       ForeignDataWrapperFactory::createForValidation(foreign_server->data_wrapper_type);
   const auto options = getUnencryptedOptions();
-  const auto& supported_options = data_wrapper.getSupportedUserMappingOptions();
+  const auto& supported_options = data_wrapper->getSupportedUserMappingOptions();
   for (const auto& entry : options) {
     if (!shared::contains(supported_options, entry.first)) {
       throw std::runtime_error{"Invalid user mapping option \"" + entry.first +
@@ -40,7 +40,7 @@ void UserMapping::validate(const ForeignServer* foreign_server) {
                                join(supported_options, ", ") + "."};
     }
   }
-  data_wrapper.validateUserMappingOptions(this, foreign_server);
+  data_wrapper->validateUserMappingOptions(this, foreign_server);
 }
 
 void UserMapping::setOptions(const OptionsMap& options) {

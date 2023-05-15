@@ -3791,11 +3791,11 @@ ExecutionResult ShowSupportedDataSources::execute(bool read_only_mode) {
   }
 #if defined(EE_FSI_ODBC)
   if (g_enable_fsi) {
-    const auto& data_wrapper =
+    const auto* data_wrapper =
         foreign_storage::ForeignDataWrapperFactory::createForValidation(
             foreign_storage::DataWrapperType::ODBC);
     auto odbc_wrapper =
-        dynamic_cast<const foreign_storage::OdbcDataWrapper*>(&data_wrapper);
+        dynamic_cast<const foreign_storage::OdbcDataWrapper*>(data_wrapper);
     CHECK(odbc_wrapper);
     try {
       for (const auto& driver : odbc_wrapper->getSupportedSubDatasourceTypes()) {

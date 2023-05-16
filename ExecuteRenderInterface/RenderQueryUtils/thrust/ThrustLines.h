@@ -426,7 +426,7 @@ void run_thrust_stage_checked(const std::string& stage_name,
       fail_lambda();
     }
     std::stringstream ss;
-    ss << "In-Situ Lines Thrust Memory Error in " << stage_name << ": " << e.what()
+    ss << "In-Situ Lines Thrust Out-of-Memory Error in " << stage_name << ": " << e.what()
        << " (row count = " << row_count << ")";
     throw gfx::OutOfGpuMemoryError(ss.str());
   } catch (::thrust::system_error& e) {
@@ -434,7 +434,7 @@ void run_thrust_stage_checked(const std::string& stage_name,
       fail_lambda();
     }
     std::stringstream ss;
-    ss << "In-Situ Lines Thrust Memory Error in " << stage_name << ": " << e.what()
+    ss << "In-Situ Lines Thrust System Error in " << stage_name << ": " << e.what()
        << " (row count = " << row_count << ")";
     throw std::runtime_error(ss.str());
   }

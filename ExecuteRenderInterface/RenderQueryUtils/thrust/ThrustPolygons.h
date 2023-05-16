@@ -834,7 +834,7 @@ void run_thrust_stage_checked(const std::string& stage_name,
       fail_lambda();
     }
     std::stringstream ss;
-    ss << "In-Situ Polys Thrust Memory Error in " << stage_name << ": " << e.what()
+    ss << "In-Situ Polys Thrust Out-of-Memory Error in " << stage_name << ": " << e.what()
        << " (row count = " << row_count << ")";
     throw gfx::OutOfGpuMemoryError(ss.str());
   } catch (::thrust::system_error& e) {

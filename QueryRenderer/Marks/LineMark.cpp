@@ -27,7 +27,8 @@ inline std::string getLineBlockName() {
 }  // namespace
 
 LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::kLines, ctx, obj_loc, DataOutputFormat::kLines, true) {
+    : BaseMark(GeomType::kLines, ctx, obj_loc, DataOutputFormat::kLines, true)
+    , fill_below_line_("fillBelowLine", QueryDataType::INT, ctx, *prop_mark_facade_) {
   using type = RenderPropertyCreateInfo::Type;
   using flag = RenderPropertyFlagBits;
   std::vector<RenderPropertyCreateInfo> render_property_ci = {
@@ -90,6 +91,14 @@ void LineMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                           prop_loc, "Property must be a json object."));
 
     render_props_->initFromJSONObj(obj_loc, data_changed);
+
+    BaseMark::initPropFromJSONObj(&ctx_,
+                                  data_,
+                                  data_changed,
+                                  prop_loc,
+                                  &fill_below_line_,
+                                  properties_json_path_,
+                                  BaseMark::validateBoolPropFunc(*this));
 
     initIds(data_changed);
 
@@ -164,10 +173,14 @@ void LineMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& r
 void LineMark::updateShader() {
   RENDER_LOG_SCOPE() << "building glsl shaders";
 
+  auto const use_fill_below_geom_template = fill_below_line_.getUniformValue<int>() != 0;
+
   auto& shader_mgr = ctx_.getShaderManager();
-  auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
-                                                  {"Marks/lineTemplate.frag"},
-                                                  {"Marks/lineTemplate.geom"}});
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Marks/lineTemplate.vert"},
+       {"Marks/lineTemplate.frag"},
+       {use_fill_below_geom_template ? "Marks/lineTemplate_FillBelow.geom"
+                                     : "Marks/lineTemplate.geom"}});
   buildShaders(builders, used_props_const_, getLineBlockName(), "lineData");
 
   // Line only has subroutines in the vertex and fragment shaders

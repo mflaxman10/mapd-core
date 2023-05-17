@@ -50,15 +50,19 @@ void CrossSectionFormatJson::validate(const JSONLocation& parent_loc) {
     }
   }
 
+  auto const type_loc = parent_loc.getMember(JSONSchema_v1::Data::kTypeProp);
+  const bool is_cross_section2d = type_loc.isValid() && type_loc.isString() &&
+                                  type_loc.getString() == "cross_section2d";
   const auto dimension_loc =
       parent_loc.getMember(JSONSchema_v1::Data::kCrossSectionDimensionProp);
-
-  RUNTIME_EX_ASSERT(
-      dimension_loc.isValid() && dimension_loc.isString(),
-      RapidJSONUtils::createJsonParseError(
-          dimension_loc.isValid() ? dimension_loc : parent_loc,
-          "The '" + std::string(JSONSchema_v1::Data::kCrossSectionDimensionProp) +
-              "' property must exist and be a string"));
+  if (is_cross_section2d && dimension_loc.isValid()) {
+    RUNTIME_EX_ASSERT(
+        dimension_loc.isString(),
+        RapidJSONUtils::createJsonParseError(
+            dimension_loc.isValid() ? dimension_loc : parent_loc,
+            "The '" + std::string(JSONSchema_v1::Data::kCrossSectionDimensionProp) +
+                "' property must exist and be a string"));
+  }
 }
 
 void CrossSectionFormatJson::parse(CrossSectionFormatJson& cross_section_format_json,
@@ -91,11 +95,12 @@ void CrossSectionFormatJson::parse(CrossSectionFormatJson& cross_section_format_
   }
 
   // get the xy dimension name
+  // 2D only, can be omitted for 1D
   const auto dimension_loc =
       parent_loc.getMember(JSONSchema_v1::Data::kCrossSectionDimensionProp);
-  CHECK(dimension_loc.isValid());
-  CHECK(dimension_loc.isString());
-  cross_section_format_json.cross_section_dimension = dimension_loc.getString();
+  if (dimension_loc.isValid() && dimension_loc.isString()) {
+    cross_section_format_json.cross_section_dimension = dimension_loc.getString();
+  }
 }
 
 }  // namespace QueryRenderer

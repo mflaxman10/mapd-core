@@ -29,6 +29,7 @@ constexpr char kFromProp[] = "from";
 // cross_section 1d/2d format type
 constexpr char kXYCrossSectionProp[] = "xy_cross_section";
 constexpr char kCrossSectionDimensionProp[] = "cross_section_dimension";
+constexpr char kCrossSectionNumPointsProp[] = "num_points";
 
 // "polys" format type
 constexpr char kPolysKeyProp[] = "polysKey";

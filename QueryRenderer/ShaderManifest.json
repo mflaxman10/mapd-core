@@ -50,6 +50,13 @@
       "class": "geometry"
     },
     {
+      "filename": "lineTemplate_FillBelow.geom",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "geometry"
+    },
+    {
       "filename": "lineTemplate.frag",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

@@ -4,6 +4,25 @@
 
 namespace QueryRenderer {
 
+namespace {
+
+bool is_short_form(const JSONLocation& format_loc) {
+  if (format_loc.isString()) {
+    // regular lines
+    return true;
+  } else if (format_loc.isObject()) {
+    auto type_loc = format_loc.getMember(JSONSchema_v1::Data::kTypeProp);
+    if (type_loc.isValid() && type_loc.isString() &&
+        type_loc.getString() == "cross_section1d") {
+      // cross section 1D
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
 void SqlQueryLineFormatJson::validate(const JSONLocation& parent_loc) {
   const auto coords_loc = parent_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
   RUNTIME_EX_ASSERT(coords_loc.isValid() && coords_loc.isObject(),
@@ -137,9 +156,9 @@ SqlQueryLineFormatJson::SetVertexQueryTargets(
   // NOTE: all the json props have been previously validated so no need to check that they
   // exist or are the appropriate type
 
-  const auto format_loc = data_loc.getMember(JSONSchema_v1::Data::kFormatProp);
   // short form?
-  if (format_loc.isString()) {
+  const auto format_loc = data_loc.getMember(JSONSchema_v1::Data::kFormatProp);
+  if (is_short_form(format_loc)) {
     // short-form only supports LINESTRING
     for (const auto& entry : query_column_info_map) {
       if (entry.second.second == kLINESTRING || entry.second.second == kMULTILINESTRING) {

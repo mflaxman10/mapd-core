@@ -2,6 +2,8 @@
 
 #include "QueryRenderer/Marks/BaseMark.h"
 
+#include "QueryRenderer/Marks/RenderProperty.h"
+
 namespace QueryRenderer {
 
 class LineMark : public BaseMark {
@@ -17,6 +19,8 @@ class LineMark : public BaseMark {
   operator std::string() const final;
 
  private:
+  BoolRenderProperty fill_below_line_;
+
   BaseRenderPropertySet used_props_;
   BaseRenderPropertyConstSet used_props_const_;
 

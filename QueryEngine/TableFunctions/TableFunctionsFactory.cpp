@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 extern bool g_enable_table_functions;
 extern bool g_enable_ml_functions;
@@ -347,9 +348,18 @@ size_t TableFunction::getSqlOutputRowSizeParameter() const {
   return getOutputRowSizeParameter();
 }
 
+namespace {
+
+template <size_t... I>
+constexpr bool string_view_array_sorted_and_distinct(std::string_view const* list,
+                                                     std::index_sequence<I...>) {
+  return ((list[I] < list[I + 1]) && ...);
+}
+
 bool is_table_function_whitelisted(std::string_view const function_name) {
   // All table functions that will be on by default (and not just for testing)
-  // must be added to the sorted whitelisted_table_functions set below.
+  // must be added to the whitelisted_table_functions list below.
+  // These lists must be in alphabetical order (enforced at compile-time)
   constexpr std::string_view whitelisted_table_functions[]{
       "dbscan",
       "decision_tree_reg_fit",
@@ -366,6 +376,7 @@ bool is_table_function_whitelisted(std::string_view const function_name) {
       "random_forest_reg_var_importance",
       "supported_ml_frameworks",
       "tf_compute_dwell_times",
+      "tf_cross_section_1d",
 #ifdef HAVE_OMNIVERSE_CONNECTOR
       "tf_export_ov_buildings_polygons",
       "tf_export_ov_buildings_texture",
@@ -398,6 +409,8 @@ bool is_table_function_whitelisted(std::string_view const function_name) {
       "tf_transmitter_coalesce"
 #endif  // MAPD_EDITION_EE
   };
+  constexpr auto whitelisted_table_functions_len =
+      sizeof(whitelisted_table_functions) / sizeof(*whitelisted_table_functions);
 
   // Must be sorted.
   constexpr std::string_view ml_table_functions[]{"dbscan",
@@ -412,19 +425,25 @@ bool is_table_function_whitelisted(std::string_view const function_name) {
                                                   "random_forest_reg_fit",
                                                   "random_forest_reg_var_importance",
                                                   "supported_ml_frameworks"};
+  constexpr auto ml_table_functions_len =
+      sizeof(ml_table_functions) / sizeof(*ml_table_functions);
 
-  if (!std::binary_search(
-          whitelisted_table_functions,
-          whitelisted_table_functions +
-              sizeof whitelisted_table_functions / sizeof *whitelisted_table_functions,
-          function_name)) {
+  // compile-time validation that above lists are sorted and distinct
+  static_assert(string_view_array_sorted_and_distinct(
+      whitelisted_table_functions,
+      std::make_index_sequence<whitelisted_table_functions_len - 1>{}));
+  static_assert(string_view_array_sorted_and_distinct(
+      ml_table_functions, std::make_index_sequence<ml_table_functions_len - 1>{}));
+
+  if (!std::binary_search(whitelisted_table_functions,
+                          whitelisted_table_functions + whitelisted_table_functions_len,
+                          function_name)) {
     return false;
   }
   return g_enable_ml_functions ||
-         !std::binary_search(
-             ml_table_functions,
-             ml_table_functions + sizeof ml_table_functions / sizeof *ml_table_functions,
-             function_name);
+         !std::binary_search(ml_table_functions,
+                             ml_table_functions + ml_table_functions_len,
+                             function_name);
 }
 
 #ifdef MAPD_EDITION_EE
@@ -436,6 +455,8 @@ bool is_table_function_disallowed(const std::string& function_name) {
   return false;
 }
 #endif  // MAPD_EDITION_EE
+
+}  // namespace
 
 void TableFunctionsFactory::add(
     const std::string& name,

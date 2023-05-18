@@ -556,7 +556,9 @@ void QueryRenderManager::logPeakMemoryUsage() {
         << "Render memory peak utilization:\n  Query result buffer (render-mem-bytes): "
         << render_buffer_peak_usage_ << " of " << render_mem_bytes_
         << "\n  Images and buffers (res-gpu_mem): "
-        << gfx_peak_memory_usage_ - render_mem_bytes_
+        << (gfx_peak_memory_usage_ > render_mem_bytes_
+                ? gfx_peak_memory_usage_ - render_mem_bytes_
+                : 0)
         << "\n  Total allocated: " << gfx_peak_memory_usage_;
   }
 }

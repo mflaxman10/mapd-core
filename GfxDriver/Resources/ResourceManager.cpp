@@ -20,8 +20,9 @@ namespace gfx {
 
 BufferWrapperUqPtr ResourceManager::createBuffer(
     std::string_view resource_tracking_string,
-    const BufferCreateInfo& create_info) {
-  auto buffer = createBaseBuffer(resource_tracking_string, create_info);
+    const BufferCreateInfo& create_info,
+    std::optional<oom_logging_callback> oom_logging_cb) {
+  auto buffer = createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb);
 
   BufferWrapperUqPtr buffer_wrapper;
   switch (create_info.buffer_type) {
@@ -58,45 +59,55 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
 
 BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
-    const IndexBufferCreateInfo& create_info) {
+    const IndexBufferCreateInfo& create_info,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info), create_info.index_type);
+      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
+      create_info.index_type);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
-    const IndexBufferDataCreateInfo<uint16_t>& create_info) {
+    const IndexBufferDataCreateInfo<uint16_t>& create_info,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
+      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
+      create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
-    const IndexBufferDataCreateInfo<uint32_t>& create_info) {
+    const IndexBufferDataCreateInfo<uint32_t>& create_info,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
+      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
+      create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 BufferWrapperUqPtr ResourceManager::createIndirectDrawVertexBuffer(
     std::string_view resource_tracking_string,
-    const IndirectDrawVertexBufferCreateInfo& create_info) {
+    const IndirectDrawVertexBufferCreateInfo& create_info,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndirectDrawVertexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
+      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
+      create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 BufferWrapperUqPtr ResourceManager::createIndirectDrawIndexBuffer(
     std::string_view resource_tracking_string,
-    const IndirectDrawIndexBufferCreateInfo& create_info) {
+    const IndirectDrawIndexBufferCreateInfo& create_info,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
+      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
+      create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }

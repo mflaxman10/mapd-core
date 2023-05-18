@@ -66,14 +66,18 @@ bool BufferWrapper::isUsable() const {
   return buffer_->isUsable();
 }
 
-void BufferWrapper::rebuild(const void* data, uint64_t num_bytes) {
+void BufferWrapper::rebuild(const void* data,
+                            uint64_t num_bytes,
+                            std::optional<oom_logging_callback> oom_logging_cb) {
   CHECK(buffer_);
-  buffer_->rebuild(data, num_bytes);
+  buffer_->rebuild(data, num_bytes, oom_logging_cb);
 }
 
-void BufferWrapper::create(const void* data, uint64_t num_bytes) {
+void BufferWrapper::create(const void* data,
+                           uint64_t num_bytes,
+                           std::optional<oom_logging_callback> oom_logging_cb) {
   CHECK(buffer_);
-  buffer_->create(data, num_bytes);
+  buffer_->create(data, num_bytes, oom_logging_cb);
 }
 
 void BufferWrapper::updateSubData(const void* data,

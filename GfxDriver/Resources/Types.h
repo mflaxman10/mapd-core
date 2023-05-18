@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <ostream>
 #include <vector>
 
 #include "GfxDriver/Resources/Enums.h"
@@ -67,6 +68,9 @@ using SemaphoreHandle = uint64_t;
 
 // DeviceAddress
 using DeviceAddress = uint64_t;
+
+// OOM logging callback
+using oom_logging_callback = std::function<void(std::ostream&)>;
 
 // Resource wrappers
 class PrimitiveAssembly;

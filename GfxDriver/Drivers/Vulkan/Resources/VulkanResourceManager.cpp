@@ -89,9 +89,10 @@ void VulkanResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebu
 
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
     std::string_view resource_tracking_string,
-    const BufferCreateInfo& create_info) {
+    const BufferCreateInfo& create_info,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto r = std::make_unique<VulkanBaseBuffer>(
-      device_ctx_, resource_tracking_string, create_info);
+      device_ctx_, resource_tracking_string, create_info, oom_logging_cb);
   return make_resource_ptr<Buffer>(addResource(std::move(r)));
 }
 
@@ -99,12 +100,14 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
-    PixelFormat pixel_format) {
+    PixelFormat pixel_format,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  {BufferType::kPixelBuffer,
                                   0,
                                   BufferUsageBits::kTransferDestBit,
-                                  BufferAccessType::kHostVisibleCached});
+                                  BufferAccessType::kHostVisibleCached},
+                                 oom_logging_cb);
   auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, nullptr);
   CHECK(buffer_wrapper);
@@ -116,12 +119,14 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format,
-    void* pixel_data) {
+    void* pixel_data,
+    std::optional<oom_logging_callback> oom_logging_cb) {
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  {BufferType::kPixelBuffer,
                                   0,
                                   BufferUsageBits::kTransferDestBit,
-                                  BufferAccessType::kHostVisibleCached});
+                                  BufferAccessType::kHostVisibleCached},
+                                 oom_logging_cb);
   auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, pixel_data);
   CHECK(buffer_wrapper);

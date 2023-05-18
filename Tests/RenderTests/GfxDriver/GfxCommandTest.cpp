@@ -217,7 +217,9 @@ class BufferWrapperMock : public BufferWrapper {
   explicit BufferWrapperMock() : BufferWrapper(nullptr) {}
   ~BufferWrapperMock() override = default;
 
-  void create(const void* data, uint64_t num_bytes) override {}
+  void create(const void* data,
+              uint64_t num_bytes,
+              std::optional<oom_logging_callback>) override {}
   void markDirty() override {}
 };
 

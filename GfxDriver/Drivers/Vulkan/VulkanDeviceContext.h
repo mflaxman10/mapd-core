@@ -83,6 +83,8 @@ class VulkanDeviceContext : public DeviceContext {
   };
   ResourceManager& getResourceManager() const override { return *resource_manager_; }
   uint64_t getPeakMemoryUsage() const override;
+  void logMemoryBudgetInfo(std::ostream& os) const override;
+
   //
   // VulkanDeviceContext
   //

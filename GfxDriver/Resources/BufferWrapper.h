@@ -24,7 +24,9 @@ class BufferWrapper {
 
   uint64_t getNumBytes() const;
 
-  virtual void rebuild(const void* data, uint64_t num_bytes);
+  virtual void rebuild(const void* data,
+                       uint64_t num_bytes,
+                       std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
   void updateSubData(const void* data, uint64_t num_bytes, uint64_t byte_offset);
   void validateUsability(const char* filename, int lineno);
   bool isUsable() const;
@@ -32,7 +34,9 @@ class BufferWrapper {
   void getData(void* data, const uint64_t num_bytes) const;
   DeviceAddress getDeviceAddress() const;
 
-  virtual void create(const void* data, uint64_t num_bytes);
+  virtual void create(const void* data,
+                      uint64_t num_bytes,
+                      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
   virtual void markDirty();
 
  private:

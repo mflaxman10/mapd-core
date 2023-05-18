@@ -219,6 +219,75 @@ uint64_t VulkanDeviceContext::getPeakMemoryUsage() const {
   return memory_mgr_->getPeakMemoryUsage();
 }
 
+std::string memory_heap_flag_to_string(VkMemoryHeapFlags flags) {
+  switch (flags) {
+    case VK_MEMORY_HEAP_DEVICE_LOCAL_BIT:
+      return "Device";
+    case VK_MEMORY_HEAP_MULTI_INSTANCE_BIT:
+      return "Multi-Instance";
+    default:
+      return "Host";
+  }
+}
+
+void pretty_print_bytes(std::ostream& os, uint64_t bytes) {
+  constexpr std::array<std::string_view, 7> suffixes = {
+      "B", "KB", "MB", "GB", "TB", "PB", "EB"};
+
+  uint s = 0;  // which suffix to use
+  double count = bytes;
+  while (count >= 1024 && s < 7) {
+    s++;
+    count /= 1024;
+  }
+  if (s == 0) {
+    os << count << " " << suffixes[0];
+  } else {
+    os << std::fixed << std::setprecision(3) << count << " " << suffixes[s];
+  }
+}
+
+void VulkanDeviceContext::logMemoryBudgetInfo(std::ostream& os) const {
+  VkPhysicalDeviceMemoryProperties2 memory_props = {};
+  VkPhysicalDeviceMemoryBudgetPropertiesEXT memory_budget_props = {};
+
+  // Initialize physical device memory budget properties structures variables
+  memory_budget_props.sType =
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+  memory_budget_props.pNext = nullptr;
+  // Initialize physical device memory properties structure variables
+  memory_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+  memory_props.pNext = &memory_budget_props;
+
+  vkGetPhysicalDeviceMemoryProperties2(physical_device_.getHandle(), &memory_props);
+
+  auto device_memory_heap_count = memory_props.memoryProperties.memoryHeapCount;
+  uint64_t device_memory_total_usage = 0;
+  uint64_t device_memory_total_budget = 0;
+
+  os << "Memory heap summary for gpu " << gpu_id_ << "\n";
+  for (uint32_t i = 0; i < device_memory_heap_count; i++) {
+    auto heap_flags = memory_props.memoryProperties.memoryHeaps[i].flags;
+    os << "\n-- Heap " << i << " [" << memory_heap_flag_to_string(heap_flags) << "] --\n"
+       << "used:      ";
+    pretty_print_bytes(os, memory_budget_props.heapUsage[i]);
+    os << "\navailable: ";
+    pretty_print_bytes(os, memory_budget_props.heapBudget[i]);
+    os << "\n";
+
+    if (heap_flags == VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
+      device_memory_total_usage += memory_budget_props.heapUsage[i];
+      device_memory_total_budget += memory_budget_props.heapBudget[i];
+    }
+  }
+
+  os << "\nTotal device memory used:      ";
+  pretty_print_bytes(os, device_memory_total_usage);
+  os << "\nTotal device memory available: ";
+  pretty_print_bytes(os, device_memory_total_budget);
+  os << "\n";
+}
+
 void VulkanDeviceContext::waitIdle() {
   CHECK(vk_device_ != VK_NULL_HANDLE);
   auto result = vkDeviceWaitIdle(vk_device_);

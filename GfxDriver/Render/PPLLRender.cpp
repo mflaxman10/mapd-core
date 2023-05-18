@@ -420,7 +420,13 @@ void PPLLRender::prepareStorage(size_t payload_size) {
   //
   // Allocate / resize the list record buffer and optionally the payload buffer
   //
-  global_resources_.createOrResizeListBuffers(list_buffer_size, payload_buffer_size);
+  auto oom_logging_cb = [this](std::ostream& os) {
+    os << "PPLL stats\n\n";
+    fragment_stats_.print(os);
+  };
+
+  global_resources_.createOrResizeListBuffers(
+      list_buffer_size, payload_buffer_size, oom_logging_cb);
 }
 
 //

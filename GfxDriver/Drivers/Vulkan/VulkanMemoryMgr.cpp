@@ -1,11 +1,13 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 
 #include <fcntl.h>
-#include <sstream>
 
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+
 #define COUT_DEBUG 0
 #if COUT_DEBUG
 #include <iostream>
@@ -94,11 +96,13 @@ VulkanMemoryMgr::~VulkanMemoryMgr() {
 }
 
 VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
+    std::string_view resource_name,
     const VkMemoryRequirements& requirements,
     VkMemoryPropertyFlags properties,
     bool enable_export,
     bool enable_device_address,
-    int32_t import_allocation_fd) {
+    int32_t import_allocation_fd,
+    std::optional<oom_logging_callback> logging_callback) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
 
   CHECK(!(enable_export && import_allocation_fd >= 0))
@@ -146,10 +150,25 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   VkDeviceMemory mem_handle;
   auto result = vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &mem_handle);
   if (result != VK_SUCCESS) {
-    std::stringstream ss;
-    ss << "Error allocating " << requirements.size << " bytes on GPU "
-       << device_.getGpuId();
-    CHECK_VKRESULT(result, ss.str());
+    if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+      std::stringstream log_ss;
+      log_ss << "Out of device memory error allocating " << requirements.size
+             << " bytes on GPU " << device_.getGpuId();
+      log_ss << "\nResource: \"" << resource_name << "\"";
+      log_ss << "\n\n";
+      device_.logMemoryBudgetInfo(log_ss);
+      log_ss << "\n";
+      device_.getResourceManager().logMemorySummary(log_ss);
+      if (logging_callback) {
+        log_ss << "\n";
+        (*logging_callback)(log_ss);
+      }
+      VLOG(1) << log_ss.str();
+    }
+    std::stringstream exception_ss;
+    exception_ss << "Error allocating " << requirements.size << " bytes on GPU "
+                 << device_.getGpuId();
+    CHECK_VKRESULT(result, exception_ss.str());
   }
 
   std::unique_ptr<VulkanAllocation> allocation;

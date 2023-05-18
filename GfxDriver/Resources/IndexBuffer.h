@@ -74,8 +74,13 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
   IndexBufferDataType getIndexDataType() const { return data_type_; }
   uint32_t getIndexDataTypeByteSize() const { return static_cast<uint32_t>(data_type_); }
 
-  void create(const void* data, uint64_t num_bytes) override;
-  void rebuild(const void* data, uint64_t num_bytes) override;
+  void create(const void* data,
+              uint64_t num_bytes,
+              std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) override;
+  void rebuild(
+      const void* data,
+      uint64_t num_bytes,
+      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) override;
 
   template <typename T>
   void create(const std::vector<T>& indices) {

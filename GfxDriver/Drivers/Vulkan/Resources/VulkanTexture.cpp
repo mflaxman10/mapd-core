@@ -119,8 +119,13 @@ void VulkanTexture::initResource(const void* pixel_data) {
       vk_device.getHandle(), vk_image_, &vk_memory_requirements_);
 
   // allocate memory
-  vk_memory_allocation_ = vk_device.getMemoryManager().alloc(
-      vk_memory_requirements_, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, allow_export);
+  vk_memory_allocation_ =
+      vk_device.getMemoryManager().alloc(getTrackingData().origin,
+                                         vk_memory_requirements_,
+                                         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                         allow_export,
+                                         false,
+                                         -1);
   CHECK_VKRESULT(result, "allocating image memory");
 
   // bind memory to image

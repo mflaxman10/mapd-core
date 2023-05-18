@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <unordered_map>
 
 #include <vulkan/vulkan.h>
@@ -9,6 +10,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Resources/SinkedPtr.h"
+#include "GfxDriver/Types.h"
 
 namespace gfx {
 
@@ -80,11 +82,13 @@ class VulkanMemoryMgr {
   explicit VulkanMemoryMgr(const VulkanDeviceContext& device);
   ~VulkanMemoryMgr();
 
-  allocation_ptr alloc(const VkMemoryRequirements& requirements,
-                       VkMemoryPropertyFlags properties,
-                       bool enable_export,
-                       bool enable_device_address = false,
-                       int32_t import_allocation_fd = -1);
+  [[nodiscard]] allocation_ptr alloc(std::string_view resource_name,
+                                     const VkMemoryRequirements& requirements,
+                                     VkMemoryPropertyFlags properties,
+                                     bool enable_export,
+                                     bool enable_device_address = false,
+                                     int32_t import_allocation_fd = -1,
+                                     std::optional<oom_logging_callback> = std::nullopt);
   void free(allocation_ptr allocation);
 
   uint64_t getPeakMemoryUsage() const;

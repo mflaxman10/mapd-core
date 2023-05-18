@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
@@ -11,13 +13,19 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
 
 class VulkanBaseBuffer : public Buffer {
  public:
-  explicit VulkanBaseBuffer(const DeviceContext& device_ctx,
-                            std::string_view resource_tracking_string,
-                            const BufferCreateInfo& create_info);
+  explicit VulkanBaseBuffer(
+      const DeviceContext& device_ctx,
+      std::string_view resource_tracking_string,
+      const BufferCreateInfo& create_info,
+      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
   ~VulkanBaseBuffer() override;
 
-  void create(const void* data, uint64_t num_bytes) override;
-  void rebuild(const void* data, uint64_t num_bytes) override;
+  void create(const void* data,
+              uint64_t num_bytes,
+              std::optional<oom_logging_callback> oom_logging_cb) override;
+  void rebuild(const void* data,
+               uint64_t num_bytes,
+               std::optional<oom_logging_callback> oom_logging_cb) override;
 
   // Dynamic buffers only
   void updateSubData(const void* data, uint64_t num_bytes, uint64_t byte_offset) override;
@@ -40,7 +48,10 @@ class VulkanBaseBuffer : public Buffer {
 
   // Concrete implementation of the virtual `create()`, so we can safely call this from
   // the constructor (which is not true of virtual functions).
-  void createInternal(const void* data, uint64_t num_bytes, int32_t import_allocation_fd);
+  void createInternal(const void* data,
+                      uint64_t num_bytes,
+                      int32_t import_allocation_fd,
+                      std::optional<oom_logging_callback> oom_logging_cb);
 
   friend class VulkanHostVisibleBufferWrapper;
   friend struct VulkanBaseBufferInternalsAccessor;

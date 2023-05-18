@@ -4,6 +4,7 @@
 #include <functional>
 #include <iomanip>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <unordered_set>
 
@@ -107,7 +108,9 @@ class PPLLResources : private boost::noncopyable {
   void setExternalCountsTexture(Texture& texture, uint32_t view_id);
 
   // Allocate storage for lists (payload is optional)
-  void createOrResizeListBuffers(uint64_t list_buffer_size, uint64_t payload_buffer_size);
+  void createOrResizeListBuffers(uint64_t list_buffer_size,
+                                 uint64_t payload_buffer_size,
+                                 std::optional<oom_logging_callback> oom_logging_cb);
 
   // Destroy all resources (pipelines, materials, buffers, images)
   void destroyResources();

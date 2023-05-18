@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mutex>
+#include <ostream>
 #include <vector>
 
 #include <boost/noncopyable.hpp>
@@ -49,6 +50,7 @@ class DeviceContext : boost::noncopyable {
   virtual void waitIdle() = 0;
 
   virtual uint64_t getPeakMemoryUsage() const = 0;
+  virtual void logMemoryBudgetInfo(std::ostream& os) const = 0;
 
  protected:
   const BaseDriver& driver_;

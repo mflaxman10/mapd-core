@@ -211,7 +211,7 @@ inline const std::map<std::string, std::map<boost::regex, std::string>>
           {make_regex("(MULTI)?LINESTRING"), "geography"},
           {make_regex("(MULTI)?POLYGON"), "geography"}}},
         {"hive",
-         {{make_regex("TEXT"), "string"},
+         {{make_regex("TEXT.*"), "string"},
           {make_regex("CHAR"), "CHAR(1)"},
           {make_regex("TIMESTAMP\\s*\\(\\d+\\)"), "timestamp"},
           {make_regex("TIME\\b"), "string"},

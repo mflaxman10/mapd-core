@@ -95,6 +95,10 @@ list(APPEND SANITY_TEST_PROGRAMS ArrowCsvForeignStorageTest)
 ##########
 
 add_executable(BufferMgrTest BufferMgrTest.cpp)
+# CudaMgr constructor requires the dependency on QueryEngineCudaTargets and QueryEngine.
+if(ENABLE_CUDA)
+  add_dependencies(BufferMgrTest QueryEngineCudaTargets)
+endif()
 target_link_libraries(BufferMgrTest gtest DataMgr QueryEngine)
 add_test(BufferMgrTest BufferMgrTest ${TEST_ARGS})
 list(APPEND SANITY_TEST_PROGRAMS BufferMgrTest)
@@ -599,6 +603,9 @@ endif()
 ##########
 
 add_executable(TableFunctionsTest TableFunctionsTest.cpp)
+if(ENABLE_RUNTIME_LIBS)
+  add_dependencies(TableFunctionsTest TestRuntimeLib RuntimeLibTestTableFunctions)
+endif()
 target_link_libraries(TableFunctionsTest ${EXECUTE_TEST_LIBS})
 add_test(TableFunctionsTest TableFunctionsTest ${TEST_ARGS})
 list(APPEND SANITY_TEST_PROGRAMS TableFunctionsTest)

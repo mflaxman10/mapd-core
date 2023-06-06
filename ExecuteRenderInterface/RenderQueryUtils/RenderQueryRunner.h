@@ -13,9 +13,6 @@ namespace QueryRenderer {
 
 class RenderQueryRunner : public RenderQueryRunnerInterface {
  public:
-  using RenderProcessorMetadata =
-      std::variant<std::monostate, RasterMeshMetadata, CrossSectionMetadata>;
-
   explicit RenderQueryRunner(DBHandler& db_handler,
                              RenderHandler::Impl& render_handler,
                              QueryRenderManager& render_manager,
@@ -109,7 +106,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
 
   RenderQueryExecutionOptions render_query_exec_opts_;
 
-  RenderProcessorMetadata render_result_processor_metadata_;
+  RasterMeshMetadata raster_mesh_metadata_;
 
   const DBHandler& getDBHandler() const {
     CHECK(render_handler_.db_handler_);

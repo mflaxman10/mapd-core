@@ -12,9 +12,6 @@ void CrossSectionFormatJson::validate(const JSONLocation& parent_loc) {
   auto const coords_loc = parent_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
   CHECK(coords_loc.isValid());
 
-  RasterMeshFormatJson::validateCoordinateProp(coords_loc,
-                                               JSONSchema_v1::Data::kZCoordProp);
-
   const auto xy_section_loc =
       parent_loc.getMember(JSONSchema_v1::Data::kXYCrossSectionProp);
 
@@ -49,31 +46,12 @@ void CrossSectionFormatJson::validate(const JSONLocation& parent_loc) {
       CHECK(cross_section_coord_value_loc.isNumber());
     }
   }
-
-  auto const type_loc = parent_loc.getMember(JSONSchema_v1::Data::kTypeProp);
-  const bool is_cross_section2d = type_loc.isValid() && type_loc.isString() &&
-                                  type_loc.getString() == "cross_section2d";
-  const auto dimension_loc =
-      parent_loc.getMember(JSONSchema_v1::Data::kCrossSectionDimensionProp);
-  if (is_cross_section2d && dimension_loc.isValid()) {
-    RUNTIME_EX_ASSERT(
-        dimension_loc.isString(),
-        RapidJSONUtils::createJsonParseError(
-            dimension_loc.isValid() ? dimension_loc : parent_loc,
-            "The '" + std::string(JSONSchema_v1::Data::kCrossSectionDimensionProp) +
-                "' property must exist and be a string"));
-  }
 }
 
 void CrossSectionFormatJson::parse(CrossSectionFormatJson& cross_section_format_json,
                                    const JSONLocation& parent_loc) {
   RasterMeshFormatJson::parse(cross_section_format_json, parent_loc);
   auto const coords_loc = parent_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
-
-  auto const z_loc = coords_loc.getMember(JSONSchema_v1::Data::kZCoordProp);
-  CHECK(z_loc.isValid());
-  CHECK(z_loc.isString());
-  cross_section_format_json.z_coord_name = z_loc.getString();
 
   // build out the cross section line from the json
   const auto xy_section_loc =
@@ -92,14 +70,6 @@ void CrossSectionFormatJson::parse(CrossSectionFormatJson& cross_section_format_
       cross_section_format_json.linestring[i][j] =
           cross_section_coord_value_loc.getDouble();
     }
-  }
-
-  // get the xy dimension name
-  // 2D only, can be omitted for 1D
-  const auto dimension_loc =
-      parent_loc.getMember(JSONSchema_v1::Data::kCrossSectionDimensionProp);
-  if (dimension_loc.isValid() && dimension_loc.isString()) {
-    cross_section_format_json.cross_section_dimension = dimension_loc.getString();
   }
 }
 

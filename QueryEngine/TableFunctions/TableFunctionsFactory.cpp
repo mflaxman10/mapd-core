@@ -377,6 +377,7 @@ bool is_table_function_whitelisted(std::string_view const function_name) {
       "supported_ml_frameworks",
       "tf_compute_dwell_times",
       "tf_cross_section_1d",
+      "tf_cross_section_2d",
 #ifdef HAVE_OMNIVERSE_CONNECTOR
       "tf_export_ov_buildings_polygons",
       "tf_export_ov_buildings_texture",

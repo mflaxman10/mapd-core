@@ -22,14 +22,15 @@ constexpr char kDbNameProp[] = "dbTableName";
 constexpr char kCoordsProp[] = "coords";
 constexpr char kXCoordProp[] = "x";
 constexpr char kYCoordProp[] = "y";
-constexpr char kZCoordProp[] = "z";
 constexpr char kLayoutProp[] = "layout";
 constexpr char kFromProp[] = "from";
 
 // cross_section 1d/2d format type
-constexpr char kXYCrossSectionProp[] = "xy_cross_section";
-constexpr char kCrossSectionDimensionProp[] = "cross_section_dimension";
-constexpr char kCrossSectionNumPointsProp[] = "num_points";
+constexpr char kXYCrossSectionProp[] = "xyCrossSection";
+constexpr char kCrossSectionNumPointsProp[] = "numPoints";
+constexpr char kCrossSectionNumPointsXProp[] = "numPointsX";
+constexpr char kCrossSectionNumPointsYProp[] = "numPointsY";
+constexpr char kCrossSectionDWithinDistanceProp[] = "dWithinDistance";
 
 // "polys" format type
 constexpr char kPolysKeyProp[] = "polysKey";

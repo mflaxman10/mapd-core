@@ -239,19 +239,6 @@ std::stringstream create_raster2d_error_stream(const MeshValidateInputState& sta
 }
 
 /**
- * utility function that creates a stringstream for cross-section raster volume validation
- * errors and initializes the stream with a common error prefix.
- */
-std::stringstream create_cross_section2d_error_stream(
-    const MeshValidateInputState& state) {
-  std::stringstream error_ss;
-  error_ss << "Invalid volume raster data for 2d cross-section. The result of "
-              "render query '"
-           << state.original_raster_query_str << "'";
-  return error_ss;
-}
-
-/**
  * Gets the size of a single dimension of a 2d/3d raster grid. It is assumed the
  * dimension_size_query string only results in a min/max to verify that the dimension is
  * uniform across the domain. This function then checks that the min/max are equal,
@@ -282,76 +269,6 @@ uint32_t get_dimension_size_from_query(CreateErrorStreamFunc create_error_stream
   CHECK_LE(min_dimension_size, std::numeric_limits<uint32_t>::max());
 
   return static_cast<uint32_t>(min_dimension_size);
-}
-
-/**
- * Gets the spacing inbetween grid cells of 2d plane of a 2d/3d raster grid. It
- * is assumed the spacing_query string results in a min/max of the 2 dimensions to verify
- * that the spacing of the dimension is uniform across the domain. This function then
- * checks that the min/max are equal, verifying uniformity.
- */
-std::pair<double, double> get_spacing_from_query(
-    CreateErrorStreamFunc create_error_stream,
-    MeshValidateInputState& state,
-    const CrossSectionMetadata& cross_section_metadata,
-    const JSONLocation& json_loc,
-    const std::string& spacing_query) {
-  static constexpr double spacing_epsilon = 0.000000000001;
-
-  auto spacing_result =
-      execute_validate_prequery(state, json_loc, spacing_query).getRows();
-  CHECK(spacing_result);
-  CHECK_EQ(spacing_result->rowCount(), 1u);
-  CHECK_EQ(spacing_result->getTargetMetaInfo().size(), 4u);
-
-  auto generate_error_str = [&](const char dimension_tag) -> std::stringstream {
-    auto error_ss = create_error_stream(state);
-    error_ss << " is not regularly spaced in the " << dimension_tag << " dimension.";
-    return error_ss;
-  };
-
-  auto extract_and_validate_spacing_for_dimension =
-      [&](const uint32_t min_col_idx,
-          const char dimension_tag,
-          const uint32_t dimension_size) -> double {
-    auto const min_spacing_size =
-        get_numeric_column<double>(getColumnFromRow(*spacing_result, 0, min_col_idx));
-    auto const max_spacing_size =
-        get_numeric_column<double>(getColumnFromRow(*spacing_result, 0, min_col_idx + 1));
-
-    if (auto const is_min_null = (min_spacing_size == NULL_DOUBLE),
-        is_max_null = (max_spacing_size == NULL_DOUBLE);
-        is_min_null || is_max_null) {
-      auto error_ss = generate_error_str(dimension_tag);
-      error_ss << " min spacing: "
-               << (is_min_null ? "NULL" : std::to_string(min_spacing_size))
-               << ", max spacing: "
-               << (is_max_null ? "NULL" : std::to_string(max_spacing_size))
-               << ", calculated dimension size: " << dimension_size;
-      if (dimension_size == 1) {
-        error_ss << " The " << dimension_tag
-                 << " dimension needs size > 1 to properly compute voxel spacing";
-      }
-      THROW_RUNTIME_EX(error_ss.str());
-    } else if (min_spacing_size != max_spacing_size) {
-      auto error_ss = generate_error_str(dimension_tag);
-      error_ss << " min spacing: " << min_spacing_size
-               << ", max spacing: " << max_spacing_size;
-      if (min_spacing_size < spacing_epsilon) {
-        // this is basically the case where the calculated min spacing size is 0.
-        // Such a situation means that there are duplicate/overlapping voxel cells.
-        error_ss << "It appears there may be overlapping/duplicate voxel cells in the "
-                    "results.";
-      }
-      THROW_RUNTIME_EX(error_ss.str());
-    }
-
-    return min_spacing_size;
-  };
-
-  return {
-      extract_and_validate_spacing_for_dimension(0, 'X', cross_section_metadata.width),
-      extract_and_validate_spacing_for_dimension(2, 'Y', cross_section_metadata.height)};
 }
 
 std::pair<RasterMeshMetadata, std::string> validate_raster_mesh2d(
@@ -408,15 +325,10 @@ std::pair<RasterMeshMetadata, std::string> validate_raster_mesh2d(
               raster_mesh_metadata.x_coord_name + " ASC"};
 }
 
-std::pair<CrossSectionMetadata, std::string> validate_cross_section1d(
-    MeshValidateInputState& state,
-    const JSONLocation& format_loc) {
+std::string validate_cross_section1d(MeshValidateInputState& state,
+                                     const JSONLocation& format_loc) {
   CrossSectionMetadata cross_section_metadata;
   CrossSectionFormatJson::parse(cross_section_metadata, format_loc);
-
-  // note that we no longer populate any other component of CrossSectionMetadata
-  // as it is no longer needed for the actual render in 1D mode
-  // @TODO deprecate this code path completely!
 
   auto const& x_coord = cross_section_metadata.x_coord_name;
   auto const& y_coord = cross_section_metadata.y_coord_name;
@@ -442,202 +354,79 @@ std::pair<CrossSectionMetadata, std::string> validate_cross_section1d(
   auto const line_y1 = std::to_string(line[0][1]);
   auto const line_x2 = std::to_string(line[1][0]);
   auto const line_y2 = std::to_string(line[1][1]);
-  return {cross_section_metadata,
-          "SELECT * FROM TABLE(tf_cross_section_1d(raster => CURSOR(SELECT * FROM (" +
-              state.original_raster_query_str +
-              ") WHERE ST_DWITHIN(ST_GeomFromText('LINESTRING(" + line_x1 + " " +
-              line_y1 + ", " + line_x2 + " " + line_y2 + ")'), ST_Point(" + x_coord +
-              ", " + y_coord + "), " + std::to_string(within_distance) +
-              ")), line_x1 => " + line_x1 + ", line_y1 => " + line_y1 + ", line_x2 => " +
-              line_x2 + ", line_y2 => " + line_y2 + ", num_points => " +
-              std::to_string(num_points) + "))"};
+  return "SELECT * FROM TABLE(tf_cross_section_1d(raster => CURSOR(SELECT * FROM (" +
+         state.original_raster_query_str +
+         ") WHERE ST_DWITHIN(ST_GeomFromText('LINESTRING(" + line_x1 + " " + line_y1 +
+         ", " + line_x2 + " " + line_y2 + ")'), ST_Point(" + x_coord + ", " + y_coord +
+         "), " + std::to_string(within_distance) + ")), line_x1 => " + line_x1 +
+         ", line_y1 => " + line_y1 + ", line_x2 => " + line_x2 + ", line_y2 => " +
+         line_y2 + ", num_points => " + std::to_string(num_points) + "))";
 }
 
-std::pair<CrossSectionMetadata, std::string> validate_cross_section2d(
+std::pair<RasterMeshMetadata, std::string> validate_cross_section2d(
     MeshValidateInputState& state,
     const JSONLocation& format_loc) {
   CrossSectionMetadata cross_section_metadata;
   CrossSectionFormatJson::parse(cross_section_metadata, format_loc);
-  auto const coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
 
   auto const& x_coord = cross_section_metadata.x_coord_name;
   auto const& y_coord = cross_section_metadata.y_coord_name;
-  auto const& z_coord = cross_section_metadata.z_coord_name;
+  auto const& line = cross_section_metadata.linestring;
 
-  // build out the prequeries for total raster volume size and individual sizes per
-  // dimension
-  auto const count_star_query =
-      "SELECT /*+ keep_result */ count(*) as total_count FROM (" +
-      state.original_raster_query_str + ")";
+  // get num_points_x|y
+  auto const num_points_x_loc =
+      format_loc.getMember(JSONSchema_v1::Data::kCrossSectionNumPointsXProp);
+  auto const num_points_y_loc =
+      format_loc.getMember(JSONSchema_v1::Data::kCrossSectionNumPointsYProp);
+  auto const num_points_x = num_points_x_loc.getInt();
+  auto const num_points_y = num_points_y_loc.getInt();
+  RUNTIME_EX_ASSERT(num_points_x >= 2,
+                    "Cross Section 2D num_points_x must be at least 2");
+  RUNTIME_EX_ASSERT(num_points_y >= 2,
+                    "Cross Section 2D num_points_y must be at least 2");
 
-  auto const z_dimension_size_query =
-      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
-      count_star_query + " GROUP BY " + x_coord + ", " + y_coord + ")";
+  // get dwithin_distance
+  RUNTIME_EX_ASSERT(
+      format_loc.hasMember(JSONSchema_v1::Data::kCrossSectionDWithinDistanceProp),
+      "Cross Section 2D dwithin_distance property not present");
+  auto const dwithin_distance_loc =
+      format_loc.getMember(JSONSchema_v1::Data::kCrossSectionDWithinDistanceProp);
+  auto const dwithin_distance = dwithin_distance_loc.getDouble();
+  RUNTIME_EX_ASSERT(dwithin_distance > 0.0,
+                    "Cross Section 2D dwithin_distance must be a positive value");
 
-  auto const y_dimension_size_query =
-      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
-      count_star_query + " GROUP BY " + x_coord + ", " + z_coord + ")";
-
-  auto const x_dimension_size_query =
-      "SELECT /*+ keep_result */ min(total_count), max(total_count) from (" +
-      count_star_query + " GROUP BY " + y_coord + ", " + z_coord + ")";
-
-  // now get the total raster size
-  auto count_star_result =
-      execute_validate_prequery(state, coords_loc, count_star_query).getRows();
-  CHECK(count_star_result);
-  CHECK_EQ(count_star_result->rowCount(), 1u);
-  auto const total_raster_size =
-      get_bigint_from_column(getColumnFromRow(*count_star_result, 0, 0));
-
-  auto& raster_size_x = cross_section_metadata.width;
-  auto& raster_size_y = cross_section_metadata.height;
-  auto& raster_size_z = cross_section_metadata.depth;
-
-  if (total_raster_size > 0) {
-    // get the size of the raster volume in each dimension and validate with the total
-    // raster size
-    raster_size_x = get_dimension_size_from_query(create_cross_section2d_error_stream,
-                                                  state,
-                                                  coords_loc,
-                                                  x_dimension_size_query,
-                                                  'X');
-    raster_size_y = get_dimension_size_from_query(create_cross_section2d_error_stream,
-                                                  state,
-                                                  coords_loc,
-                                                  y_dimension_size_query,
-                                                  'Y');
-    raster_size_z = get_dimension_size_from_query(create_cross_section2d_error_stream,
-                                                  state,
-                                                  coords_loc,
-                                                  z_dimension_size_query,
-                                                  'Z');
-
-    // TODO(croot): check for overflows?
-    const uint64_t total_calculated_raster_size =
-        raster_size_x * raster_size_y * raster_size_z;
-
-    if (total_calculated_raster_size != static_cast<uint64_t>(total_raster_size)) {
-      auto error_ss = create_cross_section2d_error_stream(state);
-      error_ss << " does not define a volumetric grid with distinct grid cells that are "
-                  "regularly spaced in the x/y dimension and is rectilinear in the z "
-                  "dimension. The resolution of the raster volume was calculated to be "
-               << raster_size_x << "x" << raster_size_y << "x" << raster_size_z << " = "
-               << total_calculated_raster_size << ", but there are " << total_raster_size
-               << " total voxels in the query results.";
-
-      if (total_calculated_raster_size % total_raster_size == 0) {
-        error_ss << " It appears there may be overlapping/duplicate voxel cells in the "
-                    "results.";
-      }
-      THROW_RUNTIME_EX(error_ss.str());
-    }
-
-    // now calculate the origin of the raster volume
-    auto origin_result = execute_validate_prequery(
-        state,
-        coords_loc,
-        "SELECT /*+ keep_result */ min(" + x_coord + "), min(" + y_coord + "), min(" +
-            z_coord + ") from (" + state.original_raster_query_str + ")");
-
-    auto const& origin_rows = origin_result.getRows();
-    CHECK(origin_rows);
-
-    cross_section_metadata.origin_x =
-        get_numeric_column<double>(getColumnFromRow(*origin_rows, 0, 0));
-    cross_section_metadata.origin_y =
-        get_numeric_column<double>(getColumnFromRow(*origin_rows, 0, 1));
-
-    // now calculate the spacing of the grid in the x/y dimensions
-    std::stringstream x_query_ss, y_query_ss;
-    static constexpr uint32_t geo_int_cast_magic_number = 100000;
-    auto build_spacing_query = [&](auto& query_ss, auto const& primary_coord) {
-      // This is building a window function over the distinct values of a dimension
-      // to find the spatial different between each. So, for example, if the dimension
-      // is "longitude", the window function is calculating the spatial difference between
-      // each distinct longitude in numerical order. The dimension would be considered
-      // "regular" if spacing is uniform for all distinct longitude values. Uniformity is
-      // determined by just comparing the min/max spatial difference. NOTE: lon/lat values
-      // are casted to INTs for the DISTINCT call as it can run much more efficiently that
-      // way. So the lat/lon float is casted away, yet tries to maintain reasonable
-      // precision. 100000 is just a magic number retaining reasonable precision assuming
-      // lon/lat geo coords. The final min/max spacing is converted back to floating-pt
-      // on the way out.
-      // TODO(croot): should the '* 100000' bit be more localized to the data? We
-      // could grab the max in one of the earlier prequeries and use that to determine
-      // an appropriate multiplier
-      auto const inv = 1.0f / static_cast<float>(geo_int_cast_magic_number);
-
-      query_ss << "SELECT min(delta) * " << inv << ", max(delta) * " << inv
-               << " FROM (SELECT " << primary_coord << " - lag(" << primary_coord
-               << ", 1) OVER (ORDER BY " << primary_coord
-               << ") as delta FROM (SELECT distinct(CAST (" << primary_coord << " * "
-               << geo_int_cast_magic_number << " AS INT)) AS " << primary_coord
-               << " FROM (" << state.original_raster_query_str << ") WHERE " << z_coord
-               << " = ";
-    };
-
-    build_spacing_query(x_query_ss, x_coord);
-    build_spacing_query(y_query_ss, y_coord);
-
-    // we obviously only need to compute the spacing of the grid cells at one slice
-    // of the raster volume in z. So using the value for the z origin from the origin
-    // query above, add a WHERE clause to the spacing query to filter the rows only
-    // to the first vertical slice
-
-    // get the z origin target value
-    auto z_target_value = getColumnFromRow(*origin_rows, 0, 2);
-    auto const* z_scalar_value = boost::get<ScalarTargetValue>(&z_target_value);
-    CHECK(z_scalar_value != nullptr);
-
-    // now apply the targetvalue to the end of the spacing query stringstreams
-    boost::apply_visitor(
-        [&](auto&& val) {
-          using ValType = std::decay_t<decltype(val)>;
-          if constexpr (std::is_same_v<ValType, NullableString>) {
-            CHECK(false);
-          } else {
-            x_query_ss << val << "))";
-            y_query_ss << val << "))";
-          }
-        },
-        *z_scalar_value);
-
-    std::stringstream final_spacing_query;
-    final_spacing_query << "WITH x_delta AS (" << x_query_ss.str() << "), y_delta as ("
-                        << y_query_ss.str()
-                        << ") SELECT /*+ keep_result */ * FROM x_delta, y_delta";
-
-    // now execute the spacing query
-    std::tie(cross_section_metadata.spacing_x, cross_section_metadata.spacing_y) =
-        get_spacing_from_query(create_cross_section2d_error_stream,
-                               state,
-                               cross_section_metadata,
-                               coords_loc,
-                               final_spacing_query.str());
-  }
+  // convert metadata for rendering as mesh2d
+  RasterMeshMetadata raster_mesh_metadata;
+  raster_mesh_metadata.x_coord_name = x_coord;
+  raster_mesh_metadata.y_coord_name = y_coord;
+  raster_mesh_metadata.width = num_points_x;
+  raster_mesh_metadata.height = num_points_y;
 
   // adjust the query to filter using an ST_DWITHIN(cross_section_line, st_point(x, y))
-  // clause to only grab points within a distance of the cross-section line, and of
-  // course 'ORDER BY z, y, x' to ensure row-major order.
-  return {cross_section_metadata,
-          "SELECT * FROM (" + state.original_raster_query_str +
-              ") WHERE ST_DWITHIN(ST_GeomFromText('LINESTRING(" +
-              std::to_string(cross_section_metadata.linestring[0][0]) + " " +
-              std::to_string(cross_section_metadata.linestring[0][1]) + ", " +
-              std::to_string(cross_section_metadata.linestring[1][0]) + " " +
-              std::to_string(cross_section_metadata.linestring[1][1]) + ")'), ST_Point(" +
-              x_coord + ", " + y_coord + "), " +
-              std::to_string(std::sqrt(std::pow(cross_section_metadata.spacing_x, 2) +
-                                       std::pow(cross_section_metadata.spacing_y, 2))) +
-              ") ORDER BY " + z_coord + ", " + y_coord + ", " + x_coord + " ASC"};
+  // clause to only grab points within a distance of the cross-section line, and wrap
+  // the result in the CS2D table function to output the final mesh vertex values
+  // and ensure sorted in row-major order
+  auto const line_x1 = std::to_string(line[0][0]);
+  auto const line_y1 = std::to_string(line[0][1]);
+  auto const line_x2 = std::to_string(line[1][0]);
+  auto const line_y2 = std::to_string(line[1][1]);
+  return {raster_mesh_metadata,
+          "SELECT * FROM TABLE(tf_cross_section_2d(raster => CURSOR(SELECT * FROM (" +
+              state.original_raster_query_str +
+              ") WHERE ST_DWITHIN(ST_GeomFromText('LINESTRING(" + line_x1 + " " +
+              line_y1 + ", " + line_x2 + " " + line_y2 + ")'), ST_Point(" + x_coord +
+              ", " + y_coord + "), " + std::to_string(dwithin_distance) +
+              ")), line_x1 => " + line_x1 + ", line_y1 => " + line_y1 + ", line_x2 => " +
+              line_x2 + ", line_y2 => " + line_y2 + ", num_points_x => " +
+              std::to_string(num_points_x) + ", num_points_y => " +
+              std::to_string(num_points_y) + ", dwithin_distance => " +
+              std::to_string(dwithin_distance) + ")) ORDER BY y, x ASC"};
 }
 
-std::optional<std::string> validate_data_format(
-    const ServerRole server_role,
-    RenderQueryRunner::RenderProcessorMetadata& metadata,
-    MeshValidateInputState state,
-    const JSONLocation& data_loc) {
+std::optional<std::string> validate_data_format(const ServerRole server_role,
+                                                RasterMeshMetadata& raster_mesh_metadata,
+                                                MeshValidateInputState state,
+                                                const JSONLocation& data_loc) {
   auto const validate_singlenode = [&](const DataFormatType data_format_type) {
     RUNTIME_EX_ASSERT(
         server_role == ServerRole::kSingle,
@@ -660,17 +449,16 @@ std::optional<std::string> validate_data_format(
     switch (data_format) {
       case DataFormatType::kRasterMesh2d:
         validate_singlenode(data_format);
-        std::tie(metadata, query_str_override) =
+        std::tie(raster_mesh_metadata, query_str_override) =
             validate_raster_mesh2d(state, format_loc);
         break;
       case DataFormatType::kCrossSection1d:
         validate_singlenode(data_format);
-        std::tie(metadata, query_str_override) =
-            validate_cross_section1d(state, format_loc);
+        query_str_override = validate_cross_section1d(state, format_loc);
         break;
       case DataFormatType::kCrossSection2d:
         validate_singlenode(data_format);
-        std::tie(metadata, query_str_override) =
+        std::tie(raster_mesh_metadata, query_str_override) =
             validate_cross_section2d(state, format_loc);
         break;
       case DataFormatType::kLines:
@@ -700,7 +488,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     CHECK(data_loc);
     auto const optional_query_str = validate_data_format(
         getServerRole(),
-        render_result_processor_metadata_,
+        raster_mesh_metadata_,
         {render_handler_, render_info_.getSessionInfoPtr(), query_str},
         *data_loc);
     if (optional_query_str) {
@@ -1086,21 +874,8 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       case RenderQuerySpecialtyType::kMesh2d: {
         RUNTIME_EX_ASSERT(getServerRole() == ServerRole::kSingle,
                           "Mesh2d rendering in distributed is not supported");
-        std::visit(
-            [&](auto&& value) {
-              using ValType = std::decay_t<decltype(value)>;
-              if constexpr (std::is_same_v<ValType, RasterMeshMetadata>) {
-                num_rows = RenderResultProcessor::processRasterMeshNonInsitu(
-                    render_manager_, exe_result, value, *data_loc, render_info_);
-              } else if constexpr (std::is_same_v<ValType, CrossSectionMetadata>) {
-                num_rows = RenderResultProcessor::processCrossSectionNonInsitu(
-                    render_manager_, exe_result, value, *data_loc, render_info_);
-              } else {
-                static_assert(std::is_same_v<ValType, std::monostate>);
-                CHECK(false);
-              }
-            },
-            render_result_processor_metadata_);
+        num_rows = RenderResultProcessor::processRasterMeshNonInsitu(
+            render_manager_, exe_result, raster_mesh_metadata_, *data_loc, render_info_);
         break;
       }
     }

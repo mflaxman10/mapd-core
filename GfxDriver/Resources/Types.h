@@ -69,8 +69,8 @@ using SemaphoreHandle = uint64_t;
 // DeviceAddress
 using DeviceAddress = uint64_t;
 
-// OOM logging callback
-using oom_logging_callback = std::function<void(std::ostream&)>;
+// Logging callback
+using LoggingCallback = std::function<void(std::ostream&)>;
 
 // Resource wrappers
 class PrimitiveAssembly;

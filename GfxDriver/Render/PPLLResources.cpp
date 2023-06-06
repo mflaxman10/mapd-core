@@ -272,7 +272,7 @@ void PPLLResources::updateCountsTextureDependencies() {
 void PPLLResources::createOrResizeListBuffers(
     uint64_t list_buffer_size,
     uint64_t payload_buffer_size,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto& resource_mgr = device_.getResourceManager();
   // Fragment list
   if (list_buffer_) {

@@ -286,6 +286,7 @@ void RenderHandler::Impl::execute_next_render_step(
           // Doing a retry, which means the previous render closure should've been
           // removed. We'll need to start the render from scratch, so re-start the pending
           // render closure here, reusing the old id.
+          VLOG(1) << "Retrying render (retry count = " << retry_cnt << ")";
           CHECK(!::QueryRenderer::PendingRenderClosure::hasClosureById(pending_render.id))
               << pending_render.id;
           TPendingRenderQuery pending_render_restart;

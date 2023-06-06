@@ -88,37 +88,37 @@ class ResourceManager {
   virtual resource_ptr<Buffer> createBaseBuffer(
       std::string_view resource_tracking_string,
       const BufferCreateInfo& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) = 0;
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt) = 0;
 
   BufferWrapperUqPtr createBuffer(
       std::string_view resource_tracking_string,
       const BufferCreateInfo& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   BufferWrapperUqPtr createIndexBuffer(
       std::string_view resource_tracking_string,
       const IndexBufferCreateInfo& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   BufferWrapperUqPtr createIndexBuffer(
       std::string_view resource_tracking_string,
       const IndexBufferDataCreateInfo<uint16_t>& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   BufferWrapperUqPtr createIndexBuffer(
       std::string_view resource_tracking_string,
       const IndexBufferDataCreateInfo<uint32_t>& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   BufferWrapperUqPtr createIndirectDrawVertexBuffer(
       std::string_view resource_tracking_string,
       const IndirectDrawVertexBufferCreateInfo& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   BufferWrapperUqPtr createIndirectDrawIndexBuffer(
       std::string_view resource_tracking_string,
       const IndirectDrawIndexBufferCreateInfo& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   HostVisibleBufferWrapperUqPtr createHostVisibleBuffer(
       std::string_view resource_tracking_string,
@@ -132,7 +132,7 @@ class ResourceManager {
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) = 0;
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt) = 0;
 
   virtual BufferWrapperUqPtr createPixelBuffer(
       std::string_view resource_tracking_string,
@@ -140,7 +140,7 @@ class ResourceManager {
       uint32_t height,
       PixelFormat pixel_format,
       void* pixel_data,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) = 0;
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt) = 0;
 
   virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);
   void destroyBuffer(BufferWrapperUqPtr buffer_wrapper);

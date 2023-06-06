@@ -60,14 +60,14 @@ class VulkanResourceManager : public ResourceManager {
   resource_ptr<Buffer> createBaseBuffer(
       std::string_view resource_tracking_string,
       const BufferCreateInfo& create_info,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) override;
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override;
 
   BufferWrapperUqPtr createPixelBuffer(
       std::string_view resource_tracking_string,
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
-      std::optional<oom_logging_callback> oom_logging_cb) override;
+      std::optional<LoggingCallback> oom_logging_cb) override;
 
   BufferWrapperUqPtr createPixelBuffer(
       std::string_view resource_tracking_string,
@@ -75,7 +75,7 @@ class VulkanResourceManager : public ResourceManager {
       uint32_t height,
       PixelFormat pixel_format,
       void* pixel_data,
-      std::optional<oom_logging_callback> oom_logging_cb) override;
+      std::optional<LoggingCallback> oom_logging_cb) override;
 
   resource_ptr<GraphicsPipeline> createGraphicsPipeline(
       std::string_view resource_tracking_string,

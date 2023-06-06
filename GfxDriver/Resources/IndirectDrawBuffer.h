@@ -35,16 +35,15 @@ class BaseIndirectDrawTemplateBuffer : public BaseIndirectDrawBuffer {
   uint32_t getStructByteSize() const override { return static_cast<uint32_t>(sizeof(T)); }
 
   void create(const std::vector<T>& indirectDrawData,
-              std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) {
+              std::optional<LoggingCallback> oom_logging_cb = std::nullopt) {
     BufferWrapper::create(&indirectDrawData[0],
                           static_cast<uint64_t>(indirectDrawData.size() * sizeof(T)),
                           oom_logging_cb);
   }
 
-  void create(
-      const void* data,
-      uint64_t numBytes,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) override {
+  void create(const void* data,
+              uint64_t numBytes,
+              std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override {
     RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
                       "Cannot allocate an indirect draw buffer of type " +
                           to_string(getResourceType()) + " with " +

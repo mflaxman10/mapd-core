@@ -26,7 +26,7 @@ class BufferWrapper {
 
   virtual void rebuild(const void* data,
                        uint64_t num_bytes,
-                       std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+                       std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
   void updateSubData(const void* data, uint64_t num_bytes, uint64_t byte_offset);
   void validateUsability(const char* filename, int lineno);
   bool isUsable() const;
@@ -36,7 +36,7 @@ class BufferWrapper {
 
   virtual void create(const void* data,
                       uint64_t num_bytes,
-                      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt);
+                      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
   virtual void markDirty();
 
  private:

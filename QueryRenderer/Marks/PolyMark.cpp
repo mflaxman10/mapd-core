@@ -801,6 +801,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
 #endif
 
   if (!mark_gpu_data.fill_materials.empty()) {
+    VLOG(1) << "Drawing poly fill";
     drawFill(device_ctx,
              const_cast<PerGpuData&>(mark_gpu_data),
              framebuffer,
@@ -816,6 +817,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   // now draw outlines
 #if PROFILE_DRAW_LOOP == 0
   if (!mark_gpu_data.stroke_materials.empty()) {
+    VLOG(1) << "Drawing poly stroke";
     for (auto& sm : mark_gpu_data.stroke_materials) {
       sm->updateDescriptorSets();
     }

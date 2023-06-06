@@ -29,14 +29,12 @@ class Buffer : public Resource {
 
   uint64_t getNumBytes() const { return state_.size; }
 
-  virtual void create(
-      const void* data,
-      uint64_t num_bytes,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) = 0;
-  virtual void rebuild(
-      const void* data,
-      uint64_t num_bytes,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) = 0;
+  virtual void create(const void* data,
+                      uint64_t num_bytes,
+                      std::optional<LoggingCallback> oom_logging_cb = std::nullopt) = 0;
+  virtual void rebuild(const void* data,
+                       uint64_t num_bytes,
+                       std::optional<LoggingCallback> oom_logging_cb = std::nullopt) = 0;
 
   virtual void updateSubData(const void* data,
                              uint64_t num_bytes,

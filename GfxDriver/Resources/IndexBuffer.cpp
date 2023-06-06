@@ -7,7 +7,7 @@ IndexBuffer::IndexBuffer(resource_ptr<Buffer> buffer, IndexBufferDataType data_t
 
 void IndexBuffer::create(const void* data,
                          uint64_t num_bytes,
-                         std::optional<oom_logging_callback> oom_logging_cb) {
+                         std::optional<LoggingCallback> oom_logging_cb) {
   auto typesz = getIndexDataTypeByteSize();
   RUNTIME_EX_ASSERT(num_bytes % typesz == 0,
                     "Cannot allocate an index buffer of type " + to_string(data_type_) +
@@ -22,7 +22,7 @@ void IndexBuffer::create(const void* data,
 
 void IndexBuffer::rebuild(const void* data,
                           uint64_t num_bytes,
-                          std::optional<oom_logging_callback> oom_logging_cb) {
+                          std::optional<LoggingCallback> oom_logging_cb) {
   auto typesz = getIndexDataTypeByteSize();
   RUNTIME_EX_ASSERT(num_bytes % typesz == 0,
                     "Cannot rebuild an index buffer of type " + to_string(data_type_) +

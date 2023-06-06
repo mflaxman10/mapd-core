@@ -110,7 +110,7 @@ class PPLLResources : private boost::noncopyable {
   // Allocate storage for lists (payload is optional)
   void createOrResizeListBuffers(uint64_t list_buffer_size,
                                  uint64_t payload_buffer_size,
-                                 std::optional<oom_logging_callback> oom_logging_cb);
+                                 std::optional<LoggingCallback> oom_logging_cb);
 
   // Destroy all resources (pipelines, materials, buffers, images)
   void destroyResources();

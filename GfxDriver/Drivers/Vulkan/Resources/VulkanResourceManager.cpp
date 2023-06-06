@@ -90,7 +90,7 @@ void VulkanResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebu
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
     std::string_view resource_tracking_string,
     const BufferCreateInfo& create_info,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto r = std::make_unique<VulkanBaseBuffer>(
       device_ctx_, resource_tracking_string, create_info, oom_logging_cb);
   return make_resource_ptr<Buffer>(addResource(std::move(r)));
@@ -101,7 +101,7 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  {BufferType::kPixelBuffer,
                                   0,
@@ -120,7 +120,7 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     uint32_t height,
     PixelFormat pixel_format,
     void* pixel_data,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  {BufferType::kPixelBuffer,
                                   0,

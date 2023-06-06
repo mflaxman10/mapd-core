@@ -6,10 +6,10 @@
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
-#include "GfxDriver/Render/PPLLUtils.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
+#include "GfxDriver/Utils/LoggingUtils.h"
 #include "Logger/Logger.h"
 #include "Shared/measure.h"
 
@@ -28,7 +28,7 @@ static std::vector<uint32_t> image_tile_index = {kNumPPLLTiles};
 #pragma clang diagnostic ignored "-Wunneeded-internal-declaration"
 #endif
 auto& stats_stream = std::cout;
-static FormatStatsLogStreamItem<stats_stream> print_stat;
+static StreamStatFormatter print_stat(stats_stream);
 #ifdef __clang__
 #pragma clang diagnostic pop
 #endif
@@ -117,6 +117,7 @@ void PPLLRender::renderBegin(const uint32_t render_width,
                              DrawPrimitivesCB draw_callback,
                              uint32_t num_primitives,
                              ColorOutputMode color_ouput_mode) {
+  VLOG(1) << "Begin PPLL render for " << num_primitives << " primitives";
   CHECK(draw_callback);
   for (auto const& resource : pipeline_resources_) {
     CHECK(resource.material);
@@ -240,6 +241,7 @@ void PPLLRender::drawStatsVisualization() {
 }
 
 bool PPLLRender::countFragmentsAndComputeStats() {
+  VLOG(1) << "Count fragments and compute stats";
   updateCountDescriptorSets();
 
   // clear the per-pixel fragment counts image
@@ -248,7 +250,7 @@ bool PPLLRender::countFragmentsAndComputeStats() {
   auto& cmd_list = device_.getCommandList();
   auto& counts_texture = *global_resources_.getCountsTexture();
   cmd_list.clearTexture(counts_texture, ImageLayout::kGeneral)
-      .flush("Clear counts", CommandList::SubmitType::kImmediateReturn);
+      .flush("Clear counts", CommandList::SubmitType::kWaitComplete);
 
   draw_callback_(cmd_list,
                  "Count fragments",
@@ -256,13 +258,17 @@ bool PPLLRender::countFragmentsAndComputeStats() {
                  num_primitives_,
                  0u);
 
+#if 1
+  cmd_list.flush("Draw primitives (counting pass)",
+                 CommandList::SubmitType::kWaitComplete);
+#else
   cmd_list.imageMemoryBarrier(counts_texture,
                               gfx::ImageMemoryBarrierType::kFragmentShaderToCompute);
-
   if constexpr (kPrintPPLLStats) {
     // wait for draw to complete before grabbing start time
     cmd_list.flush("Stats flush");
   }
+#endif
 
   auto subgroup_size = device_.getLimits().subgroup_size;
   auto stats_clock_start = timer_start();
@@ -355,6 +361,7 @@ bool PPLLRender::countFragmentsAndComputeStats() {
 }
 
 void PPLLRender::prepareStorage(size_t payload_size) {
+  VLOG(1) << "Prepare storage";
   //
   // Compute fragment buffer sizes (full render vs tiled)
   //
@@ -372,28 +379,6 @@ void PPLLRender::prepareStorage(size_t payload_size) {
 
   float fragment_to_primitive_ratio = static_cast<float>(image_fragment_count_to_use) /
                                       static_cast<float>(num_primitives_);
-
-  if constexpr (kPrintPPLLStats) {
-    print_stat("  max tile fragments", max_tile_fragment_count_);
-    print_stat("  total fragments", image_fragment_count_to_use);
-    print_stat("  max fragments per pixel", fragment_stats_.max_fragments_per_pixel);
-    print_stat("  fragment to primitive ratio", fragment_to_primitive_ratio);
-    stats_stream << "\nFragment buffer bytes (full)\n";
-    print_stat("  head", num_render_pixels * sizeof(uint64_t));
-    print_stat("  list records", image_fragment_count_to_use * sizeof(uint64_t));
-    if (payload_size) {
-      print_stat("  payload", full_payload_buffer_size);
-    }
-    print_stat("  total", full_list_buffer_size + full_payload_buffer_size);
-    stats_stream << "\nFragment buffer bytes (tiles)\n";
-    print_stat("  head", num_big_tile_pixels * sizeof(uint64_t));
-    print_stat("  list records", max_tile_fragment_count_ * sizeof(uint64_t));
-    if (payload_size) {
-      print_stat("  payload", tiled_payload_buffer_size);
-    }
-    print_stat("  total", tiled_fragment_buffer_size);
-    stats_stream << std::endl;
-  }
 
   //
   // Apply batching and tiling heuristics
@@ -417,14 +402,52 @@ void PPLLRender::prepareStorage(size_t payload_size) {
     payload_buffer_size = full_payload_buffer_size;
   }
 
+  auto log_stats = [&, this](StreamStatFormatter& log_stat) {
+    log_stat("  Max tile fragments", max_tile_fragment_count_);
+    log_stat("  Total fragments", image_fragment_count_to_use);
+    log_stat("  Max fragments per pixel", fragment_stats_.max_fragments_per_pixel);
+    log_stat("  Fragment to primitive ratio", fragment_to_primitive_ratio);
+    log_stat("  Using tiles", using_tiles_);
+    log_stat("  Using batches", using_batches_);
+    if (using_tiles_) {
+      log_stat << "Fragment storage (bytes)\n";
+      log_stat("  List heads", num_big_tile_pixels * sizeof(uint64_t));
+      log_stat("  List records", max_tile_fragment_count_ * sizeof(uint64_t));
+      if (payload_size) {
+        log_stat("  Payloads", tiled_payload_buffer_size);
+      }
+      log_stat("  Total", tiled_fragment_buffer_size);
+    } else {
+      log_stat << "\nFragment storage (bytes)\n";
+      log_stat("  List heads", num_render_pixels * sizeof(uint64_t));
+      log_stat("  List records", image_fragment_count_to_use * sizeof(uint64_t));
+      if (payload_size) {
+        log_stat("  Payloads", full_payload_buffer_size);
+      }
+      log_stat("  Total", full_list_buffer_size + full_payload_buffer_size);
+    }
+  };
+
+  if constexpr (kPrintPPLLStats) {
+    log_stats(print_stat);
+  }
+
   //
   // Allocate / resize the list record buffer and optionally the payload buffer
   //
-  auto oom_logging_cb = [this](std::ostream& os) {
-    os << "PPLL stats\n\n";
-    fragment_stats_.print(os);
-  };
-
+  std::optional<gfx::LoggingCallback> oom_logging_cb = std::nullopt;
+  if (VLOGGING(1)) {  // Always log stats if verbose logging enabled
+    std::stringstream ss;
+    StreamStatFormatter string_logger(ss);
+    log_stats(string_logger);
+    VLOG(1) << "PPLL stats\n" << ss.str();
+  } else {  // Log stats on OOM
+    oom_logging_cb = [&](std::ostream& os) {
+      os << "PPLL stats\n\n";
+      StreamStatFormatter oom_logger(os);
+      log_stats(oom_logger);
+    };
+  }
   global_resources_.createOrResizeListBuffers(
       list_buffer_size, payload_buffer_size, oom_logging_cb);
 }
@@ -434,6 +457,11 @@ void PPLLRender::prepareStorage(size_t payload_size) {
 //
 void PPLLRender::captureAndComposite(
     const std::vector<uint32_t>& num_primitives_per_batch) {
+  VLOG(1) << "Capture and composite fragments";
+  if (using_batches_) {
+    VLOG(1) << "  num batches: " << num_primitives_per_batch.size();
+  }
+
   updateCaptureAndCompositeDescriptorSets();
 
   auto& cmd_list = device_.getCommandList();
@@ -662,6 +690,7 @@ void PPLLRender::captureAndComposite(
     print_stat("  num batches", using_batches_ ? num_primitives_per_batch.size() : 0u);
     print_stat("  max sort array items", max_sort_array_items);
   }
+  VLOG(1) << "PPLL render complete";
 }
 
 const PPLLFragmentStats& PPLLRender::getFragmentStats() const {

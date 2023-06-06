@@ -102,7 +102,8 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
     bool enable_export,
     bool enable_device_address,
     int32_t import_allocation_fd,
-    std::optional<oom_logging_callback> logging_callback) {
+    std::optional<LoggingCallback> logging_callback,
+    logger::Severity oom_log_level) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
 
   CHECK(!(enable_export && import_allocation_fd >= 0))
@@ -150,7 +151,8 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   VkDeviceMemory mem_handle;
   auto result = vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &mem_handle);
   if (result != VK_SUCCESS) {
-    if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+    if ((result == VK_ERROR_OUT_OF_DEVICE_MEMORY) &&
+        logger::fast_logging_check(oom_log_level)) {
       std::stringstream log_ss;
       log_ss << "Out of device memory error allocating " << requirements.size
              << " bytes on GPU " << device_.getGpuId();
@@ -163,7 +165,7 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
         log_ss << "\n";
         (*logging_callback)(log_ss);
       }
-      VLOG(1) << log_ss.str();
+      SLOG(oom_log_level) << log_ss.str();
     }
     std::stringstream exception_ss;
     exception_ss << "Error allocating " << requirements.size << " bytes on GPU "

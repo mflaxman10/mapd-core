@@ -219,7 +219,7 @@ class BufferWrapperMock : public BufferWrapper {
 
   void create(const void* data,
               uint64_t num_bytes,
-              std::optional<oom_logging_callback>) override {}
+              std::optional<LoggingCallback>) override {}
   void markDirty() override {}
 };
 

@@ -76,11 +76,10 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
 
   void create(const void* data,
               uint64_t num_bytes,
-              std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) override;
-  void rebuild(
-      const void* data,
-      uint64_t num_bytes,
-      std::optional<oom_logging_callback> oom_logging_cb = std::nullopt) override;
+              std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override;
+  void rebuild(const void* data,
+               uint64_t num_bytes,
+               std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override;
 
   template <typename T>
   void create(const std::vector<T>& indices) {

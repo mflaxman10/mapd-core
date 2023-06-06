@@ -110,7 +110,7 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
 VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
                                    std::string_view resource_tracking_string,
                                    const BufferCreateInfo& create_info,
-                                   std::optional<oom_logging_callback> oom_logging_cb)
+                                   std::optional<LoggingCallback> oom_logging_cb)
     : Buffer(device_ctx, resource_tracking_string, create_info)
     , vk_memory_requirements_({}) {
   if (create_info.size > 0) {
@@ -154,22 +154,21 @@ uint64_t VulkanBaseBuffer::getGpuAllocationSize() const {
 
 void VulkanBaseBuffer::create(const void* data,
                               uint64_t num_bytes,
-                              std::optional<oom_logging_callback> oom_logging_cb) {
+                              std::optional<LoggingCallback> oom_logging_cb) {
   createInternal(data, num_bytes, -1, oom_logging_cb);
 }
 
 void VulkanBaseBuffer::rebuild(const void* data,
                                uint64_t num_bytes,
-                               std::optional<oom_logging_callback> oom_logging_cb) {
+                               std::optional<LoggingCallback> oom_logging_cb) {
   cleanupResourceBase();
   create(data, num_bytes, oom_logging_cb);
 }
 
-void VulkanBaseBuffer::createInternal(
-    const void* data,
-    uint64_t num_bytes,
-    int32_t import_allocation_fd,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+void VulkanBaseBuffer::createInternal(const void* data,
+                                      uint64_t num_bytes,
+                                      int32_t import_allocation_fd,
+                                      std::optional<LoggingCallback> oom_logging_cb) {
   if (getNumBytes() != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated VulkanBaseBuffer, use rebuild() "

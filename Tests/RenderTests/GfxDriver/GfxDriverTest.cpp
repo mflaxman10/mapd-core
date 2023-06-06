@@ -219,29 +219,6 @@ TEST_P(VulkanMemoryCreateWithUsageBitTest, WithUsageBit) {
 
     EXPECT_NO_THROW(memory_mgr.free(std::move(vulkan_allocation)));
     EXPECT_EQ(nullptr, vulkan_allocation);
-
-//
-// test oom logging
-//
-#if 0
-    buffer_info.size = 137438953472;  // really large number that will fail
-    result =
-        vkCreateBuffer(vulkan_dc->getHandle(), &buffer_info, nullptr, &resource_handle);
-    ASSERT_EQ(result, VK_SUCCESS);
-    vkGetBufferMemoryRequirements(
-        vulkan_dc->getHandle(), resource_handle, &vk_memory_requirements);
-
-    auto oom_logger = [](std::ostream& os) { os << "\nTest OOM logging"; };
-    vulkan_allocation = memory_mgr.alloc("OOM Test buffer",
-                                         vk_memory_requirements,
-                                         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                                         device_supports_export,
-                                         false,
-                                         -1,
-                                         oom_logger);
-    EXPECT_EQ(vulkan_allocation, nullptr);
-    vkDestroyBuffer(vulkan_dc->getHandle(), resource_handle, nullptr);
-#endif
   }
 }
 
@@ -255,6 +232,48 @@ INSTANTIATE_TEST_SUITE_P(AllocateVulkanMemory,
                                            VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
                                            VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,
                                            VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT));
+
+TEST_F(VulkanDeviceContextTest, OutOfDeviceMemoryTest) {
+  auto* vulkan_dc = dynamic_cast<VulkanDeviceContext*>(this->device_contexts_[0].get());
+  ASSERT_NE(vulkan_dc, nullptr);
+  auto& memory_mgr = vulkan_dc->getMemoryManager();
+  auto memory_budget = vulkan_dc->getMemoryBudget();
+
+  // Try to create a buffer that *should* OOM without exceeding total heap size
+  VkBufferCreateInfo buffer_info = {};
+  buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+  buffer_info.size = memory_budget.available + memory_budget.used;
+  buffer_info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+  VkBuffer resource_handle = {};
+  auto result =
+      vkCreateBuffer(vulkan_dc->getHandle(), &buffer_info, nullptr, &resource_handle);
+  ASSERT_EQ(result, VK_SUCCESS);
+  // memory requirements
+  VkMemoryRequirements vk_memory_requirements = {};
+  vkGetBufferMemoryRequirements(
+      vulkan_dc->getHandle(), resource_handle, &vk_memory_requirements);
+
+  // Suppress validation messages as a memory allocation failure triggers them
+  VulkanPlatform::pushSuppressValidationMessages();
+  auto oom_logger = [](std::ostream& os) { os << "\nTest OOM logging"; };
+  VulkanMemoryMgr::allocation_ptr vulkan_allocation;
+  EXPECT_THROW(vulkan_allocation = memory_mgr.alloc("OOM Test buffer",
+                                                    vk_memory_requirements,
+                                                    VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                                    false,
+                                                    false,
+                                                    -1,
+                                                    oom_logger,
+                                                    logger::Severity::ERROR),
+               OutOfGpuMemoryError);
+  VulkanPlatform::popSuppressValidationMessages();
+
+  EXPECT_EQ(vulkan_allocation, nullptr);
+  vkDestroyBuffer(vulkan_dc->getHandle(), resource_handle, nullptr);
+}
+
 /*
  * ResourceManager tests
  */

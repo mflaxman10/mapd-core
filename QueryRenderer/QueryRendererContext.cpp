@@ -362,6 +362,7 @@ bool QueryRendererContext::drawMark(const uint32_t mark_config_index,
   if (itr == mark.per_gpu_data_.end()) {
     return false;
   }
+  VLOG(1) << "Drawing mark (" << to_string(mark.getType()) << ")";
   return mark.draw(device_context, itr->second, framebuffer, accumulator_index);
 }
 

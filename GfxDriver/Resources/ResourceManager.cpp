@@ -13,6 +13,7 @@
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
+#include "GfxDriver/Utils/LoggingUtils.h"
 
 #define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
 
@@ -21,7 +22,7 @@ namespace gfx {
 BufferWrapperUqPtr ResourceManager::createBuffer(
     std::string_view resource_tracking_string,
     const BufferCreateInfo& create_info,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer = createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb);
 
   BufferWrapperUqPtr buffer_wrapper;
@@ -60,7 +61,7 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
 BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
     const IndexBufferCreateInfo& create_info,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
       create_info.index_type);
@@ -71,7 +72,7 @@ BufferWrapperUqPtr ResourceManager::createIndexBuffer(
 BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
     const IndexBufferDataCreateInfo<uint16_t>& create_info,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
       create_info.items);
@@ -82,7 +83,7 @@ BufferWrapperUqPtr ResourceManager::createIndexBuffer(
 BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
     const IndexBufferDataCreateInfo<uint32_t>& create_info,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
       create_info.items);
@@ -93,7 +94,7 @@ BufferWrapperUqPtr ResourceManager::createIndexBuffer(
 BufferWrapperUqPtr ResourceManager::createIndirectDrawVertexBuffer(
     std::string_view resource_tracking_string,
     const IndirectDrawVertexBufferCreateInfo& create_info,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndirectDrawVertexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
       create_info.items);
@@ -104,7 +105,7 @@ BufferWrapperUqPtr ResourceManager::createIndirectDrawVertexBuffer(
 BufferWrapperUqPtr ResourceManager::createIndirectDrawIndexBuffer(
     std::string_view resource_tracking_string,
     const IndirectDrawIndexBufferCreateInfo& create_info,
-    std::optional<oom_logging_callback> oom_logging_cb) {
+    std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
       create_info.items);
@@ -279,11 +280,7 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
   }
   os << "Resource allocations on gpu " << device_ctx_.getGpuId() << "\n\n";
 
-  static constexpr int kValueWidth = 11;
-  auto log_item = [&](const std::string& name, uint64_t value) {
-    os << std::left << std::setw(max_name_len) << name << std::right
-       << std::setw(kValueWidth) << value << "\n";
-  };
+  StreamStatFormatter log_item(os, max_name_len);
 
   auto log_vector = [&](const std::vector<Resource*>& resources) -> uint64_t {
     uint64_t total = 0ULL;
@@ -297,11 +294,11 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
     return total;
   };
 
-  os << "-- Buffers --\n";
+  log_item << "-- Buffers --\n";
   auto buffer_total = log_vector(buffers);
-  os << "\n-- Textures --\n";
+  log_item << "\n-- Textures --\n";
   auto texture_total = log_vector(textures);
-  os << "\n-- Gpu " << device_ctx_.getGpuId() << " summary --\n";
+  log_item << "\n-- Gpu " << device_ctx_.getGpuId() << " summary --\n";
 
   log_item("Buffers", buffer_total);
   log_item("Textures", texture_total);

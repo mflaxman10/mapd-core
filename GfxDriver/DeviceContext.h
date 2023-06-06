@@ -52,6 +52,12 @@ class DeviceContext : boost::noncopyable {
   virtual uint64_t getPeakMemoryUsage() const = 0;
   virtual void logMemoryBudgetInfo(std::ostream& os) const = 0;
 
+  struct MemoryBudgetInfo {
+    uint64_t available;
+    uint64_t used;
+  };
+  virtual MemoryBudgetInfo getMemoryBudget() const = 0;
+
  protected:
   const BaseDriver& driver_;
   CommandExecutorUqPtr command_executor_;

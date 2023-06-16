@@ -30,7 +30,6 @@ MapD has the following dependencies:
 - [GCC 4.9+](http://gcc.gnu.org/): not required if building with Clang
 - [Boost 1.5.7+](http://www.boost.org/)
 - [Thrift 0.9.2+](https://thrift.apache.org/)
-- [Google glog](https://github.com/google/glog)
 - [Go 1.5+](https://golang.org/)
 - [OpenJDK](http://openjdk.java.net/)
 - [CUDA 7.0+](http://nvidia.com/cuda)

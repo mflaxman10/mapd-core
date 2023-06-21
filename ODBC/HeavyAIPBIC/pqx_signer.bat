@@ -1,5 +1,5 @@
 @echo off
-rem default to as 2017 64 bit visual studio install
+rem default to as 2019 64 bit visual studio install
 rem add grep etal to path
 set PATH=%PATH%;c:\PROGRA~2\MICROS~1\2019\Professional\Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\TEAMEX~1\Git\usr\bin
 set KEY_DIR=%1
@@ -26,5 +26,5 @@ echo Read passwd %PASSWD%
 
 popd
 
-\opt\makePQX\MakePQX_1.0\MakePQX_Release\MakePQX.exe pack -mz %BUILD_DIR%\OmniSciPBIC.mez -t %BUILD_DIR%\OmniSciPBIC.pqx
-\opt\makePQX\MakePQX_1.0\MakePQX_Release\MakePQX.exe sign %BUILD_DIR%\OmniSciPBIC.pqx --certificate %KEY_DIR%\openssl.pfx --password %PASSWD%
+\opt\makePQX\MakePQX_1.0\MakePQX_Release\MakePQX.exe pack -mz %BUILD_DIR%\HeavyAIPBIC.mez -t %BUILD_DIR%\HeavyAIPBIC.pqx
+\opt\makePQX\MakePQX_1.0\MakePQX_Release\MakePQX.exe sign %BUILD_DIR%\HeavyAIPBIC.pqx --certificate %KEY_DIR%\openssl.pfx --password %PASSWD%

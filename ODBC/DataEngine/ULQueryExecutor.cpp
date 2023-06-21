@@ -44,6 +44,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/core/ignore_unused.hpp>
 #include <boost/lexical_cast.hpp>
+#include <boost/range/adaptor/indexed.hpp>
 #include <regex>
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -248,66 +249,52 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
   // SQLPrepare().
   m_isPrepared = true;
 
+  DEBUG_LOG(m_log,
+            logged_namespace,
+            "ULQueryExecutor",
+            "PopulateParameters: ",
+            m_query.c_str());
+
+  // Note as of May 2020 if the command is_Parameterized it must
+  // be an insert command; however going forward this may not be the case.
   if (!is_insert(command_type_)) {
+    ERROR_LOG(m_log,
+              logged_namespace,
+              "ULQueryExecutor",
+              "PopulateParameters can only be called for an insert statement - statement "
+              "supplied => ",
+              m_query.c_str());
     ULTHROW(DIAG_INVALID_INFO_TYPE, L"MDParamInsert");
   }
 
   if (m_isParameterized) {
+    DEBUG_LOG(m_log,
+              logged_namespace,
+              "ULQueryExecutor",
+              "PopulateParameters parameterized call for table => ",
+              insert_table_name_.c_str());
     conn_->m_client->get_table_details(table_details, insert_table_name_);
-    // Note as of May 2020 if the command is_Parameterized it must
-    // be an insert command; however going forward this may not be the case.
-    if (is_insert(command_type_)) {
-      if (insert_fields_.size() > 0) {
-        reorder_field_vector(table_details.row_desc);
-      }
+
+    if (insert_fields_.size() > 0) {
+      reorder_field_vector(table_details.row_desc);
     }
 
-    simba_uint16 i = 0;
-    for (const auto& col : table_details.row_desc) {
-      SQLTypeDefinition sD = getTypeDefinition(col.col_type.type);
-
-      paramSource = in_parameterManager->RegisterParameter(++i);
-      paramSource->SetParameterType(DSI_PARAM_INPUT);
-      paramSource->SetSQLType(sD.dataType);
-      paramSource->SetPrecision(boost::numeric_cast<simba_int16>(col.col_type.precision));
-      paramSource->SetLength(col.col_type.size);
-      // Deal with specific case
-      switch (col.col_type.type) {
-        // all OmniSci numeric types are signed.
-        // Simba wants TINYINT to be unsigned and will have
-        //  set it hat way.
-        case TDatumType::TINYINT:
-          paramSource->SetUnsigned(false);
-          break;
-        case TDatumType::STR: {
-          paramSource->SetLength(col.col_type.precision);
-          break;
-        }
-        case TDatumType::DECIMAL: {
-          /* Simba needs DECIMAL to be DOUBLE (which is what will be returned
-             getTypeDefinition) but to unpack to send to the back end
-             the correct type is needed.*/
-          paramSource->SetSQLType(SQL_DECIMAL);
-          paramSource->SetLength((simba_int16)col.col_type.precision);
-          paramSource->SetScale((simba_int16)col.col_type.scale);
-          break;
-        }
-        case TDatumType::LINESTRING:
-        case TDatumType::POLYGON:
-        case TDatumType::MULTIPOLYGON: {
-          std::vector<simba_wstring> err;
-          err.push_back("Geometry parameter types not allowed in prepare statement");
-          throw BadDefaultParamException(L"AttrDataTypeNotRecog", err);
-        }
-        default:
-          break;
-      }
+    for (const auto& indexed_value :
+         table_details.row_desc | boost::adaptors::indexed(1)) {
+      const TColumnType col = indexed_value.value();
+      const auto index = boost::numeric_cast<const simba_uint16>(indexed_value.index());
+      paramSource = in_parameterManager->RegisterParameter(index);
+      update_simba_parameter_source(col, paramSource);
     }
   }
 }
+
 ///////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
                                     IParameterSource* in_paramSrc) {
+  /* JACK - not sure which ODBC call results in this method being called from
+     simba layer.  None of the current tests execute it and therefore have been
+     caution about modifying it to remove any warnings */
   LOCAL_ENTER(m_log);
 
   if (in_paramSrc->IsInputDefaultValue()) {
@@ -316,6 +303,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
     throw BadDefaultParamException(
         L"DefaultParamNotAllowed", in_paramSet, in_paramSrc->GetParameterNumber());
   }
+
   simba_uint32 outLen;
   SqlData* sqldata = in_paramSrc->GetInputSqlData();
   simba_int16 sqltype = sqldata->GetMetadata()->GetSqlType();

@@ -760,14 +760,19 @@ Table_tt4::Table_tt4(L_connection& conn)
     , m_point(50)
     , m_line(200)
     , m_polygon(200)
-    , m_multi_polygon(200) {}
+    , m_multi_polygon(200)
+    , m_multi_point(200)
+    , m_multi_linestring(350) {}
 
 const std::wstring Table_tt4::insert_stm =
     L"insert into tt4 values ('POINT(0 0)', 'LINESTRING(0 1, 2 2)', "
     L"'POLYGON((0 0,4 0,4 "
-    L"4,0 0))','MULTIPOLYGON(((0 0,4 0,4 4,0 4,0 0)))')";
+    L"4,0 0))','MULTIPOLYGON(((0 0,4 0,4 4,0 4,0 0)))', "
+    L"'MULTIPOINT (10 40,40 30,20 20,30 10)', "
+    L"'MULTILINESTRING ((10 10,20 20,10 40),(40 40,30 30,40 20,30 10))')";
 
-const std::wstring Table_tt4::param_insert_stm = L"insert into tt4 values (?, ?, ?, ?)";
+const std::wstring Table_tt4::param_insert_stm =
+    L"insert into tt4 values (?, ?, ?, ?, ?, ?)";
 
 const std::wstring Table_tt4::sql_select = L"select * from tt4";
 
@@ -783,7 +788,9 @@ void Table_tt4::create_table() {
   sql_statment =
       L"create table tt4 (m_point POINT, m_linestring LINESTRING, "
       L"m_polygon POLYGON, "
-      L"m_multi_polygon MULTIPOLYGON)";
+      L"m_multi_polygon MULTIPOLYGON, "
+      L"m_multi_point MULTIPOINT, "
+      L"m_multi_linestring MULTILINESTRING)";
 
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
@@ -807,40 +814,54 @@ find_end_of_value(std::vector<wchar_t>& value, SQLLEN len) {
       value.rbegin() + end_fat, value.rend(), [](wchar_t& x) { return x != '\0'; });
   return value.size() - (fg - value.rbegin());
 }
+
 bool Table_tt4::test_reference_values() {
-  std::wstring ref_point = L"POINT (0 0)";
-  std::wstring ref_line = L"LINESTRING (0 1,2 2)";
-  std::wstring ref_polygon = L"POLYGON ((0 0,4 0,4 4,0 0))";
-  std::wstring ref_multi_polygon = L"MULTIPOLYGON (((0 0,4 0,4 4,0 4,0 0)))";
   bool rc = true;
 
   m_point_len = find_end_of_value(m_point, m_point_len);
-  if (ref_point != std::wstring(&m_point[0], &m_point[m_point_len])) {
+  if (m_ref_point != std::wstring(&m_point[0], &m_point[m_point_len])) {
     rc = false;
     std::wcout << L"ref_point cf failed [" << m_point_len << L"]|"
                << std::wstring(&m_point[0], &m_point[m_point_len]) << L"|\n";
   }
 
   m_line_len = find_end_of_value(m_line, m_line_len);
-  if (ref_line != std::wstring(&m_line[0], &m_line[m_line_len])) {
+  if (m_ref_line != std::wstring(&m_line[0], &m_line[m_line_len])) {
     rc = false;
     std::wcout << L"ref_point cf failed [" << m_line_len << L"]|"
                << std::wstring(&m_line[0], &m_line[m_line_len]) << L"|\n";
   }
 
   m_polygon_len = find_end_of_value(m_polygon, m_polygon_len);
-  if (ref_polygon != std::wstring(&m_polygon[0], &m_polygon[m_polygon_len])) {
+  if (m_ref_polygon != std::wstring(&m_polygon[0], &m_polygon[m_polygon_len])) {
     rc = false;
     std::wcout << L"ref_point cf failed [" << m_polygon_len << L"]|"
                << std::wstring(&m_polygon[0], &m_polygon[m_polygon_len]) << L"|\n";
   }
 
   m_multi_polygon_len = find_end_of_value(m_multi_polygon, m_multi_polygon_len);
-  if (ref_multi_polygon !=
+  if (m_ref_multi_polygon !=
       std::wstring(&m_multi_polygon[0], &m_multi_polygon[m_multi_polygon_len])) {
     rc = false;
     std::wcout << L"ref_multi_polygon cf failed [" << m_multi_polygon_len << L"]|"
                << std::wstring(&m_multi_polygon[0], &m_multi_polygon[m_multi_polygon_len])
+               << L"|\n";
+  }
+  m_multi_point_len = find_end_of_value(m_multi_point, m_multi_point_len);
+  if (m_ref_multi_point !=
+      std::wstring(&m_multi_point[0], &m_multi_point[m_multi_point_len])) {
+    rc = false;
+    std::wcout << L"ref_multi_point cf failed [" << m_multi_point_len << L"]|"
+               << std::wstring(&m_multi_point[0], &m_multi_point[m_multi_point_len])
+               << L"|\n";
+  }
+  m_multi_linestring_len = find_end_of_value(m_multi_linestring, m_multi_linestring_len);
+  if (m_ref_multi_linestring !=
+      std::wstring(&m_multi_linestring[0], &m_multi_linestring[m_multi_linestring_len])) {
+    rc = false;
+    std::wcout << L"ref_multi_linestring cf failed [" << m_multi_linestring_len << L"]|"
+               << std::wstring(&m_multi_linestring[0],
+                               &m_multi_linestring[m_multi_point_len])
                << L"|\n";
   }
   return rc;
@@ -855,8 +876,80 @@ void Table_tt4::max_bind_data() {}
 void Table_tt4::min_bind_data() {}
 
 void Table_tt4::bind_param(Local_Handle& hstmt, Param_type param_type) {
-  boost::ignore_unused(hstmt);
-  boost::ignore_unused(param_type);
+  SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
+  SQLSMALLINT i = 1;
+
+  RETCODE rc = SQLBindParameter(hstmt,
+                                i++,
+                                p_type,
+                                SQL_C_WCHAR,
+                                SQL_WVARCHAR,
+                                0,
+                                0,
+                                (SQLPOINTER)m_ref_point.data(),
+                                m_ref_point.length(),
+                                NULL);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_WCHAR,
+                        SQL_WVARCHAR,
+                        0,
+                        0,
+                        (SQLPOINTER)m_ref_line.data(),
+                        m_ref_line.length(),
+                        NULL);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_WCHAR,
+                        SQL_WVARCHAR,
+                        0,
+                        0,
+                        (SQLPOINTER)m_ref_polygon.data(),
+                        m_ref_polygon.length(),
+                        NULL);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_WCHAR,
+                        SQL_WVARCHAR,
+                        0,
+                        0,
+                        (SQLPOINTER)m_ref_multi_polygon.data(),
+                        m_ref_multi_polygon.length(),
+                        NULL);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_WCHAR,
+                        SQL_WVARCHAR,
+                        0,
+                        0,
+                        (SQLPOINTER)m_ref_multi_point.data(),
+                        m_ref_multi_point.length(),
+                        NULL);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_WCHAR,
+                        SQL_WVARCHAR,
+                        0,
+                        0,
+                        (SQLPOINTER)m_ref_multi_linestring.data(),
+                        m_ref_multi_linestring.size(),
+                        NULL);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 }
 
 void Table_tt4::bind_col(Local_Handle& hstmt) {
@@ -877,6 +970,18 @@ void Table_tt4::bind_col(Local_Handle& hstmt) {
                   &m_multi_polygon[0],
                   m_multi_polygon.size(),
                   &m_multi_polygon_len);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(
+      hstmt, i++, SQL_WCHAR, &m_multi_point[0], m_multi_point.size(), &m_multi_point_len);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt,
+                  i++,
+                  SQL_WCHAR,
+                  &m_multi_linestring[0],
+                  m_multi_linestring.size(),
+                  &m_multi_linestring_len);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 }
 

@@ -287,6 +287,18 @@ class Table_tt4 : public Base_tble {
   SQLLEN m_polygon_len = 0;
   std::vector<wchar_t> m_multi_polygon;
   SQLLEN m_multi_polygon_len = 0;
+  std::vector<wchar_t> m_multi_point;
+  SQLLEN m_multi_point_len = 0;
+  std::vector<wchar_t> m_multi_linestring;
+  SQLLEN m_multi_linestring_len = 0;
+
+  std::wstring m_ref_point = L"POINT (0 0)";
+  std::wstring m_ref_line = L"LINESTRING (0 1,2 2)";
+  std::wstring m_ref_polygon = L"POLYGON ((0 0,4 0,4 4,0 0))";
+  std::wstring m_ref_multi_polygon = L"MULTIPOLYGON (((0 0,4 0,4 4,0 4,0 0)))";
+  std::wstring m_ref_multi_point = L"MULTIPOINT (10 40,40 30,20 20,30 10)";
+  std::wstring m_ref_multi_linestring =
+      L"MULTILINESTRING ((10 10,20 20,10 40),(40 40,30 30,40 20,30 10))";
 };
 
 class Table_sqlprepare : public Base_tble {

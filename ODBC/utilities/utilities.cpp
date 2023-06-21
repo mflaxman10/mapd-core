@@ -88,9 +88,9 @@ SQL_DATE_STRUCT to_SQL_DATE_STRUCT(int64_t unixtime) {
 }
 
 SQLTypeDefinition::SQLTypeDefinition(simba_int16 dT, simba_wstring lN, simba_uint32 cB)
-    : dataType(dT), labelName(lN), m_charOrBinarySize(cB) {}
+    : data_type(dT), type_name(lN), char_or_binary_size(cB) {}
 
-SQLTypeDefinition getTypeDefinition(TDatumType::type type) {
+SQLTypeDefinition get_type_definition(TDatumType::type type) {
   static const std::map<TDatumType::type, SQLTypeDefinition> typeMap = {
       {TDatumType::SMALLINT, SQLTypeDefinition{SQL_SMALLINT, L"SQLSMALLINT", 5}},
       {TDatumType::INT, SQLTypeDefinition{SQL_INTEGER, L"INTEGER", 10}},
@@ -100,29 +100,190 @@ SQLTypeDefinition getTypeDefinition(TDatumType::type type) {
       // convert it properly
       {TDatumType::DECIMAL, SQLTypeDefinition{SQL_DOUBLE, L"DECIMAL", 15}},
       {TDatumType::DOUBLE, SQLTypeDefinition{SQL_DOUBLE, L"DOUBLE", 0}},
+
+      // String
       {TDatumType::STR, SQLTypeDefinition{SQL_VARCHAR, L"VARCHAR", 0}},
+
+      // Geo types
       {TDatumType::POLYGON, SQLTypeDefinition{SQL_VARCHAR, L"POLYGON", MAX_VARCHAR_LEN}},
+      {TDatumType::MULTILINESTRING,
+       SQLTypeDefinition{SQL_VARCHAR, L"MULTILINESTRING", MAX_VARCHAR_LEN}},
+      {TDatumType::MULTIPOINT,
+       SQLTypeDefinition{SQL_VARCHAR, L"MULTIPOINT", MAX_VARCHAR_LEN}},
       {TDatumType::LINESTRING,
        SQLTypeDefinition{SQL_VARCHAR, L"LINESTRING", MAX_VARCHAR_LEN}},
       {TDatumType::MULTIPOLYGON,
        SQLTypeDefinition{SQL_VARCHAR, L"MULTIPOLYGON", MAX_VARCHAR_LEN}},
       {TDatumType::POINT, SQLTypeDefinition{SQL_VARCHAR, L"POINT", MAX_VARCHAR_LEN}},
+
+      // Date and Time TypesF
       {TDatumType::TIMESTAMP, SQLTypeDefinition{SQL_TYPE_TIMESTAMP, L"TIMESTAMP", 8}},
       {TDatumType::TIME, SQLTypeDefinition{SQL_TYPE_TIME, L"TIME", 8}},
       {TDatumType::DATE, SQLTypeDefinition{SQL_TYPE_DATE, L"DATE", 10}},
-      {TDatumType::BOOL, SQLTypeDefinition{SQL_TINYINT, L"BOOL", 0}},
       {TDatumType::INTERVAL_DAY_TIME,
        SQLTypeDefinition{SQL_INTERVAL_DAY_TO_SECOND, L"INTERVAL DAY TO SECOND", 0}},
       {TDatumType::INTERVAL_YEAR_MONTH,
        SQLTypeDefinition{SQL_INTERVAL_YEAR_TO_MONTH, L"INTERVAL YEAR MONTH", 0}},
+      {TDatumType::BOOL, SQLTypeDefinition{SQL_TINYINT, L"BOOL", 0}},
   };
   // Note could have used the 'at' method, but decided I needed
   // to throw a custom error, rather than a simple out_of_range.
   auto it = typeMap.find(type);
   if (it == typeMap.end()) {
     std::vector<simba_wstring> err;
-    err.push_back("Param type not allowed in prepare statement");
+    err.push_back("Heavy.AI datum type " + std::to_string(type) +
+                  " not found in ODBC lookup table.");
     throw Simba::DSI::BadDefaultParamException(L"AttrDataTypeNotRecog", err);
   }
   return it->second;
+}
+
+void update_simba_parameter_source(const TColumnType& col,
+                                   Simba::DSI::IParameterSource* paramSource) {
+  SQLTypeDefinition sD = get_type_definition(col.col_type.type);
+  // Set defaults up front and then amend in switch
+  paramSource->SetParameterType(Simba::DSI::DSI_PARAM_INPUT);
+  paramSource->SetSQLType(sD.data_type);
+  paramSource->SetPrecision(boost::numeric_cast<simba_int16>(col.col_type.precision));
+  paramSource->SetLength(col.col_type.size);
+  switch (col.col_type.type) {
+    // all OmniSci numeric types are signed.
+    // Simba wants TINYINT to be unsigned and will have
+    //  set it that way.
+    case TDatumType::TINYINT: {
+      paramSource->SetUnsigned(false);
+      break;
+    }
+    case TDatumType::POINT:
+    case TDatumType::LINESTRING:
+    case TDatumType::POLYGON:
+    case TDatumType::MULTIPOLYGON:
+    case TDatumType::MULTIPOINT:
+    case TDatumType::MULTILINESTRING:
+    case TDatumType::STR: {
+      paramSource->SetLength(0);
+      break;
+    }
+    case TDatumType::DECIMAL: {
+      /* Simba needs DECIMAL to be DOUBLE (which is what will be returned
+         by getTypeDefinition), but to unpack to send to the back end
+         the correct type is needed.*/
+      paramSource->SetSQLType(SQL_DECIMAL);
+      paramSource->SetLength((simba_int16)col.col_type.precision);
+      paramSource->SetScale((simba_int16)col.col_type.scale);
+      break;
+    }
+    default:
+      // Just falling through here relies on getTypeDefinition catching
+      // any invald types and throwing.
+      break;
+  }
+}
+void update_column_metadata_source(
+    const TColumnType& col,
+    Simba::UltraLight::ULColumnsMetadataSource::ColumnInfo& info) {
+  SQLTypeDefinition sD = get_type_definition(col.col_type.type);
+  // TODO use sD to set most of the info fields.
+  info.m_dataType = sD.data_type;
+  switch (col.col_type.type) {
+    case TDatumType::STR: {
+      info.m_bufferLength = MAX_VARCHAR_LEN;
+      info.m_columnSize = MAX_VARCHAR_LEN;
+      info.m_decimalDigits = 0;
+      info.m_typeName = "VARCHAR";
+      break;
+    }
+    case TDatumType::SMALLINT: {
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 5;
+      info.m_typeName = "SMALLINT";
+      break;
+    }
+    case TDatumType::INT: {
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 10;
+      break;
+    }
+    case TDatumType::BIGINT: {
+      info.m_decimalDigits = info.m_bufferLength = 0;
+      info.m_columnSize = 20;
+      info.m_typeName = "BIGINT";
+      break;
+    }
+    case TDatumType::FLOAT:
+    case TDatumType::DOUBLE: {
+      info.m_decimalDigits = 15;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 15;
+      info.m_typeName = "FLOAT";
+      break;
+    }
+    case TDatumType::DECIMAL: {
+      // Correct SQL_DOUBLE setting for DECIMAL in SQLTypeDefinition table
+      info.m_dataType = SQL_DECIMAL;
+      info.m_decimalDigits = boost::numeric_cast<simba_int16>(col.col_type.scale);
+
+      info.m_bufferLength = (col.col_type.precision + 2);
+      info.m_columnSize = (col.col_type.precision);
+      info.m_typeName = "DECIMAL";
+      break;
+    }
+    case TDatumType::TIME: {
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 8;
+      info.m_typeName = "TIME";
+      break;
+    }
+    case TDatumType::TIMESTAMP: {
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 19 + col.col_type.precision;
+      info.m_decimalDigits = boost::numeric_cast<simba_int16>(col.col_type.precision);
+      info.m_typeName = "TIMESTAMP";
+      break;
+    }
+    case TDatumType::DATE: {
+      info.m_dataType = SQL_TYPE_DATE;
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 10;
+      info.m_typeName = "DATE";
+      break;
+    }
+    case TDatumType::BOOL: {
+      // Correct SQL_TINYINT setting for BOOL in SQLTypeDefinition table
+      info.m_dataType = SQL_BIT;
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 1;
+      info.m_typeName = "BIT";
+      break;
+    }
+    case TDatumType::INTERVAL_YEAR_MONTH: {
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = info.m_columnSize = 0;
+      info.m_typeName = "INTERVAL_YEAR_TO_MONTH";
+      break;
+    }
+    case TDatumType::INTERVAL_DAY_TIME: {
+      info.m_decimalDigits = 0;
+      info.m_bufferLength = 0;
+      info.m_columnSize = 0;
+      info.m_typeName = "INTERVAL_DAY_TO_SECOND";
+      break;
+    }
+    case TDatumType::POINT:
+    case TDatumType::LINESTRING:
+    case TDatumType::POLYGON:
+    case TDatumType::MULTIPOLYGON:
+    case TDatumType::MULTILINESTRING:
+    case TDatumType::MULTIPOINT: {
+      info.m_bufferLength = info.m_columnSize = MAX_VARCHAR_LEN;
+      info.m_decimalDigits = 0;
+      break;
+    }
+  }
 }

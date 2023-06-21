@@ -102,9 +102,11 @@ class ULColumnsMetadataSource : public Simba::DSI::DSIMetadataSource {
   /// @param in_filters               The list of filters passed down.
   virtual void PassdownFilters(std::vector<Simba::DSI::DSIMetadataFilter*>& in_filters);
 
-  // Private
   // =====================================================================================
- private:
+  // NOTE In the original Simba Ultralight example the ColumnInfo struct was private to
+  // this class. Moving the initialization code to a common set of functions required the
+  // ability to pass a ColomnInfo as a param, hence the change to public
+
   /// @brief struct describing a single table column.
   typedef struct _ColumnInfo {
     simba_wstring m_tableCatalog;
@@ -139,6 +141,7 @@ class ULColumnsMetadataSource : public Simba::DSI::DSIMetadataSource {
     }
   } ColumnInfo;
 
+ private:
   /// @brief Initializes the data storage for the table.
   ///
   /// This function is required because UltraLight does not retrieve data from an actual

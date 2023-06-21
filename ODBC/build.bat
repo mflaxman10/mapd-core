@@ -37,21 +37,31 @@ if EXIST xxx64 rd/s/q xxx64
 mkdir xxx64
 cd xxx64
 cmake -G "NMake Makefiles" ..
-nmake 
-cpack -G ZIP
+nmake
+
+rem builds in the ..\HeavyAIPBIC\bin\Release folder
+devenv ..\HeavyAIPBIC\HeavyAIPBIC.sln /Build Release
+copy ..\HeavyAIPBIC\bin\Release\HeavyAIPBIC.mez .
+copy ..\HeavyAIPBIC\LICENSE .
+set KEY_DIR=\users\%USERNAME%\PBIC_KEY
+if not EXIST %KEY_DIR% mkdir %KEY_DIR%
+copy /Y ..\HeavyAIPBIC\x509.conf %KEY_DIR%\.
+call ..\HeavyAIPBIC\pqx_signer.bat %KEY_DIR% .
+rm .\HeavyAIPBIC.mez
+call ..\HeavyAIPBIC\pqx_thumbprint.bat . > thumbprint.dat
+mkdir HeavyAIPBIC
+move thumbprint.dat HeavyAIPBIC\.
+move HeavyAIPBIC.pqx HeavyAIPBIC\.
+copy ..\HeavyAIPBIC\PBIC_README.md HeavyAIPBIC\.
+
 echo Done 64
+cpack -G ZIP
+echo Done  pack
 
-:INSTALLER_PART
-
-rem TODO move to CMake
-rem set KEY_DIR=\users\%USERNAME%\PBIC_KEY
-rem if not EXIST %KEY_DIR% mkdir %KEY_DIR%
-rem copy ..\..\OmniSciPBIC\x509.conf %KEY_DIR%\.
-rem call ..\..\OmniSciPBIC\pqx_signer.bat %KEY_DIR% OmniSciPBIC\.
-rem call ..\..\OmniSciPBIC\pqx_thumbprint.bat OmniSciPBIC\. > OmniSciPBIC\thumbprint.dat
-
+echo Deleting installed libraries
 del c:\PROGRA~1\HEAVY.AI\ODBC\libs\HEAVYAIODBC64.dll
 del c:\PROGRA~1\HEAVY.AI\ODBC\libs\HEAVYAIODBC32.dll
+echo Installed libraries and running tests
 copy ..\xxx32\HEAVYAIODBC32.dll c:\PROGRA~1\HEAVY.AI\ODBC\libs
 copy HEAVYAIODBC64.dll c:\PROGRA~1\HEAVY.AI\ODBC\libs
 cd %1

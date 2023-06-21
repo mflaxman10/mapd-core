@@ -19,6 +19,7 @@
 #include "SqlDataTypeUtilities.h"
 #include "TypeDefines.h"
 #include "Utils/Regexp.h"
+#include "utilities/utilities.h"
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -243,119 +244,9 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
       ++ordinal_position;
       TColumnType col = swift_column;
       TTypeInfo typeInfo = col.col_type;
-      /*		std::cout << "Name: " << col.col_name << std::endl;
-                      std::cout << "Src_name" << col.src_name << std::endl;
-                      std::cout << "Nullable: " << typeInfo.nullable <<
-         std::endl;
-                      std::cout << "Precision: " << typeInfo.precision <<
-         std::endl;
-                      std::cout << "Scale: " << typeInfo.scale << std::endl;
-                      std::cout << "Type: " << typeInfo.type << std::endl;
 
-                      simba_int16 dataType;
-                      simba_wstring dataTypeStr;
-                      */
-      switch (typeInfo.type) {
-        case TDatumType::STR: {
-          info.m_dataType = SQL_VARCHAR;
-          info.m_bufferLength = info.m_columnSize = MAX_VARCHAR_LEN;
-          info.m_decimalDigits = 0;
-          info.m_typeName = "VARCHAR";
-          break;
-        }
-        case TDatumType::SMALLINT: {
-          info.m_dataType = SQL_SMALLINT;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 5;
-          info.m_typeName = "SMALLINT";
-          break;
-        }
-        case TDatumType::INT: {
-          info.m_dataType = SQL_INTEGER;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 10;
-          break;
-        }
-        case TDatumType::BIGINT: {
-          info.m_dataType = SQL_BIGINT;
-          info.m_decimalDigits = info.m_bufferLength = 0;
-          info.m_columnSize = 20;
-          info.m_typeName = "BIGINT";
-          break;
-        }
-        case TDatumType::FLOAT:
-        case TDatumType::DOUBLE: {
-          info.m_dataType = SQL_FLOAT;
-          info.m_decimalDigits = 15;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 15;
-          info.m_typeName = "FLOAT";
-          break;
-        }
-        case TDatumType::DECIMAL: {
-          info.m_dataType = SQL_DECIMAL;
-          info.m_decimalDigits = boost::numeric_cast<simba_int16>(typeInfo.scale);
-          info.m_bufferLength = typeInfo.precision + 2;
-          info.m_columnSize = typeInfo.precision;
-          info.m_typeName = "DECIMAL";
-          break;
-        }
-        case TDatumType::TIME: {
-          info.m_dataType = SQL_TYPE_TIME;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 8;
-          info.m_typeName = "TIME";
-          break;
-        }
-        case TDatumType::TIMESTAMP: {
-          info.m_dataType = SQL_TYPE_TIMESTAMP;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 19 + typeInfo.precision;
-          info.m_decimalDigits = boost::numeric_cast<simba_int16>(typeInfo.precision);
-          info.m_typeName = "TIMESTAMP";
-          break;
-        }
-        case TDatumType::DATE: {
-          info.m_dataType = SQL_TYPE_DATE;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 10;
-          info.m_typeName = "DATE";
-          break;
-        }
-        case TDatumType::BOOL: {
-          info.m_dataType = SQL_BIT;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 1;
-          info.m_typeName = "BIT";
-          break;
-        }
-        case TDatumType::INTERVAL_YEAR_MONTH:
-          info.m_dataType = SQL_INTERVAL_YEAR_TO_MONTH;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = info.m_columnSize = 0;
-          info.m_typeName = "INTERVAL_YEAR_TO_MONTH";
-          break;
-        case TDatumType::INTERVAL_DAY_TIME:
-          info.m_dataType = SQL_INTERVAL_DAY_TO_SECOND;
-          info.m_decimalDigits = 0;
-          info.m_bufferLength = 0;
-          info.m_columnSize = 0;
-          info.m_typeName = "INTERVAL_DAY_TO_SECOND";
-          break;
-        case TDatumType::POINT:
-        case TDatumType::LINESTRING:
-        case TDatumType::POLYGON:
-        case TDatumType::MULTIPOLYGON:
-          info.m_dataType = SQL_VARCHAR;
-          info.m_bufferLength = info.m_columnSize = MAX_VARCHAR_LEN;
-          info.m_decimalDigits = 0;
-      }
+      update_column_metadata_source(col, info);
+
       info.m_tableCatalog = catalog;
       info.m_tableSchema = schema;
       info.m_tableName = simba_wstring(tname);

@@ -904,16 +904,34 @@ TEST(ODBCTests, Test07a_prepare_geom) {
   DSN_connection dr_conn(DSN_connection::default_connection_str);
   Table_tt4 bt_tble(dr_conn);
   bt_tble.create_table();
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(dr_conn.get_connection());
 
-  Local_Handle hstmt(SQL_HANDLE_STMT);
-  hstmt.allocate(dr_conn.get_connection());
+    bt_tble.bind_param(hstmt, Param_type::input);
 
-  bt_tble.bind_param(hstmt, Param_type::input);
+    RETCODE rc = SQLPrepare(
+        hstmt, const_cast<SQLWCHAR*>(Table_tt4::param_insert_stm.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
-  // This should fail  geometery types can not be bound at the moment
-  RETCODE rc = SQLPrepare(
-      hstmt, const_cast<SQLWCHAR*>(Table_tt4::param_insert_stm.c_str()), SQL_NTS);
-  ASSERT_EQ(rc, -1);
+    rc = SQLExecute(hstmt);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  }
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(dr_conn.get_connection());
+
+    bt_tble.bind_col(hstmt);
+
+    RETCODE rc = SQLExecDirect(
+        hstmt, const_cast<SQLWCHAR*>(Table_tt4::sql_select.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+
+    rc = SQLFetch(hstmt);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+
+    ASSERT_TRUE(bt_tble.test_reference_values());
+  }
 }
 
 TEST(ODBCTests, Test08_load_bindp_fetch_bindc_tm) {
@@ -1396,7 +1414,7 @@ TEST(ODBCTests, Test17_cte) {
   ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
   SQLSMALLINT numColumn = 0;
   rc = SQLNumResultCols(hstmt, &numColumn);
-  ASSERT_EQ(numColumn, 4);
+  ASSERT_EQ(numColumn, 6);
   SQLSMALLINT buffUsed = 0;
   std::vector<std::wstring> labels;
   for (SQLUSMALLINT i = 1; i < numColumn + 1; i++) {
@@ -1412,6 +1430,8 @@ TEST(ODBCTests, Test17_cte) {
   ASSERT_EQ(L"LINESTRING", labels[1]);
   ASSERT_EQ(L"POLYGON", labels[2]);
   ASSERT_EQ(L"MULTIPOLYGON", labels[3]);
+  ASSERT_EQ(L"MULTIPOINT", labels[4]);
+  ASSERT_EQ(L"MULTILINESTRING", labels[5]);
 }
 
 #if _WIN32

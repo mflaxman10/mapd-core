@@ -1,4 +1,4 @@
-﻿section OmniSciPBIC;
+﻿section HeavyAI;
 
 EnableTraceOutput = true;
 Config_SqlConformance = ODBC[SQL_SC][SQL_SC_SQL92_FULL];
@@ -8,10 +8,10 @@ Config_UseCastInsteadOfConvert = true;
 Config_EnableDirectQuery = true;   
 Config_StringLiterateEscapeCharacters  = { "\" };
 
-Default_DSN = "omnisci";
+Default_DSN = "heavyai";
 
-[DataSource.Kind="OmniSciPBIC", Publish="OmniSciPBIC.Publish"]
-shared OmniSciPBIC.DataBase = (data_source_name as text) =>
+[DataSource.Kind="HeavyAI", Publish="HeavyAI.Publish"]
+shared HeavyAI.DataBase = (data_source_name as text) =>
     let
         temp = if(data_source_name <> null) then data_source_name else Default_DSN,
         _dsn = "DSN=" & temp,
@@ -73,13 +73,13 @@ shared OmniSciPBIC.DataBase = (data_source_name as text) =>
         OdbcDatasource;  
 
 // Data Source Kind description
-OmniSciPBIC = [
+HeavyAI = [
     TestConnection = (dataSourcePath) =>
        let
            json = Json.Document(dataSourcePath),
            dsn = json[data_source_name]
        in
-           { "OmniSciPBIC.DataBase", dsn },
+           { "HeavyAI.DataBase", dsn },
     Authentication = [
         Implicit = []
     ],
@@ -87,19 +87,19 @@ OmniSciPBIC = [
 ];
 
 // Data Source UI publishing description
-OmniSciPBIC.Publish = [
+HeavyAI.Publish = [
     Beta = false,
     Category = "Other",
     ButtonText = { Extension.LoadString("ButtonTitle"), Extension.LoadString("ButtonHelp") },
     LearnMoreUrl = "https://www.omnisci.com/",
     SupportsDirectQuery = Config_EnableDirectQuery,   
-    SourceImage = OmniSciPBIC.Icons,
-    SourceTypeImage = OmniSciPBIC.Icons
+    SourceImage = HeavyAI.Icons,
+    SourceTypeImage = HeavyAI.Icons
 ];
 
-OmniSciPBIC.Icons = [
-    Icon16 = { Extension.Contents("OmniSciPBIC16.png"), Extension.Contents("OmniSciPBIC20.png"), Extension.Contents("OmniSciPBIC24.png"), Extension.Contents("OmniSciPBIC32.png") },
-    Icon32 = { Extension.Contents("OmniSciPBIC32.png"), Extension.Contents("OmniSciPBIC40.png"), Extension.Contents("OmniSciPBIC48.png"), Extension.Contents("OmniSciPBIC64.png") }
+HeavyAI.Icons = [
+    Icon16 = { Extension.Contents("HeavyAI16.png"), Extension.Contents("HeavyAI20.png"), Extension.Contents("HeavyAI24.png"), Extension.Contents("HeavyAI32.png") },
+    Icon32 = { Extension.Contents("HeavyAI32.png"), Extension.Contents("HeavyAI40.png"), Extension.Contents("HeavyAI48.png"), Extension.Contents("HeavyAI64.png") }
 ];
 
 // build settings based on configuration variables

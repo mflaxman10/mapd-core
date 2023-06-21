@@ -9,6 +9,7 @@
 #include "ULResultSet.h"
 #include <cmath>
 #include "BadColumnException.h"
+
 #include "DSIColumnMetadata.h"
 #include "DSIResultSetColumn.h"
 #include "DSITypeUtilities.h"
@@ -95,17 +96,7 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
     in_data->SetNull(true);
     return false;
   }
-  /*
-  std::cout << "int val : "  << m_rowItr->cols[in_column].val.int_val << std::endl;
-  std::cout << "str val : " << m_rowItr->cols[in_column].val.str_val << std::endl;
-  std::cout << "real val : " << m_rowItr->cols[in_column].val.real_val << std::endl;
-  if (m_rowItr->cols[in_column].val.arr_val.size() > 0)
-      std::cout << "arr val : " << m_rowItr->cols[in_column].val.arr_val[0] << std::endl;
 
-  SqlTypeMetadata *mData = in_data->GetMetadata();
-  std::cout << "C type: " << mData->GetVerboseType() << " SQL Type: " <<
-  mData->GetSqlType() << std::endl;
-  */
   TDatumVal datumVal = m_rowItr->cols[in_column].val;
 
   switch (m_colItr[in_column].col_type.type) {
@@ -135,6 +126,8 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
     case TDatumType::MULTIPOLYGON:
     case TDatumType::POINT:
     case TDatumType::LINESTRING:
+    case TDatumType::MULTIPOINT:
+    case TDatumType::MULTILINESTRING:
     case TDatumType::STR: {
       // This utility function will automatically handle chunking data back if the amount
       // of data in the column exceeds the amount of data requested, which will result in
@@ -163,11 +156,10 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
     case TDatumType::INTERVAL_DAY_TIME:
     case TDatumType::INTERVAL_YEAR_MONTH:
     default: {
-      // This shouldn't happen as this will be detected in the ODBC layer, however for
-      // safety put an exception here.
-      DSITHROWEX1(BadColumnException,
-                  L"InvalidColumnNum",
-                  NumberConverter::ConvertInt32ToWString(in_column));
+      DSITHROWEX1(
+          BadColumnException,
+          L"SQLTDWTypeNotSupported",
+          NumberConverter::ConvertInt32ToWString(m_colItr[in_column].col_type.type));
     }
   }
 }
@@ -216,22 +208,22 @@ void ULResultSet::InitializeColumns() {
     colMetadata->m_searchable = DSI_SEARCHABLE;
     colMetadata->m_updatable = DSI_READWRITE_UNKNOWN;
 
-    SQLTypeDefinition sD = getTypeDefinition(mapd_column.col_type.type);
+    SQLTypeDefinition sD = get_type_definition(mapd_column.col_type.type);
 
-    colMetadata->m_label = sD.labelName;
-    if (sD.m_charOrBinarySize != 0) {
-      colMetadata->m_charOrBinarySize = sD.m_charOrBinarySize;
+    colMetadata->m_label = sD.type_name;
+    if (sD.char_or_binary_size != 0) {
+      colMetadata->m_charOrBinarySize = sD.char_or_binary_size;
     }
     SqlTypeMetadata* sqlMeta =
         SqlTypeMetadataFactorySingleton::GetInstance()->CreateNewSqlTypeMetadata(
-            sD.dataType);
-    switch (sD.dataType) {
+            sD.data_type);
+    switch (sD.data_type) {
       case SQL_TYPE_DATE:
       case SQL_TYPE_TIME:
       case SQL_INTEGER:
       case SQL_BIGINT:
       case SQL_SMALLINT: {
-        sqlMeta->SetColumnSize(sD.m_charOrBinarySize);
+        sqlMeta->SetColumnSize(sD.char_or_binary_size);
         break;
       }
       case SQL_VARCHAR: {
@@ -249,7 +241,7 @@ void ULResultSet::InitializeColumns() {
       }
       case SQL_FLOAT:
       case SQL_DOUBLE: {
-        sqlMeta->SetColumnSize(sD.m_charOrBinarySize);
+        sqlMeta->SetColumnSize(sD.char_or_binary_size);
         sqlMeta->SetPrecision(15);
         break;
       }

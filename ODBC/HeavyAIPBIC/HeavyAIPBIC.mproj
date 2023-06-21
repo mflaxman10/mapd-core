@@ -19,7 +19,7 @@
     <SuppressCellErrors>False</SuppressCellErrors>
     <MaxRows>1000</MaxRows>
     <ExtensionProject>Yes</ExtensionProject>
-    <Name>OmniSciPBIC</Name>
+    <Name>HeavyAIPBIC</Name>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
     <DebugSymbols>false</DebugSymbols>
@@ -37,37 +37,34 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="OmniSciPBIC.pq">
+    <Compile Include="HeavyAIPBIC.pq">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="OmniSciPBIC16.png">
+    <Compile Include="HeavyAI16.png">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="OmniSciPBIC20.png">
+    <Compile Include="HeavyAI20.png">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="OmniSciPBIC24.png">
+    <Compile Include="HeavyAI24.png">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="OmniSciPBIC32.png">
+    <Compile Include="HeavyAI32.png">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="OmniSciPBIC40.png">
+    <Compile Include="HeavyAI40.png">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="OmniSciPBIC48.png">
+    <Compile Include="HeavyAI48.png">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="OmniSciPBIC64.png">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="OmniSciPBIC80.png">
+    <Compile Include="HeavyAI64.png">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="resources.resx">
       <SubType>Code</SubType>
     </Compile>
-    <Content Include="OmniSciPBIC.query.pq">
+    <Content Include="HeavyAIPBIC_query.pq">
       <SubType>Code</SubType>
     </Content>
     <Compile Include="OdbcConstants.pqm">

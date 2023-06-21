@@ -1,7 +1,6 @@
-﻿
-// Use this file to write queries to test your data connector
+﻿// Use this file to write queries to test your data connector
 let
-    result = OmniSciPBIC.DataBase("omnisci"),
+    result = HeavyAI.DataBase("DEFAULTDSN"),
     omnisci_Database = result{[Name="omnisci",Kind="Database"]}[Data],
     d_Table = omnisci_Database{[Name="XXX_DWB_01_NET_DATA_CA",Kind="Table"]}[Data]
 in

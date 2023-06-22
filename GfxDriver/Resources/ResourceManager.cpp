@@ -1,5 +1,6 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 
+#include <algorithm>
 #include <iomanip>
 
 #include "GfxDriver/DeviceContext.h"
@@ -278,9 +279,10 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
       }
     }
   }
-  os << "Resource allocations on gpu " << device_ctx_.getGpuId() << "\n\n";
+  os << "Resource allocations on gpu " << device_ctx_.getGpuId() << "\n";
 
-  StreamStatFormatter log_item(os, max_name_len);
+  StreamStatFormatter log_item(
+      os, std::max(max_name_len, size_t(StreamStatFormatter::kDefaultNameWidth)));
 
   auto log_vector = [&](const std::vector<Resource*>& resources) -> uint64_t {
     uint64_t total = 0ULL;
@@ -294,10 +296,16 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
     return total;
   };
 
-  log_item << "-- Buffers --\n";
-  auto buffer_total = log_vector(buffers);
-  log_item << "\n-- Textures --\n";
-  auto texture_total = log_vector(textures);
+  uint64_t buffer_total = 0;
+  uint64_t texture_total = 0;
+  if (buffers.size()) {
+    log_item << "\n-- Buffers --\n";
+    buffer_total = log_vector(buffers);
+  }
+  if (textures.size()) {
+    log_item << "\n-- Textures --\n";
+    texture_total = log_vector(textures);
+  }
   log_item << "\n-- Gpu " << device_ctx_.getGpuId() << " summary --\n";
 
   log_item("Buffers", buffer_total);

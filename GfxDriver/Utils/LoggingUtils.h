@@ -11,10 +11,12 @@ namespace gfx {
 
 class StreamStatFormatter {
  public:
+  enum { kDefaultNameWidth = 25, kDefaultValueWidth = 11, kDefaultPrecision = 3 };
+
   explicit StreamStatFormatter(std::ostream& os,
-                               int name_width = 25,
-                               int value_width = 11,
-                               int precision = 3);
+                               int name_width = kDefaultNameWidth,
+                               int value_width = kDefaultValueWidth,
+                               int precision = kDefaultPrecision);
   using stat_value_type =
       std::variant<uint32_t, int32_t, uint64_t, int64_t, float, double, bool>;
 

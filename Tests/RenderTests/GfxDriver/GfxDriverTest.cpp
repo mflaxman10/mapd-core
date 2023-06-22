@@ -239,6 +239,9 @@ TEST_F(VulkanDeviceContextTest, OutOfDeviceMemoryTest) {
   auto& memory_mgr = vulkan_dc->getMemoryManager();
   auto memory_budget = vulkan_dc->getMemoryBudget();
 
+  // Suppress validation messages as a memory allocation failure triggers them
+  VulkanPlatform::pushSuppressValidationMessages();
+
   // Try to create a buffer that *should* OOM without exceeding total heap size
   VkBufferCreateInfo buffer_info = {};
   buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -250,14 +253,13 @@ TEST_F(VulkanDeviceContextTest, OutOfDeviceMemoryTest) {
   auto result =
       vkCreateBuffer(vulkan_dc->getHandle(), &buffer_info, nullptr, &resource_handle);
   ASSERT_EQ(result, VK_SUCCESS);
+
   // memory requirements
   VkMemoryRequirements vk_memory_requirements = {};
   vkGetBufferMemoryRequirements(
       vulkan_dc->getHandle(), resource_handle, &vk_memory_requirements);
 
-  // Suppress validation messages as a memory allocation failure triggers them
-  VulkanPlatform::pushSuppressValidationMessages();
-  auto oom_logger = [](std::ostream& os) { os << "\nTest OOM logging"; };
+  auto oom_logger = [](std::ostream& os) { os << "\nTest OOM logging callback"; };
   VulkanMemoryMgr::allocation_ptr vulkan_allocation;
   EXPECT_THROW(vulkan_allocation = memory_mgr.alloc("OOM Test buffer",
                                                     vk_memory_requirements,
@@ -265,9 +267,38 @@ TEST_F(VulkanDeviceContextTest, OutOfDeviceMemoryTest) {
                                                     false,
                                                     false,
                                                     -1,
-                                                    oom_logger,
-                                                    logger::Severity::ERROR),
+                                                    oom_logger),
                OutOfGpuMemoryError);
+
+  // Create a buffer a bit under the available memory budget. We want this to succeed
+  auto memory_hog_buffer = vulkan_dc->getResourceManager().createBaseBuffer(
+      "Memory hog buffer",
+      {BufferType::kUnspecified,
+       memory_budget.available - (1000000000ULL),
+       BufferUsageBits::kNone,
+       BufferAccessType::kDeviceLocal});
+
+  // Now try to create a big texture
+  resource_ptr<Texture> texture;
+  EXPECT_THROW(texture = vulkan_dc->getResourceManager().createTexture(
+                   "OOM test texture",
+                   16384,
+                   16384,
+                   1,
+                   PixelFormat::kRGBA8,
+                   1,
+                   false,
+                   ImageUsageBits::kColorAttachmentBit,
+                   get_default_sampler_state_for_format(PixelFormat::kRGBA8)),
+               OutOfGpuMemoryError);
+
+  if (memory_hog_buffer) {
+    vulkan_dc->getResourceManager().destroyBaseBuffer(std::move(memory_hog_buffer));
+  }
+  if (texture) {
+    vulkan_dc->getResourceManager().destroyTexture(std::move(texture));
+  }
+
   VulkanPlatform::popSuppressValidationMessages();
 
   EXPECT_EQ(vulkan_allocation, nullptr);

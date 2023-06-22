@@ -218,11 +218,15 @@ void VulkanBaseBuffer::createInternal(const void* data,
   }
 
   // create it
-  CHECK_VKRESULT(vkCreateBuffer(vk_device.getHandle(),
-                                &buffer_info,
-                                nullptr,
-                                reinterpret_cast<VkBuffer*>(&resource_handle_)),
-                 "creating buffer");
+  CHECK_OOM_VKRESULT(vkCreateBuffer(vk_device.getHandle(),
+                                    &buffer_info,
+                                    nullptr,
+                                    reinterpret_cast<VkBuffer*>(&resource_handle_)),
+                     "creating buffer",
+                     getTrackingData().origin,
+                     buffer_info.size,
+                     vk_device,
+                     oom_logging_cb);
 
   // name it
   VkBuffer vk_buffer = reinterpret_cast<VkBuffer>(resource_handle_);

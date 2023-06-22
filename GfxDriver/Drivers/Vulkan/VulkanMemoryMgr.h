@@ -90,8 +90,7 @@ class VulkanMemoryMgr {
       bool enable_export,
       bool enable_device_address = false,
       int32_t import_allocation_fd = -1,
-      std::optional<LoggingCallback> oom_logging_cb = std::nullopt,
-      logger::Severity oom_log_level = logger::Severity::INFO);
+      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
   void free(allocation_ptr allocation);
 
   uint64_t getPeakMemoryUsage() const;

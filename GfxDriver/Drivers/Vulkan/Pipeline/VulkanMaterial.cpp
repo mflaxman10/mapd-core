@@ -244,7 +244,12 @@ void VulkanMaterial::createDescriptorResources() {
 
     result = vkCreateDescriptorPool(
         vk_device.getHandle(), &pool_ci, nullptr, &descriptor_pool_);
-    CHECK_VKRESULT(result, "creating descriptor pool");
+    CHECK_OOM_VKRESULT(result,
+                       "creating descriptor pool",
+                       resource_tracking_string_,
+                       0,
+                       vk_device,
+                       std::nullopt);
 
     // name it
     vk_device.nameVulkanObject(

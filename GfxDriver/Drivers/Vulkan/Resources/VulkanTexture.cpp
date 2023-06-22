@@ -10,6 +10,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/Texture.h"
+#include "GfxDriver/Utils/LoggingUtils.h"
 #include "Shared/scope.h"
 
 namespace gfx {
@@ -71,6 +72,17 @@ void VulkanTexture::initResource(const void* pixel_data) {
   if (!is_array_texture_) {
     CHECK_EQ(depth_, 1u);
   }
+
+  auto resource_name = getTrackingData().origin;
+
+  // Ensure we clean up any dangling Vulkan bits if initialization fails
+  bool is_complete = false;
+  ScopeGuard scope_guard = [&is_complete, this] {
+    if (!is_complete) {
+      cleanupResourceBase();
+    }
+  };
+
   //
   // create image
   //
@@ -105,13 +117,23 @@ void VulkanTexture::initResource(const void* pixel_data) {
     image_info.pNext = &ext_mem_image_ci;
   }
 
+  // Out of memory error logging callback
+  auto oom_logging_cb = [&](std::ostream& os) {
+    os << "Texture create info:\n";
+    StreamStatFormatter oom_logger(os);
+    oom_logger("Width", width_);
+    oom_logger("Height", height_);
+    oom_logger("Depth", depth_);
+  };
+
   // create
   VkResult result =
       vkCreateImage(vk_device.getHandle(), &image_info, nullptr, &vk_image_);
-  CHECK_VKRESULT(result, "creating image");
+  CHECK_OOM_VKRESULT(
+      result, "creating image", resource_name, 0, vk_device, oom_logging_cb);
 
   // name it
-  vk_device.nameVulkanObject(VK_OBJECT_TYPE_IMAGE, vk_image_, getTrackingData().origin);
+  vk_device.nameVulkanObject(VK_OBJECT_TYPE_IMAGE, vk_image_, resource_name);
 
   // memory requirements
   vk_memory_requirements_ = {};
@@ -120,13 +142,13 @@ void VulkanTexture::initResource(const void* pixel_data) {
 
   // allocate memory
   vk_memory_allocation_ =
-      vk_device.getMemoryManager().alloc(getTrackingData().origin,
+      vk_device.getMemoryManager().alloc(resource_name,
                                          vk_memory_requirements_,
                                          VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                                          allow_export,
                                          false,
-                                         -1);
-  CHECK_VKRESULT(result, "allocating image memory");
+                                         -1,
+                                         oom_logging_cb);
 
   // bind memory to image
   vkBindImageMemory(
@@ -155,11 +177,11 @@ void VulkanTexture::initResource(const void* pixel_data) {
   view_info.subresourceRange.layerCount = depth_;
 
   result = vkCreateImageView(vk_device.getHandle(), &view_info, nullptr, &vk_image_view_);
-  CHECK_VKRESULT(result, "creating image view");
+  CHECK_OOM_VKRESULT(
+      result, "creating image view", resource_name, 0, vk_device, oom_logging_cb);
 
   // name it
-  vk_device.nameVulkanObject(
-      VK_OBJECT_TYPE_IMAGE_VIEW, vk_image_view_, getTrackingData().origin);
+  vk_device.nameVulkanObject(VK_OBJECT_TYPE_IMAGE_VIEW, vk_image_view_, resource_name);
 
   //
   // create sampler?
@@ -205,17 +227,18 @@ void VulkanTexture::initResource(const void* pixel_data) {
     sampler_info.maxLod = 1.0f;
 
     result = vkCreateSampler(vk_device.getHandle(), &sampler_info, nullptr, &vk_sampler_);
-    CHECK_VKRESULT(result, "creating sampler");
+    CHECK_OOM_VKRESULT(
+        result, "creating sampler", resource_name, 0, vk_device, oom_logging_cb);
 
     // name it
-    vk_device.nameVulkanObject(
-        VK_OBJECT_TYPE_SAMPLER, vk_sampler_, getTrackingData().origin);
+    vk_device.nameVulkanObject(VK_OBJECT_TYPE_SAMPLER, vk_sampler_, resource_name);
   }
 
   if (pixel_data) {
     setPixelsInternal(width_, height_, pixel_data, true);
   }
 
+  is_complete = true;
   setUsable();
 }
 
@@ -249,7 +272,12 @@ Texture::ViewCreateResult VulkanTexture::createView(const uint32_t view_id,
   VkImageView new_image_view = VK_NULL_HANDLE;
   auto result =
       vkCreateImageView(vk_device.getHandle(), &view_info, nullptr, &new_image_view);
-  CHECK_VKRESULT(result, "creating image view");
+  CHECK_OOM_VKRESULT(result,
+                     "creating image view",
+                     getTrackingData().origin,
+                     0,
+                     vk_device,
+                     std::nullopt);
 
   auto [itr, did_insert] =
       image_view_map_.try_emplace(view_id, new_image_view, pixel_format);

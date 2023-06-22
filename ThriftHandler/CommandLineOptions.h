@@ -74,8 +74,8 @@ class CommandLineOptions {
 #else
   bool enable_rendering = false;
 #endif  // HAVE_RENDERING
-  bool enable_auto_clear_render_mem = false;
-  int render_oom_retry_threshold = 0;  // in milliseconds
+  bool enable_auto_clear_render_mem = true;
+  int render_oom_retry_threshold = 10000;  // in milliseconds
   size_t render_mem_bytes = 1000000000;
   size_t max_concurrent_render_sessions = 500;
   bool render_compositor_use_last_gpu = true;

@@ -47,6 +47,9 @@ class HAHandler : public DBHandler {
 #ifdef ENABLE_GEOS
             const std::string& libgeos_so_filename,
 #endif
+#ifdef HAVE_TORCH_TFS
+            const std::string& torch_lib_path,
+#endif
             const File_Namespace::DiskCacheConfig& disk_cache_config,
             const bool is_new_db);
 

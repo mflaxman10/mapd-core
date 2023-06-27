@@ -3113,8 +3113,10 @@ uint64_t RenderResultProcessor::processRasterMeshNonInsitu(
   auto const raster_width = raster_mesh_metadata.width;
   auto const raster_height = raster_mesh_metadata.height;
 
-  CHECK_EQ(raster_width * raster_height, row_count)
-      << raster_width << "x" << raster_height << " != " << row_count;
+  if (row_count > 0u) {
+    CHECK_EQ(raster_width * raster_height, row_count)
+        << raster_width << "x" << raster_height << " != " << row_count;
+  }
 
   const auto& result_targets = results.getTargetsMeta();
   const auto rowid_status = get_rowid_status(result_targets, render_info);

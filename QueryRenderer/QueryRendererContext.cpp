@@ -131,6 +131,17 @@ void QueryRendererContext::postJSONUpdate() {
 }
 
 void QueryRendererContext::setWidthHeight(const uint32_t width, const uint32_t height) {
+  auto const& limits = global_context_.getGfxContext().getDeviceLimits();
+
+  RUNTIME_EX_ASSERT(
+      (width > 0) && (height > 0) && (width <= limits.max_framebuffer_width) &&
+          (height <= limits.max_framebuffer_height),
+      "Invalid render size: width=" + std::to_string(width) +
+          ", height=" + std::to_string(height) + ". Width must be between 1 and " +
+          std::to_string(limits.max_framebuffer_width) +
+          " inclusive. Height must be between 1 and " +
+          std::to_string(limits.max_framebuffer_height) + " inclusive.");
+
   if ((width != width_) || (height != height_)) {
     width_ = width;
     height_ = height;

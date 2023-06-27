@@ -687,9 +687,12 @@ bool QueryRenderManager::hasRenderSession(const RenderSessionKey& render_session
 
 std::string QueryRenderManager::encodePNG(const RenderPixels& pixels,
                                           const int compression_level) {
-  CHECK_GT(pixels.width, 0u);
-  CHECK_GT(pixels.height, 0u);
-  CHECK_GT(pixels.pixels.size(), 0u);
+  RUNTIME_EX_ASSERT((pixels.width > 0) && (pixels.height > 0) && (!pixels.pixels.empty()),
+                    "Unable to encode PNG, invalid RenderPixels: width=" +
+                        std::to_string(pixels.width) +
+                        ", height=" + std::to_string(pixels.height) +
+                        ", size=" + std::to_string(pixels.pixels.size()) + ".");
+
   QueryRenderer::PngData pngdata(
       pixels.width, pixels.height, pixels.pixels, compression_level);
   return std::move(pngdata.acquireString());

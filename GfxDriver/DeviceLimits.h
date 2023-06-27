@@ -16,6 +16,9 @@ struct DeviceLimits {
   uint32_t subgroup_size = 0U;
   uint32_t max_compute_shared_memory_size = 0U;
 
+  uint32_t max_framebuffer_width = 0U;
+  uint32_t max_framebuffer_height = 0U;
+
   // Raytracing (optional)
   uint32_t shader_group_handle_size = 0U;
   uint32_t shader_group_handle_alignment = 0U;
@@ -36,7 +39,8 @@ struct DeviceLimits {
   inline bool areValid() const {
     return (uniform_buffer_alignment > 0U) && (shader_storage_buffer_alignment > 0U) &&
            (max_uniform_buffer_size > 0ULL) && (max_shader_storage_buffer_size > 0ULL) &&
-           (max_compute_shared_memory_size > 0U);
+           (max_compute_shared_memory_size > 0U) && (max_framebuffer_width > 0U) &&
+           (max_framebuffer_height > 0U);
   }
 
   inline void combine(const DeviceLimits& other) {
@@ -56,6 +60,10 @@ struct DeviceLimits {
     subgroup_size = std::min(subgroup_size, other.subgroup_size);
     max_compute_shared_memory_size =
         std::min(max_compute_shared_memory_size, other.max_compute_shared_memory_size);
+
+    max_framebuffer_width = std::min(max_framebuffer_width, other.max_framebuffer_width);
+    max_framebuffer_height =
+        std::min(max_framebuffer_height, other.max_framebuffer_height);
 
     max_draw_mesh_tasks_count =
         std::min(max_draw_mesh_tasks_count, other.max_draw_mesh_tasks_count);

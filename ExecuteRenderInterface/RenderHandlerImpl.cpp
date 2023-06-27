@@ -211,7 +211,7 @@ void RenderHandler::Impl::render_vega(
   auto png_timer = timer_start();
   auto const* pixels =
       boost::get<QueryRenderer::RenderPixels>(&render_request_info.renderData);
-  CHECK(pixels);
+  RUNTIME_EX_ASSERT(pixels, "Unable to encode PNG, pixels is NULL");
   _return.image =
       QueryRenderer::QueryRenderManager::encodePNG(*pixels, compression_level);
   auto png_time_ms = timer_stop(png_timer);

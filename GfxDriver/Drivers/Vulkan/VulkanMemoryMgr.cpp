@@ -3,6 +3,7 @@
 #include <fcntl.h>
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
@@ -83,8 +84,8 @@ VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
 
   VkMemoryRequirements req;
   vkGetBufferMemoryRequirements(device_handle, buffer, &req);
-  VkMemoryPropertyFlags props = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-  ext_mem_type_index_ = findProperties(req.memoryTypeBits, props);
+  ext_mem_type_index_ = find_memory_type_with_properties(
+      req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, mem_properties_);
 
   if (buffer != VK_NULL_HANDLE) {
     vkDestroyBuffer(device_handle, buffer, nullptr);
@@ -128,7 +129,8 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   VkStructChainBuilder alloc_info_chain(VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
                                         &alloc_info);
   alloc_info.allocationSize = requirements.size;
-  alloc_info.memoryTypeIndex = findProperties(requirements.memoryTypeBits, properties);
+  alloc_info.memoryTypeIndex = find_memory_type_with_properties(
+      requirements.memoryTypeBits, properties, mem_properties_);
 
   VkMemoryAllocateFlagsInfo flags_info = {};
   if (enable_device_address) {
@@ -247,27 +249,6 @@ void VulkanMemoryMgr::freeAllAllocations() {
 
   // TODO: verify counts and sizes are zero!
   allocation_map_.clear();
-}
-
-// Find a memory in `memoryTypeBitsRequirement` that includes all of `requiredProperties`
-uint32_t VulkanMemoryMgr::findProperties(uint32_t mem_type_bits_requirement,
-                                         VkMemoryPropertyFlags required_props) {
-  for (uint32_t memory_index = 0; memory_index < mem_properties_.memoryTypeCount;
-       ++memory_index) {
-    const uint32_t memory_type_bits = (1 << memory_index);
-    const bool is_required_type = mem_type_bits_requirement & memory_type_bits;
-    const VkMemoryPropertyFlags properties =
-        mem_properties_.memoryTypes[memory_index].propertyFlags;
-    const bool has_required_properties = (properties & required_props) == required_props;
-
-    if (is_required_type && has_required_properties) {
-      return memory_index;
-    }
-  }
-
-  CHECK(false) << "Failed to find suitable device memory type on device "
-               << device_.getGpuUUID();
-  return 0;
 }
 
 uint64_t VulkanMemoryMgr::getPeakMemoryUsage() const {

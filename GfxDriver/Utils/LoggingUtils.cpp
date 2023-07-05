@@ -4,6 +4,8 @@
 
 namespace gfx {
 
+NullOStream null_ostream;
+
 StreamStatFormatter::StreamStatFormatter(std::ostream& os,
                                          int name_width,
                                          int value_width,

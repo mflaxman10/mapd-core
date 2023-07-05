@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
@@ -217,6 +218,12 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
 
   queryExternalObjectSupport();
   findQueueFamilies(surface);
+
+  // Get memory properties for each heap by aggregating memory type information for the
+  // heap
+  VkPhysicalDeviceMemoryProperties mem_properties{};
+  vkGetPhysicalDeviceMemoryProperties(vk_physical_device_, &mem_properties);
+  memory_heap_aggregated_properties_ = get_aggregate_memory_heap_props(mem_properties);
 
   //
   // Limits

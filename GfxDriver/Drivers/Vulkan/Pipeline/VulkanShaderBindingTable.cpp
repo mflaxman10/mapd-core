@@ -4,6 +4,7 @@
 #include <iostream>
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "Shared/DebugOutputStream.h"
@@ -26,12 +27,6 @@ ShaderCounts get_shader_counts(
   }
   return counts;
 }
-
-// Align a size to the specified alignment by rounding up if necessary
-inline uint32_t align_up(uint32_t size, uint32_t alignment) {
-  return (size + alignment - 1) & ~(alignment - 1);
-}
-
 }  // namespace
 
 VulkanShaderBindingTable::VulkanShaderBindingTable(const RaytracingPipeline& pipeline)

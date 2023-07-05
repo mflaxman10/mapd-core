@@ -93,6 +93,9 @@ class VulkanPhysicalDevice : boost::noncopyable {
 
   // Get current memory utilization for all memory heaps
   VkPhysicalDeviceMemoryBudgetPropertiesEXT queryMemoryBudget();
+  const std::vector<VkMemoryPropertyFlags>& getMemoryHeapProperties() const {
+    return memory_heap_aggregated_properties_;
+  }
 
   // Image format support
   VkFormatProperties getFormatProperties(VkFormat format) const;
@@ -114,6 +117,9 @@ class VulkanPhysicalDevice : boost::noncopyable {
   // queue families
   std::vector<VkQueueFamilyProperties> queue_family_props_;
   QueueFamilyIndices queue_family_indices_;
+
+  // memory
+  std::vector<VkMemoryPropertyFlags> memory_heap_aggregated_properties_;
 
   // features and properties
   struct {

@@ -9,6 +9,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 
 #include "GfxDriver/Commands/CommandExecutor.h"
 #include "GfxDriver/Commands/CommandList.h"
@@ -259,7 +260,7 @@ TEST_F(VulkanDeviceContextTest, OutOfDeviceMemoryTest) {
   vkGetBufferMemoryRequirements(
       vulkan_dc->getHandle(), resource_handle, &vk_memory_requirements);
 
-  auto oom_logger = [](std::ostream& os) { os << "\nTest OOM logging callback"; };
+  auto oom_logger = [](std::ostream& os) { os << "Test OOM logging callback\n"; };
   VulkanMemoryMgr::allocation_ptr vulkan_allocation;
   EXPECT_THROW(vulkan_allocation = memory_mgr.alloc("OOM Test buffer",
                                                     vk_memory_requirements,
@@ -269,36 +270,27 @@ TEST_F(VulkanDeviceContextTest, OutOfDeviceMemoryTest) {
                                                     -1,
                                                     oom_logger),
                OutOfGpuMemoryError);
+  {
+    auto memory_hog = VulkanGpuMemoryHog(*vulkan_dc, 16000000, std::cout);
 
-  // Create a buffer a bit under the available memory budget. We want this to succeed
-  auto memory_hog_buffer = vulkan_dc->getResourceManager().createBaseBuffer(
-      "Memory hog buffer",
-      {BufferType::kUnspecified,
-       memory_budget.available - (1000000000ULL),
-       BufferUsageBits::kNone,
-       BufferAccessType::kDeviceLocal});
+    // Now try to create a big texture
+    resource_ptr<Texture> texture;
+    EXPECT_THROW(texture = vulkan_dc->getResourceManager().createTexture(
+                     "OOM test texture",
+                     2048,
+                     2048,
+                     1,
+                     PixelFormat::kRGBA8,
+                     1,
+                     false,
+                     ImageUsageBits::kColorAttachmentBit,
+                     get_default_sampler_state_for_format(PixelFormat::kRGBA8)),
+                 OutOfGpuMemoryError);
 
-  // Now try to create a big texture
-  resource_ptr<Texture> texture;
-  EXPECT_THROW(texture = vulkan_dc->getResourceManager().createTexture(
-                   "OOM test texture",
-                   16384,
-                   16384,
-                   1,
-                   PixelFormat::kRGBA8,
-                   1,
-                   false,
-                   ImageUsageBits::kColorAttachmentBit,
-                   get_default_sampler_state_for_format(PixelFormat::kRGBA8)),
-               OutOfGpuMemoryError);
-
-  if (memory_hog_buffer) {
-    vulkan_dc->getResourceManager().destroyBaseBuffer(std::move(memory_hog_buffer));
+    if (texture) {
+      vulkan_dc->getResourceManager().destroyTexture(std::move(texture));
+    }
   }
-  if (texture) {
-    vulkan_dc->getResourceManager().destroyTexture(std::move(texture));
-  }
-
   VulkanPlatform::popSuppressValidationMessages();
 
   EXPECT_EQ(vulkan_allocation, nullptr);

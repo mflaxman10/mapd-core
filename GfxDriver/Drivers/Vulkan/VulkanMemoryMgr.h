@@ -110,8 +110,6 @@ class VulkanMemoryMgr {
       std::unordered_map<VkDeviceMemory, std::unique_ptr<VulkanAllocation>>;
   AllocationMap allocation_map_;
 
-  uint32_t findProperties(uint32_t mem_type_bits_requirement,
-                          VkMemoryPropertyFlags required_props);
   void freeAllAllocations();
 };
 

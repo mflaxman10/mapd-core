@@ -53,8 +53,9 @@ class DeviceContext : boost::noncopyable {
   virtual void logMemoryBudgetInfo(std::ostream& os) const = 0;
 
   struct MemoryBudgetInfo {
-    uint64_t available;
+    uint64_t total;
     uint64_t used;
+    uint64_t available;
   };
   virtual MemoryBudgetInfo getMemoryBudget() const = 0;
 

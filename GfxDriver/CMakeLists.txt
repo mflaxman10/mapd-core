@@ -124,6 +124,7 @@ list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/VulkanPhysicalDevice.cpp
   Drivers/Vulkan/VulkanQueue.cpp
   Drivers/Vulkan/VulkanMemoryMgr.cpp
+  Drivers/Vulkan/VulkanMemoryUtils.cpp
   Drivers/Vulkan/VulkanDeviceContext.cpp)
 
 list(APPEND GFXDRIVER_SOURCES

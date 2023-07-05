@@ -9,6 +9,28 @@
 
 namespace gfx {
 
+//
+// class NullOStream
+//
+// ostream overload acts as a non-outputing sink for ostream operations
+class NullOStream : public std::ostream {
+ public:
+  NullOStream() : std::ostream(nullptr) {}
+  NullOStream(const NullOStream&) : std::ostream(nullptr) {}
+};
+
+template <class T>
+const NullOStream& operator<<(NullOStream&& os, const T& value) {
+  return os;
+}
+
+// global instance of NullOStream
+extern NullOStream null_ostream;
+
+//
+// class StreamStatFormatter
+//
+// Formats "stats" into consistent name / value columns
 class StreamStatFormatter {
  public:
   enum { kDefaultNameWidth = 25, kDefaultValueWidth = 11, kDefaultPrecision = 3 };
@@ -35,6 +57,7 @@ class StreamStatFormatter {
   int precision_;
 };
 
+// Format memory output into human readable form (e.g. "23.15 Mb");
 void pretty_print_bytes(std::ostream& os, uint64_t bytes, int precision = 3);
 
 }  // namespace gfx

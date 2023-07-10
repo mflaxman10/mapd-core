@@ -307,7 +307,7 @@ std::string ProjHitTestColSqlBuilder::visitFunctionOper(
                                    "ST_Intersects"sv,
                                    "ST_Disjoint"sv,
                                    "ST_Contains"sv,
-                                   "ST_Overlaps"sv,
+                                   "ST_IntersectsBox"sv,
                                    "ST_Within"sv,
                                    "ST_DWithin"sv,
                                    "ST_DFullyWithin"sv,

@@ -99,7 +99,7 @@ function download_make_install() {
     check_artifact_cleanup $artifact_name $build_dir
 }
 
-CMAKE_VERSION=3.16.5
+CMAKE_VERSION=3.25.2
 
 function install_cmake() {
   CXXFLAGS="-pthread" CFLAGS="-pthread" download_make_install ${HTTP_DEPS}/cmake-${CMAKE_VERSION}.tar.gz
@@ -627,7 +627,7 @@ function install_memkind() {
   check_artifact_cleanup v${MEMKIND_VERSION}.tar.gz memkind-${MEMKIND_VERSION}
 }
 
-GLSANG_VERSION=sdk-1.3.224.1 # stable 8/12/22
+GLSANG_VERSION=sdk-1.3.239.0 # 1/30/23
 
 function install_glslang() {
   rm -rf glslang
@@ -656,7 +656,7 @@ function install_glslang() {
   popd # glslang
 }
 
-SPIRV_CROSS_VERSION=sdk-1.3.224.1 # latest from 8/9/22
+SPIRV_CROSS_VERSION=sdk-1.3.239.0 # 1/30/23
 
 function install_spirv_cross() {
   rm -rf spirv-cross

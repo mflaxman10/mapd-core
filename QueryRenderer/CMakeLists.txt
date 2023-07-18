@@ -24,6 +24,7 @@ set(QUERY_RENDERER_SOURCES
   RenderSession.cpp
   RenderSessionMgr.cpp
   ResourceTracking.cpp
+  SlabAddressTable.cpp
 
   Cache/LineMgr.cpp
   Cache/PolyMgr.cpp

@@ -17,6 +17,7 @@
 #include "QueryRenderer/Rendering/QueryBufferPool.h"
 #include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "QueryRenderer/Rendering/Types.h"
+#include "QueryRenderer/SlabAddressTable.h"
 #include "QueryRenderer/Types.h"
 #include "Shared/DeviceGroup.h"
 #include "Shared/EnumBitmaskOps.h"
@@ -220,6 +221,8 @@ class RootPerGpuData : private boost::noncopyable {
 
   void clearQueryOutputBuffer();
 
+  const gfx::BufferWrapper* getSlabAddressTableBuffer() const;
+
  private:
   const gfx::DriverInstance& driver_;
   gfx::DeviceContextUqPtr device_ctx_;
@@ -261,6 +264,8 @@ class RootPerGpuData : private boost::noncopyable {
   TmpRasterMeshBufferWkPtrMap tmp_raster_mesh_buffer_wk_ptr_map_;
 
   std::unique_ptr<ClearQueryOutputBufferResources> clear_query_output_buffer_resources_;
+
+  std::unique_ptr<SlabAddressTable> slab_address_table_;
 
   void clearResources();
   friend class GlobalRenderContext;

@@ -111,6 +111,18 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
     }
   };
   initCachesAndResources(device_group);
+
+#ifdef HAVE_CUDA
+  // register CudaMgr callback (should not already be registered)
+  if (cuda_mgr_) {
+    device_memory_allocation_map_info_.setCBID(
+        cuda_mgr_->getDeviceMemoryAllocationMap().registerMapChangedCB(
+            [this](auto&&... args) {
+              return this->deviceMemoryAllocationMapChangedCB(
+                  std::forward<decltype(args)>(args)...);
+            }));
+  }
+#endif
 }
 
 void GlobalRenderContext::initCachesAndResources(
@@ -366,6 +378,10 @@ void GlobalRenderContext::initCachesAndResources(
                                              std::move(stats_resources),
                                              std::move(tile_stats_resources),
                                              std::move(debug_vis_resources));
+
+    // slab address table
+    gpu_data->slab_address_table_ =
+        std::make_unique<SlabAddressTable>(device_context.getResourceManager());
   }
 
   // Renderer and support components
@@ -637,6 +653,14 @@ void GlobalRenderContext::clearGpuMemory() {
 
   // Clear hit-test cache
   query_result_cache_->clear();
+
+#ifdef HAVE_CUDA
+  // unregister CudaMgr callback if needed?
+  auto const cbid = device_memory_allocation_map_info_.clearCBID();
+  if (cuda_mgr_ && cbid) {
+    cuda_mgr_->getDeviceMemoryAllocationMap().unregisterMapChangedCB(cbid);
+  }
+#endif
 }
 
 void GlobalRenderContext::clearCpuMemory() {
@@ -744,5 +768,80 @@ bool GlobalRenderContext::alwaysGenerateBoundsForPolyRendering() const {
 bool GlobalRenderContext::generateTotalTrianglesForPPLL() const {
   return false;  // flip this
 }
+
+#ifdef HAVE_CUDA
+void GlobalRenderContext::deviceMemoryAllocationMapChangedCB(const int gpu_id) {
+  // called from CudaMgr
+  // set flag under lock
+  device_memory_allocation_map_info_.setChanged(gpu_id);
+}
+#endif
+
+void GlobalRenderContext::updateSlabAddressTableAndBuffers(const int gpu_id) {
+#ifdef HAVE_CUDA
+  // check and clear flag under lock
+  bool changed = device_memory_allocation_map_info_.clearChanged(gpu_id);
+
+  // anything to do?
+  if (changed) {
+    // get GPU Data for this ID
+    auto itr = gpu_data_map_.find(gpu_id);
+    CHECK(itr != gpu_data_map_.end());
+    auto* gpu_data = itr->get();
+    CHECK(gpu_data);
+    CHECK(gpu_data->slab_address_table_);
+
+    // get all the allocations (all GPUs)
+    auto const device_memory_allocation_map =
+        cuda_mgr_->getDeviceMemoryAllocationMap().getMap();
+
+    // prepare to (re)build table
+    gpu_data->slab_address_table_->reset();
+
+    // iterate all the allocations
+    for (auto const& [cuda_addr, allocation] : device_memory_allocation_map) {
+      // only consider slab allocations on this GPU
+      if (allocation.device_uuid == gpu_data->getDeviceContext().getGpuUUID() &&
+          allocation.is_slab) {
+        // export this allocation
+        int exported_fd = cuda_mgr_->exportHandle(allocation.handle);
+        CHECK(exported_fd);
+
+        // add to table
+        gpu_data->slab_address_table_->addEntry(cuda_addr, allocation.size, exported_fd);
+      }
+    }
+
+    // finalize the table and update the shared uniform buffer
+    gpu_data->slab_address_table_->finalizeAndUpdateBuffer();
+  }
+#endif
+}
+
+#ifdef HAVE_CUDA
+void DeviceMemoryAllocationMapInfo::setCBID(const uint32_t cbid) {
+  CHECK_EQ(map_changed_cbid_, 0u);
+  map_changed_cbid_ = cbid;
+}
+const uint32_t DeviceMemoryAllocationMapInfo::clearCBID() {
+  const uint32_t cbid = map_changed_cbid_;
+  map_changed_cbid_ = 0u;
+  return cbid;
+}
+
+void DeviceMemoryAllocationMapInfo::setChanged(const int gpu_id) {
+  std::lock_guard<std::mutex> map_lock(map_changed_flags_mutex_);
+  CHECK_LT(gpu_id, kMaxGPUs);
+  map_changed_flags_[gpu_id] = true;
+}
+
+bool DeviceMemoryAllocationMapInfo::clearChanged(const int gpu_id) {
+  std::lock_guard<std::mutex> map_lock(map_changed_flags_mutex_);
+  CHECK_LT(gpu_id, kMaxGPUs);
+  bool was_changed = map_changed_flags_[gpu_id];
+  map_changed_flags_[gpu_id] = false;
+  return was_changed;
+}
+#endif
 
 }  // namespace QueryRenderer

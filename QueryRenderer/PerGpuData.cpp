@@ -54,8 +54,9 @@ RootPerGpuData::RootPerGpuData(const gfx::DriverInstance& driver,
           gfx::InteropBufferManager::createInteropBufferManager(*device_ctx_)) {}
 
 RootPerGpuData::~RootPerGpuData() {
-  // Explicitly delete PPLLResources class before destroying device
+  // Explicitly delete PPLLResources and SlabAddressTable classes before destroying device
   ppll_resources_ = nullptr;
+  slab_address_table_ = nullptr;
   driver_.destroyDeviceContext(std::move(device_ctx_));
 }
 
@@ -382,6 +383,10 @@ void RootPerGpuData::clearResources() {
   if (clear_query_output_buffer_resources_) {
     clear_query_output_buffer_resources_->destroyResources(resource_mgr);
   }
+
+  if (slab_address_table_) {
+    slab_address_table_->destroyResources();
+  }
 }
 
 gfx::InteropBufferManager& RootPerGpuData::getInteropBufferMgr() const {
@@ -451,6 +456,11 @@ void RootPerGpuData::clearQueryOutputBuffer() {
       timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(timer);
   LOG(INFO) << "GPU " << getGpuId() << ": Clear QOB took " << us << "us";
 #endif
+}
+
+const gfx::BufferWrapper* RootPerGpuData::getSlabAddressTableBuffer() const {
+  CHECK(slab_address_table_);
+  return slab_address_table_->getTableBuffer();
 }
 
 GpuId BasePerGpuData::getGpuId() const {

@@ -217,6 +217,11 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
     // Must be called first to ensure RenderPasses are built before Pipelines
     global_context_.prepareRenderTargets(ctx, used_gpus);
 
+    // update slab wrappers if CUDA allocations changed
+    for (auto const& gpu_id : used_gpus) {
+      global_context_.updateSlabAddressTableAndBuffers(gpu_id);
+    }
+
     // update everything marked dirty before rendering
     ctx.updateSceneGraph();
 
@@ -583,6 +588,11 @@ RawRenderData Renderer::renderRawData(QueryRendererContext& ctx) const {
     // Must be called first to ensure RenderPasses are built before Pipelines
     global_context_.prepareRenderTargets(ctx, used_gpus);
 
+    // update slab wrappers if CUDA allocations changed
+    for (auto const& gpu_id : used_gpus) {
+      global_context_.updateSlabAddressTableAndBuffers(gpu_id);
+    }
+
     // update everything marked dirty before rendering
     ctx.updateSceneGraph();
 
@@ -850,6 +860,9 @@ RenderPixels Renderer::compositeRenderDataToPixels(
     if (ctx.doHitTest()) {
       ctx.hit_test_buffers_->createPbo(device_context.getGpuId(), width, height);
     }
+
+    // update slab wrappers if CUDA allocations changed
+    global_context_.updateSlabAddressTableAndBuffers(gpu_id);
 
     auto& gpu_data = global_context_.getGpuData(device_context.getGpuId());
 

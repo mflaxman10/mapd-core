@@ -311,6 +311,8 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::TRY_STRING_CAST;
     case SqlStringOpKind::POSITION:
       return TStringOpKind::POSITION;
+    case SqlStringOpKind::JAROWINKLER_SIMILARITY:
+      return TStringOpKind::JAROWINKLER_SIMILARITY;
     default:
       UNREACHABLE();
   }

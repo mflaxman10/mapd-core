@@ -223,6 +223,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         return SqlStringOpKind::POSITION;
       case TStringOpKind::JAROWINKLER_SIMILARITY:
         return SqlStringOpKind::JAROWINKLER_SIMILARITY;
+      case TStringOpKind::LEVENSHTEIN_DISTANCE:
+        return SqlStringOpKind::LEVENSHTEIN_DISTANCE;
       default:
         UNREACHABLE();
     }

@@ -9,7 +9,7 @@
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/PPLLRender.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/VertexBufferRef.h"
+#include "GfxDriver/Resources/BufferRef.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Data/QueryDataTable.h"

@@ -33,9 +33,8 @@ void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
 
 void CmdDrawVerticesSingle::executeImpl(CommandExecutor& executor) {
   executor.drawVertices(pipeline,
-                        vertex_buffer,
+                        vertex_buffer_ref,
                         vertex_count,
-                        offset_bytes,
                         first_vertex,
                         instance_count,
                         start_instance);
@@ -52,18 +51,22 @@ void CmdDrawVerticesMulti::executeImpl(CommandExecutor& executor) {
 
 void CmdDrawIndirect::executeImpl(CommandExecutor& executor) {
   executor.drawIndirect(
-      pipeline, vertex_buffer, indirect_buffer, draw_count, first_index);
+      pipeline, vertex_buffer_ref, indirect_buffer_ref, draw_count, first_index);
 }
 
 void CmdDrawIndirectIndexed::executeImpl(CommandExecutor& executor) {
-  executor.drawIndirectIndexed(
-      pipeline, vertex_buffer, index_buffer, indirect_buffer, draw_count, first_index);
+  executor.drawIndirectIndexed(pipeline,
+                               vertex_buffer_ref,
+                               index_buffer_ref,
+                               indirect_buffer_ref,
+                               draw_count,
+                               first_index);
 }
 
 void CmdDrawIndexedSingle::executeImpl(CommandExecutor& executor) {
   executor.drawIndexed(pipeline,
-                       vertex_buffer,
-                       index_buffer,
+                       vertex_buffer_ref,
+                       index_buffer_ref,
                        index_count,
                        start_index,
                        vertex_offset,
@@ -74,7 +77,7 @@ void CmdDrawIndexedSingle::executeImpl(CommandExecutor& executor) {
 void CmdDrawIndexedMulti::executeImpl(CommandExecutor& executor) {
   executor.drawIndexed(pipeline,
                        vertex_buffer_refs,
-                       index_buffer,
+                       index_buffer_ref,
                        index_count,
                        start_index,
                        instance_count,

@@ -62,23 +62,20 @@ struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
 
 struct CmdDrawVerticesSingle final : public Command<CmdDrawVerticesSingle> {
   Pipeline& pipeline;
-  const VertexBuffer& vertex_buffer;
+  const VertexBufferRef vertex_buffer_ref;
   uint32_t vertex_count;
-  uint64_t offset_bytes;
   uint32_t first_vertex;
   uint32_t instance_count;
   uint32_t start_instance;
   CmdDrawVerticesSingle(Pipeline& pipeline,
-                        const VertexBuffer& vertex_buffer,
+                        const VertexBufferRef& vertex_buffer_ref,
                         uint32_t vertex_count,
-                        uint64_t offset_bytes,
                         uint32_t first_vertex,
                         uint32_t instance_count,
                         uint32_t start_instance)
       : pipeline{pipeline}
-      , vertex_buffer{vertex_buffer}
+      , vertex_buffer_ref{vertex_buffer_ref}
       , vertex_count{vertex_count}
-      , offset_bytes{offset_bytes}
       , first_vertex{first_vertex}
       , instance_count{instance_count}
       , start_instance{start_instance} {}
@@ -109,18 +106,18 @@ struct CmdDrawVerticesMulti final : public Command<CmdDrawVerticesMulti> {
 
 struct CmdDrawIndirect final : public Command<CmdDrawIndirect> {
   Pipeline& pipeline;
-  const VertexBuffer& vertex_buffer;
-  const IndirectDrawVertexBuffer& indirect_buffer;
+  const VertexBufferRef vertex_buffer_ref;
+  const IndirectDrawVertexBufferRef indirect_buffer_ref;
   uint32_t draw_count;
   uint32_t first_index;
   CmdDrawIndirect(Pipeline& pipeline,
-                  const VertexBuffer& vertex_buffer,
-                  const IndirectDrawVertexBuffer& indirect_buffer,
+                  const VertexBufferRef& vertex_buffer_ref,
+                  const IndirectDrawVertexBufferRef& indirect_buffer_ref,
                   uint32_t draw_count,
                   uint32_t first_index)
       : pipeline{pipeline}
-      , vertex_buffer{vertex_buffer}
-      , indirect_buffer{indirect_buffer}
+      , vertex_buffer_ref{vertex_buffer_ref}
+      , indirect_buffer_ref{indirect_buffer_ref}
       , draw_count{draw_count}
       , first_index{first_index} {}
   void executeImpl(CommandExecutor& executor);
@@ -128,21 +125,21 @@ struct CmdDrawIndirect final : public Command<CmdDrawIndirect> {
 
 struct CmdDrawIndirectIndexed final : public Command<CmdDrawIndirectIndexed> {
   Pipeline& pipeline;
-  const VertexBuffer& vertex_buffer;
-  const IndexBuffer& index_buffer;
-  const IndirectDrawIndexBuffer& indirect_buffer;
+  const VertexBufferRef vertex_buffer_ref;
+  const IndexBufferRef index_buffer_ref;
+  const IndirectDrawIndexBufferRef indirect_buffer_ref;
   uint32_t draw_count;
   uint32_t first_index;
   CmdDrawIndirectIndexed(Pipeline& pipeline,
-                         const VertexBuffer& vertex_buffer,
-                         const IndexBuffer& index_buffer,
-                         const IndirectDrawIndexBuffer& indirect_buffer,
+                         const VertexBufferRef& vertex_buffer_ref,
+                         const IndexBufferRef& index_buffer_ref,
+                         const IndirectDrawIndexBufferRef& indirect_buffer_ref,
                          uint32_t draw_count,
                          uint32_t first_index)
       : pipeline{pipeline}
-      , vertex_buffer{vertex_buffer}
-      , index_buffer{index_buffer}
-      , indirect_buffer{indirect_buffer}
+      , vertex_buffer_ref{vertex_buffer_ref}
+      , index_buffer_ref{index_buffer_ref}
+      , indirect_buffer_ref{indirect_buffer_ref}
       , draw_count{draw_count}
       , first_index{first_index} {}
   void executeImpl(CommandExecutor& executor);
@@ -150,24 +147,24 @@ struct CmdDrawIndirectIndexed final : public Command<CmdDrawIndirectIndexed> {
 
 struct CmdDrawIndexedSingle final : public Command<CmdDrawIndexedSingle> {
   Pipeline& pipeline;
-  const VertexBuffer& vertex_buffer;
-  const IndexBuffer& index_buffer;
+  const VertexBufferRef vertex_buffer_ref;
+  const IndexBufferRef index_buffer_ref;
   uint32_t index_count;
   uint32_t start_index;
   int32_t vertex_offset;
   uint32_t instance_count;
   uint32_t start_instance;
   CmdDrawIndexedSingle(Pipeline& pipeline,
-                       const VertexBuffer& vertex_buffer,
-                       const IndexBuffer& index_buffer,
+                       const VertexBufferRef& vertex_buffer_ref,
+                       const IndexBufferRef& index_buffer_ref,
                        uint32_t index_count,
                        uint32_t start_index,
                        int32_t vertex_offset,
                        uint32_t instance_count,
                        uint32_t start_instance)
       : pipeline{pipeline}
-      , vertex_buffer{vertex_buffer}
-      , index_buffer{index_buffer}
+      , vertex_buffer_ref{vertex_buffer_ref}
+      , index_buffer_ref{index_buffer_ref}
       , index_count{index_count}
       , start_index{start_index}
       , vertex_offset{vertex_offset}
@@ -179,21 +176,21 @@ struct CmdDrawIndexedSingle final : public Command<CmdDrawIndexedSingle> {
 struct CmdDrawIndexedMulti final : public Command<CmdDrawIndexedMulti> {
   Pipeline& pipeline;
   const VertexBufferRefs& vertex_buffer_refs;
-  const IndexBuffer& index_buffer;
+  const IndexBufferRef index_buffer_ref;
   uint32_t index_count;
   uint32_t start_index;
   uint32_t instance_count;
   uint32_t start_instance;
   CmdDrawIndexedMulti(Pipeline& pipeline,
                       const VertexBufferRefs& vertex_buffer_refs,
-                      const IndexBuffer& index_buffer,
+                      const IndexBufferRef& index_buffer_ref,
                       uint32_t index_count,
                       uint32_t start_index,
                       uint32_t instance_count,
                       uint32_t start_instance)
       : pipeline{pipeline}
       , vertex_buffer_refs{vertex_buffer_refs}
-      , index_buffer{index_buffer}
+      , index_buffer_ref{index_buffer_ref}
       , index_count{index_count}
       , start_index{start_index}
       , instance_count{instance_count}

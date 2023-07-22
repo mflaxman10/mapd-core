@@ -404,9 +404,9 @@ bool WindBarbMark::draw(const gfx::DeviceContext& device_ctx,
       .pushLabel("WindBarb draw")
       .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.graphics_pipelines[0],
-                    *primitive_assembly->getVertexBuffer(),
-                    primitive_assembly->numVertices(),
-                    primitive_assembly->getVertexBufferOffsetBytes())
+                    {*primitive_assembly->getVertexBuffer(),
+                     primitive_assembly->getVertexBufferOffsetBytes()},
+                    primitive_assembly->numVertices())
       .endRenderPass()
       .popLabel()
       .flush("WindBarb draw", gfx::CommandList::SubmitType::kImmediateReturn);

@@ -296,9 +296,9 @@ bool PointMark::draw(const gfx::DeviceContext& device_ctx,
       .pushLabel("Point draw")
       .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.graphics_pipelines[0],
-                    *primitive_assembly->getVertexBuffer(),
-                    primitive_assembly->numVertices(),
-                    primitive_assembly->getVertexBufferOffsetBytes())
+                    {*primitive_assembly->getVertexBuffer(),
+                     primitive_assembly->getVertexBufferOffsetBytes()},
+                    primitive_assembly->numVertices())
       .endRenderPass()
       .popLabel()
       .flush("PointMark draw", gfx::CommandList::SubmitType::kImmediateReturn);

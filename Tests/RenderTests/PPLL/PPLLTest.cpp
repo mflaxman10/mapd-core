@@ -481,9 +481,8 @@ TEST_F(UntypedPPLLTest, StencilThenCoverTest) {
   // stencil pass
   cmd_list.beginRenderPass(*stencil_render_pass, *framebuffer)
       .drawVertices(
-          *stencil_pipeline, *vertex_buffer, circle_num_verts, 0UL, circle_first_vert)
-      .drawVertices(
-          *stencil_pipeline, *vertex_buffer, shape_num_verts, 0UL, shape_first_vert)
+          *stencil_pipeline, *vertex_buffer, circle_num_verts, circle_first_vert)
+      .drawVertices(*stencil_pipeline, *vertex_buffer, shape_num_verts, shape_first_vert)
       .endRenderPass()
       .flush(kFlushName);
 

@@ -67,9 +67,8 @@ class VulkanCommandExecutor : public CommandExecutor {
   void drawFullScreenQuad(Pipeline& pipeline) override;
 
   void drawVertices(Pipeline& pipeline,
-                    const VertexBuffer& vertex_buffer,
+                    const VertexBufferRef& vertex_buffer_ref,
                     uint32_t vertex_count,
-                    uint64_t offset_bytes,
                     uint32_t first_vertex,
                     uint32_t instance_count,
                     uint32_t start_instance) override;
@@ -82,21 +81,21 @@ class VulkanCommandExecutor : public CommandExecutor {
                     uint32_t start_instance) override;
 
   void drawIndirect(Pipeline& pipeline,
-                    const VertexBuffer& vertex_buffer,
-                    const IndirectDrawVertexBuffer& indirect_buffer,
+                    const VertexBufferRef& vertex_buffer_ref,
+                    const IndirectDrawVertexBufferRef& indirect_buffer_ref,
                     uint32_t draw_count,
                     uint32_t first_index) override;
 
   void drawIndirectIndexed(Pipeline& pipeline,
-                           const VertexBuffer& vertex_buffer,
-                           const IndexBuffer& index_buffer,
-                           const IndirectDrawIndexBuffer& buffer,
+                           const VertexBufferRef& vertex_buffer_ref,
+                           const IndexBufferRef& index_buffer_ref,
+                           const IndirectDrawIndexBufferRef& buffer_ref,
                            uint32_t draw_count,
                            uint32_t first_index) override;
 
   void drawIndexed(Pipeline& pipeline,
-                   const VertexBuffer& vertex_buffer,
-                   const IndexBuffer& index_buffer,
+                   const VertexBufferRef& vertex_buffer_ref,
+                   const IndexBufferRef& index_buffer_ref,
                    uint32_t index_count,
                    uint32_t start_index,
                    int32_t vertex_offset,
@@ -105,7 +104,7 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   void drawIndexed(Pipeline& pipeline,
                    const VertexBufferRefs& vertex_buffer_refs,
-                   const IndexBuffer& index_buffer,
+                   const IndexBufferRef& index_buffer_ref,
                    uint32_t index_count,
                    uint32_t start_index,
                    uint32_t instance_count,
@@ -203,7 +202,8 @@ class VulkanCommandExecutor : public CommandExecutor {
                         const uint32_t binding,
                         const uint64_t offset_bytes);
   void bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
-                       const IndexBuffer& index_buffer);
+                       const IndexBuffer& index_buffer,
+                       const uint64_t offset_bytes);
   inline void clearBindings() {
     is_viewport_bound_ = false;
     bound_graphics_pipeline_ = VK_NULL_HANDLE;

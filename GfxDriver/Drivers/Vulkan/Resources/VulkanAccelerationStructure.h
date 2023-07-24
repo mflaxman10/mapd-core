@@ -23,7 +23,7 @@ class VulkanAccelerationStructureBuilder : public AccelerationStructure::Builder
   void addInstanceData(const AccelerationStructure::InstanceMatrixType& matrix,
                        DeviceAddress blas_device_address,
                        uint8_t visibility_mask = 0XFF,
-                       uint32_t sbt_custom_index = 0u,
+                       uint32_t instance_custom_index = 0u,
                        uint32_t sbt_record_offset = 0u) override;
   uint64_t getInstancesBufferSize() const override;
   resource_ptr<AccelerationStructure> buildTopLevel(

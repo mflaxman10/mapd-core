@@ -165,6 +165,35 @@ void LightManager::Impl::bindToMaterial(Material& material,
   material.setUniformAttribute("shadowBias", shadow_bias);
 }
 
+std::ostream& operator<<(std::ostream& os, const LightDescriptor::Type value) {
+  using e = LightDescriptor::Type;
+  switch (value) {
+    case e::kPoint:
+      os << "Point";
+      break;
+    case e::kParallel:
+      os << "Parallel";
+      break;
+    case e::kCOUNT:
+      UNREACHABLE();
+      break;
+  }
+  return os;
+}
+
+std::string to_string(const LightDescriptor::Type value) {
+  using e = LightDescriptor::Type;
+  switch (value) {
+    case e::kPoint:
+      return "Point";
+    case e::kParallel:
+      return "Parallel";
+    case e::kCOUNT:
+      UNREACHABLE();
+  }
+  return "";
+}
+
 //
 // LightManager
 //

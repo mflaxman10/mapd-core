@@ -577,12 +577,10 @@ void VulkanMaterial::setAccelerationStructureInfo(
     uint32_t binding) {
   auto& writer_info = getWriterInfoForBinding(binding);
   auto& accel_structure_info = writer_info.accel_structure_info;
-  writer_info.accel_structure_handles.push_back(
-      reinterpret_cast<VkAccelerationStructureKHR>(accel_structure.getResourceHandle()));
-  accel_structure_info.accelerationStructureCount =
-      writer_info.accel_structure_handles.size();
-  accel_structure_info.pAccelerationStructures =
-      writer_info.accel_structure_handles.data();
+  accel_structure_info.accelerationStructureCount = 1;
+  writer_info.accel_structure_handle =
+      reinterpret_cast<VkAccelerationStructureKHR>(accel_structure.getResourceHandle());
+  accel_structure_info.pAccelerationStructures = &writer_info.accel_structure_handle;
   writer_info.writer->pNext = &accel_structure_info;
 
   descriptors_dirty_ = true;

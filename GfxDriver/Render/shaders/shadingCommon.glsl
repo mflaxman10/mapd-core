@@ -13,6 +13,6 @@ struct MaterialProperties {
   int pad[3];
 };
 
-const int kMaterialPropsBinding = 4;
-const int kLightDataBinding = 5;
-const int kLightUniformsBinding = 6;
+const int kMaterialPropsBinding = 5;
+const int kLightDataBinding = 6;
+const int kLightUniformsBinding = 7;

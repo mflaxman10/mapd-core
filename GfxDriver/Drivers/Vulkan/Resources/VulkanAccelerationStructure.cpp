@@ -192,7 +192,7 @@ void VulkanAccelerationStructureBuilder::addInstanceData(
     const AccelerationStructure::InstanceMatrixType& matrix,
     DeviceAddress blas_device_addr,
     uint8_t visibility_mask,
-    uint32_t sbt_custom_index,
+    uint32_t instance_custom_index,
     uint32_t sbt_record_offset) {
   CHECK_NE(blas_device_addr, 0u);
   instance_data_.resize(instance_data_.size() + 1);
@@ -200,7 +200,7 @@ void VulkanAccelerationStructureBuilder::addInstanceData(
   auto& new_instance = instance_data_.back();
   std::memcpy(
       &new_instance.transform, glm::value_ptr(matrix), sizeof(VkTransformMatrixKHR));
-  new_instance.instanceCustomIndex = sbt_custom_index;
+  new_instance.instanceCustomIndex = instance_custom_index;
   new_instance.mask = visibility_mask;
   new_instance.instanceShaderBindingTableRecordOffset = sbt_record_offset;
   new_instance.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;

@@ -27,7 +27,8 @@ void main() {
   vec3 V = projectionType == PROJECTION_TYPE_PERSPECTIVE
                              ? normalize(fWorldPos - cameraPosition.xyz)
                              : vec3(0, 0, 1);
-  vec4 color = shade_point(fInstanceIndex, fWorldPos, normalize(fNormal), V, use_albedo);
+  MaterialProperties material = materials[fInstanceIndex];
+  vec4 color = shade_point(material, fWorldPos, normalize(fNormal), V, use_albedo);
 
   // Output to Framebuffer
   out_color = color;

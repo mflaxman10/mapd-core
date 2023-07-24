@@ -79,7 +79,7 @@ class VulkanMaterial : public Material {
     VkWriteDescriptorSet* writer = nullptr;
     VkDescriptorBufferInfo buffer_info;
     std::vector<VkDescriptorImageInfo> image_infos;
-    std::vector<VkAccelerationStructureKHR> accel_structure_handles;
+    VkAccelerationStructureKHR accel_structure_handle;
     VkWriteDescriptorSetAccelerationStructureKHR accel_structure_info;
   };
 

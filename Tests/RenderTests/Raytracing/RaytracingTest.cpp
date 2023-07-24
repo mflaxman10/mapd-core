@@ -366,7 +366,7 @@ TEST_F(RaytracingTest, InstancingTest) {
   // Material properties
   PBRMaterialManager material_mgr;
   material_mgr.addCookTorranceMaterial(PBRMaterialDescriptor::ColorSource::kConstant,
-                                       glm::vec4{0.6f, 0.8f, 0.4f, 1.0f},
+                                       glm::vec4{0.4f, 0.6f, 0.2f, 1.0f},
                                        1.0f,
                                        0.2f,
                                        0.7f);
@@ -393,8 +393,16 @@ TEST_F(RaytracingTest, InstancingTest) {
 #endif
 
   // Compare to golden image
-  EXPECT_TRUE(
-      this->golden_image_->compare(*output_texture, "rt_instancing_test", false, 14, 20));
+  // Golden image generated on 2080ti with 520 drivers
+  // Currently only RTX cards support ray query
+  if (any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kRayQuery)) {
+    EXPECT_TRUE(this->golden_image_->compare(*output_texture, "rt_instancing_test"));
+  } else {
+    // Compute ray tracing does not match
+    LOG(ERROR) << "compute raytracing detected, using tolerance";
+    EXPECT_TRUE(
+        this->golden_image_->compare(*output_texture, "rt_instancing_test", false, 3, 1));
+  }
 
   // Cleanup resources
   resource_mgr.destroyPipeline(std::move(pipeline));
@@ -476,8 +484,8 @@ TEST_F(RaytracingTest, AABBTest) {
          kSphereRadius});
 
     auto const& s = spheres.back();
-    bounds.push_back(
-        {glm::vec3(-kSphereRadius) + s.center, glm::vec3(kSphereRadius) + s.center});
+    bounds.emplace_back(glm::vec3(-kSphereRadius) + s.center,
+                        glm::vec3(kSphereRadius) + s.center);
   }
 
   // Create and update the spheres buffer
@@ -626,6 +634,11 @@ TEST_F(RaytracingTest, AABBTest) {
                                        1.0f,
                                        0.2f,
                                        0.5f);
+  material_mgr.addCookTorranceMaterial(PBRMaterialDescriptor::ColorSource::kConstant,
+                                       glm::vec4{0.5f, 0.5f, 0.5f, 1.0f},
+                                       1.0f,
+                                       0.2f,
+                                       0.5f);
   auto material_data_ssbo = material_mgr.createBuffer(resource_mgr);
   material_mgr.updateBufferData(*material_data_ssbo);
   material_mgr.bindToMaterial(*material, *material_data_ssbo);
@@ -655,20 +668,16 @@ TEST_F(RaytracingTest, AABBTest) {
 #endif
 
   // Compare to golden image
-  // Golden image generated on 2080ti with 525 drivers
-  // 470 drivers render different than all newer drivers
-  // When we migrate to 495+ RTX should produce an identical image
-  // and tolerances can be removed for them
-
+  // Golden image generated on 2080ti with 520 drivers
   // Currently only RTX cards support ray query
-  // if (any_bits_set(device_caps & DeviceCapabilityBits::kRayQuery)) {
-  //   EXPECT_TRUE(this->golden_image_->compare(*output_texture, "rt_aabb_test"));
-  // } else {
-  // Compute ray tracing does not match
-  LOG(ERROR) << "compute raytracing detected, using tolerance";
-  EXPECT_TRUE(
-      this->golden_image_->compare(*output_texture, "rt_aabb_test", false, 197, 7));
-  // }
+  if (any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kRayQuery)) {
+    EXPECT_TRUE(this->golden_image_->compare(*output_texture, "rt_aabb_test"));
+  } else {
+    // Compute ray tracing does not match
+    LOG(ERROR) << "compute raytracing detected, using tolerance";
+    EXPECT_TRUE(
+        this->golden_image_->compare(*output_texture, "rt_aabb_test", false, 13, 7));
+  }
 
   // Cleanup resources
   resource_mgr.destroyPipeline(std::move(pipeline));

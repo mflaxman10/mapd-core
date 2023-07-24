@@ -104,8 +104,9 @@ void main() {
 
   // Evaluate shading, getting color and reflectivity at the hit point
   vec3 reflectivity = vec3(0);
-  vec4 shaded_color = shade_point(
-      0, world_pos, world_normal, -gl_WorldRayDirectionEXT, color, reflectivity);
+  MaterialProperties material = materials[0];
+  material.albedo = vec4(color, 1.0);
+  vec4 shaded_color = shade_point(material, world_pos, world_normal, -gl_WorldRayDirectionEXT, reflectivity);
 
   // Write values to payload
   rayPayload.color = shaded_color.rgb * rayPayload.reflectivity;

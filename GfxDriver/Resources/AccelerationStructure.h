@@ -27,7 +27,9 @@ class AccelerationStructure : public Resource {
   struct AABB {
     glm::vec3 min;
     glm::vec3 max;
-    float pad[2];  // alignment must be multiple of 8
+    uint64_t pad;  // alignment must be multiple of 8
+    AABB() = default;
+    AABB(const glm::vec3& min, const glm::vec3& max) : min{min}, max{max}, pad{0} {}
   };
 
   struct AABBData {
@@ -50,7 +52,7 @@ class AccelerationStructure : public Resource {
     virtual void addInstanceData(const InstanceMatrixType& matrix,
                                  DeviceAddress blas_device_address,
                                  uint8_t visibility_mask = 0XFF,
-                                 uint32_t shader_binding_table_custom_index = 0u,
+                                 uint32_t instance_custom_index = 0u,
                                  uint32_t shader_binding_table_record_offset = 0u) = 0;
     virtual uint64_t getInstancesBufferSize() const = 0;
 

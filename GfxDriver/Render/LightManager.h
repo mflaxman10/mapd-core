@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <ostream>
 
 #include <glm/vec3.hpp>
 
@@ -42,6 +43,9 @@ class LightDescriptor {
  private:
   uint32_t index_;
 };
+
+std::ostream& operator<<(std::ostream& os, const LightDescriptor::Type value);
+std::string to_string(const LightDescriptor::Type);
 
 //
 // LightManager

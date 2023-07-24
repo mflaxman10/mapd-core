@@ -119,23 +119,22 @@ vec4 cook_torrance(vec3 albedo, float roughness, float metallic, vec3 P, vec3 N,
 }
 
 // All inputs are in world space
-vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 V, vec3 albedo) {
+vec4 shade_point(const MaterialProperties material, vec3 P, vec3 N, vec3 V) {
   // Get material properties from SSBO
   // Properties are defined in terms of Cook-Torrance
   // To alias properties for Blinn-Phong:
   // - Use 'roughness' as glossiness (specular exponent)
   // - Use 'metallic' as specular strength (multiplier)
-  MaterialProperties material = materials[props_index];
 
   // Compute the color
   // color.a = specular opacity and overrides general opacity
   vec4 color;
   if (material.shadingModel == SHADING_MODEL_CONSTANT) {
-    color = vec4(albedo, 0.0); // no specular
+    color = vec4(material.albedo); // no specular
   } else if (material.shadingModel == SHADING_MODEL_BLINN_PHONG) {
-    color = blinn_phong_diffuse(albedo, material.roughness, material.metallic, P, N, V);
+    color = blinn_phong_diffuse(material.albedo.rgb, material.roughness, material.metallic, P, N, V);
   } else {
-    color = cook_torrance(albedo, material.roughness, material.metallic, P, N, V);
+    color = cook_torrance(material.albedo.rgb, material.roughness, material.metallic, P, N, V);
   }
 
   // Mix returned specular opacity with base surface opacity
@@ -147,26 +146,25 @@ vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 V, vec3 albedo) {
 }
 
 // All inputs are in world space
-vec4 shade_point(int props_index, vec3 P, vec3 N, vec3 V, vec3 albedo, out vec3 reflectivity) {
+vec4 shade_point(const MaterialProperties material, vec3 P, vec3 N, vec3 V, out vec3 reflectivity) {
   // Get material properties from SSBO
   // Properties are defined in terms of Cook-Torrance
   // To alias properties for Blinn-Phong:
   // - Use 'roughness' as glossiness (specular exponent)
   // - Use 'metallic' as specular strength (multiplier)
-  MaterialProperties material = materials[props_index];
 
   // Compute the color
   // color.a = specular opacity and overrides general opacity
   vec4 color;
   if (material.shadingModel == SHADING_MODEL_CONSTANT) {
-    color = vec4(albedo, 0.0); // no specular
+    color = vec4(material.albedo.rgb, 0.0); // no specular
     reflectivity = vec3(0);
   } else if (material.shadingModel == SHADING_MODEL_BLINN_PHONG) {
-    color = blinn_phong_diffuse(albedo, material.roughness, material.metallic, P, N, V);
+    color = blinn_phong_diffuse(material.albedo.rgb, material.roughness, material.metallic, P, N, V);
     reflectivity = vec3(0);
   } else {
-    color = cook_torrance(albedo, material.roughness, material.metallic, P, N, V);
-    reflectivity = cook_torrance_reflectivity(albedo, material.metallic, N, V);
+    color = cook_torrance(material.albedo.rgb, material.roughness, material.metallic, P, N, V);
+    reflectivity = cook_torrance_reflectivity(material.albedo.rgb, material.metallic, N, V);
   }
 
   // Mix returned specular opacity with base surface opacity

@@ -21,7 +21,9 @@ void main() {
   executeCallableEXT(0, 1);
 
   vec3 reflectivity = vec3(0);
-  vec4 color = shade_point(0, world_pos, world_normal, -gl_WorldRayDirectionEXT, callableValue, reflectivity);
+  MaterialProperties material = materials[0];
+  material.albedo = vec4(callableValue, 1.0);
+  vec4 color = shade_point(material, world_pos, world_normal, -gl_WorldRayDirectionEXT, reflectivity);
 
   // Write values to payload
   rayPayload.color = color.rgb * rayPayload.reflectivity;

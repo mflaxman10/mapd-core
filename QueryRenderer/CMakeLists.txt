@@ -207,7 +207,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Interop/QueryBuffer.cpp
   Interop/InteropBufferMgr.cpp)
 
-list (APPEND QUERY_RENDERER_SOURCES
+list(APPEND QUERY_RENDERER_SOURCES
   Interface/RenderSessionKey.cpp
   Interface/SqlSelectedTableInfo.cpp
   Interface/Distributed/RawRenderData.cpp
@@ -228,11 +228,17 @@ if(HOTLOAD_SHADER_TEMPLATE_FILES)
   add_definitions(-DQUERY_RENDERER_SOURCE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 else()
   include(GenerateShaderTemplates)
+
+  list(APPEND ShaderTemplateFiles
+    "${CMAKE_CURRENT_SOURCE_DIR}/ShaderManifest.json"
+    "${CMAKE_SOURCE_DIR}/GfxDriver/Render/shaders/ShaderManifest.json")
+
   generateShaderTemplates(
     ${CMAKE_SOURCE_DIR}/scripts
-    ${CMAKE_CURRENT_SOURCE_DIR}/ShaderManifest.json
+    "${ShaderTemplateFiles}"
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp
     ShaderTemplates)
+
   target_include_directories(QueryRenderer PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp)
   target_link_libraries(QueryRenderer ShaderTemplates)
 endif()

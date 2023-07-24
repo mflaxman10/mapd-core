@@ -50,8 +50,8 @@ add_executable(QueryRendererTest
 add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 add_compile_definitions(GFX_DRIVER_PATH=\"${CMAKE_SOURCE_DIR}/GfxDriver/\")
 
-target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
-target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
+target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp/ShaderTemplates)
+target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp/ShaderTemplates)
 
 target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
 target_link_libraries(GfxDriverTest gtest GfxDriver Shared ${TBB_LIBS} ${CMAKE_DL_LIBS})

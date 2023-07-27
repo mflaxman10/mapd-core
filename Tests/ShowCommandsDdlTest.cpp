@@ -49,6 +49,7 @@ extern size_t g_logs_system_tables_max_files_count;
 std::string test_binary_file_path;
 std::string test_source_path;
 bool g_run_odbc{false};
+bool g_custom_odbc_inst{false};  // Are tests being run with a custom odbcinst.ini file?
 
 namespace bf = boost::filesystem;
 namespace po = boost::program_options;
@@ -3220,6 +3221,34 @@ TEST_F(ShowSupportedDataSourcesTest, MissingOdbcDriversConfig) {
   });
   // clang-format on
 }
+
+TEST_F(ShowSupportedDataSourcesTest, CustomOdbcInst) {
+  if (!g_run_odbc) {
+    GTEST_SKIP() << "ODBC tests are disabled";
+  }
+  if (!g_custom_odbc_inst) {
+    GTEST_SKIP() << "This test requires a custom odbcinst.ini file";
+  }
+  g_enable_fsi = true;
+  // clang-format off
+  sqlAndCompareResult("SHOW SUPPORTED DATA SOURCES;", {
+    {"FILE", "DELIMITED_FILE", ""},
+    {"FILE", "PARQUET_FILE", ""},
+    {"FILE", "GEO_FILE", "GeoJSON"},
+    {"FILE", "GEO_FILE", "KML"},
+    {"FILE", "GEO_FILE", "FlatGeobuf"},
+    {"FILE", "GEO_FILE", "Shapefile"},
+    {"FILE", "GEO_FILE", "GDB"},
+    {"FILE", "RASTER_FILE", "GeoTIFF"},
+    {"FILE", "RASTER_FILE", "GRIB"},
+    {"FILE", "RASTER_FILE", "ZARR"}
+#if defined(EE_FSI_ODBC)
+    ,
+    {"RDMS", "ODBC", "SQLite"},
+#endif
+  });
+  // clang-format on
+}
 #endif
 
 #ifdef HAVE_SYSTEM_TFS
@@ -6252,8 +6281,11 @@ int main(int argc, char** argv) {
 
   po::options_description desc("Options");
   desc.add_options()("run-odbc-tests", "Run ODBC related tests.");
+  desc.add_options()("run-altered-odbcinst-tests",
+                     "Run ODBC tests that depend on a custom odbcinst.ini file.");
   po::variables_map vm = DBHandlerTestFixture::initTestArgs(argc, argv, desc);
   g_run_odbc = (vm.count("run-odbc-tests"));
+  g_custom_odbc_inst = (vm.count("run-altered-odbcinst-tests"));
 
   int err{0};
   try {

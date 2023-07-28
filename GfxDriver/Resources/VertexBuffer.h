@@ -1,11 +1,14 @@
 #pragma once
 
-#include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 #include "GfxDriver/Resources/LayoutBuffer.h"
+
+#include <memory>
+
+#include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 
 namespace gfx {
 
-class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
+class VertexBuffer : public LayoutBuffer {
  public:
   explicit VertexBuffer(resource_ptr<Buffer> buffer);
 
@@ -16,8 +19,16 @@ class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
                                const uint64_t offset_bytes,
                                const BufferLayoutShPtr& layout) override;
 
+  PrimitiveAssemblyDependency* getPrimitiveAssemblyDependency() const {
+    return primitive_assembly_dependency_.get();
+  }
+
  private:
-  void markDirty() override { markPrimitiveAssembliesDirty(); }
+  std::unique_ptr<PrimitiveAssemblyDependency> primitive_assembly_dependency_;
+
+  void markDirty() override {
+    primitive_assembly_dependency_->markPrimitiveAssembliesDirty();
+  }
 };
 
 }  // namespace gfx

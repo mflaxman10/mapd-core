@@ -12,10 +12,14 @@ namespace gfx {
 
 using VboAttrToShaderAttrPair = std::pair<std::string, std::string>;
 using VboAttrToShaderAttrPairs = std::vector<VboAttrToShaderAttrPair>;
-using VboAndLayoutPair = std::pair<const VertexBuffer*, BufferLayoutShPtr>;
+
+struct VboAndLayout {
+  const VertexBuffer* vertex_buffer;
+  BufferLayoutShPtr buffer_layout;
+};
 
 struct PrimitiveAssemblyAttrInfo {
-  VboAndLayoutPair vbo_and_layout = {nullptr, nullptr};
+  VboAndLayout vbo_and_layout{nullptr, nullptr};
   VboAttrToShaderAttrPairs attr_pairs;
 };
 

@@ -11,7 +11,7 @@ PrimitiveAssembly::PrimitiveAssembly(const PrimitiveTopology topology,
                                      const PrimitiveAssemblyAttrInfo& attr_info,
                                      const IndexBuffer* index_buffer)
     : topology_{topology}
-    , vertex_buffer_{attr_info.vbo_and_layout.first}
+    , vertex_buffer_{attr_info.vbo_and_layout.vertex_buffer}
     , index_buffer_{index_buffer} {}
 
 PrimitiveAssembly::~PrimitiveAssembly() {

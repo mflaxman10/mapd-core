@@ -920,14 +920,15 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
 
   // cache the references to the two VBOs that will be used
   // this ensures they persist longer than the command execution
-  CHECK(instances_attr_info.vbo_and_layout.first) << "No instances VBO";
+  CHECK(instances_attr_info.vbo_and_layout.vertex_buffer) << "No instances VBO";
 
   auto layout_data =
-      instances_attr_info.vbo_and_layout.first->getLayoutManager()
-          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.second,
+      instances_attr_info.vbo_and_layout.vertex_buffer->getLayoutManager()
+          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.buffer_layout,
                                     "Cannot get VertexBuffer offset");
   gpu_data.vertex_buffer_refs_cache = {
-      {*vbo, 0u}, {*instances_attr_info.vbo_and_layout.first, layout_data.offset_bytes}};
+      {*vbo, 0u},
+      {*instances_attr_info.vbo_and_layout.vertex_buffer, layout_data.offset_bytes}};
 
   gpu_data.fill_primitive_assemblies.clear();
   gpu_data.fill_primitive_assemblies.resize(gpu_data.fill_materials.size());
@@ -1027,14 +1028,15 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
 
   // cache the references to the two VBOs that will be used
   // this ensures they persist longer than the command execution
-  CHECK(instances_attr_info.vbo_and_layout.first) << "No instances VBO";
+  CHECK(instances_attr_info.vbo_and_layout.vertex_buffer) << "No instances VBO";
 
   auto layout_data =
-      instances_attr_info.vbo_and_layout.first->getLayoutManager()
-          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.second,
+      instances_attr_info.vbo_and_layout.vertex_buffer->getLayoutManager()
+          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.buffer_layout,
                                     "Cannot get VertexBuffer offset");
   gpu_data.vertex_buffer_refs_cache = {
-      {*vbo, 0u}, {*instances_attr_info.vbo_and_layout.first, layout_data.offset_bytes}};
+      {*vbo, 0u},
+      {*instances_attr_info.vbo_and_layout.vertex_buffer, layout_data.offset_bytes}};
 
   gpu_data.stroke_primitive_assemblies.clear();
   gpu_data.stroke_primitive_assemblies.resize(gpu_data.stroke_materials.size());

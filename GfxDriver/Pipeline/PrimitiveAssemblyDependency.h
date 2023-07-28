@@ -10,14 +10,6 @@ class PrimitiveAssemblyDependency {
  public:
   ~PrimitiveAssemblyDependency() { removeAllDependents(); }
 
- protected:
-  void removeAllDependents() {
-    for (auto const& dependent : dependents_) {
-      dependent->removeDependency(this);
-    }
-    dependents_.clear();
-  }
-
   void markPrimitiveAssembliesDirty() {
     for (auto const& dependent : dependents_) {
       dependent->markDirty();
@@ -28,6 +20,12 @@ class PrimitiveAssemblyDependency {
   void addDependent(PrimitiveAssembly* dependent) const { dependents_.insert(dependent); }
   void removeDependent(PrimitiveAssembly* dependent) const {
     dependents_.erase(dependent);
+  }
+  void removeAllDependents() {
+    for (auto const& dependent : dependents_) {
+      dependent->removeDependency(this);
+    }
+    dependents_.clear();
   }
 
   mutable std::unordered_set<PrimitiveAssembly*> dependents_;

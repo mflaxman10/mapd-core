@@ -1,7 +1,10 @@
 #pragma once
 
-#include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
+
+#include <memory>
+
+#include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 #include "GfxDriver/TypeGLSL.h"
 
 namespace gfx {
@@ -55,7 +58,7 @@ struct IndexBufferDataCreateInfo : public IndexBufferCreateInfo {
   const std::vector<T>& items;
 };
 
-class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
+class IndexBuffer : public BufferWrapper {
  public:
   explicit IndexBuffer(resource_ptr<Buffer> buffer,
                        IndexBufferDataType data_type = IndexBufferDataType::kUnsigned32);
@@ -81,10 +84,14 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
                uint64_t num_bytes,
                std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override;
 
+  PrimitiveAssemblyDependency* getPrimitiveAssemblyDependency() const {
+    return primitive_assembly_dependency_.get();
+  }
+
   template <typename T>
   void create(const std::vector<T>& indices) {
     CHECK_EQ(data_type_, type_traits::get_associated_index_type<T>::value());
-    markPrimitiveAssembliesDirty();
+    primitive_assembly_dependency_->markPrimitiveAssembliesDirty();
     BufferWrapper::create(&indices[0], indices.size() * sizeof(T));
     num_items_ = indices.size();
   }
@@ -92,6 +99,7 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
  private:
   IndexBufferDataType data_type_;
   uint32_t num_items_;
+  std::unique_ptr<PrimitiveAssemblyDependency> primitive_assembly_dependency_;
 };
 
 }  // namespace gfx

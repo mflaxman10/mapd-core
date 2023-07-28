@@ -148,8 +148,10 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
   init(material, attr_info, PrimitiveAssemblyAttrInfo(), ibo);
 
   // make this PA dependent on the given VBO and IBO
-  addDependency(attr_info.vbo_and_layout.first);
-  addDependency(ibo);
+  addDependency(attr_info.vbo_and_layout.vertex_buffer->getPrimitiveAssemblyDependency());
+  if (ibo) {
+    addDependency(ibo->getPrimitiveAssemblyDependency());
+  }
 }
 
 VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
@@ -171,9 +173,13 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
   init(material, instanced_attr_info, instances_attr_info, instanced_ibo);
 
   // make this PA dependent on the given VBOs and IBO
-  addDependency(instanced_attr_info.vbo_and_layout.first);
-  addDependency(instances_attr_info.vbo_and_layout.first);
-  addDependency(instanced_ibo);
+  addDependency(
+      instanced_attr_info.vbo_and_layout.vertex_buffer->getPrimitiveAssemblyDependency());
+  addDependency(
+      instances_attr_info.vbo_and_layout.vertex_buffer->getPrimitiveAssemblyDependency());
+  if (instanced_ibo) {
+    addDependency(instanced_ibo->getPrimitiveAssemblyDependency());
+  }
 }
 
 void VulkanPrimitiveAssembly::init(const Material& material,
@@ -192,15 +198,16 @@ void VulkanPrimitiveAssembly::init(const Material& material,
                                        const uint32_t binding,
                                        const VkVertexInputRate vertex_input_rate) {
     // unpack and validate the VBO
-    CHECK(attr_info.vbo_and_layout.first);
-    auto const* vbo = static_cast<const VertexBuffer*>(attr_info.vbo_and_layout.first);
+    CHECK(attr_info.vbo_and_layout.vertex_buffer);
+    auto const* vbo =
+        static_cast<const VertexBuffer*>(attr_info.vbo_and_layout.vertex_buffer);
     CHECK(vbo->getType() == BufferType::kVertexBuffer);
 
     // unpack the layout
     // if one is not passed in, just use the first one the LM knows about
     // this will be the case in embedded-data mode
     // @TODO support sequential layout
-    auto layout = attr_info.vbo_and_layout.second;
+    auto layout = attr_info.vbo_and_layout.buffer_layout;
     if (layout == nullptr) {
       layout = vbo->getLayoutManager().getBufferLayoutAtIndex(0);
     }
@@ -262,13 +269,13 @@ void VulkanPrimitiveAssembly::init(const Material& material,
   };
 
   // process vertices?
-  if (instanced_attr_info.vbo_and_layout.first) {
+  if (instanced_attr_info.vbo_and_layout.vertex_buffer) {
     process_vbo(instanced_attr_info, num_vertices_, 0, VK_VERTEX_INPUT_RATE_VERTEX);
   }
 
   // process instances?
-  if (instances_attr_info.vbo_and_layout.first) {
-    CHECK(instanced_attr_info.vbo_and_layout.first);
+  if (instances_attr_info.vbo_and_layout.vertex_buffer) {
+    CHECK(instanced_attr_info.vbo_and_layout.vertex_buffer);
     process_vbo(instances_attr_info, num_instances_, 1, VK_VERTEX_INPUT_RATE_INSTANCE);
   }
 

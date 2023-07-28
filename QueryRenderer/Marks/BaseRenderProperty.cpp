@@ -358,13 +358,13 @@ void BaseRenderProperty::addToPrimitiveAssemblyAttrInfo(
   auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
 
   auto layout = data ? data->getVboBufferLayout() : nullptr;
-  if (attr_info.vbo_and_layout.first) {
+  if (attr_info.vbo_and_layout.vertex_buffer) {
     // VBO and layout must be the same for all attrs in this info
-    CHECK_EQ(attr_info.vbo_and_layout.first, vertex_buffer);
-    CHECK_EQ(attr_info.vbo_and_layout.second.get(), layout.get());
+    CHECK_EQ(attr_info.vbo_and_layout.vertex_buffer, vertex_buffer);
+    CHECK_EQ(attr_info.vbo_and_layout.buffer_layout.get(), layout.get());
   } else {
-    attr_info.vbo_and_layout.first = vertex_buffer;
-    attr_info.vbo_and_layout.second = layout;
+    attr_info.vbo_and_layout.vertex_buffer = vertex_buffer;
+    attr_info.vbo_and_layout.buffer_layout = layout;
   }
   attr_info.attr_pairs.emplace_back(vbo_attr_name_, name_);
 }

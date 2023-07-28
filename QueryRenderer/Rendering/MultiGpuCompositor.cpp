@@ -86,7 +86,9 @@ void MultiGpuCompositor::destroyBaseTextures() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   for (auto& tex : rgba_textures_) {
-    resource_mgr.destroyTexture(std::move(tex));
+    if (tex) {
+      resource_mgr.destroyTexture(std::move(tex));
+    }
   }
   rgba_textures_.resize(0);
 

@@ -172,7 +172,11 @@ class MeshImpl : public Mesh {
         buildVertexResources(resource_mgr, name, extra_usage_bits);
     auto index_buffer_wrapper = resource_mgr.createIndexBuffer(
         name + " IBO",
-        {this->getIndices(), BufferUsageBits::kTransferDestBit | extra_usage_bits});
+        {BufferType::kIndexBuffer,
+         0,
+         BufferUsageBits::kTransferDestBit | extra_usage_bits},
+        IndexBufferDataType::kUnsigned32);
+    index_buffer_cast(index_buffer_wrapper)->create(this->getIndices());
 
     return {std::move(buffer_layout),
             std::move(vertex_buffer_wrapper),
@@ -585,8 +589,8 @@ BLASMeshAssembly::BuildResult BLASMeshAssembly::build(
 
   build_result.shared_ibo = resource_mgr.createIndexBuffer(
       "shared IBO",
-      IndexBufferCreateInfo{
-          IndexBufferDataType::kUnsigned32, shared_ibo_size, kAccelInputBits});
+      BufferCreateInfo{BufferType::kIndexBuffer, shared_ibo_size, kAccelInputBits},
+      IndexBufferDataType::kUnsigned32);
 
   // Create secondary buffers:
   //  - BLAS transform (places object into BLAS space). This is a 3x4 row major matrix
@@ -601,7 +605,6 @@ BLASMeshAssembly::BuildResult BLASMeshAssembly::build(
     buffer->updateSubData(data, num_bytes, 0);
     return buffer;
   };
-
   build_result.blas_transform_buffer =
       create_buffer("blas transforms",
                     blas_transforms_.data(),

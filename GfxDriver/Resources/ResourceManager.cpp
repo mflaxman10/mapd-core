@@ -15,6 +15,7 @@
 #include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/Utils/LoggingUtils.h"
+#include "Shared/ShapeDrawData.h"
 
 #define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
 
@@ -61,33 +62,11 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
 
 BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
-    const IndexBufferCreateInfo& create_info,
+    const BufferCreateInfo& create_info,
+    IndexBufferDataType data_type,
     std::optional<LoggingCallback> oom_logging_cb) {
   auto buffer_wrapper = std::make_unique<IndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
-      create_info.index_type);
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
-
-BufferWrapperUqPtr ResourceManager::createIndexBuffer(
-    std::string_view resource_tracking_string,
-    const IndexBufferDataCreateInfo<uint16_t>& create_info,
-    std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer_wrapper = std::make_unique<IndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
-      create_info.items);
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
-
-BufferWrapperUqPtr ResourceManager::createIndexBuffer(
-    std::string_view resource_tracking_string,
-    const IndexBufferDataCreateInfo<uint32_t>& create_info,
-    std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer_wrapper = std::make_unique<IndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
-      create_info.items);
+      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb), data_type);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }

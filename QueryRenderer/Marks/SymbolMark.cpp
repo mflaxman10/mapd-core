@@ -118,7 +118,7 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
     });
 
     // Triangle indices for fill
-    std::vector<unsigned int> rect_ibo({
+    std::vector<uint32_t> rect_ibo({
         0,  1,  2,  0,  2,  3,                                                   // circle
         4,  5,  6,  4,  6,  7,                                                   // square
         11, 12, 13, 11, 13, 22, 21, 14, 15, 21, 15, 20, 19, 16, 17, 19, 17, 18,  // cross
@@ -201,9 +201,11 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
         ->createWithLayout(&rect_data[0], rect_data.size() * sizeof(float), rect_layout);
     instanced_geom_ibo =
         rsrc_mgr.createIndexBuffer("SymbolMark (old) IBO",
-                                   {rect_ibo,
+                                   {gfx::BufferType::kIndexBuffer,
+                                    0,
                                     gfx::BufferUsageBits::kTransferDestBit,
                                     gfx::BufferAccessType::kDeviceLocal});
+    index_buffer_cast(instanced_geom_ibo)->create(rect_ibo);
   }
 }
 

@@ -97,17 +97,8 @@ class ResourceManager {
 
   BufferWrapperUqPtr createIndexBuffer(
       std::string_view resource_tracking_string,
-      const IndexBufferCreateInfo& create_info,
-      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
-
-  BufferWrapperUqPtr createIndexBuffer(
-      std::string_view resource_tracking_string,
-      const IndexBufferDataCreateInfo<uint16_t>& create_info,
-      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
-
-  BufferWrapperUqPtr createIndexBuffer(
-      std::string_view resource_tracking_string,
-      const IndexBufferDataCreateInfo<uint32_t>& create_info,
+      const BufferCreateInfo& create_info,
+      IndexBufferDataType data_type = IndexBufferDataType::kUnsigned32,
       std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   BufferWrapperUqPtr createIndirectDrawVertexBuffer(

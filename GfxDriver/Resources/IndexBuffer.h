@@ -9,66 +9,10 @@
 
 namespace gfx {
 
-namespace type_traits {
-
-template <typename T>
-struct get_associated_index_type {
-  static constexpr IndexBufferDataType value() {
-    static_assert(std::is_same_v<T, uint16_t> || std::is_same_v<T, uint32_t>);
-    if constexpr (std::is_same_v<T, uint16_t>) {  // NOLINT
-      return IndexBufferDataType::kUnsigned16;
-    }
-    return IndexBufferDataType::kUnsigned32;
-  }
-};
-
-}  // namespace type_traits
-
-struct IndexBufferCreateInfo : public BufferCreateInfo {
-  IndexBufferCreateInfo(
-      const IndexBufferDataType index_type = IndexBufferDataType::kUnsigned32,
-      const uint64_t size = 0,
-      const BufferUsageBits usage = BufferUsageBits::kNone,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
-      : BufferCreateInfo{BufferType::kIndexBuffer, size, usage, access_type}
-      , index_type{index_type} {
-    CHECK_EQ(size % static_cast<size_t>(index_type), 0ul)
-        << size << " " << static_cast<int>(index_type);
-  }
-
-  IndexBufferDataType index_type;
-};
-
-template <typename T>
-struct IndexBufferDataCreateInfo : public IndexBufferCreateInfo {
-  IndexBufferDataCreateInfo(
-      const std::vector<T>& items,
-      // setting transfer dest because 'items' will be transferred
-      const BufferUsageBits usage = BufferUsageBits::kTransferDestBit,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
-      : IndexBufferCreateInfo{type_traits::get_associated_index_type<T>::value(),
-                              // setting size to 0 because the size is implied by
-                              // 'items' and the buffer size won't be set until after the
-                              // transfer is complete
-                              0,
-                              usage,
-                              access_type}
-      , items{items} {}
-
-  const std::vector<T>& items;
-};
-
 class IndexBuffer : public BufferWrapper {
  public:
   explicit IndexBuffer(resource_ptr<Buffer> buffer,
                        IndexBufferDataType data_type = IndexBufferDataType::kUnsigned32);
-
-  template <typename T>
-  explicit IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<T>& items)
-      : IndexBuffer(std::move(buffer),
-                    type_traits::get_associated_index_type<T>::value()) {
-    create(items);
-  }
 
   ~IndexBuffer() override = default;
 
@@ -90,7 +34,13 @@ class IndexBuffer : public BufferWrapper {
 
   template <typename T>
   void create(const std::vector<T>& indices) {
-    CHECK_EQ(data_type_, type_traits::get_associated_index_type<T>::value());
+    if constexpr (std::is_same_v<T, uint16_t>) {
+      CHECK_EQ(data_type_, IndexBufferDataType::kUnsigned16);
+    } else if constexpr (std::is_same_v<T, uint32_t>) {
+      CHECK_EQ(data_type_, IndexBufferDataType::kUnsigned32);
+    } else {
+      CHECK(false) << "Invalid data type for index buffer, must be uint16_t or uint32_t";
+    }
     primitive_assembly_dependency_->markPrimitiveAssembliesDirty();
     BufferWrapper::create(&indices[0], indices.size() * sizeof(T));
     num_items_ = indices.size();
@@ -101,5 +51,10 @@ class IndexBuffer : public BufferWrapper {
   uint32_t num_items_;
   std::unique_ptr<PrimitiveAssemblyDependency> primitive_assembly_dependency_;
 };
+
+inline IndexBuffer* index_buffer_cast(const BufferWrapperUqPtr& ptr) {
+  CHECK_EQ(ptr->getType(), BufferType::kIndexBuffer);
+  return static_cast<IndexBuffer*>(ptr.get());
+}
 
 }  // namespace gfx

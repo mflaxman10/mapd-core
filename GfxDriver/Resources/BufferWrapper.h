@@ -3,7 +3,6 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Types.h"
-#include "Shared/ShapeDrawData.h"
 
 namespace gfx {
 

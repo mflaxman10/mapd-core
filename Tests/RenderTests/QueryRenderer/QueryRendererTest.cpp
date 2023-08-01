@@ -112,11 +112,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 
   // vertex buffer, layout, and attr map
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -210,11 +206,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
 
   // vertex buffer, layout, and attr map
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("DrawQuadTest",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("DrawQuadTest", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -236,11 +228,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
       vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
 
   auto index_buffer_wrapper =
-      resource_mgr.createIndexBuffer("DrawQuadTest",
-                                     {BufferType::kIndexBuffer,
-                                      0,
-                                      gfx::BufferUsageBits::kTransferDestBit,
-                                      gfx::BufferAccessType::kDeviceLocal});
+      resource_mgr.createIndexBuffer("DrawQuadTest", {BufferType::kIndexBuffer});
   auto* index_buffer = index_buffer_cast(index_buffer_wrapper);
   index_buffer->create(index_data);
   PrimitiveAssemblyAttrInfo attr_info{
@@ -408,11 +396,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
 
   // vertex buffer, layout, and attr map
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("DrawPointsTest",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("DrawPointsTest", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -679,20 +663,12 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
 
   // vertex buffer
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("DrawLinesTest Vertex",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("DrawLinesTest Vertex", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   // indirect draw buffer
-  auto indirect_draw_buffer_wrapper =
-      resource_mgr.createBuffer("DrawLinesTest Indirect",
-                                {BufferType::kIndirectDrawVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+  auto indirect_draw_buffer_wrapper = resource_mgr.createBuffer(
+      "DrawLinesTest Indirect", {BufferType::kIndirectDrawVertexBuffer});
 
   // layout
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();

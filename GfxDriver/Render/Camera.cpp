@@ -315,7 +315,7 @@ BufferWrapperUqPtr Camera::createBuffer(ResourceManager& resource_mgr,
   return resource_mgr.createBuffer("Projection UBO",
                                    {BufferType::kUniformBuffer,
                                     getBufferDataSize(),
-                                    BufferUsageBits::kTransferDestBit,
+                                    BufferUsageBits::kNone,
                                     access_type});
 }
 

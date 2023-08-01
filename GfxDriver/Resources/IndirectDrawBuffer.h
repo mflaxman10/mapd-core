@@ -66,7 +66,7 @@ struct IndirectDrawVertexBufferCreateInfo : public BufferCreateInfo {
                          // transfer is complete
                          0,
                          // setting transfer dest bit because 'items' will be transferred
-                         BufferUsageBits::kTransferDestBit,
+                         BufferUsageBits::kNone,
                          access_type}
       , items{items} {}
 
@@ -94,7 +94,7 @@ struct IndirectDrawIndexBufferCreateInfo : public BufferCreateInfo {
                          // transfer is complete
                          0,
                          // setting transfer dest bit because 'items' will be transferred
-                         BufferUsageBits::kTransferDestBit,
+                         BufferUsageBits::kNone,
                          access_type}
       , items{items} {}
 

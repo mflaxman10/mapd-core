@@ -244,18 +244,14 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   }
 
   uint64_t buffer_size = kNumSpheres * sizeof(float) * 4;  // vec4 per sphere
-  auto indir_draw_buffer = resource_mgr.createBuffer(
-      "Test",
-      {BufferType::kShaderStorageBuffer, buffer_size, BufferUsageBits::kTransferDestBit});
+  auto indir_draw_buffer =
+      resource_mgr.createBuffer("Test", {BufferType::kShaderStorageBuffer, buffer_size});
   CHECK(indir_draw_buffer);
   indir_draw_buffer->updateSubData(host_buffer.data(), buffer_size, 0);
 
   // Buffer for global stats
   auto stats_buffer = resource_mgr.createBuffer(
-      "Stats",
-      {gfx::BufferType::kShaderStorageBuffer,
-       sizeof(FragmentStats),
-       BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit});
+      "Stats", {gfx::BufferType::kShaderStorageBuffer, sizeof(FragmentStats)});
   CHECK(stats_buffer);
 
   draw_material->bindShaderStorageBufferToBlock(

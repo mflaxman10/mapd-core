@@ -147,14 +147,8 @@ class MeshImpl : public Mesh {
   VertexResources buildVertexResources(ResourceManager& resource_mgr,
                                        const std::string& name,
                                        BufferUsageBits extra_usage_bits) const override {
-    auto vertex_buffer_wrapper =
-        resource_mgr.createBuffer(name + " VBO",
-                                  {BufferType::kVertexBuffer,
-                                   0,
-                                   // because we'll be using the createWithLayout()
-                                   // method, we need usage set to TransferDestBit.
-                                   BufferUsageBits::kTransferDestBit | extra_usage_bits,
-                                   BufferAccessType::kDeviceLocal});
+    auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+        name + " VBO", {BufferType::kVertexBuffer, 0, extra_usage_bits});
 
     CHECK(vertex_buffer_wrapper != nullptr);
     auto buffer_layout = buildVertexBufferLayout();
@@ -170,12 +164,10 @@ class MeshImpl : public Mesh {
                                   BufferUsageBits extra_usage_bits) const override {
     auto [buffer_layout, vertex_buffer_wrapper] =
         buildVertexResources(resource_mgr, name, extra_usage_bits);
-    auto index_buffer_wrapper = resource_mgr.createIndexBuffer(
-        name + " IBO",
-        {BufferType::kIndexBuffer,
-         0,
-         BufferUsageBits::kTransferDestBit | extra_usage_bits},
-        IndexBufferDataType::kUnsigned32);
+    auto index_buffer_wrapper =
+        resource_mgr.createIndexBuffer(name + " IBO",
+                                       {BufferType::kIndexBuffer, 0, extra_usage_bits},
+                                       IndexBufferDataType::kUnsigned32);
     index_buffer_cast(index_buffer_wrapper)->create(this->getIndices());
 
     return {std::move(buffer_layout),
@@ -579,8 +571,7 @@ BLASMeshAssembly::BuildResult BLASMeshAssembly::build(
   }
 
   // Create the shared buffers
-  constexpr auto kAccelInputBits = BufferUsageBits::kTransferDestBit |
-                                   BufferUsageBits::kDeviceAddressBit |
+  constexpr auto kAccelInputBits = BufferUsageBits::kDeviceAddressBit |
                                    BufferUsageBits::kAccelerationStructureReadOnlyBit |
                                    BufferUsageBits::kStorageBufferBit;
 

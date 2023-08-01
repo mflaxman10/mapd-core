@@ -156,8 +156,6 @@ void VulkanTextureTransferContext::buildResources(uint32_t width, uint32_t heigh
   gfx::BufferCreateInfo buffer_ci = {};
 
   buffer_ci.access_type = gfx::BufferAccessType::kExternalApi;
-  buffer_ci.usage =
-      gfx::BufferUsageBits::kTransferSrcBit | gfx::BufferUsageBits::kTransferDestBit;
   buffer_ci.size = tile_buffer_mem_size_;
 
   dst_resources_.resize(num_buffers_);

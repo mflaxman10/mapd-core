@@ -31,8 +31,7 @@ QueryBuffer::QueryBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
            // @TODO(se/scb) allow this to be specified more elegantly
            // from QueryVertexBuffer (requires a bigger API change)
            buffer_type == gfx::BufferType::kVertexBuffer
-               ? gfx::BufferUsageBits::kStorageBufferBit |
-                     gfx::BufferUsageBits::kTransferDestBit
+               ? gfx::BufferUsageBits::kStorageBufferBit
                : gfx::BufferUsageBits::kNone})) {
   CHECK(mappable_buffer_);
 }

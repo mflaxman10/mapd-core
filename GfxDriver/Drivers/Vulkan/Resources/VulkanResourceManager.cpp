@@ -105,7 +105,7 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  {BufferType::kPixelBuffer,
                                   0,
-                                  BufferUsageBits::kTransferDestBit,
+                                  BufferUsageBits::kNone,
                                   BufferAccessType::kHostVisibleCached},
                                  oom_logging_cb);
   auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
@@ -124,7 +124,7 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  {BufferType::kPixelBuffer,
                                   0,
-                                  BufferUsageBits::kTransferDestBit,
+                                  BufferUsageBits::kNone,
                                   BufferAccessType::kHostVisibleCached},
                                  oom_logging_cb);
   auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(

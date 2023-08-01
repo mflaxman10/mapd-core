@@ -337,12 +337,8 @@ TYPED_TEST(TypedDeviceContextTest, BufferUpdateSubDataTest) {
         resource_mgr.destroyBaseBuffer(std::move(data_buffer));
       }
     };
-    ASSERT_NO_THROW(
-        data_buffer = resource_mgr.createBaseBuffer(
-            "Data",
-            {BufferType::kUnspecified,
-             data_size_1 + data_size_2,
-             BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit}));
+    ASSERT_NO_THROW(data_buffer = resource_mgr.createBaseBuffer(
+                        "Data", {BufferType::kUnspecified, data_size_1 + data_size_2}));
     ASSERT_NE(nullptr, data_buffer);
 
     ASSERT_NO_THROW(data_buffer->updateSubData(host_data_1.data(), data_size_1, 0));
@@ -374,19 +370,11 @@ TYPED_TEST(TypedDeviceContextTest, CopyAndFillBufferTest) {
         resource_mgr.destroyBaseBuffer(std::move(dst_buffer));
       }
     };
-    EXPECT_NO_THROW(
-        src_buffer = resource_mgr.createBaseBuffer(
-            "Test",
-            {BufferType::kUnspecified,
-             kBufferSize,
-             BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit}));
+    EXPECT_NO_THROW(src_buffer = resource_mgr.createBaseBuffer(
+                        "Test", {BufferType::kUnspecified, kBufferSize}));
     ASSERT_NE(nullptr, src_buffer);
-    EXPECT_NO_THROW(
-        dst_buffer = resource_mgr.createBaseBuffer(
-            "Test",
-            {BufferType::kUnspecified,
-             kBufferSize,
-             BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit}));
+    EXPECT_NO_THROW(dst_buffer = resource_mgr.createBaseBuffer(
+                        "Test", {BufferType::kUnspecified, kBufferSize}));
     ASSERT_NE(nullptr, dst_buffer);
 
     // set values in source buffer
@@ -531,12 +519,8 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
       std::string tracking_string("ResourcePtrBufferWrapperTest_" +
                                   to_string(buffer_type));
       // Test unique resource_ptr
-      EXPECT_NO_THROW(buffer_wrapper =
-                          resource_mgr.createBuffer(tracking_string,
-                                                    {buffer_type,
-                                                     buffer_size,
-                                                     BufferUsageBits::kNone,
-                                                     BufferAccessType::kDeviceLocal}));
+      EXPECT_NO_THROW(buffer_wrapper = resource_mgr.createBuffer(
+                          tracking_string, {buffer_type, buffer_size}));
       ASSERT_NE(nullptr, buffer_wrapper);
       EXPECT_EQ(buffer_wrapper->getTrackingData().origin, tracking_string);
       EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(buffer_wrapper)));

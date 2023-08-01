@@ -12,7 +12,6 @@ class StagedHostDeviceMapper : public InteropMapper {
   ~StagedHostDeviceMapper() override = default;
 
   static void modifySourceBufferCreateInfo(BufferCreateInfo& create_info) {
-    create_info.usage |= BufferUsageBits::kTransferDestBit;
     create_info.access_type = BufferAccessType::kDeviceLocal;
   }
 

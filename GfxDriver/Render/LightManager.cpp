@@ -142,7 +142,7 @@ BufferWrapperUqPtr LightManager::Impl::createBuffer(ResourceManager& resource_mg
   return resource_mgr.createBuffer("Lights SSBO",
                                    {BufferType::kShaderStorageBuffer,
                                     getBufferDataSize(),
-                                    BufferUsageBits::kTransferDestBit,
+                                    BufferUsageBits::kNone,
                                     access_type});
 }
 

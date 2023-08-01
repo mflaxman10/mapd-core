@@ -645,13 +645,7 @@ struct ImportCudaBufferTestExecutor {
 
       // vertex buffer, layout, and attr map
       auto vertex_buffer_wrapper =
-          resource_mgr.createBuffer("Test",
-                                    {BufferType::kVertexBuffer,
-                                     0,
-                                     // because we'll be using the createWithLayout()
-                                     // method, we need usage set to TransferDestBit.
-                                     BufferUsageBits::kTransferDestBit,
-                                     BufferAccessType::kDeviceLocal});
+          resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
       ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
       auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -699,7 +693,6 @@ struct ImportCudaBufferTestExecutor {
                                     {gfx::BufferType::kShaderStorageBuffer,
                                      chunk.padded_size,
                                      gfx::BufferUsageBits::kStorageBufferBit |
-                                         gfx::BufferUsageBits::kTransferDestBit |
                                          gfx::BufferUsageBits::kDeviceAddressBit,
                                      gfx::BufferAccessType::kDeviceLocal,
                                      chunk.fd});
@@ -708,7 +701,6 @@ struct ImportCudaBufferTestExecutor {
                                     {gfx::BufferType::kShaderStorageBuffer,
                                      qob.padded_size,
                                      gfx::BufferUsageBits::kStorageBufferBit |
-                                         gfx::BufferUsageBits::kTransferDestBit |
                                          gfx::BufferUsageBits::kDeviceAddressBit,
                                      gfx::BufferAccessType::kDeviceLocal,
                                      qob.fd});

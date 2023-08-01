@@ -83,14 +83,8 @@ PixelFormat vk_format_to_pixel_format(VkFormat vk_format) {
   return PixelFormat::kCOUNT;
 }
 
-VkImageUsageFlagBits image_usage_bits_to_vk_image_usage_bits(ImageUsageBits bits) {
-  int vk_bits{0};
-  if (ImageUsageBits::kTransferSrcBit == (bits & ImageUsageBits::kTransferSrcBit)) {
-    vk_bits |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-  }
-  if (ImageUsageBits::kTransferDestBit == (bits & ImageUsageBits::kTransferDestBit)) {
-    vk_bits |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-  }
+VkImageUsageFlags image_usage_bits_to_vk_image_usage_bits(ImageUsageBits bits) {
+  VkImageUsageFlags vk_bits{0};
   if (ImageUsageBits::kSampledBit == (bits & ImageUsageBits::kSampledBit)) {
     vk_bits |= VK_IMAGE_USAGE_SAMPLED_BIT;
   }
@@ -113,7 +107,7 @@ VkImageUsageFlagBits image_usage_bits_to_vk_image_usage_bits(ImageUsageBits bits
       (bits & ImageUsageBits::kInputAttachmentBit)) {
     vk_bits |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
   }
-  return static_cast<VkImageUsageFlagBits>(vk_bits);
+  return vk_bits;
 }
 
 VkFilter sampler_filter_mode_to_vk_filter(SamplerFilterMode sampler_filter_mode) {

@@ -54,16 +54,14 @@ enum class ImageAspect : uint8_t { kColor, kDepth, kStencil, kDepthStencil, kCOU
 
 enum class ImageUsageBits {
   kNone = 0,
-  kTransferSrcBit = 1 << 0,
-  kTransferDestBit = 1 << 1,
-  kSampledBit = 1 << 2,
-  kStorageBit = 1 << 3,
-  kColorAttachmentBit = 1 << 4,
-  kDepthStencilAttachmentBit = 1 << 5,
-  kTransientAttachmentBit = 1 << 6,
-  kInputAttachmentBit = 1 << 7,
-  kExternalApiBit = 1 << 8,
-  kMutableViewBit = 1 << 9
+  kSampledBit = 1 << 0,
+  kStorageBit = 1 << 1,
+  kColorAttachmentBit = 1 << 2,
+  kDepthStencilAttachmentBit = 1 << 3,
+  kTransientAttachmentBit = 1 << 4,
+  kInputAttachmentBit = 1 << 5,
+  kExternalApiBit = 1 << 6,
+  kMutableViewBit = 1 << 7
 };
 
 /**
@@ -134,11 +132,9 @@ constexpr bool is_layout_compatible_buffer(const BufferType buffer_type) {
 
 enum class BufferUsageBits {
   kNone = 0,
-  kTransferSrcBit = 1 << 0,
-  kTransferDestBit = 1 << 1,
-  kStorageBufferBit = 1 << 2,
-  kDeviceAddressBit = 1 << 3,
-  kAccelerationStructureReadOnlyBit = 1 << 4
+  kStorageBufferBit = 1 << 0,
+  kDeviceAddressBit = 1 << 1,
+  kAccelerationStructureReadOnlyBit = 1 << 2
 };
 
 enum class BufferAttrType : uint8_t {

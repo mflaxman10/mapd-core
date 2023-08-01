@@ -330,9 +330,7 @@ void GlobalRenderContext::initCachesAndResources(
     // create accum extents buffer
     gpu_data->accum_extents_buffer_ = rsrc_mgr.createBuffer(
         "Accum Extents",
-        {gfx::BufferType::kShaderStorageBuffer,
-         sizeof(AccumRenderer::Extents),
-         gfx::BufferUsageBits::kTransferSrcBit | gfx::BufferUsageBits::kTransferDestBit});
+        {gfx::BufferType::kShaderStorageBuffer, sizeof(AccumRenderer::Extents)});
 
     // clear query output buffer
     gpu_data->clear_query_output_buffer_resources_ =

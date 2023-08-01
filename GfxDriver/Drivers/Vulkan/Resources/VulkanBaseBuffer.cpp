@@ -12,14 +12,6 @@ namespace gfx {
 namespace {
 
 void apply_usage_bits_to_flags(VkFlags& flags, const BufferUsageBits usage) {
-  if (any_bits_set(usage & BufferUsageBits::kTransferDestBit)) {
-    flags |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-  }
-
-  if (any_bits_set(usage & BufferUsageBits::kTransferSrcBit)) {
-    flags |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-  }
-
   if (any_bits_set(usage & BufferUsageBits::kStorageBufferBit)) {
     flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
   }
@@ -53,8 +45,6 @@ VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
       flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
       break;
     case BufferType::kPixelBuffer:
-      CHECK(any_bits_set(state.usage & BufferUsageBits::kTransferDestBit))
-          << "Vulkan PixelBuffers must also have TransferDest usage";
       break;
     case BufferType::kAccelerationStructureBuffer:
       CHECK(any_bits_set(state.usage & BufferUsageBits::kDeviceAddressBit))
@@ -186,7 +176,9 @@ void VulkanBaseBuffer::createInternal(const void* data,
   VkBufferCreateInfo buffer_info = {};
   buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   buffer_info.size = num_bytes;
-  buffer_info.usage = get_usage_bits_from_buffer_state(state_);
+  // Always set TRANSFER_SRC and TRANSFER_DST as there is no downside to doing so
+  buffer_info.usage = get_usage_bits_from_buffer_state(state_) |
+                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
   buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
   // determine if we need BDA and/or export
@@ -283,8 +275,6 @@ void VulkanBaseBuffer::updateSubData(const void* data,
     VulkanHostVisibleBufferWrapper::mapImpl(*this, &buffer_data);
     buffer_data = (void*)((unsigned char*)buffer_data + byte_offset);
   } else {
-    CHECK((state_.usage & BufferUsageBits::kTransferDestBit) != BufferUsageBits::kNone)
-        << std::hex << "0x" << static_cast<int>(state_.usage);
     buffer_data = vk_device.getStagingContext().acquireStagingBuffer(num_bytes);
   }
   CHECK(buffer_data);
@@ -318,9 +308,6 @@ void VulkanBaseBuffer::getData(void* data, const uint64_t num_bytes) {
     // copy data
     memcpy(data, buffer_data, num_bytes);
   } else {
-    CHECK((state_.usage & BufferUsageBits::kTransferSrcBit) != BufferUsageBits::kNone)
-        << std::hex << "0x" << static_cast<int>(state_.usage);
-
     VulkanDeviceContext& vk_device = static_cast<VulkanDeviceContext&>(
         *const_cast<DeviceContext*>(&getDeviceContext()));
 

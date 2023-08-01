@@ -71,11 +71,10 @@ VulkanShaderBindingTable::VulkanShaderBindingTable(const RaytracingPipeline& pip
   // Create the buffer to store the SBT
   // Use a host visible buffer to simplify writing the table entries
   // The SBT is very small and should be cached on the GPU immediately on use
-  buffer_ = resource_mgr.createHostVisibleBuffer(
-      "ShaderBindingTable",
-      {BufferType::kShaderBindingTableBuffer,
-       buffer_size,
-       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit});
+  buffer_ = resource_mgr.createHostVisibleBuffer("ShaderBindingTable",
+                                                 {BufferType::kShaderBindingTableBuffer,
+                                                  buffer_size,
+                                                  BufferUsageBits::kDeviceAddressBit});
 
   // Get the base device address of the SBT
   auto buffer_address = buffer_->getSourceBufferWrapper().getDeviceAddress();

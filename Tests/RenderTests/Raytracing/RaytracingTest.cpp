@@ -183,12 +183,12 @@ TEST_F(RaytracingTest, DrawOneSphere) {
 
   // Create required instances buffer
   // TODO(scb): resolve ownership over this buffer (retain in Builder?)
-  instances_buffer = resource_mgr.createBuffer(
-      "instance data",
-      {BufferType::kShaderStorageBuffer,
-       accel_builder->getInstancesBufferSize(),
-       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit |
-           BufferUsageBits::kAccelerationStructureReadOnlyBit});
+  instances_buffer =
+      resource_mgr.createBuffer("instance data",
+                                {BufferType::kShaderStorageBuffer,
+                                 accel_builder->getInstancesBufferSize(),
+                                 BufferUsageBits::kDeviceAddressBit |
+                                     BufferUsageBits::kAccelerationStructureReadOnlyBit});
 
   ASSERT_NO_THROW(tlas = resource_mgr.createTopLevelAccelerationStructure(
                       "Test TLAS", *accel_builder, *instances_buffer));
@@ -318,12 +318,12 @@ TEST_F(RaytracingTest, InstancingTest) {
   }
 
   // Create a buffer to hold the instance data
-  auto instances_buffer = resource_mgr.createBuffer(
-      "instance data",
-      {BufferType::kShaderStorageBuffer,
-       accel_builder->getInstancesBufferSize(),
-       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit |
-           BufferUsageBits::kAccelerationStructureReadOnlyBit});
+  auto instances_buffer =
+      resource_mgr.createBuffer("instance data",
+                                {BufferType::kShaderStorageBuffer,
+                                 accel_builder->getInstancesBufferSize(),
+                                 BufferUsageBits::kDeviceAddressBit |
+                                     BufferUsageBits::kAccelerationStructureReadOnlyBit});
 
   // Create the TLAS, filling the buffer with the accumulated instance data in
   // the builder
@@ -347,7 +347,7 @@ TEST_F(RaytracingTest, InstancingTest) {
   auto projection_ubo = resource_mgr.createBuffer("Projection UBO",
                                                   {BufferType::kUniformBuffer,
                                                    Camera::getBufferDataSize(),
-                                                   BufferUsageBits::kTransferDestBit,
+                                                   BufferUsageBits::kNone,
                                                    BufferAccessType::kHostVisible});
 
   camera.updateBufferData(*projection_ubo);
@@ -490,20 +490,18 @@ TEST_F(RaytracingTest, AABBTest) {
 
   // Create and update the spheres buffer
   auto spheres_buffer_size = spheres.size() * sizeof(Sphere);
-  auto spheres_buffer = resource_mgr.createBuffer("Spheres",
-                                                  {BufferType::kShaderStorageBuffer,
-                                                   spheres_buffer_size,
-                                                   BufferUsageBits::kTransferDestBit});
+  auto spheres_buffer = resource_mgr.createBuffer(
+      "Spheres", {BufferType::kShaderStorageBuffer, spheres_buffer_size});
   spheres_buffer->updateSubData(spheres.data(), spheres_buffer_size, 0);
 
   // Create and update the bounds buffer
   auto buffer_size = bounds.size() * sizeof(AccelerationStructure::AABB);
-  auto bounds_buffer = resource_mgr.createBuffer(
-      "bounds",
-      {BufferType::kShaderStorageBuffer,
-       buffer_size,
-       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit |
-           BufferUsageBits::kAccelerationStructureReadOnlyBit});
+  auto bounds_buffer =
+      resource_mgr.createBuffer("bounds",
+                                {BufferType::kShaderStorageBuffer,
+                                 buffer_size,
+                                 BufferUsageBits::kDeviceAddressBit |
+                                     BufferUsageBits::kAccelerationStructureReadOnlyBit});
   bounds_buffer->updateSubData(bounds.data(), buffer_size, 0);
 
   //
@@ -578,12 +576,12 @@ TEST_F(RaytracingTest, AABBTest) {
       tm, mesh_blas->getDeviceAddress(), 0xff, 0, kTriangleHitGroupIndex));
 
   // Create required instances buffer
-  auto instances_buffer = resource_mgr.createBuffer(
-      "instance data",
-      {BufferType::kShaderStorageBuffer,
-       accel_builder->getInstancesBufferSize(),
-       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit |
-           BufferUsageBits::kAccelerationStructureReadOnlyBit});
+  auto instances_buffer =
+      resource_mgr.createBuffer("instance data",
+                                {BufferType::kShaderStorageBuffer,
+                                 accel_builder->getInstancesBufferSize(),
+                                 BufferUsageBits::kDeviceAddressBit |
+                                     BufferUsageBits::kAccelerationStructureReadOnlyBit});
 
   // Top level acceleration structure
   resource_ptr<AccelerationStructure> tlas;
@@ -612,7 +610,7 @@ TEST_F(RaytracingTest, AABBTest) {
   auto projection_ubo = resource_mgr.createBuffer("Projection UBO",
                                                   {BufferType::kUniformBuffer,
                                                    Camera::getBufferDataSize(),
-                                                   BufferUsageBits::kTransferDestBit,
+                                                   BufferUsageBits::kNone,
                                                    BufferAccessType::kHostVisible});
 
   camera.updateBufferData(*projection_ubo);
@@ -729,8 +727,7 @@ TEST_F(RaytracingTest, BLASMultiMeshTest) {
   // Geometry - meshes
   //
 
-  constexpr auto kAccelInputBits = BufferUsageBits::kTransferDestBit |
-                                   BufferUsageBits::kDeviceAddressBit |
+  constexpr auto kAccelInputBits = BufferUsageBits::kDeviceAddressBit |
                                    BufferUsageBits::kAccelerationStructureReadOnlyBit |
                                    BufferUsageBits::kStorageBufferBit;
 
@@ -822,19 +819,19 @@ TEST_F(RaytracingTest, BLASMultiMeshTest) {
 
   // Build MeshObjectDesc buffer, which stores the device addresses of the
   // mesh components
-  auto obj_desc_buffer = resource_mgr.createBuffer(
-      "Obj info",
-      {BufferType::kUnspecified,
-       sizeof(MeshObjectDesc) * obj_descs.size(),
-       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit});
+  auto obj_desc_buffer =
+      resource_mgr.createBuffer("Obj info",
+                                {BufferType::kUnspecified,
+                                 sizeof(MeshObjectDesc) * obj_descs.size(),
+                                 BufferUsageBits::kDeviceAddressBit});
   obj_desc_buffer->updateSubData(
       obj_descs.data(), sizeof(MeshObjectDesc) * obj_descs.size(), 0);
 
-  auto colors_buffer = resource_mgr.createBuffer(
-      "colors",
-      {BufferType::kUnspecified,
-       sizeof(MeshObjectDesc) * obj_descs.size(),
-       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit});
+  auto colors_buffer =
+      resource_mgr.createBuffer("colors",
+                                {BufferType::kUnspecified,
+                                 sizeof(MeshObjectDesc) * obj_descs.size(),
+                                 BufferUsageBits::kDeviceAddressBit});
   colors_buffer->updateSubData(
       mesh_colors.data(), sizeof(glm::vec3) * mesh_colors.size(), 0);
 
@@ -895,7 +892,7 @@ TEST_F(RaytracingTest, BLASMultiMeshTest) {
   auto projection_ubo = resource_mgr.createBuffer("Projection UBO",
                                                   {BufferType::kUniformBuffer,
                                                    Camera::getBufferDataSize(),
-                                                   BufferUsageBits::kTransferDestBit,
+                                                   BufferUsageBits::kNone,
                                                    BufferAccessType::kHostVisible});
 
   camera.updateBufferData(*projection_ubo);

@@ -61,7 +61,7 @@ void ImGuiBridge_CustomBackend::init(const RenderPass& render_pass,
       resource_mgr.createBuffer("ImGui",
                                 {BufferType::kVertexBuffer,
                                  0,
-                                 BufferUsageBits::kTransferDestBit,
+                                 BufferUsageBits::kNone,
                                  BufferAccessType::kHostVisible});
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();

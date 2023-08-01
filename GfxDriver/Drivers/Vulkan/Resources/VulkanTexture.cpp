@@ -39,9 +39,9 @@ VulkanTexture::VulkanTexture(const DeviceContext& device_ctx,
     , vk_image_{VK_NULL_HANDLE}
     , vk_image_view_{VK_NULL_HANDLE}
     , vk_sampler_{VK_NULL_HANDLE}
-    , usage_bits_{extra_usage_bits | ImageUsageBits::kSampledBit |
-                  ImageUsageBits::kTransferSrcBit | ImageUsageBits::kTransferDestBit}
-    , vk_usage_bits_{image_usage_bits_to_vk_image_usage_bits(usage_bits_)}
+    , usage_bits_{extra_usage_bits | ImageUsageBits::kSampledBit}
+    , vk_usage_bits_{image_usage_bits_to_vk_image_usage_bits(usage_bits_) |
+                     VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT}
     , vk_memory_requirements_({}) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0 && depth > 0,
                     "Invalid dimensions for the texture array. Dimensions must be > 0");

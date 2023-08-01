@@ -27,10 +27,7 @@ StagingContext::StagingContext(VulkanDeviceContext& device_context)
     , active_buffer_{StagingBuffer::kSmall}
     , acquire_size_{0} {
   staging_buffer_small_ = device_context_.getResourceManager().createHostVisibleBuffer(
-      "Small staging buffer",
-      {BufferType::kUnspecified,
-       kSmallStagingBufferSize,
-       BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit});
+      "Small staging buffer", {BufferType::kUnspecified, kSmallStagingBufferSize});
   staging_buffer_small_mapped_ptr_ = staging_buffer_small_->map();
 }
 
@@ -68,7 +65,7 @@ void StagingContext::getPixels(VkImage src_image,
       resource_mgr.createBaseBuffer("Staging Context getPixels Temp",
                                     {BufferType::kUnspecified,
                                      pixel_data_size,
-                                     BufferUsageBits::kTransferDestBit,
+                                     BufferUsageBits::kNone,
                                      BufferAccessType::kHostVisibleCached});
 
   // destroy buffer on exit
@@ -338,10 +335,7 @@ void* StagingContext::acquireStagingBuffer(uint64_t size) {
   auto& resource_mgr = device_context_.getResourceManager();
   // we require a host visible coherent buffer for staging purposes
   staging_buffer_dynamic_ = resource_mgr.createHostVisibleBuffer(
-      "Dynamic staging buffer",
-      {BufferType::kUnspecified,
-       size,
-       BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit});
+      "Dynamic staging buffer", {BufferType::kUnspecified, size});
   return staging_buffer_dynamic_->map();
 }
 

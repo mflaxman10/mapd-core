@@ -73,7 +73,7 @@ class VulkanTexture : public Texture {
   VkImageView vk_image_view_;
   VkSampler vk_sampler_;
   ImageUsageBits usage_bits_;
-  VkImageUsageFlagBits vk_usage_bits_;
+  VkImageUsageFlags vk_usage_bits_;
 
   VulkanMemoryMgr::allocation_ptr vk_memory_allocation_;
   VkMemoryRequirements vk_memory_requirements_;

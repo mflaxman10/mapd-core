@@ -220,13 +220,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
 
   // vertex buffer, layout, and attr map
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 // because we'll be using the createWithLayout() method,
-                                 // we need usage set to TransferDestBit.
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -360,13 +354,7 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
 
   // vertex buffer, layout, and attr map
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 // because we'll be using the createWithLayout() method,
-                                 // we need usage set to TransferDestBit.
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -494,13 +482,7 @@ TEST_F(RenderTest, PushConstantTest) {
 
   // vertex buffer, layout, and attr map
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 // because we'll be using the createWithLayout()
-                                 // method, we need usage set to TransferDestBit.
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -1210,11 +1192,7 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
 
   // vertex buffer, layout, and attr map
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("ImageLoadStoreTest",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer("ImageLoadStoreTest", {BufferType::kVertexBuffer});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -1437,11 +1415,7 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
 
   static constexpr uint32_t kNumPoints = 1000;
   auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer(kTestName,
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kTransferDestBit,
-                                 BufferAccessType::kDeviceLocal});
+      resource_mgr.createBuffer(kTestName, {BufferType::kVertexBuffer});
   CHECK(vertex_buffer_wrapper);
 
   // Generate spiral of vertices to use for points
@@ -1561,8 +1535,7 @@ TEST_F(RenderTest, PBRMaterialTest) {
   uint64_t buffer_size = instances_host_buffer.size() * sizeof(glm::vec4);
 
   auto instances_ssbo = resource_mgr.createBuffer(
-      "Instances",
-      {BufferType::kShaderStorageBuffer, buffer_size, BufferUsageBits::kTransferDestBit});
+      "Instances", {BufferType::kShaderStorageBuffer, buffer_size});
 
   instances_ssbo->updateSubData(instances_host_buffer.data(), buffer_size, 0);
 
@@ -1577,7 +1550,7 @@ TEST_F(RenderTest, PBRMaterialTest) {
       resource_mgr.createBuffer("Model Matrices UBO",
                                 {gfx::BufferType::kUniformBuffer,
                                  sizeof(ModelMatrices),
-                                 gfx::BufferUsageBits::kTransferDestBit,
+                                 gfx::BufferUsageBits::kNone,
                                  gfx::BufferAccessType::kHostVisible});
   model_matrices_ubo->updateSubData(&model_matrices, sizeof(ModelMatrices), 0);
 

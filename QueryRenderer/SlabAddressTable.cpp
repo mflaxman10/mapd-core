@@ -81,7 +81,6 @@ void SlabAddressTable::addEntry(const uint64_t cuda_addr,
                                    {gfx::BufferType::kShaderStorageBuffer,
                                     num_bytes,
                                     gfx::BufferUsageBits::kStorageBufferBit |
-                                        gfx::BufferUsageBits::kTransferDestBit |
                                         gfx::BufferUsageBits::kDeviceAddressBit,
                                     gfx::BufferAccessType::kDeviceLocal,
                                     exported_fd});

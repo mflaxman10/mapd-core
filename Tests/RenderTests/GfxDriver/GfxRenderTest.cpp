@@ -18,6 +18,7 @@
 #include "GfxDriver/Render/Camera.h"
 #include "GfxDriver/Render/LightManager.h"
 #include "GfxDriver/Render/PBRMaterialManager.h"
+#include "GfxDriver/Render/PBRScene.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
@@ -1472,7 +1473,7 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
 }
 
 //
-// PBRMaterial and lighting test
+// PBRMaterialManager and LightManager test
 //
 #if USE_TYPED_TEST
 TYPED_TEST(TypedRenderTest, PBRMaterialTest) {
@@ -1701,6 +1702,216 @@ TEST_F(RenderTest, PBRMaterialTest) {
   resource_mgr.destroyBuffer(std::move(model_matrices_ubo));
   resource_mgr.destroyBuffer(std::move(projection_ubo));
   resource_mgr.destroyBuffer(std::move(light_data_ssbo));
+  mesh_data.destroyResources(resource_mgr);
+}
+
+//
+// PBRScene test
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, PBRSceneTest) {
+#else
+TEST_F(RenderTest, PBRSceneTest) {
+#endif
+  const uint32_t kRenderWidth = 300;
+  const uint32_t kRenderHeight = 300;
+  auto& device = *this->device_contexts_[0];
+  auto& resource_mgr = device.getResourceManager();
+  auto& shader_mgr = resource_mgr.getShaderManager();
+
+  //
+  // Init instances and material properties
+  //
+
+  const int kNumRows = 6;
+  const int kNumColumns = 6;
+  const int kNumInstances = kNumRows * kNumColumns;
+  const float kInstanceScale = 0.15f;
+  std::vector<glm::vec4> instances_host_buffer(kNumInstances);
+
+  PBRScene scene;
+  scene.createResources(resource_mgr);
+
+  // Create grid of spheres alternating cook-torrance and blinn-phong
+  const glm::vec4 cook_torrance_albedo{0.5f, 0.8f, 0.4f, 1.0f};
+  const glm::vec4 blinn_phong_albedo{0.1f, 0.6f, 0.1f, 1.0f};
+  const float x_step = 2.f / (kNumColumns - 1);
+  const float y_step = 2.f / (kNumRows - 1);
+  const float roughness_step = 1.f / (kNumColumns - 1);
+  const float metallic_step = 1.f / (kNumRows - 1);
+  const float glossiness_step = 40.f / (kNumColumns - 1);
+  const float spec_strength_step = 1.5f / (kNumRows - 1);
+  int vi = 0;
+  float roughness = 0.0f;
+  float glossiness = 1.0f;
+  for (float y = 1.0f; y >= -1.0f;
+       y -= y_step, roughness += roughness_step, glossiness += glossiness_step) {
+    float metallic = 0.0f;
+    float spec_strength = 0.0f;
+    for (float x = -1.0f; x <= 1.0f;
+         x += x_step, metallic += metallic_step, spec_strength += spec_strength_step) {
+      instances_host_buffer[vi] = glm::vec4{x, y, 0.0f, kInstanceScale};
+      scene.addCookTorranceMaterial(PBRMaterialDescriptor::ColorSource::kConstant,
+                                    cook_torrance_albedo,
+                                    1.0f,
+                                    roughness,
+                                    metallic);
+      scene.addBlinnPhongMaterial(PBRMaterialDescriptor::ColorSource::kConstant,
+                                  blinn_phong_albedo,
+                                  1.0f,
+                                  glossiness,
+                                  spec_strength);
+      vi++;
+    }
+  }
+
+  uint64_t buffer_size = instances_host_buffer.size() * sizeof(glm::vec4);
+
+  auto instances_ssbo = resource_mgr.createBuffer(
+      "Instances", {BufferType::kShaderStorageBuffer, buffer_size});
+
+  instances_ssbo->updateSubData(instances_host_buffer.data(), buffer_size, 0);
+
+  // Model matrices
+  struct ModelMatrices {
+    glm::mat4 model_tm{1};
+    glm::mat4 normal_tm{1};
+  };
+
+  ModelMatrices model_matrices;
+  auto model_matrices_ubo =
+      resource_mgr.createBuffer("Model Matrices UBO",
+                                {gfx::BufferType::kUniformBuffer,
+                                 sizeof(ModelMatrices),
+                                 gfx::BufferUsageBits::kNone,
+                                 gfx::BufferAccessType::kHostVisible});
+  model_matrices_ubo->updateSubData(&model_matrices, sizeof(ModelMatrices), 0);
+
+  // Camera
+  auto camera =
+      std::make_unique<Camera>(Camera::Projection::kOrthographic, Camera::Type::kLookAt);
+  camera->setClip(10.f, 0.f);
+  camera->setPosition(glm::vec3{0.0f, 0.0f, 2.5f});
+  camera->setOrthoParams(
+      -glm::vec2{1.4f - kInstanceScale}, glm::vec2{1.4f - kInstanceScale}, 10.f, 0.f);
+
+  auto projection_ubo = Camera::createBuffer(resource_mgr);
+  camera->updateBufferData(*projection_ubo);
+
+  scene.addParallelLight(
+      glm::normalize(glm::vec3{0.5, -0.25, 0.5}), glm::vec3{1.5, 1.25, 1.0}, 0.8);
+  scene.addPointLight(glm::vec3{-15, -35, 0}, glm::vec3{0.2, 0.2, 0.9}, 0.8, false);
+  // Save the LightDesc to test updating a light
+  auto& point_light_desc =
+      scene.addPointLight(glm::vec3{-5, 35, -5}, glm::vec3{0.8, 0.2, 0.0}, 1500.0, true);
+
+  scene.updateMaterialDataBuffer();
+  scene.updateLightDataBuffer();
+
+  //
+  // Materials
+  //
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Shading/shadingBase.vert"}, {"Shading/shadingMain.frag"}});
+  builders[0]->appendTemplate("Shading/shadingMain.vert");
+  builders[0]->setExternalUniformBuffers(
+      {"MODEL_MATRICES_UBO_TYPE", "PROJECTION_UBO_TYPE"});
+
+  auto caches = shader_mgr.createCacheVector(std::move(builders), true);
+  auto material = resource_mgr.createMaterial("Material", caches);
+
+  material->bindShaderStorageBufferToBlock("INSTANCE_DATA_SSBO", instances_ssbo.get());
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
+  material->bindExternalUniformBufferToBlock("MODEL_MATRICES_UBO_TYPE",
+                                             model_matrices_ubo.get());
+
+  scene.bindBuffersToMaterial(*material);
+  material->updateDescriptorSets();
+
+  // RenderPass and Framebuffer
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        kRenderWidth,
+                        kRenderHeight,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+  auto render_pass = resource_mgr.createRenderPass("RenderPass",
+                                                   attachment_mgr.getLayout(),
+                                                   gfx::RenderPass::ClearBits::kAll,
+                                                   ImageLayout::kUndefined,
+                                                   ImageLayout::kAttachment);
+
+  auto framebuffer = resource_mgr.createFramebuffer(
+      "Framebuffer", *render_pass, attachment_mgr, kRenderWidth, kRenderHeight, 1);
+
+  // Mesh
+  std::vector<std::string> material_attrs = {{"in_position"}, {"in_normal"}};
+  auto mesh_data = build_mesh_draw_data(
+      resource_mgr, *build_uv_sphere(40, 20, true), "Sphere", material_attrs, *material);
+
+  // Pipeline
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setFaceCullMode(FaceCullMode::kBack);
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "Shaded", *material, pipeline_desc, mesh_data.pa.get());
+  pipeline->create(*render_pass);
+
+  // Set viewport
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, kRenderWidth, kRenderHeight);
+
+  // Draw lambda
+  auto draw_spheres = [&]() {
+    device.getCommandList()
+        .beginRenderPass(*render_pass, *framebuffer)
+        .drawIndexed(*pipeline,
+                     *mesh_data.vbo,
+                     *mesh_data.ibo,
+                     mesh_data.num_indices,
+                     0,
+                     0,
+                     kNumInstances)
+        .endRenderPass()
+        .flush("Test");
+  };
+
+  // Draw sphere grid
+  draw_spheres();
+  EXPECT_TRUE(this->golden_image_->compare(
+      *framebuffer, Framebuffer::Attachment::kColor0, "pbr_scene_test_0"));
+
+  // Modify albedo
+  float hue_step = 360.0f / kNumInstances;
+  float hue = 0.0f;
+  scene.iterateMaterialDescs([&](PBRMaterialDescriptor& desc) {
+    desc.albedo = HLSAtoRGBA(hue, 0.5f, 1.0f, 1.0f);
+    scene.updateMaterialProperties(desc);
+    hue += hue_step;
+  });
+  scene.updateMaterialDataBuffer();
+
+  // Modify point light and update light ssbo
+  point_light_desc.color = glm::vec3{0.1f, 0.4f, 0.8f};
+  point_light_desc.multiplier = 1.0f;
+  point_light_desc.do_decay = false;
+  scene.updateLightProperties(point_light_desc);
+  scene.updateLightDataBuffer();
+
+  draw_spheres();
+  EXPECT_TRUE(this->golden_image_->compare(
+      *framebuffer, Framebuffer::Attachment::kColor0, "pbr_scene_test_1"));
+
+  // Cleanup resources
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  resource_mgr.destroyBuffer(std::move(instances_ssbo));
+  resource_mgr.destroyBuffer(std::move(model_matrices_ubo));
+  resource_mgr.destroyBuffer(std::move(projection_ubo));
+  scene.destroyResources(resource_mgr);
   mesh_data.destroyResources(resource_mgr);
 }
 

@@ -56,6 +56,8 @@ uint32_t PBRMaterialDescriptor::getIndex() const {
 
 class PBRMaterialManager::Impl {
  public:
+  Impl() : is_buffer_dirty_{false} {}
+
   PBRMaterialDescriptor addConstantColorMaterial(
       PBRMaterialDescriptor::ColorSource albedo_source,
       const glm::vec4& albedo,
@@ -89,6 +91,7 @@ class PBRMaterialManager::Impl {
 
  private:
   std::vector<PBMaterialBufferData> materials_;
+  bool is_buffer_dirty_;
 };
 
 PBRMaterialDescriptor PBRMaterialManager::Impl::addConstantColorMaterial(
@@ -101,6 +104,7 @@ PBRMaterialDescriptor PBRMaterialManager::Impl::addConstantColorMaterial(
                         {0.0f},
                         static_cast<int>(PBRMaterialDescriptor::ShadingModel::kConstant),
                         static_cast<int>(albedo_source)});
+  is_buffer_dirty_ = true;
 
   return PBRMaterialDescriptor{static_cast<uint32_t>(materials_.size() - 1),
                                PBRMaterialDescriptor::ShadingModel::kConstant,
@@ -126,6 +130,7 @@ PBRMaterialDescriptor PBRMaterialManager::Impl::addBlinnPhongMaterial(
        {specular_strength},
        static_cast<int>(PBRMaterialDescriptor::ShadingModel::kBlinnPhong),
        static_cast<int>(albedo_source)});
+  is_buffer_dirty_ = true;
 
   return PBRMaterialDescriptor{static_cast<uint32_t>(materials_.size() - 1),
                                PBRMaterialDescriptor::ShadingModel::kBlinnPhong,
@@ -151,6 +156,7 @@ PBRMaterialDescriptor PBRMaterialManager::Impl::addCookTorranceMaterial(
        {metallic},
        static_cast<int>(PBRMaterialDescriptor::ShadingModel::kCookTorrance),
        static_cast<int>(albedo_source)});
+  is_buffer_dirty_ = true;
 
   return PBRMaterialDescriptor{static_cast<uint32_t>(materials_.size() - 1),
                                PBRMaterialDescriptor::ShadingModel::kCookTorrance,
@@ -189,6 +195,7 @@ void PBRMaterialManager::Impl::updateMaterialProperties(
       UNREACHABLE();
       break;
   }
+  is_buffer_dirty_ = true;
 }
 
 void PBRMaterialManager::Impl::clear() {
@@ -213,11 +220,14 @@ BufferWrapperUqPtr PBRMaterialManager::Impl::createBuffer(
 }
 
 void PBRMaterialManager::Impl::updateBufferData(BufferWrapper& buffer) {
-  auto buffer_size = getBufferDataSize();
-  if (buffer.getNumBytes() < buffer_size) {
-    buffer.rebuild(materials_.data(), buffer_size);
-  } else {
-    buffer.updateSubData(materials_.data(), buffer_size, 0);
+  if (is_buffer_dirty_) {
+    auto buffer_size = getBufferDataSize();
+    if (buffer.getNumBytes() < buffer_size) {
+      buffer.rebuild(materials_.data(), buffer_size);
+    } else {
+      buffer.updateSubData(materials_.data(), buffer_size, 0);
+    }
+    is_buffer_dirty_ = false;
   }
 }
 

@@ -51,6 +51,8 @@ uint32_t LightDescriptor::getIndex() const {
 
 class LightManager::Impl {
  public:
+  Impl() : is_buffer_dirty_{false} {}
+
   LightDescriptor addPointLight(const glm::vec3& position,
                                 const glm::vec3& color,
                                 float multiplier,
@@ -73,6 +75,7 @@ class LightManager::Impl {
 
  private:
   std::vector<LightBufferData> lights_;
+  bool is_buffer_dirty_;
 };
 
 LightDescriptor LightManager::Impl::addPointLight(const glm::vec3& position,
@@ -82,6 +85,7 @@ LightDescriptor LightManager::Impl::addPointLight(const glm::vec3& position,
   uint32_t flags = do_decay ? 1 : 0;
   lights_.push_back(
       {{glm::vec4{position, 1.0f}}, glm::vec4{color, multiplier}, 0, flags});
+  is_buffer_dirty_ = true;
   return LightDescriptor{static_cast<uint32_t>(lights_.size() - 1),
                          LightDescriptor::Type::kPoint,
                          {position},
@@ -96,6 +100,7 @@ LightDescriptor LightManager::Impl::addParallelLight(const glm::vec3& direction,
                                                      float multiplier) {
   // TODO: treat as plane
   lights_.push_back({{glm::vec4{direction, 1.0f}}, glm::vec4{color, multiplier}, 1, 0u});
+  is_buffer_dirty_ = true;
   return LightDescriptor{static_cast<uint32_t>(lights_.size() - 1),
                          LightDescriptor::Type::kParallel,
                          glm::vec3{0},
@@ -123,6 +128,7 @@ void LightManager::Impl::updateLightProperties(const LightDescriptor& light_desc
   }
   lt.color = glm::vec4{light_desc.color, light_desc.multiplier};
   lt.flags = light_desc.do_decay ? 1 : 0;
+  is_buffer_dirty_ = true;
 }
 
 void LightManager::Impl::clear() {
@@ -147,12 +153,15 @@ BufferWrapperUqPtr LightManager::Impl::createBuffer(ResourceManager& resource_mg
 }
 
 void LightManager::Impl::updateBufferData(BufferWrapper& buffer) {
-  CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
-  auto buffer_size = getBufferDataSize();
-  if (buffer.getNumBytes() < buffer_size) {
-    buffer.rebuild(lights_.data(), buffer_size);
-  } else {
-    buffer.updateSubData(lights_.data(), buffer_size, 0);
+  if (is_buffer_dirty_) {
+    CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
+    auto buffer_size = getBufferDataSize();
+    if (buffer.getNumBytes() < buffer_size) {
+      buffer.rebuild(lights_.data(), buffer_size);
+    } else {
+      buffer.updateSubData(lights_.data(), buffer_size, 0);
+    }
+    is_buffer_dirty_ = false;
   }
 }
 

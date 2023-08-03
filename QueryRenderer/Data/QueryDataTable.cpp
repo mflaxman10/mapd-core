@@ -662,7 +662,7 @@ void DataTable::initBuffers(BaseQueryDataTableVBO::PerGpuData& per_gpu_data) con
         createVBOData();
 
     per_gpu_data.vbo =
-        std::make_shared<QueryVertexBuffer>(root_gpu_data.getImportedBufferManager(),
+        std::make_shared<QueryVertexBuffer>(root_gpu_data.getQueryBufferManager(),
                                             vbo_data.second.first.get(),
                                             num_rows_ * vbo_data.second.second,
                                             vbo_data.first);

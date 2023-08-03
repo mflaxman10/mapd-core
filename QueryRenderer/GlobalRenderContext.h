@@ -23,22 +23,6 @@ std::pair<uint32_t, uint32_t> get_render_target_size_from_render_size(
     uint32_t render_width,
     uint32_t render_height);
 
-#ifdef HAVE_CUDA
-class DeviceMemoryAllocationMapInfo {
- public:
-  void setChanged(const int gpu_id);
-  bool clearChanged(const int gpu_id);
-  void setCBID(const uint32_t cbid);
-  const uint32_t clearCBID();
-
- private:
-  static constexpr int kMaxGPUs = 64;
-  std::bitset<kMaxGPUs> map_changed_flags_ = {};
-  std::mutex map_changed_flags_mutex_;
-  uint32_t map_changed_cbid_ = 0u;
-};
-#endif
-
 class GlobalRenderContext : private boost::noncopyable {
  public:
   GlobalRenderContext(const gfx::GfxContext& gfx_context,
@@ -137,10 +121,6 @@ class GlobalRenderContext : private boost::noncopyable {
 
   void updateSlabAddressTableAndBuffers(const int gpu_id);
 
-#ifdef HAVE_CUDA
-  void deviceMemoryAllocationMapChangedCB(const int gpu_id);
-#endif
-
  private:
   const gfx::GfxContext& gfx_context_;
   Data_Namespace::DataMgr* const data_mgr_;
@@ -168,10 +148,6 @@ class GlobalRenderContext : private boost::noncopyable {
 
   void initCachesAndResources(const heavyai::DeviceGroup& device_group);
   bool areCachesAndResourcesComplete(const bool log_incomplete) const;
-
-#ifdef HAVE_CUDA
-  DeviceMemoryAllocationMapInfo device_memory_allocation_map_info_;
-#endif
 };
 
 }  // namespace QueryRenderer

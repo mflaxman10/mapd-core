@@ -7,8 +7,8 @@ namespace QueryRenderer {
 template <typename T>
 class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
  public:
-  QueryBufferPool(gfx::ImportedBufferManager& imported_buffer_mgr)
-      : imported_buffer_mgr_(imported_buffer_mgr), total_used_bytes_(0) {}
+  QueryBufferPool(QueryBufferManager& query_buffer_mgr)
+      : query_buffer_mgr_(query_buffer_mgr), total_used_bytes_(0) {}
   ~QueryBufferPool() override {}
 
   size_t getTotalUsedBytes() const { return total_used_bytes_; }
@@ -16,7 +16,7 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
  private:
   std::shared_ptr<T> initializeRsrc(size_t num_bytes) final {
     total_used_bytes_ += num_bytes;
-    return std::make_shared<T>(this->imported_buffer_mgr_, num_bytes);
+    return std::make_shared<T>(this->query_buffer_mgr_, num_bytes);
   }
 
   void updateRsrc(std::shared_ptr<T>& rsrc_ptr, size_t num_bytes) final {
@@ -39,7 +39,7 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
     total_used_bytes_ -= deleted_rsrc_ptr->getNumBytes();
   }
 
-  gfx::ImportedBufferManager& imported_buffer_mgr_;
+  QueryBufferManager& query_buffer_mgr_;
   size_t total_used_bytes_;
 };
 

@@ -48,16 +48,16 @@ void ClearQueryOutputBufferResources::destroyResources(
 
 RootPerGpuData::RootPerGpuData(const gfx::DriverInstance& driver,
                                const heavyai::DeviceIdentifier& device_info,
-                               CudaMgr_Namespace::CudaMgr* cuda_mgr)
+                               Data_Namespace::DataMgr* data_mgr)
     : driver_{driver}
     , device_ctx_(driver.createDeviceContext(device_info.uuid, device_info.gpu_id))
-    , imported_buffer_mgr_(
-          std::make_unique<gfx::ImportedBufferManager>(*device_ctx_, cuda_mgr)) {}
+    , query_buffer_mgr_(std::make_unique<QueryBufferManager>(*device_ctx_, data_mgr)) {}
 
 RootPerGpuData::~RootPerGpuData() {
-  // Explicitly delete PPLLResources and SlabAddressTable classes before destroying device
+  // Explicitly delete PPLLResources and QueryBufferManager classes before destroying
+  // device
   ppll_resources_ = nullptr;
-  slab_address_table_ = nullptr;
+  query_buffer_mgr_ = nullptr;
   driver_.destroyDeviceContext(std::move(device_ctx_));
 }
 
@@ -385,14 +385,14 @@ void RootPerGpuData::clearResources() {
     clear_query_output_buffer_resources_->destroyResources(resource_mgr);
   }
 
-  if (slab_address_table_) {
-    slab_address_table_->destroyResources();
+  if (query_buffer_mgr_) {
+    query_buffer_mgr_->destroyResources();
   }
 }
 
-gfx::ImportedBufferManager& RootPerGpuData::getImportedBufferManager() const {
-  CHECK(imported_buffer_mgr_);
-  return *imported_buffer_mgr_;
+QueryBufferManager& RootPerGpuData::getQueryBufferManager() const {
+  CHECK(query_buffer_mgr_);
+  return *query_buffer_mgr_;
 }
 
 void RootPerGpuData::clearQueryOutputBuffer() {
@@ -460,8 +460,8 @@ void RootPerGpuData::clearQueryOutputBuffer() {
 }
 
 const gfx::BufferWrapper* RootPerGpuData::getSlabAddressTableBuffer() const {
-  CHECK(slab_address_table_);
-  return slab_address_table_->getTableBuffer();
+  CHECK(query_buffer_mgr_);
+  return query_buffer_mgr_->getSlabAddressTableBuffer();
 }
 
 GpuId BasePerGpuData::getGpuId() const {

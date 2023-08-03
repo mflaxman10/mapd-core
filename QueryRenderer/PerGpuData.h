@@ -12,9 +12,9 @@
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/PPLLResources.h"
 #include "GfxDriver/Types.h"
-#include "GfxInterop/ImportedBufferManager.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
 #include "QueryRenderer/Interop/Types.h"
+#include "QueryRenderer/QueryBufferManager.h"
 #include "QueryRenderer/Rendering/QueryBufferPool.h"
 #include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "QueryRenderer/Rendering/Types.h"
@@ -123,13 +123,13 @@ class RootPerGpuData : private boost::noncopyable {
  public:
   RootPerGpuData(const gfx::DriverInstance& driver,
                  const heavyai::DeviceIdentifier& device_info,
-                 CudaMgr_Namespace::CudaMgr* cuda_mgr);
+                 Data_Namespace::DataMgr* data_mgr);
   ~RootPerGpuData();
 
   GpuId getGpuId() const;
   const gfx::DeviceContext& getDeviceContext() const;
   gfx::ResourceManager& getResourceManager() const;
-  gfx::ImportedBufferManager& getImportedBufferManager() const;
+  QueryBufferManager& getQueryBufferManager() const;
   gfx::CommandList& getCommandList() const;
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
@@ -228,7 +228,7 @@ class RootPerGpuData : private boost::noncopyable {
  private:
   const gfx::DriverInstance& driver_;
   gfx::DeviceContextUqPtr device_ctx_;
-  std::unique_ptr<gfx::ImportedBufferManager> imported_buffer_mgr_;
+  std::unique_ptr<QueryBufferManager> query_buffer_mgr_;
 
   QueryVertexBufferShPtr query_result_buffer_;
 
@@ -266,8 +266,6 @@ class RootPerGpuData : private boost::noncopyable {
   TmpRasterMeshBufferWkPtrMap tmp_raster_mesh_buffer_wk_ptr_map_;
 
   std::unique_ptr<ClearQueryOutputBufferResources> clear_query_output_buffer_resources_;
-
-  std::unique_ptr<SlabAddressTable> slab_address_table_;
 
   void clearResources();
   friend class GlobalRenderContext;

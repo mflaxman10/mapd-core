@@ -2,7 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxInterop/ImportedBufferManager.h"
+#include "QueryRenderer/QueryBufferManager.h"
 #include "Shared/scope.h"
 
 namespace QueryRenderer {
@@ -11,10 +11,10 @@ namespace QueryRenderer {
 // QueryBuffer
 //
 
-QueryBuffer::QueryBuffer(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryBuffer::QueryBuffer(QueryBufferManager& query_buffer_mgr,
                          const gfx::BufferType buffer_type,
                          const uint64_t num_bytes)
-    : imported_buffer_mgr_{imported_buffer_mgr} {
+    : query_buffer_mgr_{query_buffer_mgr} {
   create(buffer_type, num_bytes);
 }
 
@@ -36,12 +36,12 @@ void QueryBuffer::create(const gfx::BufferType buffer_type, const uint64_t num_b
                  : gfx::BufferUsageBits::kNone;
 
   // create the buffer
-  buffers_and_descriptor_ = imported_buffer_mgr_.createImportedBuffer(
+  buffers_and_descriptor_ = query_buffer_mgr_.createImportedBuffer(
       "QueryBuffer (" + to_string(buffer_type) + ")", ci);
 }
 
 void QueryBuffer::destroy() {
-  imported_buffer_mgr_.destroyImportedBuffer(std::move(buffers_and_descriptor_));
+  query_buffer_mgr_.destroyImportedBuffer(std::move(buffers_and_descriptor_));
 }
 
 int32_t QueryBuffer::getGpuId() const {
@@ -228,19 +228,19 @@ gfx::BufferLayoutManager& QueryLayoutBuffer::getLayoutManagerInternal() {
 // QueryVertexBuffer
 //
 
-QueryVertexBuffer::QueryVertexBuffer(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryVertexBuffer::QueryVertexBuffer(QueryBufferManager& query_buffer_mgr,
                                      const uint64_t num_bytes)
     : QueryLayoutBuffer(
-          imported_buffer_mgr,
+          query_buffer_mgr,
           num_bytes,
           QueryLayoutBuffer::BufferTypeValidator<gfx::BufferType::kVertexBuffer>()) {}
 
-QueryVertexBuffer::QueryVertexBuffer(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryVertexBuffer::QueryVertexBuffer(QueryBufferManager& query_buffer_mgr,
                                      void* data,
                                      const uint64_t num_bytes,
                                      const gfx::BufferLayoutShPtr& layout_ptr)
     : QueryLayoutBuffer(
-          imported_buffer_mgr,
+          query_buffer_mgr,
           data,
           num_bytes,
           layout_ptr,
@@ -269,18 +269,18 @@ void QueryVertexBuffer::updateSubDataWithLayout(const void* data,
 // QueryIndexBuffer
 //
 
-QueryIndexBuffer::QueryIndexBuffer(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryIndexBuffer::QueryIndexBuffer(QueryBufferManager& query_buffer_mgr,
                                    const uint64_t num_bytes)
-    : QueryBuffer(imported_buffer_mgr, gfx::BufferType::kIndexBuffer, 0) {
+    : QueryBuffer(query_buffer_mgr, gfx::BufferType::kIndexBuffer, 0) {
   auto* source_buffer = getBufferWrapper();
   CHECK_EQ(source_buffer->getType(), gfx::BufferType::kIndexBuffer);
   auto& index_buffer = static_cast<gfx::IndexBuffer&>(*source_buffer);
   index_buffer.create(nullptr, num_bytes);
 }
 
-QueryIndexBuffer::QueryIndexBuffer(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryIndexBuffer::QueryIndexBuffer(QueryBufferManager& query_buffer_mgr,
                                    const std::vector<uint32_t>& items)
-    : QueryBuffer(imported_buffer_mgr, gfx::BufferType::kIndexBuffer, 0) {
+    : QueryBuffer(query_buffer_mgr, gfx::BufferType::kIndexBuffer, 0) {
   auto* source_buffer = getBufferWrapper();
   CHECK_EQ(source_buffer->getType(), gfx::BufferType::kIndexBuffer);
   auto& index_buffer = static_cast<gfx::IndexBuffer&>(*source_buffer);
@@ -303,20 +303,19 @@ uint32_t QueryIndexBuffer::numItems() const {
 // QueryShaderStorageBuffer
 //
 
-QueryShaderStorageBuffer::QueryShaderStorageBuffer(
-    gfx::ImportedBufferManager& imported_buffer_mgr,
-    const uint64_t num_bytes)
-    : QueryLayoutBuffer(imported_buffer_mgr,
+QueryShaderStorageBuffer::QueryShaderStorageBuffer(QueryBufferManager& query_buffer_mgr,
+                                                   const uint64_t num_bytes)
+    : QueryLayoutBuffer(query_buffer_mgr,
                         num_bytes,
                         QueryLayoutBuffer::BufferTypeValidator<
                             gfx::BufferType::kShaderStorageBuffer>()) {}
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(
-    gfx::ImportedBufferManager& imported_buffer_mgr,
+    QueryBufferManager& query_buffer_mgr,
     void* data,
     const uint64_t num_bytes,
     const gfx::BufferLayoutShPtr& layout_ptr)
-    : QueryLayoutBuffer(imported_buffer_mgr,
+    : QueryLayoutBuffer(query_buffer_mgr,
                         data,
                         num_bytes,
                         layout_ptr,
@@ -332,15 +331,15 @@ gfx::ShaderStorageBuffer* QueryShaderStorageBuffer::unmapForDraw() {
 // QueryIndirectVbo
 //
 
-QueryIndirectVbo::QueryIndirectVbo(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryIndirectVbo::QueryIndirectVbo(QueryBufferManager& query_buffer_mgr,
                                    const uint64_t num_bytes)
-    : QueryBuffer(imported_buffer_mgr,
+    : QueryBuffer(query_buffer_mgr,
                   gfx::BufferType::kIndirectDrawVertexBuffer,
                   num_bytes) {}
 
-QueryIndirectVbo::QueryIndirectVbo(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryIndirectVbo::QueryIndirectVbo(QueryBufferManager& query_buffer_mgr,
                                    const std::vector<gfx::IndirectDrawVertexData>& items)
-    : QueryBuffer(imported_buffer_mgr, gfx::BufferType::kIndirectDrawVertexBuffer, 0) {
+    : QueryBuffer(query_buffer_mgr, gfx::BufferType::kIndirectDrawVertexBuffer, 0) {
   auto* source_buffer = getBufferWrapper();
   CHECK_EQ(source_buffer->getType(), gfx::BufferType::kIndirectDrawVertexBuffer);
   auto& indirect_vbo = static_cast<gfx::IndirectDrawVertexBuffer&>(*source_buffer);
@@ -364,15 +363,15 @@ uint32_t QueryIndirectVbo::numItems() const {
 // QueryIndirectIbo
 //
 
-QueryIndirectIbo::QueryIndirectIbo(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryIndirectIbo::QueryIndirectIbo(QueryBufferManager& query_buffer_mgr,
                                    const uint64_t num_bytes)
-    : QueryBuffer(imported_buffer_mgr,
+    : QueryBuffer(query_buffer_mgr,
                   gfx::BufferType::kIndirectDrawIndexBuffer,
                   num_bytes) {}
 
-QueryIndirectIbo::QueryIndirectIbo(gfx::ImportedBufferManager& imported_buffer_mgr,
+QueryIndirectIbo::QueryIndirectIbo(QueryBufferManager& query_buffer_mgr,
                                    const std::vector<gfx::IndirectDrawIndexData>& items)
-    : QueryBuffer(imported_buffer_mgr, gfx::BufferType::kIndirectDrawIndexBuffer, 0) {
+    : QueryBuffer(query_buffer_mgr, gfx::BufferType::kIndirectDrawIndexBuffer, 0) {
   auto* source_buffer = getBufferWrapper();
   CHECK_EQ(source_buffer->getType(), gfx::BufferType::kIndirectDrawIndexBuffer);
   auto& indirect_ibo = static_cast<gfx::IndirectDrawIndexBuffer&>(*source_buffer);

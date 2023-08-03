@@ -1,4 +1,4 @@
-set(GFXINTEROP_SOURCES ImportedBufferManager.cpp)
+set(GFXINTEROP_SOURCES "")
 
 # Pick up the defs from GFXDRIVER. Some are unnecesary, like SHADER_ARTIFACTS_ENABLED,
 # but easier to just grab all to make sure the ones we care about are set

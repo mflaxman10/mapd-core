@@ -16,12 +16,12 @@ QueryBufferManager::QueryBufferManager(gfx::DeviceContext& device_ctx,
     , slabs_changed_cbid_{0u} {
 #ifdef HAVE_CUDA
   // register interest in device memory allocation map changed
-  auto* cuda_mgr = data_mgr_->getCudaMgr();
-  if (cuda_mgr) {
-    slabs_changed_cbid_ = cuda_mgr->getDeviceMemoryAllocationMap().registerMapChangedCB(
-        [this](auto&&... args) {
-          return this->slabsChangedCB(std::forward<decltype(args)>(args)...);
-        });
+  if (data_mgr_ && data_mgr_->getCudaMgr()) {
+    slabs_changed_cbid_ =
+        data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().registerMapChangedCB(
+            [this](auto&&... args) {
+              return this->slabsChangedCB(std::forward<decltype(args)>(args)...);
+            });
   }
 #endif
 }
@@ -29,9 +29,9 @@ QueryBufferManager::QueryBufferManager(gfx::DeviceContext& device_ctx,
 QueryBufferManager::~QueryBufferManager() {
 #ifdef HAVE_CUDA
   // unregister interest in device memory allocation map changed
-  auto* cuda_mgr = data_mgr_->getCudaMgr();
-  if (cuda_mgr && slabs_changed_cbid_) {
-    cuda_mgr->getDeviceMemoryAllocationMap().unregisterMapChangedCB(slabs_changed_cbid_);
+  if (data_mgr_ && data_mgr_->getCudaMgr() && slabs_changed_cbid_) {
+    data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().unregisterMapChangedCB(
+        slabs_changed_cbid_);
   }
 #endif
 }
@@ -45,8 +45,7 @@ QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createImportedBuffe
 
   // if CUDA available, allocate memory with CUDA and wrap a device-local buffer
 #ifdef HAVE_CUDA
-  CHECK(data_mgr_);
-  if (data_mgr_->getCudaMgr()) {
+  if (data_mgr_ && data_mgr_->getCudaMgr()) {
     // allocate memory
     auto const gpu_id = device_ctx_.getGpuId();
     result.descriptor.handle =
@@ -124,8 +123,7 @@ void QueryBufferManager::destroyImportedBuffer(
 
 #ifdef HAVE_CUDA
   // free allocation
-  CHECK(data_mgr_);
-  if (data_mgr_->getCudaMgr()) {
+  if (data_mgr_ && data_mgr_->getCudaMgr()) {
     CHECK(buffers_and_descriptor.descriptor.handle);
     CHECK_GT(buffers_and_descriptor.descriptor.num_bytes, 0u);
     data_mgr_->getCudaMgr()->freeDeviceMem(buffers_and_descriptor.descriptor.handle);
@@ -149,18 +147,20 @@ void QueryBufferManager::updateSlabAddressTableAndBuffers() {
     return;
   }
 
-  CHECK(slab_address_table_);
-  CHECK(data_mgr_);
-
-  // get all the allocations (all GPUs)
-  auto const device_memory_allocation_map =
-      data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().getMap();
-
   // prepare to (re)build table
   slab_address_table_->reset();
 
   // destroy existing buffers
   destroyWrapperBuffers();
+
+  // tolerate lack of DataMgr/CudaMgr
+  if (!data_mgr_ || !data_mgr_->getCudaMgr()) {
+    return;
+  }
+
+  // get all the allocations (all GPUs)
+  auto const device_memory_allocation_map =
+      data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().getMap();
 
   auto& resource_mgr = device_ctx_.getResourceManager();
 

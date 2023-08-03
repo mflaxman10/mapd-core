@@ -1,15 +1,12 @@
-set(GFXINTEROP_SOURCES "")
-
 # Pick up the defs from GFXDRIVER. Some are unnecesary, like SHADER_ARTIFACTS_ENABLED,
 # but easier to just grab all to make sure the ones we care about are set
 set(GFXINTEROP_DEFS ${GFXDRIVER_DEFS})
 set(GFXINTEROP_INCLUDE_DIRS "")
 set(GFXINTEROP_LIBS "")
 
-if(ENABLE_CUDA)
-  list(APPEND GFXINTEROP_SOURCES
-    Utils/CudaErrorCheck.cpp)
-endif()
+# always compile this .cpp even if CUDA off
+# @TODO(se) move this elsewhere and deprecate this library completely
+set(GFXINTEROP_SOURCES Utils/CudaErrorCheck.cpp)
 
 add_library(GfxInterop ${GFXINTEROP_SOURCES})
 target_include_directories(GfxInterop PRIVATE ${GFXINTEROP_INCLUDE_DIRS})

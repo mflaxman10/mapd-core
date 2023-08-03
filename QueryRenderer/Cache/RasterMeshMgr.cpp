@@ -67,18 +67,18 @@ RasterMeshBufferPtrs RasterMeshMgr::createRasterMeshBuffers(
   return rtn;
 }
 
-RasterMeshInteropBufferHandles RasterMeshMgr::getCudaHandles(
+RasterMeshBufferMemoryDescriptors RasterMeshMgr::getBufferDescriptors(
     const RasterMeshBufferPtrs& buffers,
     const size_t gpu_index) {
-  RasterMeshInteropBufferHandles rtn;
+  RasterMeshBufferMemoryDescriptors rtn;
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     internal_set_cuda_context(cuda_mgr_, gpu_index);
     if (buffers.vbo) {
-      rtn.vbo_handle = buffers.vbo->getHandleForInteropUse();
+      rtn.vbo_descriptor = buffers.vbo->getBufferMemoryDescriptor();
     }
     if (buffers.ibo) {
-      rtn.ibo_handle = buffers.ibo->getHandleForInteropUse();
+      rtn.ibo_descriptor = buffers.ibo->getBufferMemoryDescriptor();
     }
   });
   return rtn;

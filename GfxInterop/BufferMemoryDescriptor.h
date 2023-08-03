@@ -4,7 +4,7 @@
 
 namespace gfx {
 
-struct InteropMappedBufferDescriptor {
+struct BufferMemoryDescriptor {
   // TODO(croot): consider using std::byte* here when we move to CUDA 11, which has c++17
   // support. See: https://omnisci.atlassian.net/browse/BE-5248
 

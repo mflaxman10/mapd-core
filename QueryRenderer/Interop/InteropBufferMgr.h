@@ -57,11 +57,10 @@ class InteropBufferMgr : ::boost::noncopyable {
   const GlobalRenderContext& global_context_;
 
   struct InteropBufferAttrSetModifier {
-    InteropBufferAttrSetModifier(
-        const size_t gpu_idx,
-        const gfx::InteropMappedBufferDescriptor& interop_descriptor,
-        const gfx::LayoutBuffer* layout_buffer,
-        const int64_t invalid_key)
+    InteropBufferAttrSetModifier(const size_t gpu_idx,
+                                 const gfx::BufferMemoryDescriptor& interop_descriptor,
+                                 const gfx::LayoutBuffer* layout_buffer,
+                                 const int64_t invalid_key)
         : gpu_idx_(gpu_idx)
         , buffer_info_({interop_descriptor, layout_buffer, invalid_key}) {}
 
@@ -78,7 +77,7 @@ class InteropBufferMgr : ::boost::noncopyable {
 
   struct InitialLayoutBufferState {
     bool initially_mapped = false;
-    InteropMappedBufferDescriptor mapped_buffer_descriptor = {};
+    BufferMemoryDescriptor mapped_buffer_descriptor = {};
   };
   using LayoutInteropHandleMap =
       std::unordered_map<QueryLayoutBufferShPtr, InitialLayoutBufferState>;

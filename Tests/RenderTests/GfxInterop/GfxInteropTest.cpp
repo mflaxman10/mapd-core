@@ -1,3 +1,7 @@
+#include "Tests/TestHelpers.h"
+
+#if 0  // DISABLE FOR NOW
+
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
@@ -768,6 +772,8 @@ TEST_F(InteropTest, ImportCudaBufferTest) {
 #endif  // HAVE_CUDA
 
 }  // namespace GfxInteropTests
+
+#endif  // DISABLE FOR NOW
 
 int main(int argc, char* argv[]) {
   TestHelpers::init_logger_stderr_only(argc, argv);

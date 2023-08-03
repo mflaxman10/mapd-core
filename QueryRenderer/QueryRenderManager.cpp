@@ -201,21 +201,21 @@ void QueryRenderManager::validateRenderTargetSize() {
   }
 }
 
-gfx::InteropMappedBufferDescriptor QueryRenderManager::getQueryOutputBufferDescriptor(
+gfx::BufferMemoryDescriptor QueryRenderManager::getQueryOutputBufferDescriptor(
     size_t gpu_index) {
   auto& gpu_data = global_context_->getGpuDataFromIndex(gpu_index);
 
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(buffer_mutex_);
 
-  gfx::InteropMappedBufferDescriptor rtn;
+  gfx::BufferMemoryDescriptor rtn;
   auto query_result_buffer = gpu_data.getQueryResultBuffer();
   if (query_result_buffer) {
     command_queue_->submit([&] {
       setCudaContext(gpu_index);
       query_result_buffer->reset();
       gpu_data.clearQueryOutputBuffer();
-      rtn = query_result_buffer->getHandleForInteropUse();
+      rtn = query_result_buffer->getBufferMemoryDescriptor();
     });
   }
 

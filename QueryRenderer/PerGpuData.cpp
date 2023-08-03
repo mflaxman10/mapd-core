@@ -47,11 +47,12 @@ void ClearQueryOutputBufferResources::destroyResources(
 }
 
 RootPerGpuData::RootPerGpuData(const gfx::DriverInstance& driver,
-                               const heavyai::DeviceIdentifier& device_info)
+                               const heavyai::DeviceIdentifier& device_info,
+                               CudaMgr_Namespace::CudaMgr* cuda_mgr)
     : driver_{driver}
     , device_ctx_(driver.createDeviceContext(device_info.uuid, device_info.gpu_id))
-    , interop_buffer_mgr_(
-          gfx::InteropBufferManager::createInteropBufferManager(*device_ctx_)) {}
+    , imported_buffer_mgr_(
+          std::make_unique<gfx::ImportedBufferManager>(*device_ctx_, cuda_mgr)) {}
 
 RootPerGpuData::~RootPerGpuData() {
   // Explicitly delete PPLLResources and SlabAddressTable classes before destroying device
@@ -389,9 +390,9 @@ void RootPerGpuData::clearResources() {
   }
 }
 
-gfx::InteropBufferManager& RootPerGpuData::getInteropBufferMgr() const {
-  CHECK(interop_buffer_mgr_);
-  return *interop_buffer_mgr_;
+gfx::ImportedBufferManager& RootPerGpuData::getImportedBufferManager() const {
+  CHECK(imported_buffer_mgr_);
+  return *imported_buffer_mgr_;
 }
 
 void RootPerGpuData::clearQueryOutputBuffer() {

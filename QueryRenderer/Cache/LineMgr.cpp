@@ -131,11 +131,11 @@ void LineMgr::bufferLineData(
         create_the_line_table_buffers(vega_data_table_name, line_byte_data, gpu_data);
 
     if (line_data_buffers.verts) {
-      auto verts_cuda_handle = line_data_buffers.verts->getHandleForInteropUse();
+      auto verts_descriptor = line_data_buffers.verts->getBufferMemoryDescriptor();
       size_t cu_vertex_byte_offset = 0;
       for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
         internal_memcpy(
-            verts_cuda_handle.handle + cu_vertex_byte_offset,
+            verts_descriptor.handle + cu_vertex_byte_offset,
             line_draw_buffer_data.primary_vertices_ptr->data(),
             line_draw_buffer_data.primary_vertices_ptr->size() * bytes_per_column_type);
         cu_vertex_byte_offset +=
@@ -143,7 +143,7 @@ void LineMgr::bufferLineData(
       }
       if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
         for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
-          internal_memcpy(verts_cuda_handle.handle + cu_vertex_byte_offset,
+          internal_memcpy(verts_descriptor.handle + cu_vertex_byte_offset,
                           line_draw_buffer_data.secondary_vertices_ptr->data(),
                           line_draw_buffer_data.secondary_vertices_ptr->size() *
                               bytes_per_column_type);
@@ -155,11 +155,11 @@ void LineMgr::bufferLineData(
 
     if (use_index_buffer && line_byte_data.num_index_buffer_bytes > 0) {
       CHECK(line_data_buffers.indices);
-      auto indices_cuda_handle = line_data_buffers.indices->getHandleForInteropUse();
+      auto indices_descriptor = line_data_buffers.indices->getBufferMemoryDescriptor();
 
       size_t cu_index_byte_offset = 0;
       for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
-        internal_memcpy(indices_cuda_handle.handle,
+        internal_memcpy(indices_descriptor.handle,
                         line_draw_buffer_data.indices_ptr->data() + cu_index_byte_offset,
                         line_draw_buffer_data.indices_ptr->size() * sizeof(unsigned int));
         cu_index_byte_offset +=
@@ -168,25 +168,25 @@ void LineMgr::bufferLineData(
     }
 
     if (line_data_buffers.per_row_data) {
-      auto per_row_data_cuda_handle =
-          line_data_buffers.per_row_data->getHandleForInteropUse();
-      internal_memcpy(per_row_data_cuda_handle.handle,
+      auto per_row_data_descriptor =
+          line_data_buffers.per_row_data->getBufferMemoryDescriptor();
+      internal_memcpy(per_row_data_descriptor.handle,
                       render_query_result_data.get(),
                       line_byte_data.num_ssbo_bytes);
     }
 
     if (line_data_buffers.indirect_vertex_struct) {
-      auto indirect_vertex_struct_cuda_handle =
-          line_data_buffers.indirect_vertex_struct->getHandleForInteropUse();
-      internal_memcpy(indirect_vertex_struct_cuda_handle.handle,
+      auto indirect_vertex_struct_descriptor =
+          line_data_buffers.indirect_vertex_struct->getBufferMemoryDescriptor();
+      internal_memcpy(indirect_vertex_struct_descriptor.handle,
                       indir_draw_vbo_data.data(),
                       line_byte_data.num_indirect_vertex_bytes);
     }
 
     if (use_index_buffer && line_data_buffers.indirect_index_struct) {
-      auto indirect_index_struct_cuda_handle =
-          line_data_buffers.indirect_index_struct->getHandleForInteropUse();
-      internal_memcpy(indirect_index_struct_cuda_handle.handle,
+      auto indirect_index_struct_descriptor =
+          line_data_buffers.indirect_index_struct->getBufferMemoryDescriptor();
+      internal_memcpy(indirect_index_struct_descriptor.handle,
                       indir_draw_ibo_data.data(),
                       line_byte_data.num_indirect_index_bytes);
     }
@@ -216,24 +216,24 @@ LineBufferPtrs LineMgr::createLineTableInSituBuffers(
   return rtn;
 }
 
-LineInteropBufferHandles LineMgr::getLineTableInSituBuffersCudaHandles(
+LineBufferMemoryDescriptors LineMgr::getLineTableInSituBufferDescriptors(
     const LineBufferPtrs& line_buffers,
     const size_t gpu_index) {
   std::lock_guard<std::mutex> render_lock(line_mutex_);
 
-  LineInteropBufferHandles rtn;
+  LineBufferMemoryDescriptors rtn;
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     internal_set_cuda_context(cuda_mgr_, gpu_index);
     if (line_buffers.verts) {
-      rtn.vbo_handle = line_buffers.verts->getHandleForInteropUse();
+      rtn.vbo_descriptor = line_buffers.verts->getBufferMemoryDescriptor();
     }
     if (line_buffers.per_row_data) {
-      rtn.ssbo_handle = line_buffers.per_row_data->getHandleForInteropUse();
+      rtn.ssbo_descriptor = line_buffers.per_row_data->getBufferMemoryDescriptor();
     }
     if (line_buffers.indirect_vertex_struct) {
-      rtn.line_indirect_vbo_handle =
-          line_buffers.indirect_vertex_struct->getHandleForInteropUse();
+      rtn.line_indirect_vbo_descriptor =
+          line_buffers.indirect_vertex_struct->getBufferMemoryDescriptor();
     }
   });
   return rtn;

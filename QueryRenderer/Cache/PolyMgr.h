@@ -19,7 +19,7 @@ class CudaMgr;
 namespace QueryRenderer {
 
 struct PolyDataPtrs;
-struct PolyInteropBufferHandles;
+struct PolyBufferMemoryDescriptors;
 struct PolyBufferPtrs;
 struct PolyTableByteData;
 struct PolyTableDataInfo;
@@ -45,7 +45,7 @@ class PolyMgr : boost::noncopyable {
                                               const PolyTableByteData& init_table_data);
 
   // switch buffers to CUDA mode for Thrust population
-  PolyInteropBufferHandles getPolyTableInSituBuffersCudaHandles(
+  PolyBufferMemoryDescriptors getPolyTableInSituBufferDescriptors(
       const PolyBufferPtrs& buffers,
       const size_t gpu_index);
 

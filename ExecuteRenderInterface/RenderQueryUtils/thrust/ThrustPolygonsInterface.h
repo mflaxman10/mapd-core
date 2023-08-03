@@ -56,7 +56,7 @@ class PolygonDataConverterInterface {
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const PolyInteropBufferHandles& cuda_handles,
+      const PolyBufferMemoryDescriptors& buffer_memory_descriptors,
       std::vector<uint32_t>& num_rows_per_batch,
       std::vector<uint32_t>& num_polys_per_batch,
       const bool generate_total_triangles,

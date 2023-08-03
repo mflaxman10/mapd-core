@@ -137,7 +137,7 @@ class ThrustBufferColumn {
 
 template <typename T, int NUM_ELEMS = 1>
 std::shared_ptr<ThrustBufferColumn<T, NUM_ELEMS>> createThrustBufferColumn(
-    const gfx::InteropMappedBufferDescriptor& interop_descriptor,
+    const gfx::BufferMemoryDescriptor& interop_descriptor,
     const std::string& attr_name,
     const gfx::BufferLayoutShPtr& data_layout) {
   const auto& layout_attr_info = data_layout->getAttributeInfo(attr_name);

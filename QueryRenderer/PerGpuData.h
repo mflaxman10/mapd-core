@@ -6,12 +6,13 @@
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
 
+#include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/PPLLResources.h"
 #include "GfxDriver/Types.h"
-#include "GfxInterop/InteropBufferManager.h"
+#include "GfxInterop/ImportedBufferManager.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/Rendering/QueryBufferPool.h"
@@ -121,13 +122,14 @@ enum class CommonRenderPassTypeBits : uint32_t {
 class RootPerGpuData : private boost::noncopyable {
  public:
   RootPerGpuData(const gfx::DriverInstance& driver,
-                 const heavyai::DeviceIdentifier& device_info);
+                 const heavyai::DeviceIdentifier& device_info,
+                 CudaMgr_Namespace::CudaMgr* cuda_mgr);
   ~RootPerGpuData();
 
   GpuId getGpuId() const;
   const gfx::DeviceContext& getDeviceContext() const;
   gfx::ResourceManager& getResourceManager() const;
-  gfx::InteropBufferManager& getInteropBufferMgr() const;
+  gfx::ImportedBufferManager& getImportedBufferManager() const;
   gfx::CommandList& getCommandList() const;
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
@@ -226,7 +228,7 @@ class RootPerGpuData : private boost::noncopyable {
  private:
   const gfx::DriverInstance& driver_;
   gfx::DeviceContextUqPtr device_ctx_;
-  std::unique_ptr<gfx::InteropBufferManager> interop_buffer_mgr_;
+  std::unique_ptr<gfx::ImportedBufferManager> imported_buffer_mgr_;
 
   QueryVertexBufferShPtr query_result_buffer_;
 

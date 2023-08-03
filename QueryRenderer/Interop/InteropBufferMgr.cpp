@@ -106,7 +106,7 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
               auto per_gpu_itr = qrm_per_gpu_data.find(gpu_id);
               CHECK(per_gpu_itr != qrm_per_gpu_data.end());
               auto const initially_mapped = buffer_layout->isMapped();
-              auto interop_handle = buffer_layout->getHandleForInteropUse();
+              auto interop_handle = buffer_layout->getBufferMemoryDescriptor();
               auto insert = layout_to_interop_handle_map.insert(
                   {buffer_layout, {initially_mapped, interop_handle}});
               CHECK(insert.second);

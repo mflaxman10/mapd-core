@@ -124,32 +124,34 @@ PolyBufferPtrs PolyMgr::createPolyTableInSituBuffers(
   return rtn;
 }
 
-PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
+PolyBufferMemoryDescriptors PolyMgr::getPolyTableInSituBufferDescriptors(
     const PolyBufferPtrs& buffers,
     const size_t gpu_index) {
-  PolyInteropBufferHandles rtn;
+  PolyBufferMemoryDescriptors rtn;
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
     internal_set_cuda_context(cuda_mgr_, gpu_index);
     if (buffers.verts) {
-      rtn.vbo_handle = buffers.verts->getHandleForInteropUse();
+      rtn.vbo_descriptor = buffers.verts->getBufferMemoryDescriptor();
     }
     if (buffers.per_row_data) {
-      rtn.ssbo_handle = buffers.per_row_data->getHandleForInteropUse();
+      rtn.ssbo_descriptor = buffers.per_row_data->getBufferMemoryDescriptor();
     }
     if (buffers.line_draw_struct) {
-      rtn.line_indirect_vbo_handle = buffers.line_draw_struct->getHandleForInteropUse();
+      rtn.line_indirect_vbo_descriptor =
+          buffers.line_draw_struct->getBufferMemoryDescriptor();
     }
     if (buffers.poly_draw_struct) {
-      rtn.poly_indirect_vbo_handle = buffers.poly_draw_struct->getHandleForInteropUse();
+      rtn.poly_indirect_vbo_descriptor =
+          buffers.poly_draw_struct->getBufferMemoryDescriptor();
     }
     if (buffers.bounds_draw_struct) {
-      rtn.bounds_indirect_vbo_handle =
-          buffers.bounds_draw_struct->getHandleForInteropUse();
+      rtn.bounds_indirect_vbo_descriptor =
+          buffers.bounds_draw_struct->getBufferMemoryDescriptor();
     }
     if (buffers.poly_rowids) {
-      rtn.poly_rowids_ssbo_handle = buffers.poly_rowids->getHandleForInteropUse();
+      rtn.poly_rowids_ssbo_descriptor = buffers.poly_rowids->getBufferMemoryDescriptor();
     }
   });
   return rtn;

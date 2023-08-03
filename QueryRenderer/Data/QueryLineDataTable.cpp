@@ -1140,32 +1140,32 @@ DataColumnShPtr LineDataTable::getLineDataColumn() const {
 void LineDataTable::initBuffers(BaseQueryLineDataTable::PerGpuData& gpu_data) const {
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
-    auto& interop_buffer_mgr = qrm_gpu_data.getInteropBufferMgr();
+    auto& imported_buffer_mgr = qrm_gpu_data.getImportedBufferManager();
 
     // TODO(adb): flag whether or not to use index buffer
     auto vbo_data = createVBOData();
-    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(interop_buffer_mgr,
+    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(imported_buffer_mgr,
                                                        std::get<1>(vbo_data).get(),
                                                        num_verts_ * std::get<2>(vbo_data),
                                                        std::get<0>(vbo_data));
 
     auto ssbo_data = createSSBOData();
     gpu_data.ssbo =
-        std::make_shared<QueryShaderStorageBuffer>(interop_buffer_mgr,
+        std::make_shared<QueryShaderStorageBuffer>(imported_buffer_mgr,
                                                    std::get<1>(ssbo_data).get(),
                                                    num_rows_ * std::get<2>(ssbo_data),
                                                    std::get<0>(ssbo_data));
 
     auto ibo_data = createIBOData();
-    gpu_data.ibo = std::make_shared<QueryIndexBuffer>(interop_buffer_mgr, ibo_data);
+    gpu_data.ibo = std::make_shared<QueryIndexBuffer>(imported_buffer_mgr, ibo_data);
 
     auto line_vertex_data = createLineVertexData();
     gpu_data.ind_vbo =
-        std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, line_vertex_data);
+        std::make_shared<QueryIndirectVbo>(imported_buffer_mgr, line_vertex_data);
 
     auto line_index_data = createLineIndexData();
     gpu_data.ind_ibo =
-        std::make_shared<QueryIndirectIbo>(interop_buffer_mgr, line_index_data);
+        std::make_shared<QueryIndirectIbo>(imported_buffer_mgr, line_index_data);
   }
 }
 

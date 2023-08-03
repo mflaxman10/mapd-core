@@ -12,7 +12,7 @@ namespace QueryRenderer {
 
 class RenderCmdQueue;
 struct RasterMeshBufferPtrs;
-struct RasterMeshInteropBufferHandles;
+struct RasterMeshBufferMemoryDescriptors;
 
 class RasterMeshMgr : boost::noncopyable {
  public:
@@ -29,8 +29,9 @@ class RasterMeshMgr : boost::noncopyable {
                                                const size_t gpu_index,
                                                const BufferSizes& buffer_sizes);
 
-  RasterMeshInteropBufferHandles getCudaHandles(const RasterMeshBufferPtrs& buffers,
-                                                const size_t gpu_index);
+  RasterMeshBufferMemoryDescriptors getBufferDescriptors(
+      const RasterMeshBufferPtrs& buffers,
+      const size_t gpu_index);
 
  private:
   GlobalRenderContext& global_context_;

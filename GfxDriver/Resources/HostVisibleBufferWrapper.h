@@ -23,7 +23,7 @@ class HostVisibleBufferWrapper : boost::noncopyable {
 
   // Discarding the returned BufferWrapper would be a resource leak
   [[nodiscard]] BufferWrapperUqPtr&& releaseSourceBuffer();
-  const BufferWrapper& getSourceBufferWrapper() const;
+  BufferWrapper& getSourceBufferWrapper() const;
 
   virtual void map(void** data) = 0;
   virtual void* map() = 0;

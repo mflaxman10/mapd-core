@@ -629,16 +629,17 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const ::QueryRenderer::LineInteropBufferHandles& cuda_handles) final {
+      const ::QueryRenderer::LineBufferMemoryDescriptors& buffer_memory_descriptors)
+      final {
     CHECK(state_ != nullptr);
     //
     // GET RAW BUFFER POINTERS FROM CUDA HANDLES
     //
 
-    auto pd_line_draw_data = ::thrust::device_pointer_cast(
-        reinterpret_cast<uint32_t*>(cuda_handles.line_indirect_vbo_handle.handle));
+    auto pd_line_draw_data = ::thrust::device_pointer_cast(reinterpret_cast<uint32_t*>(
+        buffer_memory_descriptors.line_indirect_vbo_descriptor.handle));
     auto pd_per_row_data = ::thrust::device_pointer_cast(
-        reinterpret_cast<int8_t*>(cuda_handles.ssbo_handle.handle));
+        reinterpret_cast<int8_t*>(buffer_memory_descriptors.ssbo_descriptor.handle));
 
     //
     // COPY VERTEX DATA
@@ -658,7 +659,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
     auto copy_vertex_data = [&] {
       if (coords_encoding == kENCODING_GEOINT) {
         auto pd_vertex_data = ::thrust::device_pointer_cast(
-            reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
+            reinterpret_cast<int32_t*>(buffer_memory_descriptors.vbo_descriptor.handle));
         auto const separator_value = -std::numeric_limits<int32_t>::max();
         ::thrust::for_each(thrust_context.device_policy,
                            ::thrust::make_zip_iterator(::thrust::make_tuple(
@@ -679,7 +680,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
                                separator_value));
       } else {
         auto pd_vertex_data = ::thrust::device_pointer_cast(
-            reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
+            reinterpret_cast<double*>(buffer_memory_descriptors.vbo_descriptor.handle));
         auto const separator_value = -std::numeric_limits<double>::max();
         ::thrust::for_each(thrust_context.device_policy,
                            ::thrust::make_zip_iterator(::thrust::make_tuple(

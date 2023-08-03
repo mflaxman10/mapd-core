@@ -72,7 +72,8 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   auto const& device_group =
       cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
   for (auto const& device_info : device_group) {
-    gpu_data_map_.insert(std::make_unique<RootPerGpuData>(gfx_driver, device_info));
+    gpu_data_map_.insert(
+        std::make_unique<RootPerGpuData>(gfx_driver, device_info, cuda_mgr_));
   }
 #else
   // for non-cuda builds, only single gpu rendering is currently supported due to the
@@ -92,10 +93,10 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
 
   // scoping so the context guard is cleared after the device context is created
   {
-    const auto inserted =
-        gpu_data_map_
-            .insert(std::make_unique<RootPerGpuData>(gfx_driver, primary_device_info))
-            .second;
+    const auto inserted = gpu_data_map_
+                              .insert(std::make_unique<RootPerGpuData>(
+                                  gfx_driver, primary_device_info, nullptr))
+                              .second;
 
     CHECK(inserted) << primary_device_info.uuid;
   }
@@ -219,7 +220,7 @@ void GlobalRenderContext::initCachesAndResources(
 
     auto const& device_context = gpu_data->getDeviceContext();
     auto& rsrc_mgr = gpu_data->getResourceManager();
-    auto& interop_buffer_mgr = gpu_data->getInteropBufferMgr();
+    auto& imported_buffer_mgr = gpu_data->getImportedBufferManager();
 
     // create a multi-sampled framebuffer
     QueryFramebuffer::CreateFlags framebuffer_flags =
@@ -253,21 +254,21 @@ void GlobalRenderContext::initCachesAndResources(
     // PerGpuData.vbo in that class is made into a pointer or reference.
     gpu_data->query_result_buffer_ =
         (render_mem_bytes_
-             ? std::make_shared<QueryVertexBuffer>(interop_buffer_mgr, render_mem_bytes_)
+             ? std::make_shared<QueryVertexBuffer>(imported_buffer_mgr, render_mem_bytes_)
              : nullptr);
 
     gpu_data->id_pbo_pool_ = std::make_unique<QueryIdMapPboPool>(rsrc_mgr);
 
     gpu_data->vbo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryVertexBuffer>>(interop_buffer_mgr);
+        std::make_unique<QueryBufferPool<QueryVertexBuffer>>(imported_buffer_mgr);
     gpu_data->ibo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryIndexBuffer>>(interop_buffer_mgr);
+        std::make_unique<QueryBufferPool<QueryIndexBuffer>>(imported_buffer_mgr);
     gpu_data->ssbo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryShaderStorageBuffer>>(interop_buffer_mgr);
+        std::make_unique<QueryBufferPool<QueryShaderStorageBuffer>>(imported_buffer_mgr);
     gpu_data->indibo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryIndirectIbo>>(interop_buffer_mgr);
+        std::make_unique<QueryBufferPool<QueryIndirectIbo>>(imported_buffer_mgr);
     gpu_data->indvbo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryIndirectVbo>>(interop_buffer_mgr);
+        std::make_unique<QueryBufferPool<QueryIndirectVbo>>(imported_buffer_mgr);
 
     // Empty RenderPass and Framebuffer
 

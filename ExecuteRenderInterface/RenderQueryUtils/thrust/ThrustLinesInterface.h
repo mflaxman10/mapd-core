@@ -53,7 +53,7 @@ class LineDataConverterInterface {
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const LineInteropBufferHandles& cuda_handles) = 0;
+      const LineBufferMemoryDescriptors& buffer_memory_descriptors) = 0;
 };
 
 }  // namespace QueryRenderer

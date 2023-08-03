@@ -1,29 +1,29 @@
 #pragma once
 
-#include "GfxInterop/InteropMappedBufferDescriptor.h"
+#include "GfxInterop/BufferMemoryDescriptor.h"
 
 namespace QueryRenderer {
 
-using gfx::InteropMappedBufferDescriptor;
+using gfx::BufferMemoryDescriptor;
 
-struct PolyInteropBufferHandles {
-  InteropMappedBufferDescriptor vbo_handle;
-  InteropMappedBufferDescriptor line_indirect_vbo_handle;
-  InteropMappedBufferDescriptor poly_indirect_vbo_handle;
-  InteropMappedBufferDescriptor bounds_indirect_vbo_handle;
-  InteropMappedBufferDescriptor ssbo_handle;
-  InteropMappedBufferDescriptor poly_rowids_ssbo_handle;
+struct PolyBufferMemoryDescriptors {
+  BufferMemoryDescriptor vbo_descriptor;
+  BufferMemoryDescriptor line_indirect_vbo_descriptor;
+  BufferMemoryDescriptor poly_indirect_vbo_descriptor;
+  BufferMemoryDescriptor bounds_indirect_vbo_descriptor;
+  BufferMemoryDescriptor ssbo_descriptor;
+  BufferMemoryDescriptor poly_rowids_ssbo_descriptor;
 };
 
-struct LineInteropBufferHandles {
-  InteropMappedBufferDescriptor vbo_handle;
-  InteropMappedBufferDescriptor line_indirect_vbo_handle;
-  InteropMappedBufferDescriptor ssbo_handle;
+struct LineBufferMemoryDescriptors {
+  BufferMemoryDescriptor vbo_descriptor;
+  BufferMemoryDescriptor line_indirect_vbo_descriptor;
+  BufferMemoryDescriptor ssbo_descriptor;
 };
 
-struct RasterMeshInteropBufferHandles {
-  InteropMappedBufferDescriptor vbo_handle;
-  InteropMappedBufferDescriptor ibo_handle;
+struct RasterMeshBufferMemoryDescriptors {
+  BufferMemoryDescriptor vbo_descriptor;
+  BufferMemoryDescriptor ibo_descriptor;
 };
 
 }  // namespace QueryRenderer

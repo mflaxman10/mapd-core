@@ -3,7 +3,7 @@
 #include <mutex>
 
 #include "GfxDriver/GfxContext.h"
-#include "GfxInterop/InteropMappedBufferDescriptor.h"
+#include "GfxInterop/BufferMemoryDescriptor.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Enums.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
@@ -81,7 +81,7 @@ class QueryRenderManager {
   // QueryEngine interop
   //
   // stay
-  gfx::InteropMappedBufferDescriptor getQueryOutputBufferDescriptor(size_t gpu_index);
+  gfx::BufferMemoryDescriptor getQueryOutputBufferDescriptor(size_t gpu_index);
   void releaseQueryOutputBufferDescriptor(size_t gpu_index,
                                           size_t num_used_bytes,
                                           const QueryDataLayoutShPtr& vert_layout);

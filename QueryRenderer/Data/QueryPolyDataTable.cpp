@@ -1636,36 +1636,36 @@ DataColumnShPtr PolyDataTable::getPolyDataColumn() const {
 void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) const {
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
-    auto& interop_buffer_mgr = qrm_gpu_data.getInteropBufferMgr();
+    auto& imported_buffer_mgr = qrm_gpu_data.getImportedBufferManager();
 
     auto vbo_data = createVBOData(gpu_data.poly_draw_batch_info);
-    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(interop_buffer_mgr,
+    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(imported_buffer_mgr,
                                                        std::get<1>(vbo_data).get(),
                                                        std::get<2>(vbo_data),
                                                        std::get<0>(vbo_data));
 
     auto ssbo_data = createSSBOData();
     gpu_data.ssbo =
-        std::make_shared<QueryShaderStorageBuffer>(interop_buffer_mgr,
+        std::make_shared<QueryShaderStorageBuffer>(imported_buffer_mgr,
                                                    std::get<1>(ssbo_data).get(),
                                                    std::get<2>(ssbo_data),
                                                    std::get<0>(ssbo_data));
 
     auto line_data = createLineDrawData();
     gpu_data.ivbo_lines =
-        std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, line_data);
+        std::make_shared<QueryIndirectVbo>(imported_buffer_mgr, line_data);
 
     auto poly_data = createPolyDrawData();
     gpu_data.ivbo_polys =
-        std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, poly_data);
+        std::make_shared<QueryIndirectVbo>(imported_buffer_mgr, poly_data);
 
     auto bounds_data = createBoundsDrawData();
     gpu_data.ivbo_bounds =
-        std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, bounds_data);
+        std::make_shared<QueryIndirectVbo>(imported_buffer_mgr, bounds_data);
 
     auto poly_rowids_data = createPolyRowIDsData();
     gpu_data.poly_rowids = std::make_shared<QueryShaderStorageBuffer>(
-        interop_buffer_mgr,
+        imported_buffer_mgr,
         poly_rowids_data.second.data(),
         poly_rowids_data.second.size() * sizeof(uint32_t),
         poly_rowids_data.first);

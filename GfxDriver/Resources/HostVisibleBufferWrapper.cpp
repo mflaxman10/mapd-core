@@ -15,7 +15,7 @@ BufferWrapperUqPtr&& HostVisibleBufferWrapper::releaseSourceBuffer() {
   return std::move(source_buffer_wrapper_);
 }
 
-const BufferWrapper& HostVisibleBufferWrapper::getSourceBufferWrapper() const {
+BufferWrapper& HostVisibleBufferWrapper::getSourceBufferWrapper() const {
   CHECK(source_buffer_wrapper_) << "Source buffer is invalid. It was already released.";
   return *source_buffer_wrapper_;
 }

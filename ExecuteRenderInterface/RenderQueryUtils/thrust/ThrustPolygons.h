@@ -1071,7 +1071,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const ::QueryRenderer::PolyInteropBufferHandles& cuda_handles,
+      const ::QueryRenderer::PolyBufferMemoryDescriptors& buffer_memory_descriptors,
       std::vector<uint32_t>& num_rows_per_batch,
       std::vector<uint32_t>& num_polys_per_batch,
       const bool generate_total_triangles,
@@ -1084,12 +1084,12 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
     // GET RAW BUFFER POINTERS FROM CUDA HANDLES
     //
 
-    auto pd_line_draw_data = ::thrust::device_pointer_cast(
-        reinterpret_cast<uint32_t*>(cuda_handles.line_indirect_vbo_handle.handle));
-    auto pd_poly_draw_data = ::thrust::device_pointer_cast(
-        reinterpret_cast<uint32_t*>(cuda_handles.poly_indirect_vbo_handle.handle));
+    auto pd_line_draw_data = ::thrust::device_pointer_cast(reinterpret_cast<uint32_t*>(
+        buffer_memory_descriptors.line_indirect_vbo_descriptor.handle));
+    auto pd_poly_draw_data = ::thrust::device_pointer_cast(reinterpret_cast<uint32_t*>(
+        buffer_memory_descriptors.poly_indirect_vbo_descriptor.handle));
     auto pd_per_row_data = ::thrust::device_pointer_cast(
-        reinterpret_cast<int8_t*>(cuda_handles.ssbo_handle.handle));
+        reinterpret_cast<int8_t*>(buffer_memory_descriptors.ssbo_descriptor.handle));
 
     //
     // COPY AND TRANSFORM VERTEX DATA
@@ -1106,8 +1106,8 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
         auto end_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
             state_->d_sorted_row_index.end(), state_->d_first_vert_per_row.end()));
         if (coords_encoding == kENCODING_GEOINT) {
-          auto pd_vertex_data = ::thrust::device_pointer_cast(
-              reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
+          auto pd_vertex_data = ::thrust::device_pointer_cast(reinterpret_cast<int32_t*>(
+              buffer_memory_descriptors.vbo_descriptor.handle));
           auto const separator_value = -std::numeric_limits<int32_t>::max();
           if (coords_buffer_base_ptr) {
             ::thrust::for_each(
@@ -1140,7 +1140,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
           }
         } else {
           auto pd_vertex_data = ::thrust::device_pointer_cast(
-              reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
+              reinterpret_cast<double*>(buffer_memory_descriptors.vbo_descriptor.handle));
           auto const separator_value = -std::numeric_limits<double>::max();
           if (coords_buffer_base_ptr) {
             ::thrust::for_each(
@@ -1183,8 +1183,8 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
         auto end_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
             state_->d_sorted_row_index.end(), state_->d_first_vert_per_row.end()));
         if (coords_encoding == kENCODING_GEOINT) {
-          auto pd_vertex_data = ::thrust::device_pointer_cast(
-              reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
+          auto pd_vertex_data = ::thrust::device_pointer_cast(reinterpret_cast<int32_t*>(
+              buffer_memory_descriptors.vbo_descriptor.handle));
           auto const separator_value = -std::numeric_limits<int32_t>::max();
           if (coords_buffer_base_ptr) {
             ::thrust::for_each(
@@ -1237,7 +1237,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
           }
         } else {
           auto pd_vertex_data = ::thrust::device_pointer_cast(
-              reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
+              reinterpret_cast<double*>(buffer_memory_descriptors.vbo_descriptor.handle));
           auto const separator_value = -std::numeric_limits<double>::max();
           if (coords_buffer_base_ptr) {
             ::thrust::for_each(
@@ -1302,10 +1302,12 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
     //
 
     if (generate_bounds) {
-      auto pd_bounds_draw_data = ::thrust::device_pointer_cast(
-          reinterpret_cast<uint32_t*>(cuda_handles.bounds_indirect_vbo_handle.handle));
-      auto pd_poly_rowids_data = ::thrust::device_pointer_cast(
-          reinterpret_cast<uint32_t*>(cuda_handles.poly_rowids_ssbo_handle.handle));
+      auto pd_bounds_draw_data =
+          ::thrust::device_pointer_cast(reinterpret_cast<uint32_t*>(
+              buffer_memory_descriptors.bounds_indirect_vbo_descriptor.handle));
+      auto pd_poly_rowids_data =
+          ::thrust::device_pointer_cast(reinterpret_cast<uint32_t*>(
+              buffer_memory_descriptors.poly_rowids_ssbo_descriptor.handle));
 
       auto build_indirect_draw_data = [&] {
         ::thrust::counting_iterator<uint32_t> output_index_it1(0);
@@ -1357,8 +1359,9 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
                                              nullptr,
                                              row_count);
     } else {
-      auto pd_poly_rowids_data = ::thrust::device_pointer_cast(
-          reinterpret_cast<uint32_t*>(cuda_handles.poly_rowids_ssbo_handle.handle));
+      auto pd_poly_rowids_data =
+          ::thrust::device_pointer_cast(reinterpret_cast<uint32_t*>(
+              buffer_memory_descriptors.poly_rowids_ssbo_descriptor.handle));
 
       auto build_indirect_draw_data = [&] {
         ::thrust::counting_iterator<uint32_t> output_index_it1(0);

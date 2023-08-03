@@ -1752,7 +1752,8 @@ class PolyResultBufferInfo {
           vega_data_table_name, gpu_idx, polyByteData);
 
       // switch the buffers we just created to CUDA mode and get their handles
-      cuda_handles = poly_mgr.getPolyTableInSituBuffersCudaHandles(buffer_ptrs, gpu_idx);
+      buffer_memory_descriptors =
+          poly_mgr.getPolyTableInSituBufferDescriptors(buffer_ptrs, gpu_idx);
     }
   }
 
@@ -1796,7 +1797,7 @@ class PolyResultBufferInfo {
                            per_row_data_ssbo_offsets,
                            per_row_data_buffer_col_types,
                            ssbo_align_bytes,
-                           cuda_handles,
+                           buffer_memory_descriptors,
                            num_rows_per_batch,
                            num_polys_per_batch,
                            generate_total_triangles,
@@ -1817,7 +1818,7 @@ class PolyResultBufferInfo {
                            per_row_data_ssbo_offsets,
                            per_row_data_buffer_col_types,
                            ssbo_align_bytes,
-                           cuda_handles,
+                           buffer_memory_descriptors,
                            num_rows_per_batch,
                            num_polys_per_batch,
                            generate_total_triangles,
@@ -1895,8 +1896,8 @@ class PolyResultBufferInfo {
   // the render buffer ptrs
   PolyBufferPtrs buffer_ptrs;
 
-  // the cuda handles for the above render buffers - needed for thrust
-  PolyInteropBufferHandles cuda_handles;
+  // the CUDA memory descriptors for the above render buffers - needed for thrust
+  PolyBufferMemoryDescriptors buffer_memory_descriptors;
 
   // poly draw batch info
   PolyDrawBatchInfoUqPtr poly_draw_batch_info;
@@ -2705,8 +2706,8 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
     int8_t* query_output_buffer_base_ptr{nullptr};
     LineBufferPtrs line_buffer_ptrs;
     PolyBufferPtrs poly_buffer_ptrs;
-    LineInteropBufferHandles line_interop_buffer_handles;
-    PolyInteropBufferHandles poly_interop_buffer_handles;
+    LineBufferMemoryDescriptors line_buffer_memory_descriptors;
+    PolyBufferMemoryDescriptors poly_buffer_memory_descriptors;
   };
 
   //
@@ -2835,9 +2836,9 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
             vega_data_table_name, state->gpu_id, lineByteData);
 
         // switch the buffers we just created to CUDA mode and get their handles
-        state->line_interop_buffer_handles =
-            line_mgr.getLineTableInSituBuffersCudaHandles(state->line_buffer_ptrs,
-                                                          state->gpu_id);
+        state->line_buffer_memory_descriptors =
+            line_mgr.getLineTableInSituBufferDescriptors(state->line_buffer_ptrs,
+                                                         state->gpu_id);
       } break;
       case InSituGeoRenderType::kPOLYGONS: {
         // allocate cache buffers now that we know what size they need to bex
@@ -2865,9 +2866,9 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
             vega_data_table_name, state->gpu_id, polyByteData);
 
         // switch the buffers we just created to CUDA mode and get their handles
-        state->poly_interop_buffer_handles =
-            poly_mgr.getPolyTableInSituBuffersCudaHandles(state->poly_buffer_ptrs,
-                                                          state->gpu_id);
+        state->poly_buffer_memory_descriptors =
+            poly_mgr.getPolyTableInSituBufferDescriptors(state->poly_buffer_ptrs,
+                                                         state->gpu_id);
       } break;
     }
   };
@@ -2902,7 +2903,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
                                                   per_row_data_ssbo_offsets,
                                                   per_row_data_buffer_col_types,
                                                   data_query_result.align_bytes,
-                                                  state->line_interop_buffer_handles);
+                                                  state->line_buffer_memory_descriptors);
         STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
       } break;
       case InSituGeoRenderType::kPOLYGONS: {
@@ -2927,7 +2928,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
                                                   per_row_data_ssbo_offsets,
                                                   per_row_data_buffer_col_types,
                                                   data_query_result.align_bytes,
-                                                  state->poly_interop_buffer_handles,
+                                                  state->poly_buffer_memory_descriptors,
                                                   num_rows_per_batch,
                                                   num_polys_per_batch,
                                                   generate_total_triangles,
@@ -3199,26 +3200,29 @@ uint64_t RenderResultProcessor::processRasterMeshNonInsitu(
         gpu_idx,
         {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
 
-    auto interop_handles = raster_mesh_mgr.getCudaHandles(buffer_ptrs, gpu_idx);
+    auto buffer_memory_descriptors =
+        raster_mesh_mgr.getBufferDescriptors(buffer_ptrs, gpu_idx);
 
 #ifdef HAVE_CUDA
     auto const* cuda_mgr = render_manager.getCudaMgr();
     cuda_mgr->setContext(gpu_idx);
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
-                 data_query_result.data.get(),
-                 interop_handles.vbo_handle.num_bytes);
+    cuMemcpyHtoD(
+        reinterpret_cast<CUdeviceptr>(buffer_memory_descriptors.vbo_descriptor.handle),
+        data_query_result.data.get(),
+        buffer_memory_descriptors.vbo_descriptor.num_bytes);
 
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.ibo_handle.handle),
-                 indices.data(),
-                 interop_handles.ibo_handle.num_bytes);
+    cuMemcpyHtoD(
+        reinterpret_cast<CUdeviceptr>(buffer_memory_descriptors.ibo_descriptor.handle),
+        indices.data(),
+        buffer_memory_descriptors.ibo_descriptor.num_bytes);
 #else   // !HAVE_CUDA
-    std::memcpy(interop_handles.vbo_handle.handle,
+    std::memcpy(buffer_memory_descriptors.vbo_descriptor.handle,
                 data_query_result.data.get(),
-                interop_handles.vbo_handle.num_bytes);
+                buffer_memory_descriptors.vbo_descriptor.num_bytes);
 
-    std::memcpy(interop_handles.ibo_handle.handle,
+    std::memcpy(buffer_memory_descriptors.ibo_descriptor.handle,
                 indices.data(),
-                interop_handles.ibo_handle.num_bytes);
+                buffer_memory_descriptors.ibo_descriptor.num_bytes);
 #endif  // HAVE_CUDA
 
     buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,

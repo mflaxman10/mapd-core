@@ -227,6 +227,9 @@ class CommandList : boost::noncopyable {
   // bits. Note that ShaderReadOnly and Storage usage are mutually exclusive in this case
   CommandList& clearTexture(Texture& texture,
                             ImageLayout final_layout = ImageLayout::kUndefined);
+  CommandList& clearTextureToValue(Texture& texture,
+                                   ClearTextureValue value,
+                                   ImageLayout final_layout = ImageLayout::kUndefined);
 
   //
   // Pipeline barriers

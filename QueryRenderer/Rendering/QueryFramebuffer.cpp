@@ -684,7 +684,7 @@ void QueryFramebuffer::copyResultCacheIdBufferToPbo(QueryIdMapPixelBufferShPtr& 
                           pbo_width,
                           pbo_height,
                           0,
-                          PixelFormat::kR32I);
+                          PixelFormat::kR32UI);
 }
 
 gfx::resource_ptr<Texture> QueryFramebuffer::createFboTexture(

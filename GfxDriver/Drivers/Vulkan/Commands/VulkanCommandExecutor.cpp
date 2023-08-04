@@ -585,6 +585,58 @@ void VulkanCommandExecutor::clearFramebufferAttachment(
 }
 
 void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_layout) {
+  static constexpr VkClearColorValue black{};
+  static constexpr VkClearDepthStencilValue zero{};
+  clearTextureToValue(texture, black, zero, final_layout);
+}
+
+void VulkanCommandExecutor::clearTextureToValue(Texture& texture,
+                                                ClearTextureValue value,
+                                                ImageLayout final_layout) {
+  switch (texture.getPixelFormat()) {
+    case PixelFormat::kRGBA8: {
+      const VkClearColorValue color_value{{value.r, value.g, value.b, value.a}};
+      static constexpr VkClearDepthStencilValue zero{};
+      clearTextureToValue(texture, color_value, zero, final_layout);
+    } break;
+    case PixelFormat::kBGRA8: {
+      const VkClearColorValue color_value{{value.b, value.g, value.r, value.a}};
+      static constexpr VkClearDepthStencilValue zero{};
+      clearTextureToValue(texture, color_value, zero, final_layout);
+    } break;
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthHighP:
+    case PixelFormat::kDepthStencil:
+    case PixelFormat::kDepthStencilHighP: {
+      static constexpr VkClearColorValue black{};
+      const VkClearDepthStencilValue depth_stencil_value{value.d, value.s};
+      clearTextureToValue(texture, black, depth_stencil_value, final_layout);
+    } break;
+    case PixelFormat::kR32UI: {
+      VkClearColorValue color_value{};
+      color_value.uint32[0] = value.u;
+      static constexpr VkClearDepthStencilValue zero{};
+      clearTextureToValue(texture, color_value, zero, final_layout);
+    } break;
+    case PixelFormat::kR32I: {
+      VkClearColorValue color_value{};
+      color_value.int32[0] = value.i;
+      static constexpr VkClearDepthStencilValue zero{};
+      clearTextureToValue(texture, color_value, zero, final_layout);
+    } break;
+    case PixelFormat::kR8:
+    case PixelFormat::kRG8:
+      CHECK(false) << "ClearTextureValue not yet implemented";
+    case PixelFormat::kCOUNT:
+      UNREACHABLE();
+  }
+}
+
+void VulkanCommandExecutor::clearTextureToValue(
+    Texture& texture,
+    const VkClearColorValue& color_value,
+    const VkClearDepthStencilValue& depth_stencil_value,
+    ImageLayout final_layout) {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
 
@@ -592,7 +644,8 @@ void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_lay
 
   auto vk_cmd_buffer = active_buffer_->getHandle();
   auto vk_image = vulkan_texture.getImage();
-  auto vk_image_aspect = pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat());
+  auto const vk_image_aspect =
+      pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat());
   VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, texture.getDepth()};
 
   auto const original_layout = image_layout_mgr_.getCurrentLayout(vk_image);
@@ -610,19 +663,17 @@ void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_lay
 
   bool is_color_format = true;  // common case
   if (vk_image_aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
-    static constexpr VkClearColorValue black{};
     vkCmdClearColorImage(vk_cmd_buffer,
                          vk_image,
                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                         &black,
+                         &color_value,
                          1,
                          &subresource_range);
   } else {
-    static constexpr VkClearDepthStencilValue zero{};
     vkCmdClearDepthStencilImage(vk_cmd_buffer,
                                 vk_image,
                                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                &zero,
+                                &depth_stencil_value,
                                 1,
                                 &subresource_range);
     is_color_format = false;

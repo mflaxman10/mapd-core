@@ -36,6 +36,7 @@ class Texture : public Resource {
 
   // clearPixels performs an immediate CommandList flush in Vulkan
   virtual void clearPixels() = 0;
+  virtual void clearPixelsToValue(const ClearTextureValue& value) = 0;
 
   virtual void setPixels(const uint32_t width,
                          const uint32_t height,

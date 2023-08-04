@@ -130,6 +130,9 @@ class VulkanCommandExecutor : public CommandExecutor {
                                   Framebuffer::Attachment attachment) override;
 
   void clearTexture(Texture& texture, ImageLayout final_layout) override;
+  void clearTextureToValue(Texture& texture,
+                           ClearTextureValue value,
+                           ImageLayout final_layout) override;
 
   void imageMemoryBarrier(Texture& texture,
                           ImageMemoryBarrierType barrier_type,
@@ -214,6 +217,11 @@ class VulkanCommandExecutor : public CommandExecutor {
     current_render_pass_ = nullptr;
     active_buffer_ = nullptr;
   }
+
+  void clearTextureToValue(Texture& texture,
+                           const VkClearColorValue& color_value,
+                           const VkClearDepthStencilValue& depth_stencil_value,
+                           ImageLayout final_layout);
 };
 
 }  // namespace gfx

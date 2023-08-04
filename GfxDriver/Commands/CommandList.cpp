@@ -334,6 +334,15 @@ CommandList& CommandList::clearTexture(Texture& texture, ImageLayout final_layou
   return *this;
 }
 
+CommandList& CommandList::clearTextureToValue(Texture& texture,
+                                              ClearTextureValue value,
+                                              ImageLayout final_layout) {
+  CHECK_EQ(is_inside_renderpass_, false)
+      << "clearTextureToValue command must not be recording inside a render pass";
+  addCommand<CmdClearTextureToValue>(texture, value, final_layout);
+  return *this;
+}
+
 CommandList& CommandList::imageMemoryBarrier(Texture& texture,
                                              ImageMemoryBarrierType barrier_type,
                                              std::optional<ImageLayout> to_layout) {

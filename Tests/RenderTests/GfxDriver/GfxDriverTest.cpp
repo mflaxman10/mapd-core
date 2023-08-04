@@ -596,8 +596,8 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
                      PixelFormat::kDepthStencil,
                      PixelFormat::kDepthStencilHighP}};
 
-  static std::set<PixelFormat> exportable_format_set{
-      PixelFormat::kRGBA8, PixelFormat::kR32UI, PixelFormat::kR32I};
+  static std::set<PixelFormat> exportable_format_set{PixelFormat::kRGBA8,
+                                                     PixelFormat::kR32UI};
 
   constexpr uint32_t width = 512;
   constexpr uint32_t height = 386;  // test non-power of 2
@@ -736,6 +736,27 @@ std::vector<uint8_t> make_black_pixels(const uint32_t width,
   return pixels;
 }
 
+static constexpr gfx::ClearTextureValue kColor(1.0f, 0.5f, 0.25f, 0.75f);
+static constexpr std::array<uint8_t, 4> kColorBytes{255, 127, 64, 191};
+
+std::vector<uint8_t> make_color_pixels(const uint32_t width,
+                                       const uint32_t height,
+                                       const uint32_t layer_count) {
+  std::vector<uint8_t> pixels(width * height * layer_count * 4);
+  auto* pixel_data = pixels.data();
+  for (uint32_t l = 0; l < layer_count; l++) {
+    for (uint32_t y = 0; y < height; y++) {
+      for (uint32_t x = 0; x < width; x++) {
+        *pixel_data++ = kColorBytes[0];
+        *pixel_data++ = kColorBytes[1];
+        *pixel_data++ = kColorBytes[2];
+        *pixel_data++ = kColorBytes[3];
+      }
+    }
+  }
+  return pixels;
+}
+
 }  // namespace
 
 TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
@@ -854,6 +875,7 @@ TYPED_TEST(TypedDeviceContextTest, TextureSetGetAndClear) {
 
     auto ramp_pixels = make_ramp_pixels(kFullWidth, kFullHeight, 1);
     auto black_pixels = make_black_pixels(kFullWidth, kFullHeight, 1);
+    auto color_pixels = make_color_pixels(kFullWidth, kFullHeight, 1);
 
     // Test setPixels and getPixels
     ASSERT_NO_THROW(
@@ -879,8 +901,17 @@ TYPED_TEST(TypedDeviceContextTest, TextureSetGetAndClear) {
                                        kPixelFormat,
                                        read_pixels.data(),
                                        read_pixels.size()));
-
     EXPECT_TRUE(read_pixels == black_pixels);
+
+    // Test clearPixelsToValue and getPixels
+    ASSERT_NO_THROW(texture->clearPixelsToValue(kColor));
+    ASSERT_NO_THROW(texture->getPixels(kFullWidth,
+                                       kFullHeight,
+                                       1,
+                                       kPixelFormat,
+                                       read_pixels.data(),
+                                       read_pixels.size()));
+    EXPECT_TRUE(read_pixels == color_pixels);
 
     EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
   }
@@ -1578,7 +1609,7 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
     rgba_tex = create_texture(PixelFormat::kRGBA8, ImageUsageBits::kColorAttachmentBit);
     id1a_tex = create_texture(PixelFormat::kR32UI, ImageUsageBits::kColorAttachmentBit);
     id1b_tex = create_texture(PixelFormat::kR32UI, ImageUsageBits::kColorAttachmentBit);
-    id2_tex = create_texture(PixelFormat::kR32I, ImageUsageBits::kColorAttachmentBit);
+    id2_tex = create_texture(PixelFormat::kR32UI, ImageUsageBits::kColorAttachmentBit);
     depth_tex =
         create_texture(PixelFormat::kDepth, ImageUsageBits::kDepthStencilAttachmentBit);
 

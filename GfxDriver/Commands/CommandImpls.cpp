@@ -108,6 +108,10 @@ void CmdClearTexture::executeImpl(CommandExecutor& executor) {
   executor.clearTexture(texture, final_layout);
 }
 
+void CmdClearTextureToValue::executeImpl(CommandExecutor& executor) {
+  executor.clearTextureToValue(texture, value, final_layout);
+}
+
 void CmdImageMemoryBarrier::executeImpl(CommandExecutor& executor) {
   executor.imageMemoryBarrier(texture, barrier_type, to_layout);
 }

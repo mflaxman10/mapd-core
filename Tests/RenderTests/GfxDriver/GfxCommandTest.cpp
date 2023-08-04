@@ -179,6 +179,7 @@ class TextureMock : public Texture {
 
   void resize(const uint32_t width, const uint32_t height, uint32_t depth) override {}
   void clearPixels() override {}
+  void clearPixelsToValue(const ClearTextureValue& value) override {}
   void setPixels(const uint32_t width,
                  const uint32_t height,
                  const uint32_t depth,
@@ -423,6 +424,12 @@ class ExecutorMock : public CommandExecutor {
   }
 
   void clearTexture(Texture& texture, ImageLayout final_layout) override {
+    maybe_throw();
+  }
+
+  void clearTextureToValue(Texture& texture,
+                           ClearTextureValue value,
+                           ImageLayout final_layout) override {
     maybe_throw();
   }
 

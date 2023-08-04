@@ -263,6 +263,17 @@ struct CmdClearTexture final : public Command<CmdClearTexture> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdClearTextureToValue final : public Command<CmdClearTextureToValue> {
+  Texture& texture;
+  ClearTextureValue value;
+  ImageLayout final_layout;
+  CmdClearTextureToValue(Texture& texture,
+                         ClearTextureValue value,
+                         ImageLayout final_layout)
+      : texture{texture}, value{value}, final_layout{final_layout} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdImageMemoryBarrier final : public Command<CmdImageMemoryBarrier> {
   Texture& texture;
   ImageMemoryBarrierType barrier_type;

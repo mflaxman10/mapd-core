@@ -40,6 +40,7 @@ class VulkanTexture : public Texture {
   void resize(const uint32_t width, const uint32_t height, const uint32_t depth) override;
 
   void clearPixels() override;
+  void clearPixelsToValue(const ClearTextureValue& value) override;
 
   void setPixels(const uint32_t width,
                  const uint32_t height,

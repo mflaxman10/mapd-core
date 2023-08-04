@@ -80,6 +80,29 @@ using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;
 class Material;
 using MaterialUqPtr = std::unique_ptr<Material>;
 
+// Clear Texture Value
+union ClearTextureValue {
+  struct {
+    float r;
+    float g;
+    float b;
+    float a;
+  };
+  struct {
+    float d;
+    uint32_t s;
+  };
+  int32_t i;
+  uint32_t u;
+
+  constexpr ClearTextureValue() : r{0.0f}, g{0.0f}, b{0.0f}, a{0.0f} {}
+  constexpr ClearTextureValue(float r, float g, float b, float a)
+      : r{r}, g{g}, b{b}, a{a} {}
+  constexpr ClearTextureValue(float d, uint32_t s) : d{d}, s{s} {}
+  constexpr ClearTextureValue(int32_t i) : i{i} {}
+  constexpr ClearTextureValue(uint32_t u) : u{u} {}
+};
+
 /*
  * conversions to string
  */

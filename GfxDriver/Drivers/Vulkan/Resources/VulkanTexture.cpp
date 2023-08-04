@@ -554,4 +554,9 @@ void VulkanTexture::clearPixels() {
   cmd_list.clearTexture(*this).flush("Texture clear pixels");
 }
 
+void VulkanTexture::clearPixelsToValue(const ClearTextureValue& value) {
+  auto& cmd_list = getDeviceContext().getCommandList();
+  cmd_list.clearTextureToValue(*this, value).flush("Texture clear pixels to value");
+}
+
 }  // namespace gfx

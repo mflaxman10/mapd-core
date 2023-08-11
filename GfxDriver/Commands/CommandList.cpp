@@ -169,8 +169,9 @@ CommandList& CommandList::drawFullscreen(Pipeline& pipeline) {
 }
 
 CommandList& CommandList::drawVertices(Pipeline& pipeline,
-                                       const VertexBufferRef& vertex_buffer_ref,
+                                       const VertexBuffer& vertex_buffer,
                                        uint32_t vertex_count,
+                                       uint64_t offset_bytes,
                                        uint32_t first_vertex,
                                        uint32_t instance_count,
                                        uint32_t start_instance) {
@@ -179,8 +180,9 @@ CommandList& CommandList::drawVertices(Pipeline& pipeline,
   CHECK_GT(vertex_count, 0u);
   CHECK_GT(instance_count, 0u);
   addCommand<CmdDrawVerticesSingle>(pipeline,
-                                    vertex_buffer_ref,
+                                    vertex_buffer,
                                     vertex_count,
+                                    offset_bytes,
                                     first_vertex,
                                     instance_count,
                                     start_instance);
@@ -206,42 +208,37 @@ CommandList& CommandList::drawVertices(Pipeline& pipeline,
   return *this;
 }
 
-CommandList& CommandList::drawIndirect(
-    Pipeline& pipeline,
-    const VertexBufferRef& vertex_buffer_ref,
-    const IndirectDrawVertexBufferRef& indirect_buffer_ref,
-    uint32_t draw_count,
-    uint32_t first_index) {
+CommandList& CommandList::drawIndirect(Pipeline& pipeline,
+                                       const VertexBuffer& vertex_buffer,
+                                       const IndirectDrawVertexBuffer& indirect_buffer,
+                                       uint32_t draw_count,
+                                       uint32_t first_index) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawIndirect command must be recording inside a render pass";
   addCommand<CmdDrawIndirect>(
-      pipeline, vertex_buffer_ref, indirect_buffer_ref, draw_count, first_index);
+      pipeline, vertex_buffer, indirect_buffer, draw_count, first_index);
   CHECK_GT(draw_count, 0u);
   return *this;
 }
 
 CommandList& CommandList::drawIndirectIndexed(
     Pipeline& pipeline,
-    const VertexBufferRef& vertex_buffer_ref,
-    const IndexBufferRef& index_buffer_ref,
-    const IndirectDrawIndexBufferRef& indirect_buffer_ref,
+    const VertexBuffer& vertex_buffer,
+    const IndexBuffer& index_buffer,
+    const IndirectDrawIndexBuffer& indirect_buffer,
     uint32_t draw_count,
     uint32_t first_index) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawIndirectIndexed command must be recording inside a render pass";
   CHECK_GT(draw_count, 0u);
-  addCommand<CmdDrawIndirectIndexed>(pipeline,
-                                     vertex_buffer_ref,
-                                     index_buffer_ref,
-                                     indirect_buffer_ref,
-                                     draw_count,
-                                     first_index);
+  addCommand<CmdDrawIndirectIndexed>(
+      pipeline, vertex_buffer, index_buffer, indirect_buffer, draw_count, first_index);
   return *this;
 }
 
 CommandList& CommandList::drawIndexed(Pipeline& pipeline,
-                                      const VertexBufferRef& vertex_buffer_ref,
-                                      const IndexBufferRef& index_buffer_ref,
+                                      const VertexBuffer& vertex_buffer,
+                                      const IndexBuffer& index_buffer,
                                       uint32_t index_count,
                                       uint32_t start_index,
                                       int32_t vertex_offset,
@@ -252,8 +249,8 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
   CHECK_GT(index_count, 0u);
   CHECK_GT(instance_count, 0u);
   addCommand<CmdDrawIndexedSingle>(pipeline,
-                                   vertex_buffer_ref,
-                                   index_buffer_ref,
+                                   vertex_buffer,
+                                   index_buffer,
                                    index_count,
                                    start_index,
                                    vertex_offset,
@@ -264,7 +261,7 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
 
 CommandList& CommandList::drawIndexed(Pipeline& pipeline,
                                       const VertexBufferRefs& vertex_buffer_refs,
-                                      const IndexBufferRef& index_buffer_ref,
+                                      const IndexBuffer& index_buffer,
                                       uint32_t index_count,
                                       uint32_t start_index,
                                       uint32_t instance_count,
@@ -275,7 +272,7 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
   CHECK_GT(instance_count, 0u);
   addCommand<CmdDrawIndexedMulti>(pipeline,
                                   vertex_buffer_refs,
-                                  index_buffer_ref,
+                                  index_buffer,
                                   index_count,
                                   start_index,
                                   instance_count,

@@ -66,8 +66,9 @@ class CommandExecutor : boost::noncopyable {
   virtual void drawFullScreenQuad(Pipeline& pipeline) = 0;
 
   virtual void drawVertices(Pipeline& pipeline,
-                            const VertexBufferRef& vertex_buffer_ref,
+                            const VertexBuffer& vertex_buffer,
                             uint32_t count,
+                            uint64_t offset_bytes,
                             uint32_t first_vertex,
                             uint32_t instance_count,
                             uint32_t start_instance) = 0;
@@ -80,21 +81,21 @@ class CommandExecutor : boost::noncopyable {
                             uint32_t start_instance) = 0;
 
   virtual void drawIndirect(Pipeline& pipeline,
-                            const VertexBufferRef& vertex_buffer_ref,
-                            const IndirectDrawVertexBufferRef& indirect_buffer_ref,
+                            const VertexBuffer& vertex_buffer,
+                            const IndirectDrawVertexBuffer& indirect_buffer,
                             uint32_t draw_count,
                             uint32_t start_index) = 0;
 
   virtual void drawIndirectIndexed(Pipeline& pipeline,
-                                   const VertexBufferRef& vertex_buffer_ref,
-                                   const IndexBufferRef& index_buffer_ref,
-                                   const IndirectDrawIndexBufferRef& indirect_buffer_ref,
+                                   const VertexBuffer& vertex_buffer,
+                                   const IndexBuffer& index_buffer,
+                                   const IndirectDrawIndexBuffer& indirect_buffer,
                                    uint32_t draw_count,
                                    uint32_t start_index) = 0;
 
   virtual void drawIndexed(Pipeline& pipeline,
-                           const VertexBufferRef& vertex_buffer_ref,
-                           const IndexBufferRef& index_buffer_ref,
+                           const VertexBuffer& vertex_buffer,
+                           const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index,
                            int32_t vertex_offset,
@@ -103,7 +104,7 @@ class CommandExecutor : boost::noncopyable {
 
   virtual void drawIndexed(Pipeline& pipeline,
                            const VertexBufferRefs& vertex_buffer_refs,
-                           const IndexBufferRef& index_buffer_ref,
+                           const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index,
                            uint32_t instance_count,

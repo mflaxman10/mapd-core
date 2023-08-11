@@ -9,9 +9,9 @@
 #include "GfxDriver/Commands/MemoryArena.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/ShaderBindingTable.h"
-#include "GfxDriver/Resources/BufferRef.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/Types.h"
+#include "GfxDriver/Resources/VertexBufferRef.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
 #include "Logger/Logger.h"
@@ -147,8 +147,9 @@ class CommandList : boost::noncopyable {
   CommandList& drawFullscreen(Pipeline& pipeline);
 
   CommandList& drawVertices(Pipeline& pipeline,
-                            const VertexBufferRef& vertex_buffer_ref,
+                            const VertexBuffer& vertex_buffer,
                             uint32_t vertex_count,
+                            uint64_t offset_bytes = 0u,
                             uint32_t first_vertex = 0u,
                             uint32_t instance_count = 1u,
                             uint32_t start_instance = 0u);
@@ -161,21 +162,21 @@ class CommandList : boost::noncopyable {
                             uint32_t start_instance = 0u);
 
   CommandList& drawIndirect(Pipeline& pipeline,
-                            const VertexBufferRef& vertex_buffer_ref,
-                            const IndirectDrawVertexBufferRef& indirect_buffer_ref,
+                            const VertexBuffer& vertex_buffer,
+                            const IndirectDrawVertexBuffer& indirect_buffer,
                             uint32_t draw_count,
                             uint32_t first_index = 0u);
 
   CommandList& drawIndirectIndexed(Pipeline& pipeline,
-                                   const VertexBufferRef& vertex_buffer_ref,
-                                   const IndexBufferRef& index_buffer_ref,
-                                   const IndirectDrawIndexBufferRef& indirect_buffer_ref,
+                                   const VertexBuffer& vertex_buffer,
+                                   const IndexBuffer& index_buffer,
+                                   const IndirectDrawIndexBuffer& indirect_buffer,
                                    uint32_t draw_count,
                                    uint32_t first_index = 0u);
 
   CommandList& drawIndexed(Pipeline& pipeline,
-                           const VertexBufferRef& vertex_buffer_ref,
-                           const IndexBufferRef& index_buffer_ref,
+                           const VertexBuffer& vertex_buffer,
+                           const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index = 0u,
                            int32_t vertex_offset = 0u,
@@ -184,7 +185,7 @@ class CommandList : boost::noncopyable {
 
   CommandList& drawIndexed(Pipeline& pipeline,
                            const VertexBufferRefs& vertex_buffer_refs,
-                           const IndexBufferRef& index_buffer_ref,
+                           const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index = 0u,
                            uint32_t instance_count = 1u,

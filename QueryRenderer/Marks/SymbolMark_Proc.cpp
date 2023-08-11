@@ -798,9 +798,9 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
       .pushLabel("Symbol proc draw")
       .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.graphics_pipelines[0],
-                    {*primitive_assembly->getVertexBuffer(),
-                     primitive_assembly->getVertexBufferOffsetBytes()},
-                    primitive_assembly->numVertices())
+                    *primitive_assembly->getVertexBuffer(),
+                    primitive_assembly->numVertices(),
+                    primitive_assembly->getVertexBufferOffsetBytes())
       .endRenderPass()
       .popLabel()
       .flush("SymbolMark_Proc draw", gfx::CommandList::SubmitType::kImmediateReturn);

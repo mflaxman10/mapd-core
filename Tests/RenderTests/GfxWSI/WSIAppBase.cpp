@@ -121,12 +121,12 @@ bool WSIAppBase::init(int argc, char* argv[]) {
     appInit();
     CHECK(framebuffer_);
 
+    // Broadcast initial window sizing
+    wsi_->notifyEvent(WSIWindowResizeEvent(window_width_, window_height_));
+
     device_->getCommandExecutor().setDefaultViewportAndRenderArea(
         0, 0, window_width_, window_height_);
     imgui_bridge_->setDisplaySize(window_width_, window_height_);
-
-    // Set callbacks in WSI implementation
-    setWSICallbacks();
 
     // Make window visible
     wsi_->setWindowVisibility(true);
@@ -157,59 +157,34 @@ void WSIAppBase::gfxInit() {
   auto uuids = driver.getUUIDs();
   // TODO: ensure it can present
   device_ = driver.createDeviceContext(uuids[0], 0);
+
+  // register action handler
+  wsi_->registerEventHandler(
+      [this](const WSIEvent& event) { baseHandleWSIEvent(event); });
 }
 
-void WSIAppBase::setWSICallbacks() {
-  // Window resized
-  auto resize_cb = [this](auto&&... args) {
-    baseNotify_WindowResize(std::forward<decltype(args)>(args)...);
-    appNotify_WindowResize(std::forward<decltype(args)>(args)...);
-  };
-  wsi_->setCallback_WindowResized(resize_cb);
-
-  // Keyboard action
-  auto keyboard_cb = [this](auto&&... args) {
-    baseNotify_KeyboardAction(std::forward<decltype(args)>(args)...);
-    appNotify_KeyboardAction(std::forward<decltype(args)>(args)...);
-  };
-  wsi_->setCallback_KeyboardAction(keyboard_cb);
-
-  // Mouse button
-  auto mouse_button_cb = [this](auto&&... args) {
-    appNotify_MouseButton(std::forward<decltype(args)>(args)...);
-  };
-  wsi_->setCallback_MouseButton(mouse_button_cb);
-
-  // Cursor position
-  auto cursor_pos_cb = [this](auto&&... args) {
-    appNotify_CursorPos(std::forward<decltype(args)>(args)...);
-  };
-  wsi_->setCallback_CursorPos(cursor_pos_cb);
-
-  // Scroll
-  auto scroll_cb = [this](auto&&... args) {
-    appNotify_Scroll(std::forward<decltype(args)>(args)...);
-  };
-  wsi_->setCallback_Scroll(scroll_cb);
-}
-
-void WSIAppBase::baseNotify_WindowResize(uint32_t width, uint32_t height) {
-  window_width_ = width;
-  window_height_ = height;
-  render_is_dirty_ = true;
-  device_->getCommandExecutor().setDefaultViewportAndRenderArea(0, 0, width, height);
-  imgui_bridge_->setDisplaySize(width, height);
-  framebuffer_->resize(width, height);
-}
-
-void WSIAppBase::baseNotify_KeyboardAction(WSIKeyboardKey key,
-                                           const char* key_name,
-                                           WSIKeyboardAction action,
-                                           WSIKeyboardModBits mod_bits) {
-  if (key == WSIKeyboardKey::kEscape ||
-      (key == WSIKeyboardKey::kC &&
-       any_bits_set(mod_bits & WSIKeyboardModBits::kControl))) {
-    should_exit_ = true;
+void WSIAppBase::baseHandleWSIEvent(const WSIEvent& event) {
+  switch (event.type()) {
+    case WSIEvent::Type::kWindowResize: {
+      auto re = static_cast<const WSIWindowResizeEvent&>(event);
+      window_width_ = re.width();
+      window_height_ = re.height();
+      render_is_dirty_ = true;
+      device_->getCommandExecutor().setDefaultViewportAndRenderArea(
+          0, 0, window_width_, window_height_);
+      imgui_bridge_->setDisplaySize(window_width_, window_height_);
+      framebuffer_->resize(window_width_, window_height_);
+    } break;
+    case WSIEvent::Type::kKeyboard: {
+      auto ke = static_cast<const WSIKeyboardEvent&>(event);
+      if (ke.key() == WSIKeyboardKey::kEscape ||
+          (ke.key() == WSIKeyboardKey::kC &&
+           any_bits_set(ke.modBits() & WSIKeyboardModBits::kControl))) {
+        should_exit_ = true;
+      }
+    } break;
+    default:
+      return;
   }
 }
 

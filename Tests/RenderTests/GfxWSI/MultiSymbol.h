@@ -42,11 +42,8 @@ class MultiSymbol : public gfx::WSIAppBase {
   void appInit() override;
   void render() override;
   void appShutdown() override;
-  void appNotify_WindowResize(uint32_t width, uint32_t height) override;
-  void appNotify_KeyboardAction(gfx::WSIKeyboardKey key,
-                                const char* key_name,
-                                gfx::WSIKeyboardAction action,
-                                gfx::WSIKeyboardModBits mod_bits) override;
+
+  void handleWSIEvent(const gfx::WSIEvent& event);
 
  private:
   // RenderPasses
@@ -137,4 +134,7 @@ class MultiSymbol : public gfx::WSIAppBase {
 
   void updateSymbolDefinitionUniforms();
   void updateUniforms();
+
+  void handleWindowResizeEvent(const gfx::WSIWindowResizeEvent& event);
+  void handleKeyboardEvent(const gfx::WSIKeyboardEvent& event);
 };

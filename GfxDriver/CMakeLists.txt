@@ -16,6 +16,8 @@ set(GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   WSI/Enums.cpp
+  WSI/WindowSystemIntegration.cpp
+  WSI/Events.cpp
   WSI/Icons/HeavyAIIcon.cpp)
 
 list(APPEND GFXDRIVER_SOURCES

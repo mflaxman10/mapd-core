@@ -277,7 +277,7 @@ void MultiSymbol::appInit() {
   imgui_bridge_->initBackendAndResources(
       framebuffer_->getAttachmentManager().getLayout());
 
-  appNotify_WindowResize(window_width_, window_height_);
+  wsi_->registerEventHandler([this](const WSIEvent& event) { handleWSIEvent(event); });
 }
 
 // SymbolVertex struct
@@ -864,22 +864,27 @@ void MultiSymbol::reloadShaders() {
   view_uniforms_dirty_ = true;
 }
 
-void MultiSymbol::appNotify_WindowResize(uint32_t width, uint32_t height) {
+void MultiSymbol::handleWSIEvent(const WSIEvent& event) {
+  if (event.type() == WSIEvent::Type::kWindowResize) {
+    handleWindowResizeEvent(static_cast<const WSIWindowResizeEvent&>(event));
+  } else if (event.type() == WSIEvent::Type::kKeyboard) {
+    handleKeyboardEvent(static_cast<const WSIKeyboardEvent&>(event));
+  }
+}
+
+void MultiSymbol::handleWindowResizeEvent(const WSIWindowResizeEvent& event) {
   single_distribution_dirty_ = true;
   grid_distribution_dirty_ = true;
   random_distribution_dirty_ = true;
   uniforms_dirty_ = true;
   view_uniforms_dirty_ = true;
-  background_->setImageSize(width, height);
+  background_->setImageSize(event.width(), event.height());
 }
 
-void MultiSymbol::appNotify_KeyboardAction(WSIKeyboardKey key,
-                                           const char* key_name,
-                                           WSIKeyboardAction action,
-                                           WSIKeyboardModBits mod_bits) {
+void MultiSymbol::handleKeyboardEvent(const WSIKeyboardEvent& event) {
   // Handle keys we care about first
-  if (action == WSIKeyboardAction::kPress) {
-    switch (key) {
+  if (event.action() == WSIKeyboardAction::kPress) {
+    switch (event.key()) {
       // Cycle background
       case WSIKeyboardKey::kB:
         background_->cycleType();

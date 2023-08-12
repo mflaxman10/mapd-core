@@ -18,7 +18,7 @@ namespace gfx {
 class VulkanWSI : public WindowSystemIntegration {
  public:
   VulkanWSI();
-  virtual ~VulkanWSI() override;
+  ~VulkanWSI() override;
 
   // Device in use for presentation
   void setPresentDevice(VulkanDeviceContext& device);
@@ -27,7 +27,7 @@ class VulkanWSI : public WindowSystemIntegration {
   const VkInstance getVkInstance() const { return vk_instance_; }
 
   // from WindowSystemIntegration
-  virtual void shutdown() override;
+  void shutdown() override;
   PixelFormat getWindowPixelFormat() const override;
   void copyAndPresentTexture(const Texture& texture) override;
 

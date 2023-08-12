@@ -217,8 +217,7 @@ VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
     : glfw_window_{nullptr}
     , vk_surface_{VK_NULL_HANDLE}
     , name_{wsi_ci.window_name}
-    , show_resolution_in_title_{wsi_ci.show_resolution_in_title}
-    , wsi_window_resized_cb_{nullptr} {
+    , show_resolution_in_title_{wsi_ci.show_resolution_in_title} {
   CHECK_GT(wsi_ci.width, 0u);
   CHECK_GT(wsi_ci.height, 0u);
 
@@ -335,22 +334,6 @@ void VulkanWSI_GLFW::waitEvents(float timeout_seconds) const {
   glfwWaitEventsTimeout(timeout_seconds);
 }
 
-void VulkanWSI_GLFW::setCallback_WindowResized(wsiCallback_WindowResized cb) {
-  wsi_window_resized_cb_ = cb;
-}
-void VulkanWSI_GLFW::setCallback_KeyboardAction(wsiCallback_KeyboardAction cb) {
-  wsi_keyboard_action_cb_ = cb;
-}
-void VulkanWSI_GLFW::setCallback_MouseButton(wsiCallback_MouseButton cb) {
-  wsi_mouse_button_cb_ = cb;
-}
-void VulkanWSI_GLFW::setCallback_CursorPos(wsiCallback_CursorPos cb) {
-  wsi_cursor_pos_cb_ = cb;
-}
-void VulkanWSI_GLFW::setCallback_Scroll(wsiCallback_Scroll cb) {
-  wsi_scroll_cb_ = cb;
-}
-
 void VulkanWSI_GLFW::registerGLFWCallbacks() {
   CHECK(glfw_window_);
   glfwSetFramebufferSizeCallback(glfw_window_, glfw_onResizeCallback);
@@ -368,8 +351,9 @@ void VulkanWSI_GLFW::glfw_onResizeCallback(GLFWwindow* glfw_window,
   CHECK(this_wsi);
   CHECK(this_wsi->present_device_);
   this_wsi->present_device_->getSwapchain()->setInvalid();
-  if (this_wsi->wsi_window_resized_cb_) {
-    this_wsi->wsi_window_resized_cb_(width, height);
+  if (this_wsi->hasEventHandlers()) {
+    WSIWindowResizeEvent event(width, height);
+    this_wsi->notifyEvent(event);
   }
   if (this_wsi->show_resolution_in_title_) {
     glfwSetWindowTitle(glfw_window,
@@ -385,11 +369,12 @@ void VulkanWSI_GLFW::glfw_onKeyPressCallback(GLFWwindow* glfw_window,
   VulkanWSI_GLFW* this_wsi =
       static_cast<VulkanWSI_GLFW*>(glfwGetWindowUserPointer(glfw_window));
   CHECK(this_wsi);
-  if (this_wsi->wsi_keyboard_action_cb_) {
-    this_wsi->wsi_keyboard_action_cb_(glfw_keyboard_key_to_wsi(key),
-                                      glfwGetKeyName(key, scancode),
-                                      glfw_keyboard_action_to_wsi(action),
-                                      glfw_keyboard_mod_bits_to_wsi(modifiers));
+  if (this_wsi->hasEventHandlers()) {
+    WSIKeyboardEvent event(glfw_keyboard_key_to_wsi(key),
+                           glfwGetKeyName(key, scancode),
+                           glfw_keyboard_action_to_wsi(action),
+                           glfw_keyboard_mod_bits_to_wsi(modifiers));
+    this_wsi->notifyEvent(event);
   }
 }
 
@@ -400,10 +385,11 @@ void VulkanWSI_GLFW::glfw_onMouseButtonCallback(GLFWwindow* glfw_window,
   VulkanWSI_GLFW* this_wsi =
       static_cast<VulkanWSI_GLFW*>(glfwGetWindowUserPointer(glfw_window));
   CHECK(this_wsi);
-  if (this_wsi->wsi_mouse_button_cb_) {
-    this_wsi->wsi_mouse_button_cb_(glfw_mouse_button_to_wsi(button),
-                                   glfw_mouse_action_to_wsi(action),
-                                   glfw_keyboard_mod_bits_to_wsi(mods));
+  if (this_wsi->hasEventHandlers()) {
+    WSIMouseButtonEvent event(glfw_mouse_button_to_wsi(button),
+                              glfw_mouse_action_to_wsi(action),
+                              glfw_keyboard_mod_bits_to_wsi(mods));
+    this_wsi->notifyEvent(event);
   }
 }
 
@@ -413,8 +399,9 @@ void VulkanWSI_GLFW::glfw_onCursorPosCallback(GLFWwindow* glfw_window,
   VulkanWSI_GLFW* this_wsi =
       static_cast<VulkanWSI_GLFW*>(glfwGetWindowUserPointer(glfw_window));
   CHECK(this_wsi);
-  if (this_wsi->wsi_cursor_pos_cb_) {
-    this_wsi->wsi_cursor_pos_cb_(x, y);
+  if (this_wsi->hasEventHandlers()) {
+    WSIMouseCursorEvent event(x, y);
+    this_wsi->notifyEvent(event);
   }
 }
 
@@ -422,8 +409,9 @@ void VulkanWSI_GLFW::glfw_onScrollCallback(GLFWwindow* glfw_window, double x, do
   VulkanWSI_GLFW* this_wsi =
       static_cast<VulkanWSI_GLFW*>(glfwGetWindowUserPointer(glfw_window));
   CHECK(this_wsi);
-  if (this_wsi->wsi_scroll_cb_) {
-    this_wsi->wsi_scroll_cb_(x, y);
+  if (this_wsi->hasEventHandlers()) {
+    WSIScrollEvent event(x, y);
+    this_wsi->notifyEvent(event);
   }
 }
 

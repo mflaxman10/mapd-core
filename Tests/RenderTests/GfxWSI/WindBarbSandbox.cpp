@@ -256,7 +256,7 @@ void WindBarbSandbox::appInit() {
   imgui_bridge_->initBackendAndResources(
       framebuffer_->getAttachmentManager().getLayout());
 
-  appNotify_WindowResize(window_width_, window_height_);
+  wsi_->registerEventHandler([this](const WSIEvent& event) { handleWSIEvent(event); });
 }
 
 // BarbVertex struct
@@ -806,19 +806,40 @@ void WindBarbSandbox::reloadShaders() {
   view_uniforms_dirty_ = true;
 }
 
-void WindBarbSandbox::appNotify_WindowResize(uint32_t width, uint32_t height) {
+void WindBarbSandbox::handleWSIEvent(const WSIEvent& event) {
+  using e = WSIEvent::Type;
+  switch (event.type()) {
+    case e::kWindowResize:
+      handleWindowResizeEvent(static_cast<const WSIWindowResizeEvent&>(event));
+      break;
+    case e::kMouseButton:
+      handleMouseButtonEvent(static_cast<const WSIMouseButtonEvent&>(event));
+      break;
+    case e::kCursor:
+      handleCursorEvent(static_cast<const WSIMouseCursorEvent&>(event));
+      break;
+    case e::kScroll:
+      handleScrollEvent(static_cast<const WSIScrollEvent&>(event));
+      break;
+    case e::kKeyboard:
+      handleKeyboardEvent(static_cast<const WSIKeyboardEvent&>(event));
+      break;
+  }
+}
+
+void WindBarbSandbox::handleWindowResizeEvent(const WSIWindowResizeEvent& event) {
   single_distribution_dirty_ = true;
   grid_distribution_dirty_ = true;
   field_distribution_dirty_ = true;
   uniforms_dirty_ = true;
   view_uniforms_dirty_ = true;
-  background_->setImageSize(width, height);
+  background_->setImageSize(event.width(), event.height());
 }
 
-void WindBarbSandbox::appNotify_MouseButton(WSIMouseButton button,
-                                            WSIMouseAction action,
-                                            WSIKeyboardModBits mod_bits) {
+void WindBarbSandbox::handleMouseButtonEvent(const WSIMouseButtonEvent& event) {
   auto& io = ImGui::GetIO();
+  auto button = event.button();
+  auto action = event.action();
   if ((!io.WantCaptureMouse) && button == WSIMouseButton::kLeft &&
       action == WSIMouseAction::kPress) {
     is_capturing_mouse_ = true;
@@ -827,7 +848,9 @@ void WindBarbSandbox::appNotify_MouseButton(WSIMouseButton button,
   }
 }
 
-void WindBarbSandbox::appNotify_CursorPos(double x, double y) {
+void WindBarbSandbox::handleCursorEvent(const WSIMouseCursorEvent& event) {
+  auto x = event.x();
+  auto y = event.y();
   if (is_capturing_mouse_) {
     glm::vec2 dcursor = (last_cursor_ - glm::vec2(x, y));
     field_noise_center_.x += dcursor.x / window_width_;
@@ -837,21 +860,18 @@ void WindBarbSandbox::appNotify_CursorPos(double x, double y) {
   last_cursor_ = glm::vec2(x, y);
 }
 
-void WindBarbSandbox::appNotify_Scroll(double x, double y) {
+void WindBarbSandbox::handleScrollEvent(const WSIScrollEvent& event) {
   auto& io = ImGui::GetIO();
   if (!io.WantCaptureMouse) {
-    field_noise_size_ += (y * 0.1f);
+    field_noise_size_ += (event.y() * 0.1f);
     field_distribution_dirty_ = true;
   }
 }
 
-void WindBarbSandbox::appNotify_KeyboardAction(WSIKeyboardKey key,
-                                               const char* key_name,
-                                               WSIKeyboardAction action,
-                                               WSIKeyboardModBits mod_bits) {
+void WindBarbSandbox::handleKeyboardEvent(const WSIKeyboardEvent& event) {
   // Handle keys we care about first
-  if (action == WSIKeyboardAction::kPress) {
-    switch (key) {
+  if (event.action() == WSIKeyboardAction::kPress) {
+    switch (event.key()) {
       // Cycle background
       case WSIKeyboardKey::kB:
         background_->cycleType();

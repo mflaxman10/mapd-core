@@ -102,19 +102,6 @@ class WSIAppBase {
   // Set flag to trigger app exit
   void setShouldExit();
 
-  // Optional callback notifications for derived app class
-  // These run after any base class notifications
-  virtual void appNotify_WindowResize(uint32_t width, uint32_t height) {}
-  virtual void appNotify_KeyboardAction(WSIKeyboardKey key,
-                                        const char* key_name,
-                                        WSIKeyboardAction action,
-                                        WSIKeyboardModBits mod_bits) {}
-  virtual void appNotify_MouseButton(WSIMouseButton button,
-                                     WSIMouseAction action,
-                                     WSIKeyboardModBits mod_bits) {}
-  virtual void appNotify_CursorPos(double x, double y) {}
-  virtual void appNotify_Scroll(double x, double y) {}
-
   // System components
   std::unique_ptr<GfxContext> gfx_context_;
   std::unique_ptr<DeviceContext> device_;
@@ -140,14 +127,9 @@ class WSIAppBase {
   bool render_is_dirty_;
   bool should_exit_;
 
-  // Callbacks
-  void baseNotify_WindowResize(uint32_t width, uint32_t height);
-  void baseNotify_KeyboardAction(WSIKeyboardKey key,
-                                 const char* key_name,
-                                 WSIKeyboardAction action,
-                                 WSIKeyboardModBits mod_bits);
+  // WSI Event
+  void baseHandleWSIEvent(const WSIEvent& event);
 
-  void setWSICallbacks();
   void shutdown();
 };
 

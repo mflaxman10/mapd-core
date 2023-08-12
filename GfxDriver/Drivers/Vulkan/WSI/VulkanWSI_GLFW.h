@@ -29,12 +29,6 @@ class VulkanWSI_GLFW : public VulkanWSI {
   void pollEvents() const override;
   void waitEvents(float timeout_seconds) const override;
 
-  void setCallback_WindowResized(wsiCallback_WindowResized cb) override;
-  void setCallback_KeyboardAction(wsiCallback_KeyboardAction cb) override;
-  void setCallback_MouseButton(wsiCallback_MouseButton cb) override;
-  void setCallback_CursorPos(wsiCallback_CursorPos cb) override;
-  void setCallback_Scroll(wsiCallback_Scroll cb) override;
-
   GLFWwindow* getWindow() const { return glfw_window_; }
 
  private:
@@ -42,13 +36,6 @@ class VulkanWSI_GLFW : public VulkanWSI {
   VkSurfaceKHR vk_surface_;
   std::string name_;
   bool show_resolution_in_title_;
-
-  // WSI callbacks
-  wsiCallback_WindowResized wsi_window_resized_cb_;
-  wsiCallback_KeyboardAction wsi_keyboard_action_cb_;
-  wsiCallback_MouseButton wsi_mouse_button_cb_;
-  wsiCallback_CursorPos wsi_cursor_pos_cb_;
-  wsiCallback_Scroll wsi_scroll_cb_;
 
   // GFLW callbacks
   void registerGLFWCallbacks();

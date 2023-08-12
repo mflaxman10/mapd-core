@@ -1,11 +1,11 @@
 #pragma once
 
-#include <functional>
 #include <string>
 
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/Types.h"
 #include "GfxDriver/WSI/Enums.h"
+#include "GfxDriver/WSI/Events.h"
 
 namespace gfx {
 
@@ -24,19 +24,6 @@ struct WindowSystemCreateInfo {
 };
 
 //
-// Callbacks
-//
-// Window events
-using wsiCallback_WindowResized = std::function<void(uint32_t x, uint32_t y)>;
-// Input events
-using wsiCallback_KeyboardAction = std::function<
-    void(WSIKeyboardKey, const char*, WSIKeyboardAction, WSIKeyboardModBits)>;
-using wsiCallback_MouseButton =
-    std::function<void(WSIMouseButton, WSIMouseAction, WSIKeyboardModBits)>;
-using wsiCallback_CursorPos = std::function<void(double x, double y)>;
-using wsiCallback_Scroll = std::function<void(double x, double y)>;
-
-//
 // WindowSystemIntegration API
 //
 // Serves as an interface to the underlying windowing system for presentation
@@ -47,7 +34,8 @@ using wsiCallback_Scroll = std::function<void(double x, double y)>;
 //
 class WindowSystemIntegration {
  public:
-  virtual ~WindowSystemIntegration() = default;
+  WindowSystemIntegration();
+  virtual ~WindowSystemIntegration();
 
   // shutdown destroy any device dependent resources and should be called
   // prior to tearing down logical devices
@@ -86,13 +74,26 @@ class WindowSystemIntegration {
   virtual bool windowShouldClose() const = 0;
 
   //
-  // Input callbacks
+  // Event handlers (keyboard, mouse, etc)
   //
-  virtual void setCallback_WindowResized(wsiCallback_WindowResized cb) = 0;
-  virtual void setCallback_KeyboardAction(wsiCallback_KeyboardAction cb) = 0;
-  virtual void setCallback_MouseButton(wsiCallback_MouseButton cb) = 0;
-  virtual void setCallback_CursorPos(wsiCallback_CursorPos cb) = 0;
-  virtual void setCallback_Scroll(wsiCallback_Scroll cb) = 0;
+
+  // Register an event handler
+  WSIEventHandlerID registerEventHandler(WSIEventHandler handler);
+
+  // Unregister event handler
+  // If called during notifyEvent, removal will be deferred until
+  // notifyEvent completes
+  void unregisterEventHandler(WSIEventHandlerID id);
+
+  // Handlers are called in the order they are registered
+  void notifyEvent(const WSIEvent& event);
+
+ protected:
+  bool hasEventHandlers() const;
+
+ private:
+  class Impl;
+  std::unique_ptr<Impl> impl_;
 };
 
 }  // namespace gfx

@@ -31,16 +31,8 @@ class WindBarbSandbox : public gfx::WSIAppBase {
   void appInit() override;
   void render() override;
   void appShutdown() override;
-  void appNotify_WindowResize(uint32_t width, uint32_t height) override;
-  void appNotify_KeyboardAction(gfx::WSIKeyboardKey key,
-                                const char* key_name,
-                                gfx::WSIKeyboardAction action,
-                                gfx::WSIKeyboardModBits mod_bits) override;
-  void appNotify_MouseButton(gfx::WSIMouseButton button,
-                             gfx::WSIMouseAction action,
-                             gfx::WSIKeyboardModBits mod_bits) override;
-  void appNotify_CursorPos(double x, double y) override;
-  void appNotify_Scroll(double x, double y) override;
+
+  void handleWSIEvent(const gfx::WSIEvent& event);
 
  private:
   // RenderPasses
@@ -120,7 +112,6 @@ class WindBarbSandbox : public gfx::WSIAppBase {
 
   void maybeResetTime();
   void drawUI();
-  void drawSymbolEditor();
 
   void initVertexBuffers();
   void initMaterialsAndPipelines();
@@ -133,4 +124,10 @@ class WindBarbSandbox : public gfx::WSIAppBase {
 
   void updateBarbDefinitionUniforms(gfx::Material& material);
   void updateUniforms();
+
+  void handleWindowResizeEvent(const gfx::WSIWindowResizeEvent& event);
+  void handleMouseButtonEvent(const gfx::WSIMouseButtonEvent& event);
+  void handleCursorEvent(const gfx::WSIMouseCursorEvent& event);
+  void handleKeyboardEvent(const gfx::WSIKeyboardEvent& event);
+  void handleScrollEvent(const gfx::WSIScrollEvent& event);
 };

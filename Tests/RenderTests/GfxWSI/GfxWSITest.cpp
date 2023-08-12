@@ -82,7 +82,7 @@ class WSITestApp : public WSIAppBase {
     imgui_bridge_->initBackendAndResources(
         framebuffer_->getAttachmentManager().getLayout());
 
-    appNotify_WindowResize(window_width_, window_height_);
+    wsi_->registerEventHandler([this](const WSIEvent& event) { handleWSIEvent(event); });
   }
 
   void drawUI() {
@@ -104,6 +104,8 @@ class WSITestApp : public WSIAppBase {
           imgui_bridge_->HelpMarker("Print mouse events in the console");
           ImGui::Checkbox("Echo Mouse Position", &echo_mouse_pos_);
           imgui_bridge_->HelpMarker("Print mouse position in the console");
+          ImGui::Checkbox("Echo Scroll", &echo_scroll_);
+          imgui_bridge_->HelpMarker("Print scroll offset in the console");
           ImGui::Checkbox("Show ImGui Demo", &show_imgui_demo_);
           imgui_bridge_->HelpMarker("Show the ImGui demo window (Hotkey: D)");
           ImGui::Checkbox("Show Overlays", &show_overlays_);
@@ -226,16 +228,16 @@ class WSITestApp : public WSIAppBase {
     material_ = nullptr;
   }
 
-  void appNotify_WindowResize(uint32_t width, uint32_t height) override {
-    std::array<float, 2> dimensions{static_cast<float>(window_width_),
-                                    static_cast<float>(window_height_)};
+  void handleWindowResizeEvent(const WSIWindowResizeEvent& event) {
+    std::array<float, 2> dimensions{static_cast<float>(event.width()),
+                                    static_cast<float>(event.height())};
     material_->setUniformAttribute("imageSize", dimensions);
   }
 
-  void appNotify_KeyboardAction(WSIKeyboardKey key,
-                                const char* key_name,
-                                WSIKeyboardAction action,
-                                WSIKeyboardModBits mod_bits) override {
+  void handleKeyboardEvent(const WSIKeyboardEvent& event) {
+    auto action = event.action();
+    auto key = event.key();
+    auto const* key_name = event.keyName();
     // Handle keys we care about first
     if (action == WSIKeyboardAction::kPress) {
       switch (key) {
@@ -262,25 +264,52 @@ class WSITestApp : public WSIAppBase {
       } else {
         std::cout << "WSI code: " << static_cast<int>(key);
       }
-      std::cout << "  action: " << action << "  mods: " << mod_bits << std::endl;
+      std::cout << "  action: " << action << "  mods: " << event.modBits() << std::endl;
     }
   }
 
-  void appNotify_MouseButton(WSIMouseButton button,
-                             WSIMouseAction action,
-                             WSIKeyboardModBits mod_bits) override {
+  void handleMouseButtonEvent(const WSIMouseButtonEvent& event) {
     if (echo_mouse_events_) {
-      std::cout << "Button: " << button << "  action: " << action
-                << "  mods: " << mod_bits << std::endl;
+      std::cout << "Button: " << event.button() << "  action: " << event.action()
+                << "  mods: " << event.modBits() << std::endl;
     }
   }
 
-  void appNotify_CursorPos(double x, double y) override {
+  void handleCursorEvent(const WSIMouseCursorEvent& event) {
+    auto x = event.x();
+    auto y = event.y();
     // Store the cursor position for the overlay
     cursor_x_ = static_cast<int>(x);
     cursor_y_ = static_cast<int>(y);
     if (echo_mouse_pos_) {
       std::cout << "Cursor (" << x << ", " << y << ")" << std::endl;
+    }
+  }
+
+  void handleScrollEvent(const WSIScrollEvent& event) {
+    if (echo_scroll_) {
+      std::cout << "Scroll (" << event.x() << ", " << event.y() << ")" << std::endl;
+    }
+  }
+
+  void handleWSIEvent(const WSIEvent& event) {
+    using e = WSIEvent::Type;
+    switch (event.type()) {
+      case e::kWindowResize:
+        handleWindowResizeEvent(static_cast<const WSIWindowResizeEvent&>(event));
+        break;
+      case e::kMouseButton:
+        handleMouseButtonEvent(static_cast<const WSIMouseButtonEvent&>(event));
+        break;
+      case e::kCursor:
+        handleCursorEvent(static_cast<const WSIMouseCursorEvent&>(event));
+        break;
+      case e::kScroll:
+        handleScrollEvent(static_cast<const WSIScrollEvent&>(event));
+        break;
+      case e::kKeyboard:
+        handleKeyboardEvent(static_cast<const WSIKeyboardEvent&>(event));
+        break;
     }
   }
 
@@ -295,6 +324,7 @@ class WSITestApp : public WSIAppBase {
   bool echo_keyboard_events_{true};
   bool echo_mouse_events_{false};
   bool echo_mouse_pos_{false};
+  bool echo_scroll_{false};
   bool show_overlays_{false};
   bool show_imgui_demo_{false};
   int cursor_x_{0};

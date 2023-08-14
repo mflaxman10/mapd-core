@@ -43,6 +43,8 @@ std::string to_string(const ResourceType value) {
       return "AccelerationStructure";
     case ResourceType::kShaderBindingTableBuffer:
       return "ShaderBindingTableBuffer";
+    case ResourceType::kSlabWrapperBuffer:
+      return "SlabWrapperBuffer";
   }
   return "";
 }
@@ -338,6 +340,8 @@ std::string to_string(const BufferType value) {
       return "RAY_ACCELERATION_STRUCTURE";
     case BufferType::kShaderBindingTableBuffer:
       return "SHADER_BINDING_TABLE";
+    case BufferType::kSlabWrapperBuffer:
+      return "SLAB_WRAPPER";
     case BufferType::kUnspecified:
       return "UNSPECIFIED";
     case BufferType::kCOUNT:

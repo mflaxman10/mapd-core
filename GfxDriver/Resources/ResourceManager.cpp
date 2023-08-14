@@ -49,6 +49,7 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
       break;
     case BufferType::kAccelerationStructureBuffer:
     case BufferType::kShaderBindingTableBuffer:
+    case BufferType::kSlabWrapperBuffer:
     case BufferType::kUnspecified:
       buffer_wrapper = std::make_unique<BufferWrapper>(std::move(buffer));
       break;
@@ -189,7 +190,8 @@ const ResourceManager::Stats ResourceManager::getStats() const {
         case ResourceType::kIndirectDrawIndexBuffer:
         case ResourceType::kShaderStorageBuffer:
         case ResourceType::kAccelerationStructureBuffer:
-        case ResourceType::kShaderBindingTableBuffer: {
+        case ResourceType::kShaderBindingTableBuffer:
+        case ResourceType::kSlabWrapperBuffer: {
           auto const buffer = static_cast<Buffer*>(resource.get());
           auto const buffer_type_index = static_cast<int>(buffer->getType());
           stats.num_buffers[buffer_type_index]++;
@@ -245,6 +247,7 @@ Resource* ResourceManager::addResource(ResourceUqPtr&& resource) {
 
 void ResourceManager::logMemorySummary(std::ostream& os) const {
   std::vector<Resource*> buffers;
+  std::vector<Resource*> slab_wrapper_buffers;
   std::vector<Resource*> textures;
   size_t max_name_len = 0ULL;
   for (auto const& r : resources_) {
@@ -253,6 +256,8 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
       max_name_len = std::max(max_name_len, r->getTrackingData().origin.length());
       if ((type == ResourceType::kTexture) || (type == ResourceType::kPixelBuffer)) {
         textures.push_back(r.get());
+      } else if (type == ResourceType::kSlabWrapperBuffer) {
+        slab_wrapper_buffers.push_back(r.get());
       } else {
         buffers.push_back(r.get());
       }
@@ -277,6 +282,7 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
 
   uint64_t buffer_total = 0;
   uint64_t texture_total = 0;
+  uint64_t slab_wrapper_buffer_total = 0;
   if (buffers.size()) {
     log_item << "\n-- Buffers --\n";
     buffer_total = log_vector(buffers);
@@ -285,11 +291,17 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
     log_item << "\n-- Textures --\n";
     texture_total = log_vector(textures);
   }
+  if (slab_wrapper_buffers.size()) {
+    log_item << "\n-- Slab Wrapper Buffers --\n";
+    slab_wrapper_buffer_total = log_vector(slab_wrapper_buffers);
+  }
+
   log_item << "\n-- Gpu " << device_ctx_.getGpuId() << " summary --\n";
 
   log_item("Buffers", buffer_total);
   log_item("Textures", texture_total);
-  log_item("Total", buffer_total + texture_total);
+  log_item("Total (non-slab-allocated)", buffer_total + texture_total);
+  log_item("Slab Wrapper Buffers Total", slab_wrapper_buffer_total);
 }
 
 void ResourceManager::removeResource(Resource* resource, ResourceType resourceType) {

@@ -180,10 +180,9 @@ void QueryBufferManager::updateSlabAddressTableAndBuffers() {
       try {
         wrapper_buffer =
             resource_mgr.createBuffer("Slab Wrapper",
-                                      {gfx::BufferType::kShaderStorageBuffer,
+                                      {gfx::BufferType::kSlabWrapperBuffer,
                                        allocation.size,
-                                       gfx::BufferUsageBits::kStorageBufferBit |
-                                           gfx::BufferUsageBits::kDeviceAddressBit,
+                                       gfx::BufferUsageBits::kDeviceAddressBit,
                                        gfx::BufferAccessType::kDeviceLocal,
                                        exported_fd});
       } catch (std::exception&) {

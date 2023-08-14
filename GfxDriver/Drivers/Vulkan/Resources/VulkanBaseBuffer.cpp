@@ -56,6 +56,15 @@ VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
           << "Vulkan ShaderBindingBuffers must also have DeviceAddress usage";
       flags |= VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
       break;
+    case BufferType::kSlabWrapperBuffer:
+      CHECK(any_bits_set(state.usage & BufferUsageBits::kDeviceAddressBit))
+          << "SlabWrapperBuffers must also have DeviceAddress usage";
+      // enable all current QueryBuffer usage
+      flags |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+      flags |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+      flags |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
+      flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+      break;
     case BufferType::kUnspecified:
       // noop
       break;
@@ -139,6 +148,9 @@ void VulkanBaseBuffer::makeEmpty() {
 }
 
 uint64_t VulkanBaseBuffer::getGpuAllocationSize() const {
+  // this still returns the logical size of an imported buffer
+  // even though it takes up no additional GPU memory
+  // this distinction should be handled by a higher-level API
   return vulkan_allocation_ ? vulkan_allocation_->size() : 0ULL;
 }
 

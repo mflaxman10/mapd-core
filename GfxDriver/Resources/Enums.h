@@ -126,17 +126,12 @@ enum class BufferType : uint8_t {
   kCOUNT
 };
 
-constexpr bool is_layout_compatible_buffer(const BufferType buffer_type) {
-  return buffer_type == BufferType::kVertexBuffer ||
-         buffer_type == BufferType::kUniformBuffer ||
-         buffer_type == BufferType::kShaderStorageBuffer;
-}
-
 enum class BufferUsageBits {
   kNone = 0,
   kStorageBufferBit = 1 << 0,
   kDeviceAddressBit = 1 << 1,
-  kAccelerationStructureReadOnlyBit = 1 << 2
+  kAccelerationStructureReadOnlyBit = 1 << 2,
+  kLayoutBufferBit = 1 << 3
 };
 
 enum class BufferAttrType : uint8_t {

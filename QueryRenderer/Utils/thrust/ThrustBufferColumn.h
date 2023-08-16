@@ -3,7 +3,7 @@
 #include <cuda_runtime.h>
 #include <thrust/device_ptr.h>
 
-#include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
 
 namespace QueryRenderer {

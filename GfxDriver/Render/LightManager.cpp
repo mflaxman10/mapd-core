@@ -5,7 +5,6 @@
 #include <glm/vec4.hpp>
 
 #include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/Resources/LayoutBuffer.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
 namespace gfx {

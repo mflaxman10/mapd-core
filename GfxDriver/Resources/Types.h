@@ -32,7 +32,6 @@ using HostVisibleBufferWrapperUqPtr = std::unique_ptr<HostVisibleBufferWrapper>;
 
 // other shared classes
 class AttachmentManager;
-class LayoutBuffer;
 class UniformBuffer;
 class ShaderStorageBuffer;
 class IndirectDrawVertexBuffer;

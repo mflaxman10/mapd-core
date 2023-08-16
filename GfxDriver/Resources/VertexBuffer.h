@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxDriver/Resources/BufferWrapper.h"
 
 #include <memory>
 
@@ -8,7 +8,7 @@
 
 namespace gfx {
 
-class VertexBuffer : public LayoutBuffer {
+class VertexBuffer : public BufferWrapper {
  public:
   explicit VertexBuffer(resource_ptr<Buffer> buffer);
 

@@ -8,7 +8,7 @@ class AggOp : public XformOp {
  public:
   using VisitedInputsSetShPtr = std::shared_ptr<std::unordered_set<std::string>>;
 
-  virtual ~AggOp() override = default;
+  ~AggOp() override = default;
 
   SQLTypeInfo getOutputType() const override;
   gfx::BufferAttrType getOutputBufferAttrType() const override;

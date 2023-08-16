@@ -1,6 +1,8 @@
 #pragma once
 
+#include "GfxDriver/Pipeline/BufferLayoutManager.h"
 #include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Types.h"
 
@@ -8,7 +10,7 @@ namespace gfx {
 
 class BufferWrapper {
  public:
-  explicit BufferWrapper(resource_ptr<Buffer> buffer) : buffer_(std::move(buffer)) {}
+  explicit BufferWrapper(resource_ptr<Buffer> buffer);
   BufferWrapper() = delete;
   virtual ~BufferWrapper() = default;
 
@@ -38,8 +40,22 @@ class BufferWrapper {
                       std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
   virtual void markDirty();
 
+  //
+  // Layout
+  //
+  bool hasLayout() const;
+  BufferLayoutManager* getLayoutManager() const;
+  void createWithLayout(const void* data,
+                        const uint64_t num_bytes,
+                        const BufferLayoutShPtr& layout);
+  virtual void updateSubDataWithLayout(const void* data,
+                                       const uint64_t num_bytes,
+                                       const uint64_t offset_bytes,
+                                       const BufferLayoutShPtr& layout);
+
  private:
   resource_ptr<Buffer> buffer_;
+  std::unique_ptr<BufferLayoutManager> layout_mgr_;
 
   friend class ResourceManager;
   friend class HostVisibleBufferWrapper;

@@ -22,6 +22,7 @@ class Buffer : public Resource {
   ResourceHandle getResourceHandle() const override { return resource_handle_; }
   BufferType getType() const { return state_.buffer_type; }
   BufferAccessType getAccessType() const { return state_.access_type; }
+  BufferUsageBits getUsageBits() const { return state_.usage; }
   inline bool isMappable() const {
     return state_.access_type == BufferAccessType::kHostVisible ||
            state_.access_type == BufferAccessType::kHostVisibleCached;

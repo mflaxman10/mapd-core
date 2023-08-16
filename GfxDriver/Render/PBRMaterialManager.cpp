@@ -4,7 +4,6 @@
 
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
-#include "GfxDriver/Resources/LayoutBuffer.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
 namespace gfx {
@@ -232,8 +231,7 @@ void PBRMaterialManager::Impl::updateBufferData(BufferWrapper& buffer) {
 }
 
 void PBRMaterialManager::Impl::bindToMaterial(Material& material, BufferWrapper& buffer) {
-  material.bindShaderStorageBufferToBlock("MATERIAL_PROPS_SSBO",
-                                          static_cast<LayoutBuffer*>(&buffer));
+  material.bindShaderStorageBufferToBlock("MATERIAL_PROPS_SSBO", &buffer);
 }
 
 //

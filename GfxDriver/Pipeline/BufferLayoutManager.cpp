@@ -8,7 +8,7 @@
 #endif  // NDEBUG
 
 #include "GfxDriver/Resources/Buffer.h"
-#include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxDriver/Resources/BufferWrapper.h"
 
 namespace gfx {
 

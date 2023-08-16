@@ -195,7 +195,7 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
     instanced_geom_vbo = rsrc_mgr.createBuffer("SymbolMark (old) VBO",
                                                {gfx::BufferType::kVertexBuffer,
                                                 0,
-                                                gfx::BufferUsageBits::kNone,
+                                                gfx::BufferUsageBits::kLayoutBufferBit,
                                                 gfx::BufferAccessType::kDeviceLocal});
     static_cast<gfx::VertexBuffer*>(instanced_geom_vbo.get())
         ->createWithLayout(&rect_data[0], rect_data.size() * sizeof(float), rect_layout);
@@ -890,11 +890,12 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
 
   auto vbo = static_cast<gfx::VertexBuffer*>(gpu_data.instanced_geom_vbo.get());
   CHECK(vbo);
-  CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
+  CHECK(vbo->hasLayout());
+  CHECK(vbo->getLayoutManager()->getNumBufferLayouts() == 1);
 
   // this is the same for all shader variants
   gfx::PrimitiveAssemblyAttrInfo instanced_attr_info{
-      {vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+      {vbo, vbo->getLayoutManager()->getBufferLayoutAtIndex(0)},
       {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}};
 
   gfx::PrimitiveAssemblyAttrInfo instances_attr_info;
@@ -926,8 +927,8 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
 
   auto layout_data =
       instances_attr_info.vbo_and_layout.vertex_buffer->getLayoutManager()
-          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.buffer_layout,
-                                    "Cannot get VertexBuffer offset");
+          ->getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.buffer_layout,
+                                     "Cannot get VertexBuffer offset");
   gpu_data.vertex_buffer_refs_cache = {
       {*vbo, 0u},
       {*instances_attr_info.vbo_and_layout.vertex_buffer, layout_data.offset_bytes}};
@@ -998,11 +999,12 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   auto ibo = static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get());
   auto vbo = static_cast<gfx::VertexBuffer*>(gpu_data.instanced_geom_vbo.get());
   CHECK(vbo);
-  CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
+  CHECK(vbo->hasLayout());
+  CHECK(vbo->getLayoutManager()->getNumBufferLayouts() == 1);
 
   // this is the same for all shader variants
   gfx::PrimitiveAssemblyAttrInfo instanced_attr_info{
-      {vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+      {vbo, vbo->getLayoutManager()->getBufferLayoutAtIndex(0)},
       {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}};
 
   gfx::PrimitiveAssemblyAttrInfo instances_attr_info;
@@ -1034,8 +1036,8 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
 
   auto layout_data =
       instances_attr_info.vbo_and_layout.vertex_buffer->getLayoutManager()
-          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.buffer_layout,
-                                    "Cannot get VertexBuffer offset");
+          ->getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.buffer_layout,
+                                     "Cannot get VertexBuffer offset");
   gpu_data.vertex_buffer_refs_cache = {
       {*vbo, 0u},
       {*instances_attr_info.vbo_and_layout.vertex_buffer, layout_data.offset_bytes}};

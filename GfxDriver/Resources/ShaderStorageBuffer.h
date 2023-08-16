@@ -1,13 +1,13 @@
 #pragma once
 
-#include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxDriver/Resources/BufferWrapper.h"
 
 namespace gfx {
 
-class ShaderStorageBuffer : public LayoutBuffer {
+class ShaderStorageBuffer : public BufferWrapper {
  public:
   explicit ShaderStorageBuffer(resource_ptr<Buffer> buffer)
-      : LayoutBuffer(std::move(buffer)){};
+      : BufferWrapper(std::move(buffer)){};
 
   ~ShaderStorageBuffer() override = default;
 };

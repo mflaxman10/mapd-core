@@ -543,7 +543,7 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
       composite_fragment_material.bindShaderStorageBufferToBlock(getFillBlockName(),
                                                                  ssbo);
       composite_fragment_material.setUniformAttribute(
-          "ssboMaxIndex", ssbo->getLayoutManager().numItems() - 1);
+          "ssboMaxIndex", ssbo->getLayoutManager()->numItems() - 1);
     }
 
     setUniformAttributes(
@@ -563,7 +563,7 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
       // Validate SSBO item counts
       auto indvbo_lines = poly_table->getIndirectDrawVertexBuffer_lines(gpu_id);
       CHECK(indvbo_lines);
-      CHECK(ssbo->getLayoutManager().numItems() == indvbo_lines->numItems());
+      CHECK(ssbo->getLayoutManager()->numItems() == indvbo_lines->numItems());
 
       stroke_material.bindShaderStorageBufferToBlock(getStrokeBlockName(), ssbo);
       stroke_material.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));

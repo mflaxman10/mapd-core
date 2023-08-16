@@ -208,17 +208,18 @@ void VulkanPrimitiveAssembly::init(const Material& material,
     // this will be the case in embedded-data mode
     // @TODO support sequential layout
     auto layout = attr_info.vbo_and_layout.buffer_layout;
+    CHECK(vbo->hasLayout());
     if (layout == nullptr) {
-      layout = vbo->getLayoutManager().getBufferLayoutAtIndex(0);
+      layout = vbo->getLayoutManager()->getBufferLayoutAtIndex(0);
     }
     CHECK(layout);
     CHECK(layout->getLayoutType() == BufferLayoutType::kInterleaved);
 
     // capture the count
-    num_items = vbo->getLayoutManager().numItems(layout);
+    num_items = vbo->getLayoutManager()->numItems(layout);
 
     // get the layout details
-    auto layout_data = vbo->getLayoutManager().getBufferLayoutDataToUse(
+    auto layout_data = vbo->getLayoutManager()->getBufferLayoutDataToUse(
         layout, "Cannot bind vertex buffer to shader. ");
 
     // get vertex buffer offset

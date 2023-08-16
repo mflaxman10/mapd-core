@@ -30,7 +30,6 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/IndexBuffer.cpp
   Resources/IndirectDrawBuffer.cpp
   Resources/HostVisibleBufferWrapper.cpp
-  Resources/LayoutBuffer.cpp
   Resources/PixelBuffer2d.cpp
   Resources/RenderPass.cpp
   Resources/Resource.cpp

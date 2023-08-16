@@ -16,7 +16,7 @@ AggDataList ThrustOpExecutorImpl<active_device_system>::executeCountOp(
                              state.key_col->end(),
                              detail::is_valid(state.interop_buffer_info.invalid_key));
   } else {
-    val = state.interop_buffer_info.layout_buffer->getLayoutManager().numItems(
+    val = state.interop_buffer_info.layout_buffer->getLayoutManager()->numItems(
         state.input_info.buffer_layout);
   }
   return {std::make_shared<AnyDataType>(QueryDataType::UINT, val)};

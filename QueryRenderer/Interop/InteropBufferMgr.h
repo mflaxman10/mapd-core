@@ -59,7 +59,7 @@ class InteropBufferMgr : ::boost::noncopyable {
   struct InteropBufferAttrSetModifier {
     InteropBufferAttrSetModifier(const size_t gpu_idx,
                                  const gfx::BufferMemoryDescriptor& interop_descriptor,
-                                 const gfx::LayoutBuffer* layout_buffer,
+                                 const gfx::BufferWrapper* layout_buffer,
                                  const int64_t invalid_key)
         : gpu_idx_(gpu_idx)
         , buffer_info_({interop_descriptor, layout_buffer, invalid_key}) {}

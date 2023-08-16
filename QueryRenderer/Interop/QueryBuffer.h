@@ -81,12 +81,6 @@ class QueryBuffer {
 
 class QueryLayoutBuffer {
  public:
-  template <gfx::BufferType BufferT>
-  struct BufferTypeValidator {
-    static_assert(gfx::is_layout_compatible_buffer(BufferT));
-    static constexpr gfx::BufferType buffer_type = BufferT;
-  };
-
   QueryLayoutBuffer() = delete;
   virtual ~QueryLayoutBuffer() = default;
 
@@ -127,22 +121,18 @@ class QueryLayoutBuffer {
   QueryBuffer src_interop_buffer_;
   QueryDataLayoutShPtr query_data_layout_ptr_;
 
-  template <gfx::BufferType BufferT>
   explicit QueryLayoutBuffer(QueryBufferManager& query_buffer_mgr,
-                             const uint64_t num_bytes,
-                             BufferTypeValidator<BufferT> buffer_validator)
-      : src_interop_buffer_(query_buffer_mgr, buffer_validator.buffer_type, num_bytes) {}
+                             gfx::BufferType buffer_type,
+                             const uint64_t num_bytes)
+      : src_interop_buffer_(query_buffer_mgr, buffer_type, num_bytes) {}
 
-  template <gfx::BufferType BufferT>
   explicit QueryLayoutBuffer(QueryBufferManager& query_buffer_mgr,
+                             gfx::BufferType buffer_type,
                              void* data,
                              const uint64_t num_bytes,
-                             const gfx::BufferLayoutShPtr& layout_ptr,
-                             BufferTypeValidator<BufferT> buffer_validator)
-      : src_interop_buffer_(query_buffer_mgr, buffer_validator.buffer_type, 0) {
-    auto* layout_buffer =
-        static_cast<gfx::LayoutBuffer*>(src_interop_buffer_.getBufferWrapper());
-    layout_buffer->createWithLayout(data, num_bytes, layout_ptr);
+                             const gfx::BufferLayoutShPtr& layout_ptr)
+      : src_interop_buffer_(query_buffer_mgr, buffer_type, 0) {
+    src_interop_buffer_.getBufferWrapper()->createWithLayout(data, num_bytes, layout_ptr);
   }
 
   gfx::BufferLayoutManager& getLayoutManagerInternal();

@@ -313,7 +313,9 @@ void MultiSymbol::initVertexBuffers() {
     data.name = name;
     data.num_symbols = num_symbols;
 
-    data.vbo = resource_mgr.createBuffer(name + " VBO", {BufferType::kVertexBuffer});
+    data.vbo = resource_mgr.createBuffer(
+        name + " VBO",
+        {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
 
     auto* vertex_buffer = static_cast<VertexBuffer*>(data.vbo.get());
     vertex_buffer->createWithLayout(

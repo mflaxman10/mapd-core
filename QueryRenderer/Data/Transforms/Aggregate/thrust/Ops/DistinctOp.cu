@@ -49,7 +49,7 @@ struct DistinctEval {
                              state.key_col->end(),
                              detail::is_valid(state.interop_buffer_info.invalid_key));
     } else {
-      num_items = state.interop_buffer_info.layout_buffer->getLayoutManager().numItems(
+      num_items = state.interop_buffer_info.layout_buffer->getLayoutManager()->numItems(
           state.input_info.buffer_layout);
     }
 

@@ -111,8 +111,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -205,8 +205,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("DrawQuadTest", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "DrawQuadTest", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -395,8 +395,9 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("DrawPointsTest", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "DrawPointsTest",
+      {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -662,8 +663,9 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("DrawLinesTest Vertex", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "DrawLinesTest Vertex",
+      {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   // indirect draw buffer

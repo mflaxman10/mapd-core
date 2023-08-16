@@ -311,7 +311,9 @@ void WindBarbSandbox::initVertexBuffers() {
       vertex_size = sizeof(BarbVertex);
     }
 
-    data.vbo = resource_mgr.createBuffer(name + " VBO", {BufferType::kVertexBuffer});
+    data.vbo = resource_mgr.createBuffer(
+        name + " VBO",
+        {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
 
     auto* vertex_buffer = static_cast<VertexBuffer*>(data.vbo.get());
     vertex_buffer->createWithLayout(

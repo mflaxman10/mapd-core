@@ -6,6 +6,13 @@
 
 namespace gfx {
 
+BufferWrapper::BufferWrapper(resource_ptr<Buffer> buffer) : buffer_(std::move(buffer)) {
+  CHECK(buffer_);
+  if (any_bits_set(buffer_->getUsageBits() & BufferUsageBits::kLayoutBufferBit)) {
+    layout_mgr_ = std::make_unique<BufferLayoutManager>(*this);
+  }
+}
+
 const DeviceContext& BufferWrapper::getDeviceContext() const {
   CHECK(buffer_);
   return buffer_->getDeviceContext();
@@ -95,6 +102,45 @@ void BufferWrapper::getData(void* data, const uint64_t num_bytes) const {
 DeviceAddress BufferWrapper::getDeviceAddress() const {
   CHECK(buffer_);
   return buffer_->getDeviceAddress();
+}
+
+//
+// Layout
+//
+bool BufferWrapper::hasLayout() const {
+  return layout_mgr_ != nullptr;
+}
+
+BufferLayoutManager* BufferWrapper::getLayoutManager() const {
+  return layout_mgr_.get();
+}
+
+void BufferWrapper::createWithLayout(const void* data,
+                                     const uint64_t num_bytes,
+                                     const BufferLayoutShPtr& layout) {
+  CHECK(layout_mgr_) << "Buffer must be created with BufferUsageBits::kLayoutBuffer";
+  buffer_->create(data, num_bytes);
+  if (layout) {
+    // this only happens with (you guessed it) Legacy Symbol
+    layout_mgr_->deleteBufferLayoutsExcept(layout);
+    layout_mgr_->updateBufferLayouts(layout, num_bytes, 0);
+  } else {
+    layout_mgr_->deleteAllBufferLayouts();
+  }
+}
+
+void BufferWrapper::updateSubDataWithLayout(const void* data,
+                                            const uint64_t num_bytes,
+                                            const uint64_t offset_bytes,
+                                            const BufferLayoutShPtr& layout) {
+  CHECK(layout_mgr_) << "Buffer must be created with BufferUsageBits::kLayoutBuffer";
+  layout_mgr_->validateBufferLayout(num_bytes, offset_bytes, layout);
+  buffer_->updateSubData(data, num_bytes, offset_bytes);
+  if (layout) {
+    layout_mgr_->updateBufferLayouts(layout, num_bytes, offset_bytes);
+  } else {
+    CHECK_EQ(layout_mgr_->getNumBufferLayouts(), 0u);
+  }
 }
 
 }  // namespace gfx

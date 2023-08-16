@@ -220,8 +220,8 @@ TEST_F(RenderTest, DrawOneTriangle) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -320,7 +320,7 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
       resource_mgr.createBuffer("External Uniform Buffer",
                                 {BufferType::kUniformBuffer,
                                  8,
-                                 BufferUsageBits::kNone,
+                                 BufferUsageBits::kLayoutBufferBit,
                                  BufferAccessType::kHostVisible});
 
   // material
@@ -354,8 +354,8 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -482,8 +482,8 @@ TEST_F(RenderTest, PushConstantTest) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -1192,8 +1192,9 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("ImageLoadStoreTest", {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      "ImageLoadStoreTest",
+      {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -1415,8 +1416,8 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
   buffer_layout->addAttribute("in_key", BufferAttrType::kFloat);
 
   static constexpr uint32_t kNumPoints = 1000;
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer(kTestName, {BufferType::kVertexBuffer});
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      kTestName, {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
   CHECK(vertex_buffer_wrapper);
 
   // Generate spiral of vertices to use for points

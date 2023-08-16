@@ -4,7 +4,7 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Buffer.h"
-#include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -113,8 +113,7 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
               layout_handle_map_itr = insert.first;
             }
 
-            auto layout_buffer = dynamic_cast<const gfx::LayoutBuffer*>(
-                layout_handle_map_itr->first->getBufferWrapper());
+            auto layout_buffer = layout_handle_map_itr->first->getBufferWrapper();
             CHECK(layout_buffer);
 
             // NOTE: can't use try_emplace here because buffer_inputs is currently a

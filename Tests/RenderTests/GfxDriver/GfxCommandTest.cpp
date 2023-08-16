@@ -6,6 +6,7 @@
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/RenderPass.h"
+#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 
@@ -211,11 +212,41 @@ class TextureMock : public Texture {
 };
 
 //
+// Buffer
+//
+class BufferMock : public Buffer {
+ public:
+  BufferMock(const DeviceContext& device_ctx)
+      : Buffer(device_ctx, "Simple Mock Buffer", {}) {}
+  ~BufferMock() override = default;
+  void create(const void* data,
+              uint64_t num_bytes,
+              std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override {}
+  void rebuild(const void* data,
+               uint64_t num_bytes,
+               std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override {}
+
+  void updateSubData(const void* data,
+                     uint64_t num_bytes,
+                     uint64_t byte_offset) override {}
+
+  void getData(void* data, const uint64_t num_bytes) override {}
+
+  // returns 0 if invalid
+  DeviceAddress getDeviceAddress() const override { return 0; }
+
+ private:
+  void cleanupResourceBase() override {}
+  void makeEmpty() override {}
+};
+
+//
 // BufferWrapper
 //
 class BufferWrapperMock : public BufferWrapper {
  public:
-  explicit BufferWrapperMock() : BufferWrapper(nullptr) {}
+  explicit BufferWrapperMock(resource_ptr<Buffer> buffer)
+      : BufferWrapper(std::move(buffer)) {}
   ~BufferWrapperMock() override = default;
 
   void create(const void* data,
@@ -235,8 +266,7 @@ class CommandListBuilder {
       , framebuffer_{std::make_unique<FramebufferMock>(device_ctx,
                                                        *render_pass_,
                                                        attachment_mgr_)}
-      , texture_{std::make_unique<TextureMock>(device_ctx)}
-      , buffer_{std::make_unique<BufferWrapperMock>()} {
+      , texture_{std::make_unique<TextureMock>(device_ctx)} {
     auto shader_cache = std::make_shared<ShaderCache>(spirv_t(),
                                                       std::string(),
                                                       ShaderReflection(),
@@ -248,6 +278,9 @@ class CommandListBuilder {
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
     material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector, false);
     pipeline_ = std::make_unique<PipelineMock>(device_ctx, *material_);
+    buffer_ = std::make_unique<BufferMock>(device_ctx);
+    auto buffer_resource_ptr = make_resource_ptr<Buffer>(buffer_.get());
+    buffer_wrapper_ = std::make_unique<BufferWrapperMock>(std::move(buffer_resource_ptr));
   }
 
   static constexpr std::string_view attr_name = "TestAttr";
@@ -258,7 +291,7 @@ class CommandListBuilder {
     cmd_list.drawFullscreen(*pipeline_);
     // This is not valid, but the vertex_buffer is not accessed by the mock executor
     // so we can get away with it
-    auto* vertex_buffer = reinterpret_cast<VertexBuffer*>(buffer_.get());
+    auto* vertex_buffer = reinterpret_cast<VertexBuffer*>(buffer_wrapper_.get());
     cmd_list.drawVertices(*pipeline_, *vertex_buffer, 1);
     cmd_list.nextSubpass();
     cmd_list.endRenderPass();
@@ -271,7 +304,8 @@ class CommandListBuilder {
   std::unique_ptr<MaterialMock> material_;
   std::unique_ptr<PipelineMock> pipeline_;
   std::unique_ptr<TextureMock> texture_;
-  std::unique_ptr<BufferWrapperMock> buffer_;
+  std::unique_ptr<BufferMock> buffer_;
+  std::unique_ptr<BufferWrapperMock> buffer_wrapper_;
 };
 
 //

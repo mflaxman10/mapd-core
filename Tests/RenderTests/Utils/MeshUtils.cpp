@@ -147,8 +147,11 @@ class MeshImpl : public Mesh {
   VertexResources buildVertexResources(ResourceManager& resource_mgr,
                                        const std::string& name,
                                        BufferUsageBits extra_usage_bits) const override {
-    auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-        name + " VBO", {BufferType::kVertexBuffer, 0, extra_usage_bits});
+    auto vertex_buffer_wrapper =
+        resource_mgr.createBuffer(name + " VBO",
+                                  {BufferType::kVertexBuffer,
+                                   0,
+                                   BufferUsageBits::kLayoutBufferBit | extra_usage_bits});
 
     CHECK(vertex_buffer_wrapper != nullptr);
     auto buffer_layout = buildVertexBufferLayout();
@@ -573,7 +576,8 @@ BLASMeshAssembly::BuildResult BLASMeshAssembly::build(
   // Create the shared buffers
   constexpr auto kAccelInputBits = BufferUsageBits::kDeviceAddressBit |
                                    BufferUsageBits::kAccelerationStructureReadOnlyBit |
-                                   BufferUsageBits::kStorageBufferBit;
+                                   BufferUsageBits::kStorageBufferBit |
+                                   BufferUsageBits::kLayoutBufferBit;
 
   build_result.shared_vbo = resource_mgr.createBuffer(
       "shared VBO", {BufferType::kVertexBuffer, shared_vbo_size, kAccelInputBits});

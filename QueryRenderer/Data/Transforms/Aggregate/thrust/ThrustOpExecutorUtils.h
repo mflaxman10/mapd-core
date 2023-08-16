@@ -1,12 +1,12 @@
 #pragma once
 
+#include "GfxDriver/Resources/BufferWrapper.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interop/InteropBufferInfo.h"
 #include "QueryRenderer/Interop/LayoutAttrInfo.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
-
 namespace QueryRenderer {
 
 struct ThrustOpExecutionState {
@@ -30,12 +30,13 @@ struct ThrustOpExecutorUtils {
         nullptr};
 
     auto* layout_buffer = execution_state.interop_buffer_info.layout_buffer;
-    auto offset = layout_buffer->getLayoutManager().getOffsetBytes(
-        execution_state.input_info.buffer_layout);
+    CHECK(layout_buffer->hasLayout());
+    auto* layout_mgr = layout_buffer->getLayoutManager();
+    auto offset = layout_mgr->getOffsetBytes(execution_state.input_info.buffer_layout);
 
     execution_state.interop_buffer_info.mapped_buffer_descriptor.handle += offset;
     execution_state.interop_buffer_info.mapped_buffer_descriptor.num_bytes =
-        layout_buffer->getLayoutManager().getNumUsedBytes(input_info.buffer_layout);
+        layout_mgr->getNumUsedBytes(input_info.buffer_layout);
 
     if (execution_state.input_info.buffer_layout->hasAttribute("key") &&
         execution_state.input_info.buffer_layout->getAttributeType("key") ==

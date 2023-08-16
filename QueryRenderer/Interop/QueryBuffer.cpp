@@ -34,6 +34,7 @@ void QueryBuffer::create(const gfx::BufferType buffer_type, const uint64_t num_b
   ci.usage = buffer_type == gfx::BufferType::kVertexBuffer
                  ? gfx::BufferUsageBits::kStorageBufferBit
                  : gfx::BufferUsageBits::kNone;
+  ci.usage |= gfx::BufferUsageBits::kLayoutBufferBit;
 
   // create the buffer
   buffers_and_descriptor_ = query_buffer_mgr_.createImportedBuffer(
@@ -216,12 +217,13 @@ void QueryLayoutBuffer::deleteAllQueryDataLayouts() {
 }
 
 const gfx::BufferLayoutManager& QueryLayoutBuffer::getLayoutManager() const {
-  return static_cast<const gfx::LayoutBuffer*>(src_interop_buffer_.getBufferWrapper())
-      ->getLayoutManager();
+  CHECK(src_interop_buffer_.getBufferWrapper()->hasLayout());
+  return *src_interop_buffer_.getBufferWrapper()->getLayoutManager();
 }
 
 gfx::BufferLayoutManager& QueryLayoutBuffer::getLayoutManagerInternal() {
-  return static_cast<const gfx::LayoutBuffer*>(getBufferWrapper())->getLayoutManager();
+  CHECK(getBufferWrapper()->hasLayout());
+  return *getBufferWrapper()->getLayoutManager();
 }
 
 //
@@ -230,21 +232,17 @@ gfx::BufferLayoutManager& QueryLayoutBuffer::getLayoutManagerInternal() {
 
 QueryVertexBuffer::QueryVertexBuffer(QueryBufferManager& query_buffer_mgr,
                                      const uint64_t num_bytes)
-    : QueryLayoutBuffer(
-          query_buffer_mgr,
-          num_bytes,
-          QueryLayoutBuffer::BufferTypeValidator<gfx::BufferType::kVertexBuffer>()) {}
+    : QueryLayoutBuffer(query_buffer_mgr, gfx::BufferType::kVertexBuffer, num_bytes) {}
 
 QueryVertexBuffer::QueryVertexBuffer(QueryBufferManager& query_buffer_mgr,
                                      void* data,
                                      const uint64_t num_bytes,
                                      const gfx::BufferLayoutShPtr& layout_ptr)
-    : QueryLayoutBuffer(
-          query_buffer_mgr,
-          data,
-          num_bytes,
-          layout_ptr,
-          QueryLayoutBuffer::BufferTypeValidator<gfx::BufferType::kVertexBuffer>()) {}
+    : QueryLayoutBuffer(query_buffer_mgr,
+                        gfx::BufferType::kVertexBuffer,
+                        data,
+                        num_bytes,
+                        layout_ptr) {}
 
 gfx::VertexBuffer* QueryVertexBuffer::unmapForDraw() {
   unmap();
@@ -306,9 +304,8 @@ uint32_t QueryIndexBuffer::numItems() const {
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(QueryBufferManager& query_buffer_mgr,
                                                    const uint64_t num_bytes)
     : QueryLayoutBuffer(query_buffer_mgr,
-                        num_bytes,
-                        QueryLayoutBuffer::BufferTypeValidator<
-                            gfx::BufferType::kShaderStorageBuffer>()) {}
+                        gfx::BufferType::kShaderStorageBuffer,
+                        num_bytes) {}
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(
     QueryBufferManager& query_buffer_mgr,
@@ -316,11 +313,10 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(
     const uint64_t num_bytes,
     const gfx::BufferLayoutShPtr& layout_ptr)
     : QueryLayoutBuffer(query_buffer_mgr,
+                        gfx::BufferType::kShaderStorageBuffer,
                         data,
                         num_bytes,
-                        layout_ptr,
-                        QueryLayoutBuffer::BufferTypeValidator<
-                            gfx::BufferType::kShaderStorageBuffer>()) {}
+                        layout_ptr) {}
 
 gfx::ShaderStorageBuffer* QueryShaderStorageBuffer::unmapForDraw() {
   unmap();

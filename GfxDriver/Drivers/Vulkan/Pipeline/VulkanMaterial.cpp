@@ -12,8 +12,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/AccelerationStructure.h"
 #include "GfxDriver/Resources/Buffer.h"
-#include "GfxDriver/Resources/ShaderStorageBuffer.h"
-#include "GfxDriver/Resources/UniformBuffer.h"
 #include "Shared/DebugOutputStream.h"
 
 #define DEBUG_PRINT_WRITER_INFO false
@@ -397,8 +395,8 @@ void VulkanMaterial::setImageLoadStoreArrayAttribute(
 }
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
-                                                    const BufferWrapper* ssbo) {
-  CHECK_NE(ssbo->getType(), BufferType::kUniformBuffer);
+                                                    const BufferWrapper& ssbo) {
+  CHECK_NE(ssbo.getType(), BufferType::kUniformBuffer);
   for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getShaderStorageBufferBinding(block_name);
@@ -428,8 +426,8 @@ void VulkanMaterial::setAccelerationStructureAttribute(
 }
 
 void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_name,
-                                                      const BufferWrapper* ubo) {
-  CHECK_EQ(ubo->getType(), BufferType::kUniformBuffer);
+                                                      const BufferWrapper& ubo) {
+  CHECK_EQ(ubo.getType(), BufferType::kUniformBuffer);
   for (auto const& cache : shader_caches_) {
     auto const& external_uniform_buffer_names = cache->getExternalUniformBufferNames();
     if (external_uniform_buffer_names.find(block_name) !=
@@ -518,10 +516,8 @@ VkDescriptorSet VulkanMaterial::getDescriptorSet() const {
 }
 
 void VulkanMaterial::bindLocalUniformBuffers() {
-  for (auto const& binding_and_ubo : local_uniform_buffers_) {
-    auto const& binding = binding_and_ubo.first;
-    auto const& ubo = binding_and_ubo.second;
-    setBufferInfoForBuffer(ubo.get(), binding);
+  for (auto const& [binding, ubo] : local_uniform_buffers_) {
+    setBufferInfoForBuffer(*ubo, binding);
   }
 }
 
@@ -534,13 +530,26 @@ VulkanMaterial::DescriptorWriterInfo& VulkanMaterial::getWriterInfoForBinding(
   return writer_info;
 }
 
-void VulkanMaterial::setBufferInfoForBuffer(const BufferWrapper* buffer,
+void VulkanMaterial::setBufferInfoForBuffer(const BufferWrapper& buffer,
                                             uint32_t binding) {
-  auto& buffer_info = getWriterInfoForBinding(binding).buffer_info;
+  auto& writer_info = getWriterInfoForBinding(binding);
+  CHECK(writer_info.writer);
+  auto descriptor_type = writer_info.writer->descriptorType;
+  auto range = buffer.getNumBytes();
 
-  buffer_info.buffer = reinterpret_cast<VkBuffer>(buffer->getResourceHandle());
-  buffer_info.offset = buffer->getAllocationOffsetBytes();
-  buffer_info.range = buffer->getNumBytes();
+  if (descriptor_type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
+    RUNTIME_EX_ASSERT(range < device_ctx_.getLimits().max_uniform_buffer_size,
+                      "Bound buffer region must not exceed max uniform buffer size");
+  } else if (descriptor_type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
+    RUNTIME_EX_ASSERT(
+        range < device_ctx_.getLimits().max_shader_storage_buffer_size,
+        "Bound buffer region must not exceed max shader storage buffer size");
+  }
+
+  auto& buffer_info = writer_info.buffer_info;
+  buffer_info.buffer = reinterpret_cast<VkBuffer>(buffer.getResourceHandle());
+  buffer_info.offset = buffer.getAllocationOffsetBytes();
+  buffer_info.range = range;
 
   descriptors_dirty_ = true;
 }

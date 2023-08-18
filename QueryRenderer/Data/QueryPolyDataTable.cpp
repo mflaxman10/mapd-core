@@ -321,8 +321,8 @@ BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(const GpuId gpu_id) c
   return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->unmapForDraw() : nullptr);
 }
 
-const gfx::ShaderStorageBuffer*
-BaseQueryPolyDataTable::getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) const {
+const gfx::BufferWrapper* BaseQueryPolyDataTable::getShaderStorageBuffer_poly_rowids(
+    const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.poly_rowids ? gpu_data.poly_rowids->unmapForDraw() : nullptr);
 }

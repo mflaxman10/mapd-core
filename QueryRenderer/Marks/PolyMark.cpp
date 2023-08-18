@@ -13,7 +13,6 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
-#include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -541,7 +540,7 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
           (*prop_buf_loc_state_.ssbo_props.begin())->getSsboPtr(gpu_id)->unmapForDraw();
       CHECK(ssbo);
       composite_fragment_material.bindShaderStorageBufferToBlock(getFillBlockName(),
-                                                                 ssbo);
+                                                                 *ssbo);
       composite_fragment_material.setUniformAttribute(
           "ssboMaxIndex", ssbo->getLayoutManager()->numItems() - 1);
     }
@@ -565,7 +564,7 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
       CHECK(indvbo_lines);
       CHECK(ssbo->getLayoutManager()->numItems() == indvbo_lines->numItems());
 
-      stroke_material.bindShaderStorageBufferToBlock(getStrokeBlockName(), ssbo);
+      stroke_material.bindShaderStorageBufferToBlock(getStrokeBlockName(), *ssbo);
       stroke_material.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));
     }
   }
@@ -733,7 +732,7 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
   auto const* ssbo_poly_rowids = poly_table->getShaderStorageBuffer_poly_rowids(gpu_id);
   CHECK(ssbo_poly_rowids);
   capture_material.bindShaderStorageBufferToBlock("POLY_CAPTURE_POLYGON_ID_SSBO",
-                                                  ssbo_poly_rowids);
+                                                  *ssbo_poly_rowids);
 
   //
   // Transition framebuffer attachment(s) to kGeneral layout for storage image

@@ -37,7 +37,7 @@ const gfx::IndexBuffer* BaseQueryLineDataTable::getIndexBuffer(const GpuId gpu_i
   return (itr->second.ibo ? itr->second.ibo->unmapForDraw() : nullptr);
 }
 
-const gfx::ShaderStorageBuffer* BaseQueryLineDataTable::getShaderStorageBuffer(
+const gfx::BufferWrapper* BaseQueryLineDataTable::getShaderStorageBuffer(
     const GpuId gpu_id) const {
   auto itr = per_gpu_data_.find(gpu_id);
   RUNTIME_EX_ASSERT(

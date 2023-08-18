@@ -318,9 +318,9 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(
                         num_bytes,
                         layout_ptr) {}
 
-gfx::ShaderStorageBuffer* QueryShaderStorageBuffer::unmapForDraw() {
+gfx::BufferWrapper* QueryShaderStorageBuffer::unmapForDraw() {
   unmap();
-  return static_cast<gfx::ShaderStorageBuffer*>(src_interop_buffer_.getBufferWrapper());
+  return src_interop_buffer_.getBufferWrapper();
 }
 
 //

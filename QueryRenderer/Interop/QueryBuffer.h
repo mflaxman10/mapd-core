@@ -3,7 +3,6 @@
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
-#include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/QueryBufferManager.h"
@@ -184,7 +183,7 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer {
 
   ~QueryShaderStorageBuffer() override = default;
 
-  gfx::ShaderStorageBuffer* unmapForDraw();
+  gfx::BufferWrapper* unmapForDraw();
 };
 
 class QueryIndirectVbo : public QueryBuffer {

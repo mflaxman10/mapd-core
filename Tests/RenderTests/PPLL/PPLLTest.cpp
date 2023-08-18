@@ -8,7 +8,6 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
@@ -254,8 +253,8 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
       "Stats", {gfx::BufferType::kShaderStorageBuffer, sizeof(FragmentStats)});
   CHECK(stats_buffer);
 
-  draw_material->bindShaderStorageBufferToBlock(
-      "PPLL_TEST_SSBO_TYPE", static_cast<ShaderStorageBuffer*>(indir_draw_buffer.get()));
+  draw_material->bindShaderStorageBufferToBlock("PPLL_TEST_SSBO_TYPE",
+                                                *indir_draw_buffer);
 
   draw_material->setImageLoadStoreAttribute("fragmentCount", *storage_image);
 
@@ -306,8 +305,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   auto run_compute_shader = [&](Material& material,
                                 Pipeline& pipeline,
                                 FragmentStats& stats) {
-    material.bindShaderStorageBufferToBlock(
-        "PPLL_TEST_COUNTERS_SSBO", static_cast<ShaderStorageBuffer*>(stats_buffer.get()));
+    material.bindShaderStorageBufferToBlock("PPLL_TEST_COUNTERS_SSBO", *stats_buffer);
     material.setImageLoadStoreAttribute("fragmentCounts", *storage_image);
 
     ASSERT_NO_THROW(material.setUniformAttribute("image_size", dimensions));

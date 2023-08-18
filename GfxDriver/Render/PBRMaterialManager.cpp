@@ -231,7 +231,7 @@ void PBRMaterialManager::Impl::updateBufferData(BufferWrapper& buffer) {
 }
 
 void PBRMaterialManager::Impl::bindToMaterial(Material& material, BufferWrapper& buffer) {
-  material.bindShaderStorageBufferToBlock("MATERIAL_PROPS_SSBO", &buffer);
+  material.bindShaderStorageBufferToBlock("MATERIAL_PROPS_SSBO", buffer);
 }
 
 //

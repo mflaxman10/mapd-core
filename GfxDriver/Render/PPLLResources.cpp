@@ -6,9 +6,8 @@
 #include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
-#include "GfxDriver/Resources/UniformBuffer.h"
+
 namespace gfx {
 
 //
@@ -38,11 +37,11 @@ PPLLResources::PPLLResources(const DeviceContext& device,
   auto& resource_mgr = device.getResourceManager();
 
   // create image data uniform buffer
-  image_data_ubo_ = resource_mgr.createBuffer(
-      "PPLL Image Data UBO", {gfx::BufferType::kUniformBuffer, sizeof(ImageData)});
+  image_info_buffer_ = resource_mgr.createBuffer(
+      "PPLL Image Data UBO", {gfx::BufferType::kUniformBuffer, sizeof(ImageInfo)});
 
   // create tiles uniform buffer
-  tile_uniform_buffer_ = resource_mgr.createBuffer(
+  tile_info_buffer_ = resource_mgr.createBuffer(
       "PPLL Tiles UBO",
       {gfx::BufferType::kUniformBuffer, sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles});
 
@@ -56,19 +55,19 @@ PPLLResources::PPLLResources(const DeviceContext& device,
       "PPLL Alloc", {gfx::BufferType::kShaderStorageBuffer, sizeof(uint32_t)});
 
   // Set static resource descriptors
-  auto* stats_buffer = getStatsBuffer();
-  auto* image_data_buffer = getImageDataBuffer();
+  auto const& stats_buffer = getStatsBuffer();
+  auto const& image_info_buffer = getImageInfoBuffer();
   auto* material = getPipelineMaterial(PPLLResources::PipelineType::kStats);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
-  material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_data_buffer);
+  material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_info_buffer);
 
   material = getPipelineMaterial(PPLLResources::PipelineType::kTileStats);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
-  material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", getTileUniformBuffer());
+  material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", getTileInfoBuffer());
 
   material = getPipelineMaterial(PPLLResources::PipelineType::kDebugVis);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
-  material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_data_buffer);
+  material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_info_buffer);
 }
 
 PPLLResources::~PPLLResources() {
@@ -79,11 +78,11 @@ void PPLLResources::destroyResources() {
   RENDER_LOG_SCOPE();
   auto& resource_mgr = device_.getResourceManager();
 
-  if (image_data_ubo_) {
-    resource_mgr.destroyBuffer(std::move(image_data_ubo_));
+  if (image_info_buffer_) {
+    resource_mgr.destroyBuffer(std::move(image_info_buffer_));
   }
-  if (tile_uniform_buffer_) {
-    resource_mgr.destroyBuffer(std::move(tile_uniform_buffer_));
+  if (tile_info_buffer_) {
+    resource_mgr.destroyBuffer(std::move(tile_info_buffer_));
   }
   if (stats_buffer_) {
     resource_mgr.destroyBuffer(std::move(stats_buffer_));
@@ -122,7 +121,7 @@ void PPLLResources::destroyPipelineResources() {
 }
 
 void PPLLResources::prepareRenderTargets(uint32_t width, uint32_t height) {
-  if (image_data_.width != width || image_data_.height != height) {
+  if (image_info_.width != width || image_info_.height != height) {
     updateImageDataUniformBuffer(width, height);
     updateTileUniformBuffer(width, height);
     createOrResizeCountsTexture(width, height);
@@ -130,11 +129,11 @@ void PPLLResources::prepareRenderTargets(uint32_t width, uint32_t height) {
 }
 
 void PPLLResources::updateImageDataUniformBuffer(uint32_t width, uint32_t height) {
-  CHECK(image_data_ubo_);
-  image_data_.width = width;
-  image_data_.height = height;
-  image_data_.num_pixels = width * height;
-  image_data_ubo_->updateSubData(&image_data_, sizeof(ImageData), 0ul);
+  CHECK(image_info_buffer_);
+  image_info_.width = width;
+  image_info_.height = height;
+  image_info_.num_pixels = width * height;
+  image_info_buffer_->updateSubData(&image_info_, sizeof(ImageInfo), 0ul);
 }
 
 bool PPLLResources::didExternalCountsTextureChange() {
@@ -198,7 +197,7 @@ void PPLLResources::updateTileUniformBuffer(uint32_t width, uint32_t height) {
 
   // TODO (scb): Tile generation should be global
   // Update tiles shared UBO
-  tile_uniform_buffer_->updateSubData(
+  tile_info_buffer_->updateSubData(
       tile_rects_.data(), sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles, 0);
 
   num_pixels_in_largest_tile_ = edge_tile_width * edge_tile_height;
@@ -320,28 +319,28 @@ uint32_t PPLLResources::getCountsTextureViewId() const {
   return counts_view_id_;
 }
 
-UniformBuffer* PPLLResources::getImageDataBuffer() const {
-  return static_cast<UniformBuffer*>(image_data_ubo_.get());
+const BufferWrapper& PPLLResources::getImageInfoBuffer() const {
+  return *image_info_buffer_;
 }
 
-UniformBuffer* PPLLResources::getTileUniformBuffer() const {
-  return static_cast<UniformBuffer*>(tile_uniform_buffer_.get());
+const BufferWrapper& PPLLResources::getTileInfoBuffer() const {
+  return *tile_info_buffer_;
 }
 
-ShaderStorageBuffer* PPLLResources::getStatsBuffer() const {
-  return static_cast<ShaderStorageBuffer*>(stats_buffer_.get());
+BufferWrapper& PPLLResources::getStatsBuffer() const {
+  return *stats_buffer_;
 }
 
-ShaderStorageBuffer* PPLLResources::getAllocBuffer() const {
-  return static_cast<ShaderStorageBuffer*>(alloc_buffer_.get());
+BufferWrapper& PPLLResources::getAllocBuffer() const {
+  return *alloc_buffer_;
 }
 
-ShaderStorageBuffer* PPLLResources::getListBuffer() const {
-  return static_cast<ShaderStorageBuffer*>(list_buffer_.get());
+BufferWrapper* PPLLResources::getListBuffer() const {
+  return list_buffer_.get();
 }
 
-ShaderStorageBuffer* PPLLResources::getPayloadBuffer() const {
-  return static_cast<ShaderStorageBuffer*>(payload_buffer_.get());
+BufferWrapper* PPLLResources::getPayloadBuffer() const {
+  return payload_buffer_.get();
 }
 
 Material* PPLLResources::getPipelineMaterial(PipelineType type) const {

@@ -44,9 +44,9 @@ class VulkanMaterial : public Material {
       std::string_view attr_name,
       const std::vector<resource_ptr<Texture>>& textures) override;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                      const BufferWrapper* ssbo) override;
+                                      const BufferWrapper& ssbo) override;
   void bindExternalUniformBufferToBlock(std::string_view block_name,
-                                        const BufferWrapper* ubo) override;
+                                        const BufferWrapper& ubo) override;
   void setAccelerationStructureAttribute(
       std::string_view attr_name,
       const AccelerationStructure& accel_structure) override;
@@ -104,7 +104,7 @@ class VulkanMaterial : public Material {
   void destroyDescriptorResources();
 
   DescriptorWriterInfo& getWriterInfoForBinding(uint32_t binding);
-  void setBufferInfoForBuffer(const BufferWrapper* buffer, uint32_t binding);
+  void setBufferInfoForBuffer(const BufferWrapper& buffer, uint32_t binding);
   void setImageInfoForImage(VkImageView image_view, VkSampler sampler, uint32_t binding);
   void setImageInfoForTextureVector(const std::vector<resource_ptr<Texture>>& textures,
                                     uint32_t binding);

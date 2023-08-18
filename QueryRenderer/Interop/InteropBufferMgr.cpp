@@ -113,7 +113,7 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
               layout_handle_map_itr = insert.first;
             }
 
-            auto layout_buffer = layout_handle_map_itr->first->getBufferWrapper();
+            auto const* layout_buffer = layout_handle_map_itr->first->getBufferWrapper();
             CHECK(layout_buffer);
 
             // NOTE: can't use try_emplace here because buffer_inputs is currently a

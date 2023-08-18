@@ -20,9 +20,7 @@
 #include "GfxDriver/Render/PBRMaterialManager.h"
 #include "GfxDriver/Render/PBRScene.h"
 #include "GfxDriver/Resources/BufferLayout.h"
-#include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
-#include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -391,10 +389,10 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   pipeline2->create(*render_pass2);
 
   // bind external uniform buffer
-  auto* external_uniform_buffer =
-      static_cast<UniformBuffer*>(external_uniform_buffer_wrapper.get());
-  material1->bindExternalUniformBufferToBlock("EXTERNAL_UBO", external_uniform_buffer);
-  material2->bindExternalUniformBufferToBlock("EXTERNAL_UBO", external_uniform_buffer);
+  material1->bindExternalUniformBufferToBlock("EXTERNAL_UBO",
+                                              *external_uniform_buffer_wrapper);
+  material2->bindExternalUniformBufferToBlock("EXTERNAL_UBO",
+                                              *external_uniform_buffer_wrapper);
 
   // set values in external uniform buffer
   ExternalUniformBuffer eub;
@@ -1129,8 +1127,7 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
   auto image_stats_ssbo_buffer = resource_mgr.createHostVisibleBuffer(
       "ImageLoadStoreTest stats", {BufferType::kShaderStorageBuffer, sizeof(ImageStats)});
   ASSERT_NE(image_stats_ssbo_buffer, nullptr);
-  auto const& image_stats_ssbo = static_cast<const ShaderStorageBuffer&>(
-      image_stats_ssbo_buffer->getSourceBufferWrapper());
+  auto& image_stats_ssbo = image_stats_ssbo_buffer->getSourceBufferWrapper();
 
   // Set attributes and update descriptor sets
   material_draw_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
@@ -1138,17 +1135,17 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
 
   material_extents_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
   material_extents_pass->bindShaderStorageBufferToBlock("IMAGE_STATS_SSBO",
-                                                        &image_stats_ssbo);
+                                                        image_stats_ssbo);
   material_extents_pass->updateDescriptorSets();
 
   material_stddev_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
   material_stddev_pass->bindShaderStorageBufferToBlock("IMAGE_STATS_SSBO",
-                                                       &image_stats_ssbo);
+                                                       image_stats_ssbo);
   material_stddev_pass->updateDescriptorSets();
 
   material_color_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
   material_color_pass->bindShaderStorageBufferToBlock("IMAGE_STATS_SSBO",
-                                                      &image_stats_ssbo);
+                                                      image_stats_ssbo);
   material_color_pass->updateDescriptorSets();
 
   // attachment manager and textures for final output image
@@ -1594,10 +1591,10 @@ TEST_F(RenderTest, PBRMaterialTest) {
   auto caches = shader_mgr.createCacheVector(std::move(builders), true);
   auto material = resource_mgr.createMaterial("Material", caches);
 
-  material->bindShaderStorageBufferToBlock("INSTANCE_DATA_SSBO", instances_ssbo.get());
-  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
+  material->bindShaderStorageBufferToBlock("INSTANCE_DATA_SSBO", *instances_ssbo);
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", *projection_ubo);
   material->bindExternalUniformBufferToBlock("MODEL_MATRICES_UBO_TYPE",
-                                             model_matrices_ubo.get());
+                                             *model_matrices_ubo);
 
   auto material_ssbo =
       cook_torrance_materials.createBuffer(resource_mgr, BufferAccessType::kDeviceLocal);
@@ -1821,10 +1818,10 @@ TEST_F(RenderTest, PBRSceneTest) {
   auto caches = shader_mgr.createCacheVector(std::move(builders), true);
   auto material = resource_mgr.createMaterial("Material", caches);
 
-  material->bindShaderStorageBufferToBlock("INSTANCE_DATA_SSBO", instances_ssbo.get());
-  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
+  material->bindShaderStorageBufferToBlock("INSTANCE_DATA_SSBO", *instances_ssbo);
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", *projection_ubo);
   material->bindExternalUniformBufferToBlock("MODEL_MATRICES_UBO_TYPE",
-                                             model_matrices_ubo.get());
+                                             *model_matrices_ubo);
 
   scene.bindBuffersToMaterial(*material);
   material->updateDescriptorSets();
@@ -1951,11 +1948,10 @@ TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {
   auto ssbo = resource_mgr.createHostVisibleBuffer(
       "Test", {BufferType::kShaderStorageBuffer, kBufferSize});
   ASSERT_NE(ssbo, nullptr);
-  auto const& ssbo_buffer =
-      static_cast<const ShaderStorageBuffer&>(ssbo->getSourceBufferWrapper());
+  auto const& ssbo_buffer = ssbo->getSourceBufferWrapper();
 
   // bind it to the material
-  material->bindShaderStorageBufferToBlock("buf", &ssbo_buffer);
+  material->bindShaderStorageBufferToBlock("buf", ssbo_buffer);
 
   // prepare material for work
   material->updateDescriptorSets();
@@ -2026,16 +2022,14 @@ TEST_F(VulkanRenderTest, BufferDeviceAddressTest) {
                                                    sizeof(uint64_t) * kNumRows,
                                                    BufferUsageBits::kDeviceAddressBit});
   ASSERT_NE(qob, nullptr);
-  auto const& qob_buffer =
-      static_cast<const ShaderStorageBuffer&>(qob->getSourceBufferWrapper());
+  auto const& qob_buffer = qob->getSourceBufferWrapper();
   // chunks
   auto chunk = resource_mgr.createHostVisibleBuffer("Chunk",
                                                     {BufferType::kShaderStorageBuffer,
                                                      sizeof(double) * kNumRows * 2,
                                                      BufferUsageBits::kDeviceAddressBit});
   ASSERT_NE(chunk, nullptr);
-  auto const& chunk_buffer =
-      static_cast<const ShaderStorageBuffer&>(chunk->getSourceBufferWrapper());
+  auto const& chunk_buffer = chunk->getSourceBufferWrapper();
   // results
   auto results =
       resource_mgr.createHostVisibleBuffer("Results",
@@ -2043,8 +2037,7 @@ TEST_F(VulkanRenderTest, BufferDeviceAddressTest) {
                                             sizeof(double) * kNumRows * 2,
                                             BufferUsageBits::kDeviceAddressBit});
   ASSERT_NE(results, nullptr);
-  auto const& results_buffer =
-      static_cast<const ShaderStorageBuffer&>(results->getSourceBufferWrapper());
+  auto const& results_buffer = results->getSourceBufferWrapper();
 
   // prepare material for work
   material->updateDescriptorSets();
@@ -2176,8 +2169,7 @@ TEST_F(RenderTest, InitRenderBufferTest) {
   auto buffer_wrapper = resource_mgr.createHostVisibleBuffer(
       "Test", {BufferType::kShaderStorageBuffer, kNumBytes});
   ASSERT_NE(buffer_wrapper, nullptr);
-  auto const& query_output_buffer =
-      static_cast<const ShaderStorageBuffer&>(buffer_wrapper->getSourceBufferWrapper());
+  auto const& query_output_buffer = buffer_wrapper->getSourceBufferWrapper();
 
   // bind it to the material
   material->bindShaderStorageBufferToBlock("query_output_buffer", &query_output_buffer);
@@ -2190,7 +2182,7 @@ TEST_F(RenderTest, InitRenderBufferTest) {
       static_cast<const VertexBuffer*>(buffer_wrapper.get());
 
   // bind it to the material
-  material->bindShaderStorageBufferToBlock("query_output_buffer", query_output_buffer);
+  material->bindShaderStorageBufferToBlock("query_output_buffer", *query_output_buffer);
 #endif
 
   // set other material uniforms and finalize

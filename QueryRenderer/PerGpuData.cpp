@@ -436,7 +436,7 @@ void RootPerGpuData::clearQueryOutputBuffer() {
   CHECK(query_output_buffer);
 
   clear_query_output_buffer_resources_->material->bindShaderStorageBufferToBlock(
-      "query_output_buffer", query_output_buffer);
+      "query_output_buffer", *query_output_buffer);
   clear_query_output_buffer_resources_->material->setUniformAttribute("num_values",
                                                                       num_values);
   clear_query_output_buffer_resources_->material->updateDescriptorSets();

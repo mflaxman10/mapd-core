@@ -124,18 +124,18 @@ class PPLLResources : private boost::noncopyable {
   //
   Texture* getCountsTexture() const;
   uint32_t getCountsTextureViewId() const;
-  UniformBuffer* getTileUniformBuffer() const;
-  UniformBuffer* getImageDataBuffer() const;
-  ShaderStorageBuffer* getStatsBuffer() const;
+  const BufferWrapper& getTileInfoBuffer() const;
+  const BufferWrapper& getImageInfoBuffer() const;
+  BufferWrapper& getStatsBuffer() const;
 
   // for global atomic to acquire list index during capture
-  ShaderStorageBuffer* getAllocBuffer() const;
+  BufferWrapper& getAllocBuffer() const;
 
   //
   // Global dynamic resources (payload is optional)
   //
-  ShaderStorageBuffer* getListBuffer() const;
-  ShaderStorageBuffer* getPayloadBuffer() const;
+  BufferWrapper* getListBuffer() const;
+  BufferWrapper* getPayloadBuffer() const;
 
   //
   // Material and Pipeline access
@@ -157,7 +157,7 @@ class PPLLResources : private boost::noncopyable {
   uint32_t num_pixels_in_largest_tile_;
 
   // static resources (created in constructor)
-  BufferWrapperUqPtr tile_uniform_buffer_;
+  BufferWrapperUqPtr tile_info_buffer_;
   BufferWrapperUqPtr stats_buffer_;
   BufferWrapperUqPtr alloc_buffer_;
 
@@ -175,14 +175,14 @@ class PPLLResources : private boost::noncopyable {
   // materials and pipelines
   std::array<PipelineResources, kNumPipelines> pipeline_resources_;
 
-  // Image data shared UBO
-  struct ImageData {
+  // Image info shared UBO
+  struct ImageInfo {
     uint32_t width = 0u;
     uint32_t height = 0u;
     uint32_t num_pixels = 0u;
   };
-  ImageData image_data_;
-  BufferWrapperUqPtr image_data_ubo_;
+  ImageInfo image_info_;
+  BufferWrapperUqPtr image_info_buffer_;
 
   std::unordered_set<NotifyChangedCallback*> notify_changed_callbacks_;
 

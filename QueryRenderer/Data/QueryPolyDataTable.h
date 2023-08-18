@@ -20,8 +20,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       const GpuId gpu_id) const;
   const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_bounds(
       const GpuId gpu_id) const;
-  const gfx::ShaderStorageBuffer* getShaderStorageBuffer_poly_rowids(
-      const GpuId gpu_id) const;
+  const gfx::BufferWrapper* getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) const;
 
   virtual void setPolyDrawBatchInfo(const GpuId gpu_id,
                                     PolyDrawBatchInfoUqPtr&& poly_draw_batch_info);

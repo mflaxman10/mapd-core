@@ -376,9 +376,9 @@ TEST_F(RaytracingTest, InstancingTest) {
 
   material->setAccelerationStructureAttribute("topLevelAS", *tlas);
   material->setImageLoadStoreAttribute("outputImage", *output_texture);
-  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
-  material->bindShaderStorageBufferToBlock("Vertices", mesh_vbo.get());
-  material->bindShaderStorageBufferToBlock("Indices", mesh_ibo.get());
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", *projection_ubo);
+  material->bindShaderStorageBufferToBlock("Vertices", *mesh_vbo);
+  material->bindShaderStorageBufferToBlock("Indices", *mesh_ibo);
 
   material->updateDescriptorSets();
 
@@ -644,10 +644,10 @@ TEST_F(RaytracingTest, AABBTest) {
   // Update Material descriptors
   material->setAccelerationStructureAttribute("topLevelAS", *tlas);
   material->setImageLoadStoreAttribute("outputImage", *output_texture);
-  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
-  material->bindShaderStorageBufferToBlock("Spheres", spheres_buffer.get());
-  material->bindShaderStorageBufferToBlock("Vertices", mesh_vbo.get());
-  material->bindShaderStorageBufferToBlock("Indices", mesh_ibo.get());
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", *projection_ubo);
+  material->bindShaderStorageBufferToBlock("Spheres", *spheres_buffer);
+  material->bindShaderStorageBufferToBlock("Vertices", *mesh_vbo);
+  material->bindShaderStorageBufferToBlock("Indices", *mesh_ibo);
 
   material->updateDescriptorSets();
 
@@ -917,7 +917,7 @@ TEST_F(RaytracingTest, BLASMultiMeshTest) {
   // Update Material descriptors
   material->setAccelerationStructureAttribute("topLevelAS", *tlas);
   material->setImageLoadStoreAttribute("outputImage", *output_texture);
-  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", projection_ubo.get());
+  material->bindExternalUniformBufferToBlock("PROJECTION_UBO_TYPE", *projection_ubo);
 
   material->updateDescriptorSets();
 

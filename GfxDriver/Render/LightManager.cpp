@@ -168,7 +168,7 @@ void LightManager::Impl::bindToMaterial(Material& material,
                                         BufferWrapper& buffer,
                                         float shadow_bias) {
   CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
-  material.bindShaderStorageBufferToBlock("LIGHT_DATA_SSBO", &buffer);
+  material.bindShaderStorageBufferToBlock("LIGHT_DATA_SSBO", buffer);
   material.setUniformAttribute("numLights", static_cast<uint32_t>(lights_.size()));
   material.setUniformAttribute("shadowBias", shadow_bias);
 }

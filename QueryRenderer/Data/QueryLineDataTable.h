@@ -14,7 +14,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   ~BaseQueryLineDataTable() override {}
 
   const gfx::IndexBuffer* getIndexBuffer(const GpuId gpu_id) const;
-  const gfx::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId gpu_id) const;
+  const gfx::BufferWrapper* getShaderStorageBuffer(const GpuId gpu_id) const;
   const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer(
       const GpuId gpu_id) const;
   const gfx::IndirectDrawIndexBuffer* getIndirectDrawIndexBuffer(

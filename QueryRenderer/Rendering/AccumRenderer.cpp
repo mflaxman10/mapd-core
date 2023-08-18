@@ -43,7 +43,6 @@ using ::gfx::DeviceContext;
 using ::gfx::Framebuffer;
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
-using ::gfx::ShaderStorageBuffer;
 using ::gfx::Texture;
 using ::gfx::TypeGLSLShPtr;
 
@@ -114,22 +113,19 @@ std::pair<BufferWrapper*, bool> AccumRenderer::updateMaterials(
                     .numNonZeroCount = 0u};
     extents_buffer->updateSubData(&extents, sizeof(Extents), 0ULL);
 
-    auto const* extents_ssbo =
-        static_cast<const gfx::ShaderStorageBuffer*>(extents_buffer);
-
-    accum_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
+    accum_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", *extents_buffer);
 
     auto& extent_pipelines = gpu_data.getAccumExtentsPipelines();
     auto& extents_material = extent_pipelines.extents_material;
     extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                  accum_texture_array);
-    extents_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
+    extents_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", *extents_buffer);
     extents_material->setUniformAttribute("imageWidth", accum_texture_array.getWidth());
     extents_material->updateDescriptorSets();
 
     if (do_find_std_dev) {
       auto& std_dev_material = extent_pipelines.std_dev_material;
-      std_dev_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
+      std_dev_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", *extents_buffer);
       std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                    accum_texture_array);
       std_dev_material->setUniformAttribute("imageWidth", accum_texture_array.getWidth());

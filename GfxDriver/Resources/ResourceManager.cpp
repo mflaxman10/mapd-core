@@ -11,9 +11,7 @@
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/LocalBufferAllocator.h"
 #include "GfxDriver/Resources/RenderPass.h"
-#include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
-#include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/Utils/LoggingUtils.h"
 #include "Shared/ShapeDrawData.h"
@@ -42,18 +40,6 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
                                                       create_info,
                                                       oom_logging_cb);
       break;
-    case BufferType::kUniformBuffer:
-      buffer_wrapper = std::make_unique<UniformBuffer>(resource_tracking_string,
-                                                       std::move(buffer_allocator),
-                                                       create_info,
-                                                       oom_logging_cb);
-      break;
-    case BufferType::kShaderStorageBuffer:
-      buffer_wrapper = std::make_unique<ShaderStorageBuffer>(resource_tracking_string,
-                                                             std::move(buffer_allocator),
-                                                             create_info,
-                                                             oom_logging_cb);
-      break;
     case BufferType::kIndirectDrawVertexBuffer:
       buffer_wrapper =
           std::make_unique<IndirectDrawVertexBuffer>(resource_tracking_string,
@@ -68,6 +54,8 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
                                                     create_info,
                                                     oom_logging_cb);
       break;
+    case BufferType::kUniformBuffer:
+    case BufferType::kShaderStorageBuffer:
     case BufferType::kAccelerationStructureBuffer:
     case BufferType::kShaderBindingTableBuffer:
     case BufferType::kSlabWrapperBuffer:

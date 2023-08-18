@@ -4,7 +4,6 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/UniformBuffer.h"
 #include "Shared/misc.h"
 
 namespace gfx {

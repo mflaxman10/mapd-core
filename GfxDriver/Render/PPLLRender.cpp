@@ -7,7 +7,6 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Utils/LoggingUtils.h"
 #include "Logger/Logger.h"
@@ -100,12 +99,11 @@ void PPLLRender::setPipelineResources(PipelineResources&& count_resources,
       "PPLL_ALLOC_SSBO", global_resources_.getAllocBuffer());
 
   if (!enable_tiling_) {
-    auto* image_data_buffer = global_resources_.getImageDataBuffer();
-    CHECK(image_data_buffer);
+    auto const& image_info_buffer = global_resources_.getImageInfoBuffer();
     capture_resources.material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO",
-                                                                 image_data_buffer);
+                                                                 image_info_buffer);
     composite_resources.material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO",
-                                                                   image_data_buffer);
+                                                                   image_info_buffer);
   }
   is_descriptor_dirty_.setAll();
   current_comp_specialization_size_ = 0u;
@@ -157,9 +155,9 @@ void PPLLRender::updateCountDescriptorSets() {
 }
 
 void PPLLRender::updateCaptureAndCompositeDescriptorSets() {
-  auto* stats_buffer = global_resources_.getStatsBuffer();
-  auto* image_data_ubo = global_resources_.getImageDataBuffer();
-  auto* tile_buffer = global_resources_.getTileUniformBuffer();
+  auto const& stats_buffer = global_resources_.getStatsBuffer();
+  auto const& image_info_buffer = global_resources_.getImageInfoBuffer();
+  auto const& tile_info_buffer = global_resources_.getTileInfoBuffer();
   auto* counts_texture = global_resources_.getCountsTexture();
   auto counts_view_id = global_resources_.getCountsTextureViewId();
   auto* list_buffer = global_resources_.getListBuffer();
@@ -171,13 +169,13 @@ void PPLLRender::updateCaptureAndCompositeDescriptorSets() {
     material->setImageLoadStoreAttribute(
         "fragmentCount", *counts_texture, counts_view_id);
     if (enable_tiling_) {
-      material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", tile_buffer);
+      material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", tile_info_buffer);
     } else {
-      material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_data_ubo);
+      material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_info_buffer);
     }
-    material->bindShaderStorageBufferToBlock("PPLL_RECORDS_SSBO", list_buffer);
+    material->bindShaderStorageBufferToBlock("PPLL_RECORDS_SSBO", *list_buffer);
     if (payload_buffer) {
-      material->bindShaderStorageBufferToBlock("PPLL_PAYLOAD_SSBO", payload_buffer);
+      material->bindShaderStorageBufferToBlock("PPLL_PAYLOAD_SSBO", *payload_buffer);
     }
     is_descriptor_dirty_[DescriptorBits::kCapture] = false;
   }
@@ -189,13 +187,13 @@ void PPLLRender::updateCaptureAndCompositeDescriptorSets() {
     material->setImageLoadStoreAttribute(
         "fragmentCount", *counts_texture, counts_view_id);
     material->bindShaderStorageBufferToBlock("PPLL_STATS_SSBO", stats_buffer);
-    material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_data_ubo);
+    material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_info_buffer);
     if (enable_tiling_) {
-      material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", tile_buffer);
+      material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", tile_info_buffer);
     }
-    material->bindShaderStorageBufferToBlock("PPLL_RECORDS_SSBO", list_buffer);
+    material->bindShaderStorageBufferToBlock("PPLL_RECORDS_SSBO", *list_buffer);
     if (payload_buffer) {
-      material->bindShaderStorageBufferToBlock("PPLL_PAYLOAD_SSBO", payload_buffer);
+      material->bindShaderStorageBufferToBlock("PPLL_PAYLOAD_SSBO", *payload_buffer);
     }
     is_descriptor_dirty_[DescriptorBits::kComposite] = false;
   }
@@ -217,7 +215,7 @@ void PPLLRender::drawStatsVisualization() {
 
   if (enable_tiling_) {
     // Update stats buffer with aggregated tile stats for normalized count display
-    global_resources_.getStatsBuffer()->updateSubData(
+    global_resources_.getStatsBuffer().updateSubData(
         &fragment_stats_, sizeof(PPLLFragmentStats), 0u);
   }
 
@@ -272,7 +270,7 @@ bool PPLLRender::countFragmentsAndComputeStats() {
 
   auto subgroup_size = device_.getLimits().subgroup_size;
   auto stats_clock_start = timer_start();
-  auto const& stats_buffer = global_resources_.getStatsBuffer()->getBuffer();
+  auto const& stats_buffer = global_resources_.getStatsBuffer().getBuffer();
 
   if (enable_tiling_) {
     //
@@ -302,8 +300,8 @@ bool PPLLRender::countFragmentsAndComputeStats() {
     // Read tile stats and aggregate into full image stats
     //
     std::vector<PPLLFragmentStats> tile_stats(kNumPPLLTiles);
-    global_resources_.getStatsBuffer()->getData(
-        tile_stats.data(), sizeof(PPLLFragmentStats) * kNumPPLLTiles);
+    global_resources_.getStatsBuffer().getData(tile_stats.data(),
+                                               sizeof(PPLLFragmentStats) * kNumPPLLTiles);
 
     fragment_stats_.reset();
     for (auto const& stats : tile_stats) {
@@ -327,8 +325,8 @@ bool PPLLRender::countFragmentsAndComputeStats() {
         .popLabel();
     cmd_list.flush("Stats compute", gfx::CommandList::SubmitType::kWaitComplete);
 
-    global_resources_.getStatsBuffer()->getData(&fragment_stats_,
-                                                sizeof(PPLLFragmentStats));
+    global_resources_.getStatsBuffer().getData(&fragment_stats_,
+                                               sizeof(PPLLFragmentStats));
   }
 
   uint64_t stats_time = 0;
@@ -509,8 +507,8 @@ void PPLLRender::captureAndComposite(
   //   If overflow occurred, run a specialized composite with max fragments unique IDs
   uint32_t max_sort_array_items = 0u;
   uint32_t max_complex_pixel_count = 0u;
-  auto* alloc_buffer = global_resources_.getAllocBuffer();
-  auto* stats_buffer = global_resources_.getStatsBuffer();
+  auto& alloc_buffer = global_resources_.getAllocBuffer();
+  auto const& stats_buffer = global_resources_.getStatsBuffer();
   auto& counts_texture = *global_resources_.getCountsTexture();
   auto& capture_pipeline = *pipeline_resources_[PipelineType::kCapture].pipeline;
   auto& composite_pipeline = *pipeline_resources_[PipelineType::kComposite].pipeline;
@@ -523,11 +521,11 @@ void PPLLRender::captureAndComposite(
                            uint32_t tile_index) {
     CHECK_NE(batch_size, 0u);
     // Clear buffers alloc and stats buffers
-    cmd_list.fillBuffer(alloc_buffer->getBuffer(), 0u, sizeof(uint32_t))
-        .fillBuffer(stats_buffer->getBuffer(), 0u, sizeof(composite_stats))
-        .bufferMemoryBarrier(alloc_buffer->getBuffer(),
+    cmd_list.fillBuffer(alloc_buffer.getBuffer(), 0u, sizeof(uint32_t))
+        .fillBuffer(stats_buffer.getBuffer(), 0u, sizeof(composite_stats))
+        .bufferMemoryBarrier(alloc_buffer.getBuffer(),
                              gfx::BufferMemoryBarrierType::kTransferToFragmentShader)
-        .bufferMemoryBarrier(stats_buffer->getBuffer(),
+        .bufferMemoryBarrier(stats_buffer.getBuffer(),
                              gfx::BufferMemoryBarrierType::kTransferToFragmentShader);
 
     // Set push constants for this command buffer
@@ -572,7 +570,7 @@ void PPLLRender::captureAndComposite(
 
     if (enable_2_stage_comp_) {
       // Get stats to check for sort array overflow
-      stats_buffer->getData(&composite_stats, sizeof(composite_stats));
+      stats_buffer.getData(&composite_stats, sizeof(composite_stats));
       if constexpr (kPrintPPLLStats) {
         max_sort_array_items =
             std::max(max_sort_array_items, composite_stats.max_sort_array_items);
@@ -611,8 +609,8 @@ void PPLLRender::captureAndComposite(
 
         if (is_max_specialization_size) {
           // Clear the stats so we can detect pixels that exceed shared memory size
-          cmd_list.fillBuffer(stats_buffer->getBuffer(), 0u, sizeof(composite_stats))
-              .bufferMemoryBarrier(stats_buffer->getBuffer(),
+          cmd_list.fillBuffer(stats_buffer.getBuffer(), 0u, sizeof(composite_stats))
+              .bufferMemoryBarrier(stats_buffer.getBuffer(),
                                    gfx::BufferMemoryBarrierType::kTransferToCompute);
         }
 
@@ -630,7 +628,7 @@ void PPLLRender::captureAndComposite(
           // flush commands and wait to retrieve stats
           cmd_list.flush("Comp fragments 2", gfx::CommandList::SubmitType::kWaitComplete);
           // Retrieve the shared memory overflow pixel count
-          stats_buffer->getData(&composite_stats, sizeof(composite_stats));
+          stats_buffer.getData(&composite_stats, sizeof(composite_stats));
           max_sort_array_items =
               std::max(max_sort_array_items, composite_stats.max_sort_array_items);
           max_complex_pixel_count =

@@ -361,7 +361,7 @@ void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
     CHECK(ssbo);
 
     active_material.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));
-    active_material.bindShaderStorageBufferToBlock(getLineBlockName(), ssbo);
+    active_material.bindShaderStorageBufferToBlock(getLineBlockName(), *ssbo);
   }
 
   active_material.setUniformAttribute("uViewProjMatrix",

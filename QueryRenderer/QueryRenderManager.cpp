@@ -56,7 +56,8 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const size_t render_cache_limit,
                                        const uint32_t renderer_vulkan_timeout_ms,
                                        const bool compositor_use_last_gpu,
-                                       const gfx::RasterSampleCount raster_sample_count)
+                                       const gfx::RasterSampleCount raster_sample_count,
+                                       const bool renderer_enable_slab_allocation)
     : command_queue_(std::make_unique<RenderCmdQueue>())
     , render_session_mgr_(std::make_unique<RenderSessionMgr>(render_cache_limit))
     , render_mem_bytes_{render_mem_bytes}
@@ -103,13 +104,15 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                                    nullptr,
                                                    allow_raytracing_init);
 
-  global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
-                                                          data_mgr,
-                                                          cuda_mgr,
-                                                          render_mem_bytes,
-                                                          compositor_use_last_gpu,
-                                                          raster_sample_count,
-                                                          server_role);
+  global_context_ =
+      std::make_unique<GlobalRenderContext>(*gfx_context_,
+                                            data_mgr,
+                                            cuda_mgr,
+                                            render_mem_bytes,
+                                            compositor_use_last_gpu,
+                                            raster_sample_count,
+                                            server_role,
+                                            renderer_enable_slab_allocation);
   poly_cache_mgr_ =
       std::make_unique<PolyMgr>(*global_context_, *command_queue_, cuda_mgr);
   line_cache_mgr_ = std::make_unique<LineMgr>(

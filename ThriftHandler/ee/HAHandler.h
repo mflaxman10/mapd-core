@@ -34,6 +34,7 @@ class HAHandler : public DBHandler {
             const size_t max_concurrent_render_sessions,
             const size_t reserved_gpu_mem,
             const bool render_compositor_use_last_gpu,
+            const bool renderer_enable_slab_allocation,
             const size_t num_reader_threads,
             const AuthMetadata& authMetadata,
             SystemParameters& system_parameters,

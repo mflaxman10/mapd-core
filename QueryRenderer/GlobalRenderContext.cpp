@@ -43,7 +43,8 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
                                          const size_t render_mem_bytes,
                                          const bool use_last_gpu_for_compositor,
                                          const gfx::RasterSampleCount raster_sample_count,
-                                         const ServerRole server_role)
+                                         const ServerRole server_role,
+                                         const bool renderer_enable_slab_allocation)
     : gfx_context_{gfx_context}
     , data_mgr_{data_mgr}
     , cuda_mgr_{cuda_mgr}
@@ -53,6 +54,7 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
     , raster_sample_count_{raster_sample_count}
     , num_samples_{gfx::raster_sample_count_enum_to_value(raster_sample_count)}
     , server_role_{server_role}
+    , renderer_enable_slab_allocation_{renderer_enable_slab_allocation}
     , render_target_width_{0}
     , render_target_height_{0}
     , accum_tx_array_depth_{0} {
@@ -72,8 +74,8 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   auto const& device_group =
       cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
   for (auto const& device_info : device_group) {
-    gpu_data_map_.insert(
-        std::make_unique<RootPerGpuData>(gfx_driver, device_info, data_mgr_));
+    gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
+        gfx_driver, device_info, data_mgr_, renderer_enable_slab_allocation_));
   }
 #else
   // for non-cuda builds, only single gpu rendering is currently supported due to the
@@ -95,7 +97,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   {
     const auto inserted = gpu_data_map_
                               .insert(std::make_unique<RootPerGpuData>(
-                                  gfx_driver, primary_device_info, nullptr))
+                                  gfx_driver, primary_device_info, nullptr, false))
                               .second;
 
     CHECK(inserted) << primary_device_info.uuid;

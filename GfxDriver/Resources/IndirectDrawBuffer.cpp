@@ -12,13 +12,6 @@ IndirectDrawVertexBuffer::IndirectDrawVertexBuffer(
                                                              create_info,
                                                              oom_logging_cb) {}
 
-// TODO: UNUSED??
-// IndirectDrawVertexBuffer::IndirectDrawVertexBuffer(
-//     resource_ptr<Buffer> buffer,
-//     const std::vector<IndirectDrawVertexData>& items)
-//     : BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(std::move(buffer), items)
-//     {}
-
 IndirectDrawIndexBuffer::IndirectDrawIndexBuffer(
     std::string_view resource_tracking_string,
     BufferAllocatorShPtr buffer_allocator,
@@ -28,11 +21,5 @@ IndirectDrawIndexBuffer::IndirectDrawIndexBuffer(
                                                             std::move(buffer_allocator),
                                                             create_info,
                                                             oom_logging_cb) {}
-// TODO: UNUSED??
-// IndirectDrawIndexBuffer::IndirectDrawIndexBuffer(
-//     resource_ptr<Buffer> buffer,
-//     const std::vector<IndirectDrawIndexData>& items)
-//     : BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(std::move(buffer), items)
-//     {}
 
 }  // namespace gfx

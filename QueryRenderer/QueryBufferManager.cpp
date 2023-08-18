@@ -5,15 +5,16 @@
 #include "GfxDriver/DeviceContext.h"
 #include "QueryRenderer/QueryBufferAllocator.h"
 
-#define ENABLE_SLAB_ALLOCATION false
 #define LOG_QUERY_BUFFER_LIFETIME false
 
 namespace QueryRenderer {
 
 QueryBufferManager::QueryBufferManager(gfx::DeviceContext& device_ctx,
-                                       Data_Namespace::DataMgr* data_mgr)
+                                       Data_Namespace::DataMgr* data_mgr,
+                                       const bool renderer_enable_slab_allocation)
     : device_ctx_(device_ctx)
     , data_mgr_{data_mgr}
+    , renderer_enable_slab_allocation_{renderer_enable_slab_allocation}
     , slab_address_table_{std::make_unique<SlabAddressTable>(
           device_ctx.getResourceManager())}
     , slabs_changed_{false}
@@ -59,7 +60,7 @@ QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createQueryBuffer(
   // if CUDA available, allocate memory with CUDA and wrap a device-local buffer
 #ifdef HAVE_CUDA
   if (data_mgr_ && data_mgr_->getCudaMgr()) {
-    if (ENABLE_SLAB_ALLOCATION) {
+    if (renderer_enable_slab_allocation_) {
       // buffer (includes allocation)
       result.buffer = resource_mgr.createBuffer(
           resource_tracking_string, create_info, buffer_allocator_);
@@ -172,7 +173,7 @@ void QueryBufferManager::destroyQueryBuffer(
 
 #ifdef HAVE_CUDA
     // free allocation
-    if (data_mgr_ && data_mgr_->getCudaMgr() && !ENABLE_SLAB_ALLOCATION) {
+    if (data_mgr_ && data_mgr_->getCudaMgr() && !renderer_enable_slab_allocation_) {
       CHECK(buffers_and_descriptor.descriptor.handle);
       CHECK_GT(buffers_and_descriptor.descriptor.num_bytes, 0u);
       data_mgr_->getCudaMgr()->freeDeviceMem(buffers_and_descriptor.descriptor.handle);

@@ -38,7 +38,8 @@ class QueryRendererTestBase : public GTEST_BASE {
                                               100000000,
                                               false,
                                               kNumSamples,
-                                              QueryRenderer::ServerRole::kSingle);
+                                              QueryRenderer::ServerRole::kSingle,
+                                              false);
     ASSERT_NE(nullptr, global_ctx_) << "Failed to create GlobalRenderContext";
 
     auto const& driver = gfx_context_->getPrimaryDriver();

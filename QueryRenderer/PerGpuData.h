@@ -123,7 +123,8 @@ class RootPerGpuData : private boost::noncopyable {
  public:
   RootPerGpuData(const gfx::DriverInstance& driver,
                  const heavyai::DeviceIdentifier& device_info,
-                 Data_Namespace::DataMgr* data_mgr);
+                 Data_Namespace::DataMgr* data_mgr,
+                 const bool renderer_enable_slab_allocation);
   ~RootPerGpuData();
 
   GpuId getGpuId() const;

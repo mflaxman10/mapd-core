@@ -48,10 +48,14 @@ void ClearQueryOutputBufferResources::destroyResources(
 
 RootPerGpuData::RootPerGpuData(const gfx::DriverInstance& driver,
                                const heavyai::DeviceIdentifier& device_info,
-                               Data_Namespace::DataMgr* data_mgr)
+                               Data_Namespace::DataMgr* data_mgr,
+                               const bool renderer_enable_slab_allocation)
     : driver_{driver}
     , device_ctx_(driver.createDeviceContext(device_info.uuid, device_info.gpu_id))
-    , query_buffer_mgr_(std::make_unique<QueryBufferManager>(*device_ctx_, data_mgr)) {}
+    , query_buffer_mgr_(
+          std::make_unique<QueryBufferManager>(*device_ctx_,
+                                               data_mgr,
+                                               renderer_enable_slab_allocation)) {}
 
 RootPerGpuData::~RootPerGpuData() {
   // Explicitly delete PPLLResources and QueryBufferManager classes before destroying

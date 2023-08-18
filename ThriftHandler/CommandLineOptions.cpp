@@ -1011,6 +1011,11 @@ void CommandLineOptions::fillDeveloperOptions() {
           ->default_value(renderer_use_parallel_executors)
           ->implicit_value(renderer_use_parallel_executors),
       "Use non-blocking / parallel executors when executing render queries");
+  desc.add_options()("renderer-enable-slab-allocation",
+                     po::value<bool>(&renderer_enable_slab_allocation)
+                         ->default_value(renderer_enable_slab_allocation)
+                         ->implicit_value(renderer_enable_slab_allocation),
+                     "Allocate large renderer buffers from slabs (default on)");
 #endif  //  HAVE_RENDERING
   desc.add_options()(
       "enable-calcite-view-optimize",

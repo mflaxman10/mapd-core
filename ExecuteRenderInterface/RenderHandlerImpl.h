@@ -27,7 +27,8 @@ class RenderHandler::Impl : public boost::noncopyable {
                 const bool renderer_prefer_igpu,
                 const uint32_t renderer_vulkan_timeout_ms,
                 const bool renderer_use_parallel_executors,
-                const SystemParameters system_parameters);
+                const SystemParameters system_parameters,
+                const bool renderer_enable_slab_allocation);
 
   ~Impl();
 

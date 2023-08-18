@@ -16,7 +16,8 @@ namespace QueryRenderer {
 class QueryBufferManager : boost::noncopyable {
  public:
   explicit QueryBufferManager(gfx::DeviceContext& device_ctx,
-                              Data_Namespace::DataMgr* data_mgr);
+                              Data_Namespace::DataMgr* data_mgr,
+                              const bool renderer_enable_slab_allocation);
   QueryBufferManager() = delete;
   ~QueryBufferManager();
 
@@ -43,6 +44,7 @@ class QueryBufferManager : boost::noncopyable {
  private:
   gfx::DeviceContext& device_ctx_;
   Data_Namespace::DataMgr* data_mgr_;
+  const bool renderer_enable_slab_allocation_;
 
   std::unique_ptr<SlabAddressTable> slab_address_table_;
   std::map<uint64_t, gfx::BufferWrapperUqPtr> wrapper_buffers_;

@@ -31,7 +31,8 @@ class GlobalRenderContext : private boost::noncopyable {
                       const size_t render_mem_bytes,
                       const bool use_last_gpu_for_compositor,
                       const gfx::RasterSampleCount raster_sample_count,
-                      const ServerRole server_role);
+                      const ServerRole server_role,
+                      const bool renderer_enable_slab_allocation);
   ~GlobalRenderContext();
 
   // Handle lazy initialization
@@ -140,6 +141,7 @@ class GlobalRenderContext : private boost::noncopyable {
   const gfx::RasterSampleCount raster_sample_count_;
   const uint32_t num_samples_;
   const ServerRole server_role_;
+  const bool renderer_enable_slab_allocation_;
 
   // current size of framebuffers and dependent textures
   uint32_t render_target_width_;

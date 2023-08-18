@@ -1,19 +1,16 @@
-#include "Tests/TestHelpers.h"
-
-#if 0  // DISABLE FOR NOW
-
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
 
 #include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
+#include "Tests/TestHelpers.h"
 
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/BufferAllocator.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
-#include "GfxInterop/InteropBufferManager.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
@@ -148,314 +145,9 @@ class InteropTestBase
   }
 
 #ifdef HAVE_CUDA
-  std::map<heavyai::UUID, CUcontext> cuda_contexts_;
-  std::map<heavyai::UUID, int> cuda_device_nums_;
-#endif  // HAVE_CUDA
-  std::unique_ptr<GoldenImage> golden_image_;
-};
-
-#define USE_TYPED_TEST 0
-
-#if USE_TYPED_TEST
-template <typename DRIVER_TYPE>
-using TypedInteropTest =
-    InteropTestBase<::testing::Test, DRIVER_TYPE, GfxInteropShaderLibrary>;
-TYPED_TEST_SUITE(TypedInteropTest, GfxDriverTests::DriverTypes);
-#else
-using InteropTest =
-    InteropTestBase<::testing::Test, VulkanDriver, GfxInteropShaderLibrary>;
-#endif
-
-struct InteropBufferFactoryTestExecutor {
-  static constexpr uint64_t buffer_size = 1024;
-  static constexpr std::array<BufferType, 6> generic_buffer_types = {
-      BufferType::kVertexBuffer,
-      BufferType::kIndirectDrawVertexBuffer,
-      BufferType::kIndirectDrawIndexBuffer,
-      BufferType::kUniformBuffer,
-      BufferType::kShaderStorageBuffer};
-
-  using PostMappableBufferCreateCallback =
-      std::function<void(const gfx::DeviceContext&, const gfx::InteropMappableBuffer&)>;
-
-  static void executeTest(DeviceContextVector& device_contexts,
-                          const gfx::InteropType interop_type,
-                          PostMappableBufferCreateCallback post_buffer_create_callback) {
-    for (auto& device : device_contexts) {
-      auto interop_buffer_mgr(
-          gfx::InteropBufferManager::createInteropBufferManager(*device));
-
-      for (auto buffer_type : generic_buffer_types) {
-        std::unique_ptr<InteropMappableBuffer> mappable_buffer;
-
-        // Tests the convert API
-        std::string tracking_string("InteropBufferFactoryTest " + to_string(buffer_type) +
-                                    " " + std::to_string(static_cast<int>(interop_type)));
-        EXPECT_NO_THROW(mappable_buffer = interop_buffer_mgr->createInteropMappableBuffer(
-                            tracking_string, {interop_type, buffer_type, buffer_size}));
-        EXPECT_EQ(mappable_buffer->getSourceBuffer().getNumBytes(), buffer_size);
-        if (post_buffer_create_callback) {
-          post_buffer_create_callback(*device, *mappable_buffer);
-        }
-
-        // grab the pointer of the source buffer for a subsequent test
-        auto const* source_buffer_ptr = &(mappable_buffer->getSourceBuffer());
-
-        std::unique_ptr<InteropMappedBuffer> mapped_buffer;
-        EXPECT_NO_THROW(mapped_buffer = interop_buffer_mgr->mapBuffer(mappable_buffer));
-        ASSERT_EQ(nullptr, mappable_buffer);
-        ASSERT_NE(nullptr, mapped_buffer);
-        EXPECT_NE(nullptr, mapped_buffer->descriptor.handle);
-        EXPECT_EQ(mapped_buffer->descriptor.num_bytes, buffer_size);
-        EXPECT_EQ(&(mapped_buffer->getSourceBuffer()), source_buffer_ptr);
-
-        EXPECT_NO_THROW(mappable_buffer = interop_buffer_mgr->unmapBuffer(mapped_buffer));
-        EXPECT_EQ(nullptr, mapped_buffer);
-        EXPECT_NE(nullptr, mappable_buffer);
-        EXPECT_EQ(&(mappable_buffer->getSourceBuffer()), source_buffer_ptr);
-
-        EXPECT_NO_THROW(
-            interop_buffer_mgr->destroyInteropMappableBuffer(std::move(mappable_buffer)));
-      }
-    }
-  }
-};
-
-#if USE_TYPED_TEST
-TYPED_TEST(TypedInteropTest, InteropBufferFactoryHostDeviceTest) {
-#else
-TEST_F(InteropTest, InteropBufferFactoryHostDeviceTest) {
-#endif
-
-  InteropBufferFactoryTestExecutor::executeTest(
-      this->device_contexts_,
-      InteropType::kHostDevice,
-      [](auto const& device_context, auto const& mappable_buffer) {
-        // check that it's unstaged, i.e. source buffer is kHostVisible
-        EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessType(),
-                  gfx::BufferAccessType::kHostVisible);
-      });
-}
-
-#ifdef HAVE_CUDA
-// cuda is the only currently supported external api
-#if USE_TYPED_TEST
-TYPED_TEST(TypedInteropTest, InteropBufferFactoryExternalApiTest) {
-#else
-TEST_F(InteropTest, InteropBufferFactoryExternalApiTest) {
-#endif
-
-  InteropBufferFactoryTestExecutor::executeTest(
-      this->device_contexts_,
-      InteropType::kExternalProprietaryApi,
-      [this](auto const& device_context, auto const& mappable_buffer) {
-        if (device_context.getVendor() == gfx::DeviceVendor::kNvidia) {
-          EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessType(),
-                    gfx::BufferAccessType::kExternalApi);
-        }
-        this->setExternalApiContext(device_context);
-      });
-}
-
-#endif  // HAVE_CUDA
-
-//
-// Draw One Triangle
-//
-struct DrawOneInteropTriangleExecutor {
-  using PostMappableBufferCreateCallback =
-      std::function<void(const gfx::DeviceContext&, const gfx::InteropMappableBuffer&)>;
-
-  using PostMapCallback = std::function<void(const gfx::DeviceContext&,
-                                             const gfx::InteropMappedBuffer&,
-                                             const void*,       // the vbo data
-                                             const uint64_t)>;  // the vbo data size
-
-  static void executeTest(gfx::GfxContext& gfx_context,
-                          DeviceContextVector& device_contexts,
-                          GoldenImage& golden_image,
-                          const gfx::InteropType interop_type,
-                          PostMappableBufferCreateCallback post_create_callback,
-                          PostMapCallback post_map_callback) {
-    // Generate spirv
-    auto caches = gfx_context.getShaderManager().createCacheVectorFromTemplate(
-        {{"RenderTests/drawOneInteropTriangleTest.vert"},
-         {"RenderTests/drawOneInteropTriangleTest.frag"}});
-    ASSERT_TRUE(validate_shader_caches(caches));
-
-    for (auto& device : device_contexts) {
-      // begin_renderdoc_vulkan_capture();
-
-      auto& resource_mgr = device->getResourceManager();
-      auto interop_buffer_mgr(
-          gfx::InteropBufferManager::createInteropBufferManager(*device));
-
-      // material
-      auto material = resource_mgr.createMaterial("Test", caches);
-      ASSERT_NE(material, nullptr);
-
-      // attachment manager and textures
-      auto [attachment_mgr, textures] =
-          build_attachments(resource_mgr,
-                            render_width,
-                            render_height,
-                            {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
-
-      // renderpass and framebuffer
-      auto render_pass = resource_mgr.createRenderPass("Test",
-                                                       attachment_mgr.getLayout(),
-                                                       gfx::RenderPass::ClearBits::kAll,
-                                                       ImageLayout::kUndefined,
-                                                       ImageLayout::kAttachment);
-      ASSERT_NE(render_pass, nullptr);
-      auto framebuffer = resource_mgr.createFramebuffer(
-          "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
-      ASSERT_NE(framebuffer, nullptr);
-
-      // vertex buffer, layout, and attr map
-      auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
-      ASSERT_NE(buffer_layout, nullptr);
-      buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
-      buffer_layout->addAttribute("in_color", BufferAttrType::kVec3f);
-
-      // clang-format off
-      std::array<float, 15> vertex_data{-0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
-                                        0.0f, -0.5f,  0.0f, 1.0f, 0.0f,
-                                        0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
-      // clang-format on
-
-      auto const vbo_size = vertex_data.size() * sizeof(float);
-
-      auto interop_vbo = interop_buffer_mgr->createInteropMappableBuffer(
-          "interop vbo", {interop_type, gfx::BufferType::kVertexBuffer, vbo_size});
-      ASSERT_NE(interop_vbo, nullptr);
-      if (post_create_callback) {
-        post_create_callback(*device, *interop_vbo);
-      }
-
-      auto mapped_vbo = interop_buffer_mgr->mapBuffer(interop_vbo);
-      EXPECT_EQ(interop_vbo, nullptr);
-      EXPECT_EQ(mapped_vbo->descriptor.num_bytes, vbo_size);
-
-      if (post_map_callback) {
-        post_map_callback(*device, *mapped_vbo, vertex_data.data(), vbo_size);
-      }
-
-      interop_vbo = interop_buffer_mgr->unmapBuffer(mapped_vbo);
-      EXPECT_EQ(mapped_vbo, nullptr);
-      EXPECT_NE(interop_vbo, nullptr);
-
-      auto* vertex_buffer = static_cast<VertexBuffer*>(&(interop_vbo->getSourceBuffer()));
-      vertex_buffer->getLayoutManager().replaceBufferLayoutAtOffset(
-          buffer_layout, vbo_size, 0);
-
-      PrimitiveAssemblyAttrInfo attr_info{
-          {vertex_buffer, buffer_layout},
-          {{"in_position", "in_position"}, {"in_color", "in_color"}}};
-
-      // pipeline
-      auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
-          "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
-      PipelineDescriptor pipeline_desc;
-      auto pipeline = resource_mgr.createGraphicsPipeline(
-          "Test", *material, pipeline_desc, primitive_assembly.get());
-
-      pipeline->create(*render_pass);
-
-      // render via command list
-      device->getCommandExecutor().setDefaultViewportAndRenderArea(
-          0, 0, render_width, render_height);
-      auto& cmd_list = device->getCommandList();
-      cmd_list.beginRenderPass(*render_pass, *framebuffer)
-          .drawVertices(*pipeline, *vertex_buffer, 3)
-          .endRenderPass()
-          .flush(kFlushName);
-
-      // Image operation (golden-image compare)
-      EXPECT_TRUE(golden_image.compare(*framebuffer,
-                                       Framebuffer::Attachment::kColor0,
-                                       "draw_one_interop_triangle_test"));
-
-      // destroy resources
-      resource_mgr.destroyPipeline(std::move(pipeline));
-      material = nullptr;
-      interop_buffer_mgr->destroyInteropMappableBuffer(std::move(interop_vbo));
-      resource_mgr.destroyFramebuffer(std::move(framebuffer));
-      for (auto& texture : textures) {
-        resource_mgr.destroyTexture(std::move(texture));
-      }
-      resource_mgr.destroyRenderPass(std::move(render_pass));
-      // end_renderdoc_vulkan_capture();
-    }
-  }
-};
-
-#if USE_TYPED_TEST
-TYPED_TEST(TypedInteropTest, DrawOneHostDeviceInteropTriangle) {
-#else
-TEST_F(InteropTest, DrawOneHostDeviceInteropTriangle) {
-#endif
-  DrawOneInteropTriangleExecutor::executeTest(
-      *this->gfx_context_,
-      this->device_contexts_,
-      *this->golden_image_,
-      gfx::InteropType::kHostDevice,
-      nullptr,
-      [](auto const& device,
-         auto const& mapped_buffer,
-         auto* data,
-         auto const num_bytes) {
-        std::memcpy(mapped_buffer.descriptor.handle, data, num_bytes);
-      });
-}
-
-#ifdef HAVE_CUDA
-// cuda is currently the only supported external api
-#if USE_TYPED_TEST
-TYPED_TEST(TypedInteropTest, DrawOneExternalApiInteropTriangle) {
-#else
-TEST_F(InteropTest, DrawOneExternalApiInteropTriangle) {
-#endif
-  DrawOneInteropTriangleExecutor::executeTest(
-      *this->gfx_context_,
-      this->device_contexts_,
-      *this->golden_image_,
-      gfx::InteropType::kExternalProprietaryApi,
-      [this](auto const& device, auto const& mappable_buffer) {
-        this->setExternalApiContext(device);
-      },
-      [](auto const& device,
-         auto const& mapped_buffer,
-         auto* data,
-         auto const num_bytes) {
-        switch (device.getVendor()) {
-          case gfx::DeviceVendor::kNvidia: {
-#ifdef HAVE_CUDA
-            ASSERT_EQ(cuMemcpyHtoD(
-                          reinterpret_cast<CUdeviceptr>(mapped_buffer.descriptor.handle),
-                          data,
-                          num_bytes),
-                      CUDA_SUCCESS);
-#else
-            LOG(FATAL) << "Not supported yet.";
-#endif  // HAVE_CUDA
-          } break;
-          case gfx::DeviceVendor::kAMD:
-          case gfx::DeviceVendor::kIntel:
-          case gfx::DeviceVendor::kMesa:
-          case gfx::DeviceVendor::kOther:
-            LOG(FATAL) << "Not supported yet.";
-        }
-      });
-}
-
-//
-// Import CUDA Buffer
-//
 
 #define ROUND_UP_TO_GRANULARITY(s, g) (((s + (g - 1)) / g) * g)
 
-struct ImportCudaBufferTestExecutor {
   using SetCUDAContextCallback = std::function<void(const gfx::DeviceContext&)>;
   using GetDeviceNumCallback = std::function<int(const gfx::DeviceContext&)>;
 
@@ -533,6 +225,34 @@ struct ImportCudaBufferTestExecutor {
     checkError(cuMemAddressFree(allocation.device_ptr, allocation.padded_size));
   }
 
+#endif  // HAVE_CUDA
+
+#ifdef HAVE_CUDA
+  std::map<heavyai::UUID, CUcontext> cuda_contexts_;
+  std::map<heavyai::UUID, int> cuda_device_nums_;
+#endif  // HAVE_CUDA
+  std::unique_ptr<GoldenImage> golden_image_;
+};
+
+#define USE_TYPED_TEST 0
+
+#if USE_TYPED_TEST
+template <typename DRIVER_TYPE>
+using TypedInteropTest =
+    InteropTestBase<::testing::Test, DRIVER_TYPE, GfxInteropShaderLibrary>;
+TYPED_TEST_SUITE(TypedInteropTest, GfxDriverTests::DriverTypes);
+#else
+using InteropTest =
+    InteropTestBase<::testing::Test, VulkanDriver, GfxInteropShaderLibrary>;
+#endif
+
+//
+// Import CUDA Buffer
+//
+
+#ifdef HAVE_CUDA
+
+struct ImportCudaBufferTestExecutor : public InteropTest {
   static void executeTest(gfx::GfxContext& gfx_context,
                           DeviceContextVector& device_contexts,
                           GoldenImage& golden_image,
@@ -622,8 +342,6 @@ struct ImportCudaBufferTestExecutor {
       //
 
       auto& resource_mgr = device->getResourceManager();
-      auto interop_buffer_mgr(
-          gfx::InteropBufferManager::createInteropBufferManager(*device));
 
       // material
       auto material = resource_mgr.createMaterial("Test", caches);
@@ -648,8 +366,8 @@ struct ImportCudaBufferTestExecutor {
       ASSERT_NE(framebuffer, nullptr);
 
       // vertex buffer, layout, and attr map
-      auto vertex_buffer_wrapper =
-          resource_mgr.createBuffer("Test", {BufferType::kVertexBuffer});
+      auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+          "Test", {BufferType::kVertexBuffer, 0ULL, BufferUsageBits::kLayoutBufferBit});
       ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
       auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
@@ -769,11 +487,173 @@ TEST_F(InteropTest, ImportCudaBufferTest) {
       [this](auto const& device) { this->setExternalApiContext(device); },
       [this](auto const& device) -> int { return this->getDeviceNum(device); });
 }
+
+#endif  // HAVE_CUDA
+
+//
+// Slab-Allocated Buffer
+//
+
+#ifdef HAVE_CUDA
+
+struct SlabAllocatedBufferTestExecutor : public InteropTest {
+  class DummySlabAllocator : public gfx::BufferAllocator {
+   public:
+    DummySlabAllocator(Buffer& wrapper_buffer, const uint64_t slab_base)
+        : wrapper_buffer_{wrapper_buffer}
+        , slab_base_{slab_base}
+        , allocation_base_{0ULL} {}
+    ~DummySlabAllocator() override = default;
+
+    BufferAllocationUqPtr alloc(const uint64_t num_bytes) final {
+      auto allocation = std::make_unique<gfx::BufferAllocation>(
+          wrapper_buffer_, slab_base_, num_bytes, allocation_base_);
+      CHECK(allocation);
+      allocation_base_ += num_bytes;
+      return allocation;
+    }
+
+    void free(BufferAllocationUqPtr allocation) final {
+      CHECK(allocation);
+      CHECK_GE(allocation_base_, allocation->num_bytes);
+      allocation_base_ -= allocation->num_bytes;
+      allocation = nullptr;
+    }
+
+    uint64_t getAllocationBase() const { return allocation_base_; }
+
+    void validateCreateInfo(const gfx::BufferCreateInfo&) final {}
+
+   private:
+    Buffer& wrapper_buffer_;
+    const uint64_t slab_base_;
+    uint64_t allocation_base_;
+  };
+
+  static void executeTest(gfx::GfxContext& gfx_context,
+                          DeviceContextVector& device_contexts,
+                          SetCUDAContextCallback set_cuda_context_callback,
+                          GetDeviceNumCallback get_device_num_callback) {
+    for (auto& device : device_contexts) {
+      //
+      // init for this device
+      //
+
+      set_cuda_context_callback(*device);
+      auto device_num = get_device_num_callback(*device);
+
+      auto& resource_mgr = device->getResourceManager();
+
+      //
+      // the slab
+      //
+
+      static constexpr uint64_t kSlabSize = 1024 * 1024 * 1024;
+
+      auto const slab =
+          allocateCudaMemory(kSlabSize, getGranularity(device_num), device_num);
+      CHECK(slab.device_ptr);
+
+      //
+      // slab wrapper buffer
+      //
+
+      auto wrapper_buffer =
+          resource_mgr.createBuffer("Slab Wrapper",
+                                    {gfx::BufferType::kSlabWrapperBuffer,
+                                     kSlabSize,
+                                     gfx::BufferUsageBits::kDeviceAddressBit,
+                                     gfx::BufferAccessType::kDeviceLocal,
+                                     slab.fd});
+      CHECK(wrapper_buffer);
+
+      //
+      // dummy slab allocator
+      //
+
+      auto dummy_slab_allocator = std::make_shared<DummySlabAllocator>(
+          wrapper_buffer->getBuffer(), slab.device_ptr);
+
+      //
+      // allocate buffers
+      //
+
+      static constexpr uint64_t kBufferSize = 1024 * 1024;
+
+      auto slab_allocated_buffer_1 =
+          resource_mgr.createBuffer("Slab-Allocated Buffer 1",
+                                    {gfx::BufferType::kShaderStorageBuffer,
+                                     kBufferSize,
+                                     gfx::BufferUsageBits::kNone},
+                                    dummy_slab_allocator);
+      CHECK(slab_allocated_buffer_1);
+
+      CHECK_EQ(slab_allocated_buffer_1->getAllocationBasePtr(), slab.device_ptr);
+      CHECK_EQ(slab_allocated_buffer_1->getAllocationOffsetBytes(), 0ULL);
+      CHECK_EQ(slab_allocated_buffer_1->getNumBytes(), kBufferSize);
+
+      auto slab_allocated_buffer_2 =
+          resource_mgr.createBuffer("Slab-Allocated Buffer 2",
+                                    {gfx::BufferType::kShaderStorageBuffer,
+                                     kBufferSize,
+                                     gfx::BufferUsageBits::kNone},
+                                    dummy_slab_allocator);
+      CHECK(slab_allocated_buffer_2);
+
+      CHECK_EQ(slab_allocated_buffer_2->getAllocationBasePtr(), slab.device_ptr);
+      CHECK_EQ(slab_allocated_buffer_2->getAllocationOffsetBytes(), kBufferSize);
+      CHECK_EQ(slab_allocated_buffer_2->getNumBytes(), kBufferSize);
+
+      //
+      // destroy buffers
+      //
+
+      resource_mgr.destroyBuffer(std::move(slab_allocated_buffer_2));
+
+      CHECK_EQ(dummy_slab_allocator->getAllocationBase(), kBufferSize);
+
+      resource_mgr.destroyBuffer(std::move(slab_allocated_buffer_1));
+
+      CHECK_EQ(dummy_slab_allocator->getAllocationBase(), 0ULL);
+
+      //
+      // destroy the buffer allocator
+      //
+
+      CHECK_EQ(dummy_slab_allocator.use_count(), 1);
+      dummy_slab_allocator = nullptr;
+
+      //
+      // destroy slab wrapper buffer
+      //
+
+      resource_mgr.destroyBuffer(std::move(wrapper_buffer));
+
+      //
+      // free CUDA memory
+      //
+
+      releaseCudaMemory(slab);
+    }
+  }
+};
+
+// cuda is currently the only supported external api
+#if USE_TYPED_TEST
+TYPED_TEST(TypedInteropTest, SlabAllocatedBufferTest) {
+#else
+TEST_F(InteropTest, SlabAllocatedBufferTest) {
+#endif
+  SlabAllocatedBufferTestExecutor::executeTest(
+      *this->gfx_context_,
+      this->device_contexts_,
+      [this](auto const& device) { this->setExternalApiContext(device); },
+      [this](auto const& device) -> int { return this->getDeviceNum(device); });
+}
+
 #endif  // HAVE_CUDA
 
 }  // namespace GfxInteropTests
-
-#endif  // DISABLE FOR NOW
 
 int main(int argc, char* argv[]) {
   TestHelpers::init_logger_stderr_only(argc, argv);

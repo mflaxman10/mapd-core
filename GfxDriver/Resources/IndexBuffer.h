@@ -11,8 +11,11 @@ namespace gfx {
 
 class IndexBuffer : public BufferWrapper {
  public:
-  explicit IndexBuffer(resource_ptr<Buffer> buffer,
-                       IndexBufferDataType data_type = IndexBufferDataType::kUnsigned32);
+  explicit IndexBuffer(std::string_view resource_tracking_string,
+                       BufferAllocatorShPtr buffer_allocator,
+                       const BufferCreateInfo& create_info,
+                       IndexBufferDataType data_type,
+                       std::optional<LoggingCallback> oom_logging_cb);
 
   ~IndexBuffer() override = default;
 

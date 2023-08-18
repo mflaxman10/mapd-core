@@ -26,6 +26,7 @@ set(QUERY_RENDERER_SOURCES
   ResourceTracking.cpp
   SlabAddressTable.cpp
   QueryBufferManager.cpp
+  QueryBufferAllocator.cpp
 
   Cache/LineMgr.cpp
   Cache/PolyMgr.cpp

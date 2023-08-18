@@ -17,6 +17,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
+#include "GfxDriver/Resources/LocalBufferAllocator.h"
 
 namespace gfx {
 
@@ -101,15 +102,24 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format,
+    std::optional<BufferAllocatorShPtr> buffer_allocator_opt,
     std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer = createBaseBuffer(resource_tracking_string,
-                                 {BufferType::kPixelBuffer,
-                                  0,
-                                  BufferUsageBits::kNone,
-                                  BufferAccessType::kHostVisibleCached},
-                                 oom_logging_cb);
-  auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
-      std::move(buffer), width, height, pixel_format, nullptr);
+  BufferCreateInfo create_info{BufferType::kPixelBuffer,
+                               0,
+                               BufferUsageBits::kNone,
+                               BufferAccessType::kHostVisibleCached};
+  BufferAllocatorShPtr buffer_allocator =
+      buffer_allocator_opt
+          ? buffer_allocator_opt.value()
+          : std::make_shared<DefaultBufferAllocator>(
+                resource_tracking_string, *this, create_info, oom_logging_cb);
+  buffer_allocator->validateCreateInfo(create_info);
+  auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(resource_tracking_string,
+                                                              std::move(buffer_allocator),
+                                                              width,
+                                                              height,
+                                                              pixel_format,
+                                                              nullptr);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
@@ -120,15 +130,23 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     uint32_t height,
     PixelFormat pixel_format,
     void* pixel_data,
+    std::optional<BufferAllocatorShPtr> buffer_allocator_opt,
     std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer = createBaseBuffer(resource_tracking_string,
-                                 {BufferType::kPixelBuffer,
-                                  0,
-                                  BufferUsageBits::kNone,
-                                  BufferAccessType::kHostVisibleCached},
-                                 oom_logging_cb);
-  auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
-      std::move(buffer), width, height, pixel_format, pixel_data);
+  BufferCreateInfo create_info{BufferType::kPixelBuffer,
+                               0,
+                               BufferUsageBits::kNone,
+                               BufferAccessType::kHostVisibleCached};
+  BufferAllocatorShPtr buffer_allocator =
+      buffer_allocator_opt
+          ? buffer_allocator_opt.value()
+          : std::make_shared<DefaultBufferAllocator>(
+                resource_tracking_string, *this, create_info, oom_logging_cb);
+  auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(resource_tracking_string,
+                                                              std::move(buffer_allocator),
+                                                              width,
+                                                              height,
+                                                              pixel_format,
+                                                              pixel_data);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }

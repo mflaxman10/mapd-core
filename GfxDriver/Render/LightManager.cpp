@@ -155,7 +155,7 @@ void LightManager::Impl::updateBufferData(BufferWrapper& buffer) {
   if (is_buffer_dirty_) {
     CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
     auto buffer_size = getBufferDataSize();
-    if (buffer.getNumBytes() < buffer_size) {
+    if (!buffer.isUsable() || buffer.getNumBytes() < buffer_size) {
       buffer.rebuild(lights_.data(), buffer_size);
     } else {
       buffer.updateSubData(lights_.data(), buffer_size, 0);

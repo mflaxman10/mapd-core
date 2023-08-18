@@ -37,12 +37,12 @@ void QueryBuffer::create(const gfx::BufferType buffer_type, const uint64_t num_b
   ci.usage |= gfx::BufferUsageBits::kLayoutBufferBit;
 
   // create the buffer
-  buffers_and_descriptor_ = query_buffer_mgr_.createImportedBuffer(
+  buffers_and_descriptor_ = query_buffer_mgr_.createQueryBuffer(
       "QueryBuffer (" + to_string(buffer_type) + ")", ci);
 }
 
 void QueryBuffer::destroy() {
-  query_buffer_mgr_.destroyImportedBuffer(std::move(buffers_and_descriptor_));
+  query_buffer_mgr_.destroyQueryBuffer(std::move(buffers_and_descriptor_));
 }
 
 int32_t QueryBuffer::getGpuId() const {
@@ -79,16 +79,16 @@ void QueryBuffer::rebuild(const uint64_t num_bytes) {
 }
 
 const gfx::BufferWrapper* QueryBuffer::getBufferWrapper() const {
-  if (buffers_and_descriptor_.imported_buffer) {
-    return buffers_and_descriptor_.imported_buffer.get();
+  if (buffers_and_descriptor_.buffer) {
+    return buffers_and_descriptor_.buffer.get();
   } else {
     return &buffers_and_descriptor_.host_visible_buffer->getSourceBufferWrapper();
   }
 }
 
 gfx::BufferWrapper* QueryBuffer::getBufferWrapper() {
-  if (buffers_and_descriptor_.imported_buffer) {
-    return buffers_and_descriptor_.imported_buffer.get();
+  if (buffers_and_descriptor_.buffer) {
+    return buffers_and_descriptor_.buffer.get();
   } else {
     return &buffers_and_descriptor_.host_visible_buffer->getSourceBufferWrapper();
   }

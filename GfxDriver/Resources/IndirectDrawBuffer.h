@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/BufferAllocator.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/TypeGLSL.h"
 #include "GfxDriver/Types.h"
@@ -10,8 +11,14 @@ namespace gfx {
 
 class BaseIndirectDrawBuffer : public BufferWrapper {
  public:
-  explicit BaseIndirectDrawBuffer(resource_ptr<Buffer> buffer)
-      : BufferWrapper(std::move(buffer)) {}
+  explicit BaseIndirectDrawBuffer(std::string_view resource_tracking_string,
+                                  BufferAllocatorShPtr buffer_allocator,
+                                  const BufferCreateInfo& create_info,
+                                  std::optional<LoggingCallback> oom_logging_cb)
+      : BufferWrapper(resource_tracking_string,
+                      std::move(buffer_allocator),
+                      create_info,
+                      oom_logging_cb) {}
 
   ~BaseIndirectDrawBuffer() override {}
 
@@ -22,92 +29,58 @@ class BaseIndirectDrawBuffer : public BufferWrapper {
 template <typename T>
 class BaseIndirectDrawTemplateBuffer : public BaseIndirectDrawBuffer {
  public:
-  explicit BaseIndirectDrawTemplateBuffer(resource_ptr<Buffer> buffer)
-      : BaseIndirectDrawBuffer(std::move(buffer)) {}
-
-  explicit BaseIndirectDrawTemplateBuffer(resource_ptr<Buffer> buffer,
-                                          const std::vector<T>& items)
-      : BaseIndirectDrawTemplateBuffer(std::move(buffer)) {
-    create(items);
-  }
+  explicit BaseIndirectDrawTemplateBuffer(std::string_view resource_tracking_string,
+                                          BufferAllocatorShPtr buffer_allocator,
+                                          const BufferCreateInfo& create_info,
+                                          std::optional<LoggingCallback> oom_logging_cb)
+      : BaseIndirectDrawBuffer(resource_tracking_string,
+                               std::move(buffer_allocator),
+                               create_info,
+                               oom_logging_cb) {}
 
   ~BaseIndirectDrawTemplateBuffer() override {}
 
   uint32_t getStructByteSize() const override { return static_cast<uint32_t>(sizeof(T)); }
 
-  void create(const std::vector<T>& indirectDrawData,
+  void create(const std::vector<T>& indirect_draw_data,
               std::optional<LoggingCallback> oom_logging_cb = std::nullopt) {
-    BufferWrapper::create(&indirectDrawData[0],
-                          static_cast<uint64_t>(indirectDrawData.size() * sizeof(T)),
+    BufferWrapper::create(indirect_draw_data.data(),
+                          static_cast<uint64_t>(indirect_draw_data.size() * sizeof(T)),
                           oom_logging_cb);
   }
 
   void create(const void* data,
-              uint64_t numBytes,
+              uint64_t num_bytes,
               std::optional<LoggingCallback> oom_logging_cb = std::nullopt) override {
-    RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
+    RUNTIME_EX_ASSERT(num_bytes % sizeof(T) == 0,
                       "Cannot allocate an indirect draw buffer of type " +
                           to_string(getResourceType()) + " with " +
-                          std::to_string(numBytes) +
+                          std::to_string(num_bytes) +
                           " bytes. The size of the buffer must be a multiple of " +
                           std::to_string(sizeof(T)));
 
-    BufferWrapper::create(data, numBytes, oom_logging_cb);
+    BufferWrapper::create(data, num_bytes, oom_logging_cb);
   }
-};
-
-struct IndirectDrawVertexBufferCreateInfo : public BufferCreateInfo {
-  IndirectDrawVertexBufferCreateInfo(
-      const std::vector<IndirectDrawVertexData>& items,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
-      : BufferCreateInfo{BufferType::kIndirectDrawVertexBuffer,
-                         // setting size to 0 because the size is implied by
-                         // 'items' and the buffer size won't be set until after the
-                         // transfer is complete
-                         0,
-                         // setting transfer dest bit because 'items' will be transferred
-                         BufferUsageBits::kNone,
-                         access_type}
-      , items{items} {}
-
-  const std::vector<IndirectDrawVertexData>& items;
 };
 
 class IndirectDrawVertexBuffer
     : public BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData> {
  public:
-  explicit IndirectDrawVertexBuffer(resource_ptr<Buffer> buffer);
-
-  explicit IndirectDrawVertexBuffer(resource_ptr<Buffer> buffer,
-                                    const std::vector<IndirectDrawVertexData>& items);
+  explicit IndirectDrawVertexBuffer(std::string_view resource_tracking_string,
+                                    BufferAllocatorShPtr buffer_allocator,
+                                    const BufferCreateInfo& create_info,
+                                    std::optional<LoggingCallback> oom_logging_cb);
 
   ~IndirectDrawVertexBuffer() override {}
-};
-
-struct IndirectDrawIndexBufferCreateInfo : public BufferCreateInfo {
-  IndirectDrawIndexBufferCreateInfo(
-      const std::vector<IndirectDrawIndexData>& items,
-      const BufferAccessType access_type = BufferAccessType::kDeviceLocal)
-      : BufferCreateInfo{BufferType::kIndirectDrawIndexBuffer,
-                         // setting size to 0 because the size is implied by
-                         // 'items' and the buffer size won't be set until after the
-                         // transfer is complete
-                         0,
-                         // setting transfer dest bit because 'items' will be transferred
-                         BufferUsageBits::kNone,
-                         access_type}
-      , items{items} {}
-
-  const std::vector<IndirectDrawIndexData>& items;
 };
 
 class IndirectDrawIndexBuffer
     : public BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData> {
  public:
-  explicit IndirectDrawIndexBuffer(resource_ptr<Buffer> buffer);
-
-  explicit IndirectDrawIndexBuffer(resource_ptr<Buffer> buffer,
-                                   const std::vector<IndirectDrawIndexData>& items);
+  explicit IndirectDrawIndexBuffer(std::string_view resource_tracking_string,
+                                   BufferAllocatorShPtr buffer_allocator,
+                                   const BufferCreateInfo& create_info,
+                                   std::optional<LoggingCallback> oom_logging_cb);
 
   ~IndirectDrawIndexBuffer() override {}
 };

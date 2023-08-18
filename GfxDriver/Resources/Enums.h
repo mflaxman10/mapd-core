@@ -224,6 +224,7 @@ BufferAttrType getFloatEquivalentType(const BufferAttrType intype);
 // Convert raster sample count enum to the number of samples
 uint32_t raster_sample_count_enum_to_value(const RasterSampleCount enum_value);
 RasterSampleCount value_to_raster_sample_count(const uint32_t value);
+ResourceType resource_type_from_buffer_type(BufferType buffer_type);
 
 /**
  * streaming

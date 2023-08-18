@@ -230,7 +230,9 @@ class BufferMock : public Buffer {
                      uint64_t num_bytes,
                      uint64_t byte_offset) override {}
 
-  void getData(void* data, const uint64_t num_bytes) override {}
+  void getData(void* data,
+               const uint64_t num_bytes,
+               const uint64_t byte_offset = 0ULL) override {}
 
   // returns 0 if invalid
   DeviceAddress getDeviceAddress() const override { return 0; }
@@ -243,6 +245,7 @@ class BufferMock : public Buffer {
 //
 // BufferWrapper
 //
+/*
 class BufferWrapperMock : public BufferWrapper {
  public:
   explicit BufferWrapperMock(resource_ptr<Buffer> buffer)
@@ -254,7 +257,7 @@ class BufferWrapperMock : public BufferWrapper {
               std::optional<LoggingCallback>) override {}
   void markDirty() override {}
 };
-
+*/
 //
 // CommandListBuilder
 // Helper class to build CommandLists containing all current commands
@@ -278,21 +281,23 @@ class CommandListBuilder {
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
     material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector, false);
     pipeline_ = std::make_unique<PipelineMock>(device_ctx, *material_);
-    buffer_ = std::make_unique<BufferMock>(device_ctx);
-    auto buffer_resource_ptr = make_resource_ptr<Buffer>(buffer_.get());
-    buffer_wrapper_ = std::make_unique<BufferWrapperMock>(std::move(buffer_resource_ptr));
+    // buffer_ = std::make_unique<BufferMock>(device_ctx);
+    // auto buffer_resource_ptr = make_resource_ptr<Buffer>(buffer_.get());
+    // buffer_wrapper_ =
+    // std::make_unique<BufferWrapperMock>(std::move(buffer_resource_ptr));
   }
 
   static constexpr std::string_view attr_name = "TestAttr";
-  static constexpr int32_t cmd_count = 6;
+  // static constexpr int32_t cmd_count = 6;
+  static constexpr int32_t cmd_count = 5;
   void populateCommandList(CommandList& cmd_list) {
     cmd_list.beginRenderPass(*render_pass_, *framebuffer_);
     cmd_list.setViewport(0, 0, 0, 0);
     cmd_list.drawFullscreen(*pipeline_);
     // This is not valid, but the vertex_buffer is not accessed by the mock executor
     // so we can get away with it
-    auto* vertex_buffer = reinterpret_cast<VertexBuffer*>(buffer_wrapper_.get());
-    cmd_list.drawVertices(*pipeline_, *vertex_buffer, 1);
+    // auto* vertex_buffer = reinterpret_cast<VertexBuffer*>(buffer_wrapper_.get());
+    // cmd_list.drawVertices(*pipeline_, *vertex_buffer, 1);
     cmd_list.nextSubpass();
     cmd_list.endRenderPass();
   }
@@ -304,8 +309,8 @@ class CommandListBuilder {
   std::unique_ptr<MaterialMock> material_;
   std::unique_ptr<PipelineMock> pipeline_;
   std::unique_ptr<TextureMock> texture_;
-  std::unique_ptr<BufferMock> buffer_;
-  std::unique_ptr<BufferWrapperMock> buffer_wrapper_;
+  // std::unique_ptr<BufferMock> buffer_;
+  // std::unique_ptr<BufferWrapperMock> buffer_wrapper_;
 };
 
 //

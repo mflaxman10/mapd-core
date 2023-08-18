@@ -9,6 +9,7 @@
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
+#include "GfxDriver/Resources/LocalBufferAllocator.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
@@ -24,34 +25,57 @@ namespace gfx {
 BufferWrapperUqPtr ResourceManager::createBuffer(
     std::string_view resource_tracking_string,
     const BufferCreateInfo& create_info,
+    std::optional<BufferAllocatorShPtr> buffer_allocator_opt,
     std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer = createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb);
+  BufferAllocatorShPtr buffer_allocator =
+      buffer_allocator_opt
+          ? buffer_allocator_opt.value()
+          : std::make_shared<DefaultBufferAllocator>(
+                resource_tracking_string, *this, create_info, oom_logging_cb);
+  buffer_allocator->validateCreateInfo(create_info);
 
   BufferWrapperUqPtr buffer_wrapper;
   switch (create_info.buffer_type) {
     case BufferType::kVertexBuffer:
-      buffer_wrapper = std::make_unique<VertexBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<VertexBuffer>(resource_tracking_string,
+                                                      std::move(buffer_allocator),
+                                                      create_info,
+                                                      oom_logging_cb);
       break;
     case BufferType::kUniformBuffer:
-      buffer_wrapper = std::make_unique<UniformBuffer>(std::move(buffer));
-      break;
-    case BufferType::kIndexBuffer:
-      buffer_wrapper = std::make_unique<IndexBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<UniformBuffer>(resource_tracking_string,
+                                                       std::move(buffer_allocator),
+                                                       create_info,
+                                                       oom_logging_cb);
       break;
     case BufferType::kShaderStorageBuffer:
-      buffer_wrapper = std::make_unique<ShaderStorageBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<ShaderStorageBuffer>(resource_tracking_string,
+                                                             std::move(buffer_allocator),
+                                                             create_info,
+                                                             oom_logging_cb);
       break;
     case BufferType::kIndirectDrawVertexBuffer:
-      buffer_wrapper = std::make_unique<IndirectDrawVertexBuffer>(std::move(buffer));
+      buffer_wrapper =
+          std::make_unique<IndirectDrawVertexBuffer>(resource_tracking_string,
+                                                     std::move(buffer_allocator),
+                                                     create_info,
+                                                     oom_logging_cb);
       break;
     case BufferType::kIndirectDrawIndexBuffer:
-      buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(std::move(buffer));
+      buffer_wrapper =
+          std::make_unique<IndirectDrawIndexBuffer>(resource_tracking_string,
+                                                    std::move(buffer_allocator),
+                                                    create_info,
+                                                    oom_logging_cb);
       break;
     case BufferType::kAccelerationStructureBuffer:
     case BufferType::kShaderBindingTableBuffer:
     case BufferType::kSlabWrapperBuffer:
     case BufferType::kUnspecified:
-      buffer_wrapper = std::make_unique<BufferWrapper>(std::move(buffer));
+      buffer_wrapper = std::make_unique<BufferWrapper>(resource_tracking_string,
+                                                       std::move(buffer_allocator),
+                                                       create_info,
+                                                       oom_logging_cb);
       break;
     default:
       CHECK(false) << "Unsupported BufferType (" << create_info.buffer_type
@@ -65,31 +89,21 @@ BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
     const BufferCreateInfo& create_info,
     IndexBufferDataType data_type,
+    std::optional<BufferAllocatorShPtr> buffer_allocator_opt,
     std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer_wrapper = std::make_unique<IndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb), data_type);
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
+  CHECK_EQ(create_info.buffer_type, BufferType::kIndexBuffer) << "Invalid buffer_type";
+  BufferAllocatorShPtr buffer_allocator =
+      buffer_allocator_opt
+          ? buffer_allocator_opt.value()
+          : std::make_shared<DefaultBufferAllocator>(
+                resource_tracking_string, *this, create_info, oom_logging_cb);
+  buffer_allocator->validateCreateInfo(create_info);
 
-BufferWrapperUqPtr ResourceManager::createIndirectDrawVertexBuffer(
-    std::string_view resource_tracking_string,
-    const IndirectDrawVertexBufferCreateInfo& create_info,
-    std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer_wrapper = std::make_unique<IndirectDrawVertexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
-      create_info.items);
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
-
-BufferWrapperUqPtr ResourceManager::createIndirectDrawIndexBuffer(
-    std::string_view resource_tracking_string,
-    const IndirectDrawIndexBufferCreateInfo& create_info,
-    std::optional<LoggingCallback> oom_logging_cb) {
-  auto buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(
-      createBaseBuffer(resource_tracking_string, create_info, oom_logging_cb),
-      create_info.items);
+  auto buffer_wrapper = std::make_unique<IndexBuffer>(resource_tracking_string,
+                                                      std::move(buffer_allocator),
+                                                      create_info,
+                                                      data_type,
+                                                      oom_logging_cb);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
@@ -122,8 +136,6 @@ void ResourceManager::destroyBaseBuffer(resource_ptr<Buffer> buffer) {
 }
 
 void ResourceManager::destroyBuffer(BufferWrapperUqPtr buffer_wrapper) {
-  CHECK(buffer_wrapper);
-  destroyBaseBuffer(std::move(buffer_wrapper->buffer_));
   buffer_wrapper = nullptr;
 }
 

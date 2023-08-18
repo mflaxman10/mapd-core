@@ -6,12 +6,18 @@
 
 namespace gfx {
 
-VulkanPixelBuffer2d::VulkanPixelBuffer2d(resource_ptr<Buffer> buffer,
+VulkanPixelBuffer2d::VulkanPixelBuffer2d(std::string_view resource_tracking_string,
+                                         BufferAllocatorShPtr buffer_allocator,
                                          uint32_t width,
                                          uint32_t height,
                                          const PixelFormat pixel_format,
                                          void* data)
-    : PixelBuffer2d(std::move(buffer), width, height, pixel_format, data)
+    : PixelBuffer2d(resource_tracking_string,
+                    std::move(buffer_allocator),
+                    width,
+                    height,
+                    pixel_format,
+                    data)
     , cmd_buffer_{nullptr} {}
 
 VulkanPixelBuffer2d::~VulkanPixelBuffer2d() {
@@ -71,7 +77,7 @@ void VulkanPixelBuffer2d::readPixels(uint32_t width,
   // extract the buffer contents
   // returns the same data on repeat calls
   const uint64_t num_image_bytes = width * height * pixelFormatDataSize(pixel_format);
-  getData(data, num_image_bytes);
+  BufferWrapper::getData(data, num_image_bytes);
 }
 
 }  // namespace gfx

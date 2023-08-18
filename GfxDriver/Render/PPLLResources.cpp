@@ -277,6 +277,7 @@ void PPLLResources::createOrResizeListBuffers(
                                              {BufferType::kShaderStorageBuffer,
                                               list_buffer_size,
                                               BufferUsageBits::kStorageBufferBit},
+                                             std::nullopt,  // @TODO(se) buffer allocator
                                              oom_logging_cb);
     notifyChanged(NotifyChangedCallback::kRecordBuffer);
   }
@@ -289,11 +290,13 @@ void PPLLResources::createOrResizeListBuffers(
         notifyChanged(NotifyChangedCallback::kPayloadBuffer);
       }
     } else {
-      payload_buffer_ = resource_mgr.createBuffer("PPLL Payload",
-                                                  {BufferType::kShaderStorageBuffer,
-                                                   payload_buffer_size,
-                                                   BufferUsageBits::kStorageBufferBit},
-                                                  oom_logging_cb);
+      payload_buffer_ =
+          resource_mgr.createBuffer("PPLL Payload",
+                                    {BufferType::kShaderStorageBuffer,
+                                     payload_buffer_size,
+                                     BufferUsageBits::kStorageBufferBit},
+                                    std::nullopt,  // @TODO(se) buffer allocator
+                                    oom_logging_cb);
       notifyChanged(NotifyChangedCallback::kPayloadBuffer);
     }
   } else {

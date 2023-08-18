@@ -4,9 +4,11 @@
 #include <vector>
 
 #include "DataMgr/DataMgr.h"
+#include "GfxDriver/Resources/BufferAllocator.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxInterop/BufferMemoryDescriptor.h"
+#include "QueryRenderer/QueryBufferAllocator.h"
 #include "QueryRenderer/SlabAddressTable.h"
 
 namespace QueryRenderer {
@@ -19,15 +21,15 @@ class QueryBufferManager : boost::noncopyable {
   ~QueryBufferManager();
 
   struct BuffersAndDescriptor {
-    gfx::BufferWrapperUqPtr imported_buffer;
+    gfx::BufferWrapperUqPtr buffer;
     gfx::HostVisibleBufferWrapperUqPtr host_visible_buffer;
     gfx::BufferMemoryDescriptor descriptor;
   };
 
-  BuffersAndDescriptor createImportedBuffer(std::string_view resource_tracking_string,
-                                            const gfx::BufferCreateInfo& create_info);
+  BuffersAndDescriptor createQueryBuffer(std::string_view resource_tracking_string,
+                                         const gfx::BufferCreateInfo& create_info);
 
-  void destroyImportedBuffer(BuffersAndDescriptor&& buffer_and_desc);
+  void destroyQueryBuffer(BuffersAndDescriptor&& buffer_and_desc);
 
   void destroyResources();
 
@@ -36,19 +38,25 @@ class QueryBufferManager : boost::noncopyable {
 
   void slabsChangedCB(const int gpu_id, const bool is_slab);
 
+  gfx::BufferAllocatorShPtr getBufferAllocator() const;
+
  private:
   gfx::DeviceContext& device_ctx_;
   Data_Namespace::DataMgr* data_mgr_;
 
   std::unique_ptr<SlabAddressTable> slab_address_table_;
-  std::vector<gfx::BufferWrapperUqPtr> wrapper_buffers_;
+  std::map<uint64_t, gfx::BufferWrapperUqPtr> wrapper_buffers_;
 
   std::mutex slabs_changed_mutex_;
   bool slabs_changed_;
   uint32_t slabs_changed_cbid_;
 
+  gfx::BufferAllocatorShPtr buffer_allocator_;
+
   void destroyWrapperBuffers();
   bool slabsChanged();
+
+  friend class QueryBufferAllocator;
 };
 
 }  // namespace QueryRenderer

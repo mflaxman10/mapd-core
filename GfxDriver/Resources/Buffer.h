@@ -41,12 +41,12 @@ class Buffer : public Resource {
                              uint64_t num_bytes,
                              uint64_t byte_offset) = 0;
 
-  virtual void getData(void* data, const uint64_t num_bytes) = 0;
+  virtual void getData(void* data,
+                       const uint64_t num_bytes,
+                       const uint64_t byte_offset = 0ULL) = 0;
 
   // returns 0 if invalid
   virtual DeviceAddress getDeviceAddress() const = 0;
-
-  virtual void markDirty() {}
 
  protected:
   ResourceHandle resource_handle_;

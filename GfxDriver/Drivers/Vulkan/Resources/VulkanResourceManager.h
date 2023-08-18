@@ -67,6 +67,7 @@ class VulkanResourceManager : public ResourceManager {
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
+      std::optional<BufferAllocatorShPtr> buffer_allocator,
       std::optional<LoggingCallback> oom_logging_cb) override;
 
   BufferWrapperUqPtr createPixelBuffer(
@@ -75,6 +76,7 @@ class VulkanResourceManager : public ResourceManager {
       uint32_t height,
       PixelFormat pixel_format,
       void* pixel_data,
+      std::optional<BufferAllocatorShPtr> buffer_allocator,
       std::optional<LoggingCallback> oom_logging_cb) override;
 
   resource_ptr<GraphicsPipeline> createGraphicsPipeline(

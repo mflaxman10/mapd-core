@@ -464,6 +464,11 @@ const gfx::BufferWrapper* RootPerGpuData::getSlabAddressTableBuffer() const {
   return query_buffer_mgr_->getSlabAddressTableBuffer();
 }
 
+gfx::BufferAllocatorShPtr RootPerGpuData::getBufferAllocator() const {
+  CHECK(query_buffer_mgr_);
+  return query_buffer_mgr_->getBufferAllocator();
+}
+
 GpuId BasePerGpuData::getGpuId() const {
   return root_per_gpu_data_.getGpuId();
 }

@@ -194,7 +194,9 @@ class VulkanCommandExecutor : public CommandExecutor {
   VkPipeline bound_compute_pipeline_;
   VkPipeline bound_raytracing_pipeline_;
   std::array<VkBuffer, 2> bound_vertex_buffers_;
+  std::array<uint64_t, 2> bound_vertex_buffers_offset_bytes_;
   VkBuffer bound_index_buffer_;
+  uint64_t bound_index_buffer_offset_bytes_;
 
   void autobindViewport();
   void bindPipeline(const VkCommandBuffer vk_cmd_buffer,
@@ -204,7 +206,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   void bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
                         const VertexBuffer& vertex_buffer,
                         const uint32_t binding,
-                        const uint64_t offset_bytes);
+                        const uint64_t additional_offset_bytes);
   void bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
                        const IndexBuffer& index_buffer);
   inline void clearBindings() {

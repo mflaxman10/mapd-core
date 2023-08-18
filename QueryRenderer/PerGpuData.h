@@ -225,6 +225,8 @@ class RootPerGpuData : private boost::noncopyable {
 
   const gfx::BufferWrapper* getSlabAddressTableBuffer() const;
 
+  gfx::BufferAllocatorShPtr getBufferAllocator() const;
+
  private:
   const gfx::DriverInstance& driver_;
   gfx::DeviceContextUqPtr device_ctx_;

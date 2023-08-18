@@ -214,14 +214,14 @@ BufferWrapperUqPtr PBRMaterialManager::Impl::createBuffer(
   return resource_mgr.createBuffer("Material SSBO",
                                    {gfx::BufferType::kShaderStorageBuffer,
                                     getBufferDataSize(),
-                                    gfx::BufferUsageBits::kNone,
+                                    gfx::BufferUsageBits::kStorageBufferBit,
                                     access_type});
 }
 
 void PBRMaterialManager::Impl::updateBufferData(BufferWrapper& buffer) {
   if (is_buffer_dirty_) {
     auto buffer_size = getBufferDataSize();
-    if (buffer.getNumBytes() < buffer_size) {
+    if (!buffer.isUsable() || buffer.getNumBytes() < buffer_size) {
       buffer.rebuild(materials_.data(), buffer_size);
     } else {
       buffer.updateSubData(materials_.data(), buffer_size, 0);

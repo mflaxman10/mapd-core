@@ -148,9 +148,6 @@ void VulkanBaseBuffer::makeEmpty() {
 }
 
 uint64_t VulkanBaseBuffer::getGpuAllocationSize() const {
-  // this still returns the logical size of an imported buffer
-  // even though it takes up no additional GPU memory
-  // this distinction should be handled by a higher-level API
   return vulkan_allocation_ ? vulkan_allocation_->size() : 0ULL;
 }
 
@@ -304,7 +301,9 @@ void VulkanBaseBuffer::updateSubData(const void* data,
   memcpy(buffer_data, data, num_bytes);
 }
 
-void VulkanBaseBuffer::getData(void* data, const uint64_t num_bytes) {
+void VulkanBaseBuffer::getData(void* data,
+                               const uint64_t num_bytes,
+                               const uint64_t byte_offset) {
   CHECK_LE(num_bytes, state_.size) << "Buffer size mismatch";
   if (isMappable()) {
     // unmap on exit
@@ -318,7 +317,9 @@ void VulkanBaseBuffer::getData(void* data, const uint64_t num_bytes) {
     CHECK(buffer_data);
 
     // copy data
-    memcpy(data, buffer_data, num_bytes);
+    void* offset_buffer_data =
+        reinterpret_cast<void*>(reinterpret_cast<int8_t*>(buffer_data) + byte_offset);
+    memcpy(data, offset_buffer_data, num_bytes);
   } else {
     VulkanDeviceContext& vk_device = static_cast<VulkanDeviceContext&>(
         *const_cast<DeviceContext*>(&getDeviceContext()));

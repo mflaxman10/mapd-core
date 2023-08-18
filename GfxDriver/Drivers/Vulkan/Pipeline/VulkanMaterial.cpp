@@ -539,7 +539,7 @@ void VulkanMaterial::setBufferInfoForBuffer(const BufferWrapper* buffer,
   auto& buffer_info = getWriterInfoForBinding(binding).buffer_info;
 
   buffer_info.buffer = reinterpret_cast<VkBuffer>(buffer->getResourceHandle());
-  buffer_info.offset = 0;
+  buffer_info.offset = buffer->getAllocationOffsetBytes();
   buffer_info.range = buffer->getNumBytes();
 
   descriptors_dirty_ = true;

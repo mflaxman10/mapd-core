@@ -5,12 +5,16 @@
 #include <memory>
 
 #include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
+#include "GfxDriver/Resources/BufferAllocator.h"
 
 namespace gfx {
 
 class VertexBuffer : public BufferWrapper {
  public:
-  explicit VertexBuffer(resource_ptr<Buffer> buffer);
+  explicit VertexBuffer(std::string_view resource_tracking_string,
+                        BufferAllocatorShPtr buffer_allocator,
+                        const BufferCreateInfo& create_info,
+                        std::optional<LoggingCallback> oom_logging_cb);
 
   ~VertexBuffer() override = default;
 

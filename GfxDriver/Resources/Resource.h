@@ -22,6 +22,10 @@ class Resource : boost::noncopyable {
   UniqueResourceId getUniqueResourceId() const;
 
   virtual ResourceHandle getResourceHandle() const = 0;
+
+  // this will always report the memory usage regardless of where
+  // and how that memory is allocated (Vulkan, CUDA, slab)
+  // filter by type elsewhere as required for statistics purposes
   virtual uint64_t getGpuAllocationSize() const { return 0ULL; }
 
   bool isUsable() const;

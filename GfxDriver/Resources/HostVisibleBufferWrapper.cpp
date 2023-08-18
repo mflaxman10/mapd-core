@@ -23,9 +23,9 @@ BufferWrapper& HostVisibleBufferWrapper::getSourceBufferWrapper() const {
 Buffer& HostVisibleBufferWrapper::getSourceBuffer() {
   CHECK(source_buffer_wrapper_)
       << "Source buffer wrapper is invalid. It was already released";
-  CHECK(source_buffer_wrapper_->buffer_)
+  CHECK(source_buffer_wrapper_->buffer_allocation_)
       << "Source buffer is invalid. It was already destroyed";
-  return *(source_buffer_wrapper_->buffer_);
+  return source_buffer_wrapper_->buffer_allocation_->buffer;
 }
 
 }  // namespace gfx

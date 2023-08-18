@@ -3,6 +3,10 @@
 #include "CudaMgr/CudaMgr.h"
 #include "DataMgr/DataMgr.h"
 #include "GfxDriver/DeviceContext.h"
+#include "QueryRenderer/QueryBufferAllocator.h"
+
+#define ENABLE_SLAB_ALLOCATION false
+#define LOG_QUERY_BUFFER_LIFETIME false
 
 namespace QueryRenderer {
 
@@ -15,28 +19,37 @@ QueryBufferManager::QueryBufferManager(gfx::DeviceContext& device_ctx,
     , slabs_changed_{false}
     , slabs_changed_cbid_{0u} {
 #ifdef HAVE_CUDA
-  // register interest in device memory allocation map changed
   if (data_mgr_ && data_mgr_->getCudaMgr()) {
+    // register interest in device memory allocation map changed
     slabs_changed_cbid_ =
         data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().registerMapChangedCB(
-            [this](auto&&... args) {
-              return this->slabsChangedCB(std::forward<decltype(args)>(args)...);
+            [this](const int gpu_id, const bool is_slab) {
+              this->slabsChangedCB(gpu_id, is_slab);
             });
+
+    // create buffer allocator
+    buffer_allocator_ =
+        std::make_unique<QueryBufferAllocator>(*this, data_mgr_, device_ctx_.getGpuId());
   }
 #endif
 }
 
 QueryBufferManager::~QueryBufferManager() {
 #ifdef HAVE_CUDA
-  // unregister interest in device memory allocation map changed
-  if (data_mgr_ && data_mgr_->getCudaMgr() && slabs_changed_cbid_) {
-    data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().unregisterMapChangedCB(
-        slabs_changed_cbid_);
+  if (data_mgr_ && data_mgr_->getCudaMgr()) {
+    // unregister interest in device memory allocation map changed
+    if (slabs_changed_cbid_) {
+      data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().unregisterMapChangedCB(
+          slabs_changed_cbid_);
+    }
+
+    // destroy buffer allocator
+    buffer_allocator_ = nullptr;
   }
 #endif
 }
 
-QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createImportedBuffer(
+QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createQueryBuffer(
     std::string_view resource_tracking_string,
     const gfx::BufferCreateInfo& create_info) {
   BuffersAndDescriptor result;
@@ -46,38 +59,48 @@ QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createImportedBuffe
   // if CUDA available, allocate memory with CUDA and wrap a device-local buffer
 #ifdef HAVE_CUDA
   if (data_mgr_ && data_mgr_->getCudaMgr()) {
-    // allocate memory
-    auto const gpu_id = device_ctx_.getGpuId();
-    result.descriptor.handle =
-        data_mgr_->getCudaMgr()->allocateDeviceMem(create_info.size, gpu_id);
-    CHECK(result.descriptor.handle);
+    if (ENABLE_SLAB_ALLOCATION) {
+      // buffer (includes allocation)
+      result.buffer = resource_mgr.createBuffer(
+          resource_tracking_string, create_info, buffer_allocator_);
 
-    // get map and find the allocation we just made
-    // @TODO separate this allocation from slab allocations
-    // @TODO allocate it FROM a slab with DataMgr (offset?)
-    auto const device_memory_allocation_map =
-        data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().getMap();
-    auto const itr = device_memory_allocation_map.find(
-        reinterpret_cast<CudaMgr_Namespace::DeviceMemoryAllocationMap::DevicePtr>(
-            result.descriptor.handle));
-    CHECK(itr != device_memory_allocation_map.end()) << "Failed to find CUDA allocation";
+      // actual CUDA address is slab plus offset
+      result.descriptor.handle =
+          reinterpret_cast<int8_t*>(result.buffer->getAllocationBasePtr() +
+                                    result.buffer->getAllocationOffsetBytes());
+    } else {
+      // allocate memory
+      auto const gpu_id = device_ctx_.getGpuId();
+      result.descriptor.handle =
+          data_mgr_->getCudaMgr()->allocateDeviceMem(create_info.size, gpu_id);
+      CHECK(result.descriptor.handle);
 
-    // the actual CreateInfo
-    gfx::BufferCreateInfo ci{create_info};
+      // get map and find the allocation we just made
+      auto const device_memory_allocation_map =
+          data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().getMap();
+      auto const itr = device_memory_allocation_map.find(
+          reinterpret_cast<CudaMgr_Namespace::DeviceMemoryAllocationMap::DevicePtr>(
+              result.descriptor.handle));
+      CHECK(itr != device_memory_allocation_map.end())
+          << "Failed to find CUDA allocation";
 
-    // get handle and export FD
-    ci.import_allocation_fd = data_mgr_->getCudaMgr()->exportHandle(itr->second.handle);
-    CHECK_GE(ci.import_allocation_fd, 0) << "Failed to export CUDA allocation";
+      // the actual CreateInfo
+      gfx::BufferCreateInfo ci{create_info};
 
-    // for an imported CUDA buffer, buffer must be DeviceLocal
-    // previously this would have been ExternalApi, but that's
-    // only when you then want to EXPORT the buffer back to CUDA
-    // which we are no longer doing
-    ci.access_type = gfx::BufferAccessType::kDeviceLocal;
+      // get handle and export FD
+      ci.import_allocation_fd = data_mgr_->getCudaMgr()->exportHandle(itr->second.handle);
+      CHECK_GE(ci.import_allocation_fd, 0) << "Failed to export CUDA allocation";
 
-    // create buffer
-    result.imported_buffer = resource_mgr.createBuffer(resource_tracking_string, ci);
-    CHECK(result.imported_buffer);
+      // for an imported CUDA buffer, buffer must be DeviceLocal
+      // previously this would have been ExternalApi, but that's
+      // only when you then want to EXPORT the buffer back to CUDA
+      // which we are no longer doing
+      ci.access_type = gfx::BufferAccessType::kDeviceLocal;
+
+      // create buffer
+      result.buffer = resource_mgr.createBuffer(resource_tracking_string, ci);
+      CHECK(result.buffer);
+    }
   }
 #endif
 
@@ -100,18 +123,61 @@ QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createImportedBuffe
   // the size
   result.descriptor.num_bytes = create_info.size;
 
+  if (LOG_QUERY_BUFFER_LIFETIME) {
+    std::cout << "**** Creating QueryBuffer '" << result.buffer->getTrackingData().origin
+              << "'" << std::endl;
+    std::cout << "****   cuda address   0x" << std::hex
+              << reinterpret_cast<uint64_t>(result.descriptor.handle) << std::dec
+              << std::endl;
+    std::cout << "****   vulkan address 0x" << std::hex
+              << result.buffer->getDeviceAddress() << std::dec << std::endl;
+    std::cout << "****   num_bytes      0x" << std::hex << result.descriptor.num_bytes
+              << std::dec << " (" << result.descriptor.num_bytes << ")" << std::endl;
+    std::cout << "****   offset_bytes   0x" << std::hex
+              << result.buffer->getAllocationOffsetBytes() << std::dec << " ("
+              << result.buffer->getAllocationOffsetBytes() << ")" << std::endl;
+  }
+
   // done
   return result;
 }
 
-void QueryBufferManager::destroyImportedBuffer(
+void QueryBufferManager::destroyQueryBuffer(
     QueryBufferManager::BuffersAndDescriptor&& buffers_and_descriptor) {
+  if (LOG_QUERY_BUFFER_LIFETIME) {
+    std::cout << "**** Destroying QueryBuffer '"
+              << buffers_and_descriptor.buffer->getTrackingData().origin << "'"
+              << std::endl;
+    std::cout << "****   cuda address   0x" << std::hex
+              << reinterpret_cast<uint64_t>(buffers_and_descriptor.descriptor.handle)
+              << std::dec << std::endl;
+    std::cout << "****   vulkan address 0x" << std::hex
+              << buffers_and_descriptor.buffer->getDeviceAddress() << std::dec
+              << std::endl;
+    std::cout << "****   num_bytes      0x" << std::hex
+              << buffers_and_descriptor.descriptor.num_bytes << std::dec << " ("
+              << buffers_and_descriptor.descriptor.num_bytes << ")" << std::endl;
+    std::cout << "****   offset_bytes   0x" << std::hex
+              << buffers_and_descriptor.buffer->getAllocationOffsetBytes() << std::dec
+              << " (" << buffers_and_descriptor.buffer->getAllocationOffsetBytes() << ")"
+              << std::endl;
+  }
+
   // destroy buffer
   auto& resource_mgr = device_ctx_.getResourceManager();
-  if (buffers_and_descriptor.imported_buffer) {
-    // destroy imported buffer
+  if (buffers_and_descriptor.buffer) {
+    // destroy buffer
     CHECK(!buffers_and_descriptor.host_visible_buffer);
-    resource_mgr.destroyBuffer(std::move(buffers_and_descriptor.imported_buffer));
+    resource_mgr.destroyBuffer(std::move(buffers_and_descriptor.buffer));
+
+#ifdef HAVE_CUDA
+    // free allocation
+    if (data_mgr_ && data_mgr_->getCudaMgr() && !ENABLE_SLAB_ALLOCATION) {
+      CHECK(buffers_and_descriptor.descriptor.handle);
+      CHECK_GT(buffers_and_descriptor.descriptor.num_bytes, 0u);
+      data_mgr_->getCudaMgr()->freeDeviceMem(buffers_and_descriptor.descriptor.handle);
+    }
+#endif
   } else {
     // unmap and destroy host-visible buffer
     CHECK(buffers_and_descriptor.host_visible_buffer);
@@ -120,15 +186,6 @@ void QueryBufferManager::destroyImportedBuffer(
     resource_mgr.destroyHostVisibleBuffer(
         std::move(buffers_and_descriptor.host_visible_buffer));
   }
-
-#ifdef HAVE_CUDA
-  // free allocation
-  if (data_mgr_ && data_mgr_->getCudaMgr()) {
-    CHECK(buffers_and_descriptor.descriptor.handle);
-    CHECK_GT(buffers_and_descriptor.descriptor.num_bytes, 0u);
-    data_mgr_->getCudaMgr()->freeDeviceMem(buffers_and_descriptor.descriptor.handle);
-  }
-#endif
 }
 
 void QueryBufferManager::destroyResources() {
@@ -146,12 +203,6 @@ void QueryBufferManager::updateSlabAddressTableAndBuffers() {
   if (!slabsChanged()) {
     return;
   }
-
-  // prepare to (re)build table
-  slab_address_table_->reset();
-
-  // destroy existing buffers
-  destroyWrapperBuffers();
 
   // tolerate lack of DataMgr/CudaMgr
   if (!data_mgr_ || !data_mgr_->getCudaMgr()) {
@@ -171,45 +222,57 @@ void QueryBufferManager::updateSlabAddressTableAndBuffers() {
     // we only care about slab allocations, and only ones on this GPU
     // only slab allocation changes will trigger this anyway
     if (allocation.device_uuid == device_ctx_.getGpuUUID() && allocation.is_slab) {
-      // export this allocation
-      int exported_fd = data_mgr_->getCudaMgr()->exportHandle(allocation.handle);
-      CHECK(exported_fd);
+      // do we already have a wrapper for this slab?
+      // if we do not, create one
+      auto itr = wrapper_buffers_.find(cuda_addr);
+      if (itr == wrapper_buffers_.end()) {
+        // export this allocation
+        int exported_fd = data_mgr_->getCudaMgr()->exportHandle(allocation.handle);
+        CHECK(exported_fd);
 
-      // create the wrapper buffer
-      gfx::BufferWrapperUqPtr wrapper_buffer;
-      try {
-        wrapper_buffer =
-            resource_mgr.createBuffer("Slab Wrapper",
-                                      {gfx::BufferType::kSlabWrapperBuffer,
-                                       allocation.size,
-                                       gfx::BufferUsageBits::kDeviceAddressBit,
-                                       gfx::BufferAccessType::kDeviceLocal,
-                                       exported_fd});
-      } catch (std::exception&) {
-        // close the file descriptor before throwing further
-        close(exported_fd);
+        // create the wrapper buffer
+        gfx::BufferWrapperUqPtr wrapper_buffer;
+        try {
+          // construct meaningful name
+          std::stringstream ss;
+          ss << "Slab " << slab_address_table_->numEntries() << " Wrapper Buffer, GPU "
+             << allocation.device_num << ", Device Address 0x" << std::hex << cuda_addr
+             << std::dec << ", Size " << allocation.size;
 
-        // reset and destroy all buffers
-        slab_address_table_->reset();
-        destroyWrapperBuffers();
+          // create buffer
+          wrapper_buffer =
+              resource_mgr.createBuffer(ss.str(),
+                                        {gfx::BufferType::kSlabWrapperBuffer,
+                                         allocation.size,
+                                         gfx::BufferUsageBits::kDeviceAddressBit,
+                                         gfx::BufferAccessType::kDeviceLocal,
+                                         exported_fd});
+        } catch (std::exception&) {
+          // close the file descriptor before throwing further
+          close(exported_fd);
 
-        // and then...
-        throw;
+          // reset and destroy all buffers
+          slab_address_table_->reset();
+          destroyWrapperBuffers();
+
+          // and then...
+          throw;
+        }
+
+        // store buffer
+        CHECK(wrapper_buffers_.try_emplace(cuda_addr, std::move(wrapper_buffer)).second);
       }
-
-      // get the Vulkan buffer base address
-      auto const vulkan_addr = wrapper_buffer->getBuffer().getDeviceAddress();
-      CHECK(vulkan_addr);
-
-      // add to table
-      slab_address_table_->addEntry(cuda_addr, vulkan_addr);
-
-      // store buffer
-      wrapper_buffers_.emplace_back(std::move(wrapper_buffer));
     }
   }
 
-  // finalize the table and update the shared uniform buffer
+  // now rebuild the slab address table to match
+  // the wrapper buffers map will be in slab base address order
+  slab_address_table_->reset();
+  for (auto const& itr : wrapper_buffers_) {
+    auto const cuda_addr = itr.first;
+    auto const vulkan_addr = itr.second->getDeviceAddress();
+    slab_address_table_->addEntry(cuda_addr, vulkan_addr);
+  }
   slab_address_table_->finalizeAndUpdateBuffer();
 #endif
 }
@@ -218,8 +281,8 @@ void QueryBufferManager::destroyWrapperBuffers() {
   auto& resource_mgr = device_ctx_.getResourceManager();
 
   // destroy all buffers
-  for (auto& wrapper_buffer : wrapper_buffers_) {
-    resource_mgr.destroyBuffer(std::move(wrapper_buffer));
+  for (auto& itr : wrapper_buffers_) {
+    resource_mgr.destroyBuffer(std::move(itr.second));
   }
   wrapper_buffers_.clear();
 }
@@ -238,6 +301,10 @@ bool QueryBufferManager::slabsChanged() {
   bool changed = slabs_changed_;
   slabs_changed_ = false;
   return changed;
+}
+
+gfx::BufferAllocatorShPtr QueryBufferManager::getBufferAllocator() const {
+  return buffer_allocator_;
 }
 
 }  // namespace QueryRenderer

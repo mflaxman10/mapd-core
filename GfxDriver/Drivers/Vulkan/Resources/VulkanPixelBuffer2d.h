@@ -14,7 +14,8 @@ class VulkanCommandBuffer;
 */
 class VulkanPixelBuffer2d : public PixelBuffer2d {
  public:
-  explicit VulkanPixelBuffer2d(resource_ptr<Buffer> buffer,
+  explicit VulkanPixelBuffer2d(std::string_view resource_tracking_string,
+                               BufferAllocatorShPtr buffer_allocator,
                                uint32_t width,
                                uint32_t height,
                                const PixelFormat pixel_format,

@@ -39,7 +39,9 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , bound_graphics_pipeline_{VK_NULL_HANDLE}
     , bound_compute_pipeline_{VK_NULL_HANDLE}
     , bound_vertex_buffers_{VK_NULL_HANDLE, VK_NULL_HANDLE}
-    , bound_index_buffer_{VK_NULL_HANDLE} {}
+    , bound_vertex_buffers_offset_bytes_{0ULL, 0ULL}
+    , bound_index_buffer_{VK_NULL_HANDLE}
+    , bound_index_buffer_offset_bytes_{0ULL} {}
 
 const DeviceContext& VulkanCommandExecutor::getDeviceContext() const {
   return device_context_;
@@ -298,12 +300,16 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
 void VulkanCommandExecutor::bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
                                              const VertexBuffer& vertex_buffer,
                                              const uint32_t binding,
-                                             const uint64_t offset_bytes) {
+                                             const uint64_t additional_offset_bytes) {
   auto vk_vertex_buffer = reinterpret_cast<VkBuffer>(vertex_buffer.getResourceHandle());
   CHECK_LT(binding, bound_vertex_buffers_.size());
-  if (vk_vertex_buffer != bound_vertex_buffers_[binding]) {
+  VkDeviceSize offset_bytes =
+      vertex_buffer.getAllocationOffsetBytes() + additional_offset_bytes;
+  if (vk_vertex_buffer != bound_vertex_buffers_[binding] ||
+      offset_bytes != bound_vertex_buffers_offset_bytes_[binding]) {
     vkCmdBindVertexBuffers(vk_cmd_buffer, binding, 1, &vk_vertex_buffer, &offset_bytes);
     bound_vertex_buffers_[binding] = vk_vertex_buffer;
+    bound_vertex_buffers_offset_bytes_[binding] = offset_bytes;
   }
   CHECK(bound_vertex_buffers_[binding] != VK_NULL_HANDLE);
 }
@@ -311,13 +317,16 @@ void VulkanCommandExecutor::bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer
 void VulkanCommandExecutor::bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
                                             const IndexBuffer& index_buffer) {
   auto vk_index_buffer = reinterpret_cast<VkBuffer>(index_buffer.getResourceHandle());
-  if (vk_index_buffer != bound_index_buffer_) {
+  VkDeviceSize offset_bytes = index_buffer.getAllocationOffsetBytes();
+  if (vk_index_buffer != bound_index_buffer_ ||
+      offset_bytes != bound_index_buffer_offset_bytes_) {
     vkCmdBindIndexBuffer(
         vk_cmd_buffer,
         vk_index_buffer,
-        0u,
+        offset_bytes,
         index_buffer_data_type_to_vk_index_type(index_buffer.getIndexDataType()));
     bound_index_buffer_ = vk_index_buffer;
+    bound_index_buffer_offset_bytes_ = offset_bytes;
   }
   CHECK(bound_index_buffer_ != VK_NULL_HANDLE);
 }
@@ -410,9 +419,13 @@ void VulkanCommandExecutor::drawIndirect(Pipeline& pipeline,
 
   // draw
   auto buffer_handle = reinterpret_cast<VkBuffer>(indirect_buffer.getResourceHandle());
-  VkDeviceSize offset = first_index * sizeof(VkDrawIndirectCommand);
-  vkCmdDrawIndirect(
-      vk_cmd_buffer, buffer_handle, offset, draw_count, sizeof(VkDrawIndirectCommand));
+  VkDeviceSize offset_bytes = indirect_buffer.getAllocationOffsetBytes() +
+                              (first_index * sizeof(VkDrawIndirectCommand));
+  vkCmdDrawIndirect(vk_cmd_buffer,
+                    buffer_handle,
+                    offset_bytes,
+                    draw_count,
+                    sizeof(VkDrawIndirectCommand));
 }
 
 void VulkanCommandExecutor::drawIndirectIndexed(
@@ -438,10 +451,11 @@ void VulkanCommandExecutor::drawIndirectIndexed(
 
   // draw
   auto buffer_handle = reinterpret_cast<VkBuffer>(indirect_buffer.getResourceHandle());
-  VkDeviceSize offset = first_index * sizeof(VkDrawIndexedIndirectCommand);
+  VkDeviceSize offset_bytes = indirect_buffer.getAllocationOffsetBytes() +
+                              (first_index * sizeof(VkDrawIndexedIndirectCommand));
   vkCmdDrawIndexedIndirect(vk_cmd_buffer,
                            buffer_handle,
-                           offset,
+                           offset_bytes,
                            draw_count,
                            sizeof(VkDrawIndexedIndirectCommand));
 }

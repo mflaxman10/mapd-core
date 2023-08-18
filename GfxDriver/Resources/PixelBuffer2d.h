@@ -7,12 +7,12 @@ namespace gfx {
 
 class PixelBuffer2d : public BufferWrapper {
  public:
-  explicit PixelBuffer2d(resource_ptr<Buffer> buffer,
+  explicit PixelBuffer2d(std::string_view resource_tracking_string,
+                         BufferAllocatorShPtr buffer_allocator,
                          uint32_t width,
                          uint32_t height,
                          const PixelFormat pixel_format,
                          void* data = nullptr);
-
   ~PixelBuffer2d() override = default;
 
   uint32_t getWidth() const { return width_; }

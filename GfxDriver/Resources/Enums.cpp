@@ -395,6 +395,37 @@ RasterSampleCount value_to_raster_sample_count(const uint32_t value) {
   return RasterSampleCount::kCOUNT;
 }
 
+ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
+  switch (buffer_type) {
+    case BufferType::kVertexBuffer:
+      return ResourceType::kVertexBuffer;
+    case BufferType::kPixelBuffer:
+      return ResourceType::kPixelBuffer;
+    case BufferType::kUniformBuffer:
+      return ResourceType::kUniformBuffer;
+    case BufferType::kIndexBuffer:
+      return ResourceType::kIndexBuffer;
+    case BufferType::kIndirectDrawVertexBuffer:
+      return ResourceType::kIndirectDrawVertexBuffer;
+    case BufferType::kIndirectDrawIndexBuffer:
+      return ResourceType::kIndirectDrawIndexBuffer;
+    case BufferType::kShaderStorageBuffer:
+      return ResourceType::kShaderStorageBuffer;
+    case BufferType::kAccelerationStructureBuffer:
+      return ResourceType::kAccelerationStructureBuffer;
+    case BufferType::kShaderBindingTableBuffer:
+      return ResourceType::kShaderBindingTableBuffer;
+    case BufferType::kSlabWrapperBuffer:
+      return ResourceType::kSlabWrapperBuffer;
+    case BufferType::kUnspecified:
+      return ResourceType::kBaseBuffer;
+    case BufferType::kCOUNT:
+      break;
+  }
+  UNREACHABLE();
+  return ResourceType{0};
+}
+
 uint32_t pixelFormatDataSize(const PixelFormat value) {
   switch (value) {
     case PixelFormat::kR8:

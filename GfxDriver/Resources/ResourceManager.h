@@ -21,6 +21,9 @@
 
 namespace gfx {
 
+class LocalBufferAllocator;
+using DefaultBufferAllocator = LocalBufferAllocator;
+
 class ResourceManager {
  public:
   explicit ResourceManager(const DeviceContext& device_ctx,
@@ -93,22 +96,14 @@ class ResourceManager {
   BufferWrapperUqPtr createBuffer(
       std::string_view resource_tracking_string,
       const BufferCreateInfo& create_info,
+      std::optional<BufferAllocatorShPtr> buffer_allocator = std::nullopt,
       std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   BufferWrapperUqPtr createIndexBuffer(
       std::string_view resource_tracking_string,
       const BufferCreateInfo& create_info,
       IndexBufferDataType data_type = IndexBufferDataType::kUnsigned32,
-      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
-
-  BufferWrapperUqPtr createIndirectDrawVertexBuffer(
-      std::string_view resource_tracking_string,
-      const IndirectDrawVertexBufferCreateInfo& create_info,
-      std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
-
-  BufferWrapperUqPtr createIndirectDrawIndexBuffer(
-      std::string_view resource_tracking_string,
-      const IndirectDrawIndexBufferCreateInfo& create_info,
+      std::optional<BufferAllocatorShPtr> buffer_allocator = std::nullopt,
       std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
 
   HostVisibleBufferWrapperUqPtr createHostVisibleBuffer(
@@ -123,6 +118,7 @@ class ResourceManager {
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
+      std::optional<BufferAllocatorShPtr> buffer_allocator = std::nullopt,
       std::optional<LoggingCallback> oom_logging_cb = std::nullopt) = 0;
 
   virtual BufferWrapperUqPtr createPixelBuffer(
@@ -131,6 +127,7 @@ class ResourceManager {
       uint32_t height,
       PixelFormat pixel_format,
       void* pixel_data,
+      std::optional<BufferAllocatorShPtr> buffer_allocator = std::nullopt,
       std::optional<LoggingCallback> oom_logging_cb = std::nullopt) = 0;
 
   virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);

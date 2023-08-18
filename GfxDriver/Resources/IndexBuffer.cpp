@@ -2,8 +2,15 @@
 
 namespace gfx {
 
-IndexBuffer::IndexBuffer(resource_ptr<Buffer> buffer, IndexBufferDataType data_type)
-    : BufferWrapper{std::move(buffer)}
+IndexBuffer::IndexBuffer(std::string_view resource_tracking_string,
+                         BufferAllocatorShPtr buffer_allocator,
+                         const BufferCreateInfo& create_info,
+                         IndexBufferDataType data_type,
+                         std::optional<LoggingCallback> oom_logging_cb)
+    : BufferWrapper(resource_tracking_string,
+                    std::move(buffer_allocator),
+                    create_info,
+                    oom_logging_cb)
     , data_type_{data_type}
     , num_items_{0}
     , primitive_assembly_dependency_{std::make_unique<PrimitiveAssemblyDependency>()} {}

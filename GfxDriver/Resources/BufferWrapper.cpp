@@ -2,106 +2,153 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
 namespace gfx {
 
-BufferWrapper::BufferWrapper(resource_ptr<Buffer> buffer) : buffer_(std::move(buffer)) {
-  CHECK(buffer_);
-  if (any_bits_set(buffer_->getUsageBits() & BufferUsageBits::kLayoutBufferBit)) {
+BufferWrapper::BufferWrapper(std::string_view resource_tracking_string,
+                             BufferAllocatorShPtr buffer_allocator,
+                             const BufferCreateInfo& create_info,
+                             std::optional<LoggingCallback> oom_logging_cb)
+    : resource_tracking_string_{resource_tracking_string}
+    , buffer_allocator_{buffer_allocator}
+    , buffer_type_{create_info.buffer_type}
+    , buffer_usage_{create_info.usage} {
+  if (any_bits_set(buffer_usage_ & BufferUsageBits::kLayoutBufferBit)) {
     layout_mgr_ = std::make_unique<BufferLayoutManager>(*this);
+  }
+  if (create_info.size) {
+    allocate(create_info.size, oom_logging_cb);
   }
 }
 
-const DeviceContext& BufferWrapper::getDeviceContext() const {
-  CHECK(buffer_);
-  return buffer_->getDeviceContext();
+BufferWrapper::~BufferWrapper() {
+  free();
 }
 
-const Buffer& BufferWrapper::getBuffer() const {
-  CHECK(buffer_);
-  return *buffer_;
+const DeviceContext& BufferWrapper::getDeviceContext() const {
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->buffer.getDeviceContext();
+}
+
+Buffer& BufferWrapper::getBuffer() const {
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->buffer;
 }
 
 BufferType BufferWrapper::getType() const {
-  CHECK(buffer_);
-  return buffer_->getType();
+  return buffer_type_;
 }
 
 ResourceType BufferWrapper::getResourceType() const {
-  CHECK(buffer_);
-  return buffer_->getResourceType();
+  return resource_type_from_buffer_type(buffer_type_);
 }
 
 ResourceHandle BufferWrapper::getResourceHandle() const {
-  CHECK(buffer_);
-  return buffer_->getResourceHandle();
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->buffer.getResourceHandle();
 }
 
 BufferAccessType BufferWrapper::getAccessType() const {
-  CHECK(buffer_);
-  return buffer_->getAccessType();
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->buffer.getAccessType();
+}
+
+BufferUsageBits BufferWrapper::getUsageBits() const {
+  return buffer_usage_;
 }
 
 bool BufferWrapper::isMappable() const {
-  CHECK(buffer_);
-  return buffer_->isMappable();
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->buffer.isMappable();
 }
 
-const ResourceTrackingData& BufferWrapper::getTrackingData() const {
-  CHECK(buffer_);
-  return buffer_->getTrackingData();
+const ResourceTrackingData& BufferWrapper::getTrackingData() {
+  CHECK(buffer_allocation_);
+  buffer_tracking_data_ = buffer_allocation_->buffer.getTrackingData();
+  if (resource_tracking_string_ != buffer_tracking_data_.origin) {
+    buffer_tracking_data_.origin = resource_tracking_string_ + " (allocated in '" +
+                                   buffer_tracking_data_.origin + "', Offset " +
+                                   std::to_string(buffer_allocation_->offset_bytes) + ")";
+  }
+  return buffer_tracking_data_;
 }
 
 uint64_t BufferWrapper::getNumBytes() const {
-  CHECK(buffer_);
-  return buffer_->getNumBytes();
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->num_bytes;
 }
 
-void BufferWrapper::markDirty() {
-  CHECK(buffer_);
-  buffer_->markDirty();
+uint64_t BufferWrapper::getAllocationBasePtr() const {
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->base_ptr;
+}
+
+uint64_t BufferWrapper::getAllocationOffsetBytes() const {
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->offset_bytes;
 }
 
 void BufferWrapper::validateUsability(const char* filename, int lineno) {
-  CHECK(buffer_);
-  buffer_->validateUsability(filename, lineno);
+  CHECK(buffer_allocation_);
+  buffer_allocation_->buffer.validateUsability(filename, lineno);
 }
 
 bool BufferWrapper::isUsable() const {
-  CHECK(buffer_);
-  return buffer_->isUsable();
+  if (buffer_allocation_) {
+    return buffer_allocation_->buffer.isUsable();
+  }
+  return false;
 }
 
 void BufferWrapper::rebuild(const void* data,
                             uint64_t num_bytes,
                             std::optional<LoggingCallback> oom_logging_cb) {
-  CHECK(buffer_);
-  buffer_->rebuild(data, num_bytes, oom_logging_cb);
+  if (buffer_allocation_) {
+    free();
+  }
+  allocate(num_bytes, oom_logging_cb);
+  if (data) {
+    CHECK(buffer_allocation_);
+    CHECK_LE(num_bytes, buffer_allocation_->num_bytes);
+    buffer_allocation_->buffer.updateSubData(
+        data, num_bytes, buffer_allocation_->offset_bytes);
+  }
 }
 
 void BufferWrapper::create(const void* data,
                            uint64_t num_bytes,
                            std::optional<LoggingCallback> oom_logging_cb) {
-  CHECK(buffer_);
-  buffer_->create(data, num_bytes, oom_logging_cb);
+  allocate(num_bytes, oom_logging_cb);
+  if (data) {
+    CHECK(buffer_allocation_);
+    CHECK_LE(num_bytes, buffer_allocation_->num_bytes);
+    buffer_allocation_->buffer.updateSubData(
+        data, num_bytes, buffer_allocation_->offset_bytes);
+  }
 }
 
 void BufferWrapper::updateSubData(const void* data,
                                   uint64_t num_bytes,
                                   uint64_t byte_offset) {
-  CHECK(buffer_);
-  buffer_->updateSubData(data, num_bytes, byte_offset);
+  CHECK(data);
+  CHECK(buffer_allocation_);
+  CHECK_LE(num_bytes + byte_offset, buffer_allocation_->num_bytes);
+  buffer_allocation_->buffer.updateSubData(
+      data, num_bytes, buffer_allocation_->offset_bytes + byte_offset);
 }
 
 void BufferWrapper::getData(void* data, const uint64_t num_bytes) const {
-  CHECK(buffer_);
-  buffer_->getData(data, num_bytes);
+  CHECK(data);
+  CHECK(buffer_allocation_);
+  CHECK_LE(num_bytes, buffer_allocation_->num_bytes);
+  buffer_allocation_->buffer.getData(data, num_bytes, buffer_allocation_->offset_bytes);
 }
 
 DeviceAddress BufferWrapper::getDeviceAddress() const {
-  CHECK(buffer_);
-  return buffer_->getDeviceAddress();
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->buffer.getDeviceAddress() + buffer_allocation_->offset_bytes;
 }
 
 //
@@ -117,9 +164,13 @@ BufferLayoutManager* BufferWrapper::getLayoutManager() const {
 
 void BufferWrapper::createWithLayout(const void* data,
                                      const uint64_t num_bytes,
-                                     const BufferLayoutShPtr& layout) {
+                                     const BufferLayoutShPtr& layout,
+                                     std::optional<LoggingCallback> oom_logging_cb) {
   CHECK(layout_mgr_) << "Buffer must be created with BufferUsageBits::kLayoutBuffer";
-  buffer_->create(data, num_bytes);
+  allocate(num_bytes, oom_logging_cb);
+  if (data) {
+    updateSubDataWithLayout(data, num_bytes, 0, layout);
+  }
   if (layout) {
     // this only happens with (you guessed it) Legacy Symbol
     layout_mgr_->deleteBufferLayoutsExcept(layout);
@@ -134,13 +185,50 @@ void BufferWrapper::updateSubDataWithLayout(const void* data,
                                             const uint64_t offset_bytes,
                                             const BufferLayoutShPtr& layout) {
   CHECK(layout_mgr_) << "Buffer must be created with BufferUsageBits::kLayoutBuffer";
+  CHECK(buffer_allocation_);
   layout_mgr_->validateBufferLayout(num_bytes, offset_bytes, layout);
-  buffer_->updateSubData(data, num_bytes, offset_bytes);
+  buffer_allocation_->buffer.updateSubData(data, num_bytes, offset_bytes);
   if (layout) {
     layout_mgr_->updateBufferLayouts(layout, num_bytes, offset_bytes);
   } else {
     CHECK_EQ(layout_mgr_->getNumBufferLayouts(), 0u);
   }
+}
+
+void BufferWrapper::allocate(const uint64_t num_bytes,
+                             std::optional<LoggingCallback> oom_logging_cb) {
+  // must not be a current allocation
+  CHECK(buffer_allocator_);
+  CHECK(!buffer_allocation_);
+
+  // do the allocation
+  buffer_allocation_ = buffer_allocator_->alloc(num_bytes);
+
+  // report if failed
+  if (!buffer_allocation_ && oom_logging_cb) {
+    auto const& device = getDeviceContext();
+    std::stringstream log_ss;
+    log_ss << "Failed to allocate buffer of " << num_bytes << " bytes on GPU "
+           << device.getGpuId();
+    log_ss << "\nResource: \"" << getTrackingData().origin << "\"";
+    log_ss << "\n\n";
+    device.logMemoryBudgetInfo(log_ss);
+    log_ss << "\n";
+    device.getResourceManager().logMemorySummary(log_ss);
+    log_ss << "\n";
+    (*oom_logging_cb)(log_ss);
+    LOG(ERROR) << log_ss.str();
+  }
+}
+
+void BufferWrapper::free() {
+  // must be a current allocation
+  CHECK(buffer_allocator_);
+  CHECK(buffer_allocation_);
+
+  // do the free
+  buffer_allocator_->free(std::move(buffer_allocation_));
+  CHECK(!buffer_allocation_);
 }
 
 }  // namespace gfx

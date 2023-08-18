@@ -47,7 +47,8 @@ class DistributedQueryRunner : public QueryRunner {
       const TableDescriptor* td) const override;
   std::shared_ptr<ResultSet> getCalcitePlan(const std::string& query_str,
                                             bool enable_watchdog,
-                                            bool as_json_str) const override;
+                                            bool is_explain_as_json_str,
+                                            bool is_explain_detailed) const override;
 
   LeafAggregator* getLeafAggregator() const { return leaf_aggregator_.get(); }
 

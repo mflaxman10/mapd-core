@@ -461,7 +461,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     const auto& cat = session_ptr->getCatalog();
     auto calcite_mgr = cat.getCalciteMgr();
     const auto calciteQueryParsingOption =
-        calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+        calcite_mgr->getCalciteQueryParsingOption(true, false, true, false);
     const auto calciteOptimizationOption =
         calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {}, true);
     const auto query_ra = calcite_mgr
@@ -760,7 +760,7 @@ int64_t HeavyDBLeafHandler::query_get_outer_fragment_count(
   // TODO MAT this should actually get the global or the session parameter for
   // view optimization
   const auto calciteQueryParsingOption =
-      calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+      calcite_mgr->getCalciteQueryParsingOption(true, false, true, false);
   const auto calciteOptimizationOption =
       calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {}, true);
   const auto query_ra = calcite_mgr

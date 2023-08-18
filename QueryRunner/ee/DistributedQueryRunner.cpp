@@ -121,7 +121,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
     const auto& cat = session_info_->getCatalog();
     auto calcite_mgr = cat.getCalciteMgr();
     const auto calciteQueryParsingOption =
-        calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+        calcite_mgr->getCalciteQueryParsingOption(true, false, true, false);
     const auto calciteOptimizationOption =
         calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {}, true);
     const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
@@ -249,7 +249,8 @@ std::unique_ptr<import_export::Loader> DistributedQueryRunner::getLoader(
 std::shared_ptr<ResultSet> DistributedQueryRunner::getCalcitePlan(
     const std::string& query_str,
     bool enable_watchdog,
-    bool as_json_str) const {
+    bool is_explain_as_json_str,
+    bool is_explain_detailed) const {
   CHECK(leaf_aggregator_);
   CHECK(session_info_);
   const auto& cat = session_info_->getCatalog();
@@ -261,15 +262,18 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::getCalcitePlan(
       [&cat,
        &query_str,
        &enable_watchdog,
-       &as_json_str,
+       &is_explain_as_json_str,
+       &is_explain_detailed,
        &query_state,
        &result,
        parent_thread_local_ids = logger::thread_local_ids()](const size_t worker_id) {
         logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
         auto executor = Executor::getExecutor(worker_id);
         auto calcite_mgr = cat.getCalciteMgr();
-        const auto calciteQueryParsingOption =
-            calcite_mgr->getCalciteQueryParsingOption(true, as_json_str, false);
+        // Calcite returns its plan as a form of `json_str` by default,
+        // so we set `is_explain` to TRUE if `!is_explain_as_json_str`
+        const auto calciteQueryParsingOption = calcite_mgr->getCalciteQueryParsingOption(
+            true, !is_explain_as_json_str, false, is_explain_detailed);
         const auto calciteOptimizationOption =
             calcite_mgr->getCalciteOptimizationOption(false, enable_watchdog, {}, true);
         const auto query_ra = calcite_mgr

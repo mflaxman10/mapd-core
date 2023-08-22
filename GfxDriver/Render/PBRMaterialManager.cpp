@@ -212,7 +212,7 @@ BufferWrapperUqPtr PBRMaterialManager::Impl::createBuffer(
     ResourceManager& resource_mgr,
     BufferAccessType access_type) const {
   return resource_mgr.createBuffer("Material SSBO",
-                                   {gfx::BufferType::kShaderStorageBuffer,
+                                   {gfx::BufferType::kUnspecified,
                                     getBufferDataSize(),
                                     gfx::BufferUsageBits::kStorageBufferBit,
                                     access_type});

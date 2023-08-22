@@ -4,6 +4,7 @@
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
+#include "QueryRenderer/Interop/Enums.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/QueryBufferManager.h"
 #include "QueryRenderer/QueryDataLayout.h"
@@ -53,12 +54,13 @@ struct LineTableDataInfo {
 class QueryBuffer {
  public:
   explicit QueryBuffer(QueryBufferManager& query_buffer_mgr,
-                       const gfx::BufferType buffer_type,
+                       const QueryBufferType type,
                        const uint64_t num_bytes);
-  ~QueryBuffer();
+  virtual ~QueryBuffer();
 
   int32_t getGpuId() const;
-  gfx::ResourceType getResourceType() const;
+  QueryBufferType getType() const;
+
   bool isMapped() const;
   uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
   uint64_t getNumBytes() const;
@@ -73,8 +75,9 @@ class QueryBuffer {
  private:
   QueryBufferManager& query_buffer_mgr_;
   QueryBufferManager::BuffersAndDescriptor buffers_and_descriptor_;
+  QueryBufferType type_;
 
-  void create(const gfx::BufferType buffer_type, const uint64_t num_bytes);
+  void create(const uint64_t num_bytes);
   void destroy();
 };
 
@@ -94,7 +97,8 @@ class QueryLayoutBuffer {
   void rebuild(const uint64_t num_bytes);
   void reset();
 
-  gfx::ResourceType getResourceType() const;
+  QueryBufferType getQueryBufferType() const;
+
   bool isMapped() const;
   const gfx::BufferWrapper* getBufferWrapper() const;
   bool hasAttribute(const std::string& attr_name,
@@ -121,12 +125,12 @@ class QueryLayoutBuffer {
   QueryDataLayoutShPtr query_data_layout_ptr_;
 
   explicit QueryLayoutBuffer(QueryBufferManager& query_buffer_mgr,
-                             gfx::BufferType buffer_type,
+                             QueryBufferType buffer_type,
                              const uint64_t num_bytes)
       : src_interop_buffer_(query_buffer_mgr, buffer_type, num_bytes) {}
 
   explicit QueryLayoutBuffer(QueryBufferManager& query_buffer_mgr,
-                             gfx::BufferType buffer_type,
+                             QueryBufferType buffer_type,
                              void* data,
                              const uint64_t num_bytes,
                              const gfx::BufferLayoutShPtr& layout_ptr)
@@ -164,7 +168,7 @@ class QueryIndexBuffer : public QueryBuffer {
                             const uint64_t num_bytes);
   explicit QueryIndexBuffer(QueryBufferManager& query_buffer_mgr,
                             const std::vector<uint32_t>& items);
-  ~QueryIndexBuffer() = default;
+  ~QueryIndexBuffer() override = default;
 
   gfx::IndexBuffer* unmapForDraw();
 
@@ -192,7 +196,7 @@ class QueryIndirectVbo : public QueryBuffer {
                             const uint64_t num_bytes);
   explicit QueryIndirectVbo(QueryBufferManager& query_buffer_mgr,
                             const std::vector<gfx::IndirectDrawVertexData>& items);
-  ~QueryIndirectVbo() = default;
+  ~QueryIndirectVbo() override = default;
 
   gfx::IndirectDrawVertexBuffer* unmapForDraw();
 
@@ -205,7 +209,7 @@ class QueryIndirectIbo : public QueryBuffer {
                             const uint64_t num_bytes);
   explicit QueryIndirectIbo(QueryBufferManager& query_buffer_mgr,
                             const std::vector<gfx::IndirectDrawIndexData>& items);
-  ~QueryIndirectIbo() = default;
+  ~QueryIndirectIbo() override = default;
 
   gfx::IndirectDrawIndexBuffer* unmapForDraw();
 

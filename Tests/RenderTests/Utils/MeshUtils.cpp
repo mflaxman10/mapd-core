@@ -596,7 +596,7 @@ BLASMeshAssembly::BuildResult BLASMeshAssembly::build(
                                        const void* data,
                                        size_t num_bytes) -> BufferWrapperUqPtr {
     auto buffer = resource_mgr.createBuffer(
-        name, {BufferType::kShaderStorageBuffer, num_bytes, kAccelInputBits});
+        name, {BufferType::kUnspecified, num_bytes, kAccelInputBits});
     buffer->updateSubData(data, num_bytes, 0);
     return buffer;
   };

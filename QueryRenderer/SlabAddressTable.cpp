@@ -24,9 +24,9 @@ namespace QueryRenderer {
 SlabAddressTable::SlabAddressTable(gfx::ResourceManager& resource_mgr)
     : resource_mgr_{resource_mgr} {
   table_buffer_ = resource_mgr_.createBuffer("SLAB_ADDRESS_TABLE",
-                                             {gfx::BufferType::kUniformBuffer,
+                                             {gfx::BufferType::kUnspecified,
                                               kTableBufferSize,
-                                              gfx::BufferUsageBits::kNone,
+                                              gfx::BufferUsageBits::kUniformBufferBit,
                                               gfx::BufferAccessType::kHostVisible});
   CHECK(table_buffer_);
 }

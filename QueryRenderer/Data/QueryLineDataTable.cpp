@@ -23,6 +23,7 @@ using ::gfx::InterleavedBufferLayout;
 using ::gfx::SequentialBufferLayout;
 using ::gfx::ShaderBlockLayout;
 using ::gfx::ShaderBlockLayoutShPtr;
+using ::gfx::ShaderBlockType;
 
 const std::string BaseQueryLineDataTable::x_coord_name = "x";
 const std::string BaseQueryLineDataTable::y_coord_name = "y";
@@ -325,8 +326,8 @@ SqlQueryLineDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
       }
 
       CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
-            rtn.begin()->second.lock()->getResourceType() ==
-                inserted_itr->second.lock()->getResourceType());
+            rtn.begin()->second.lock()->getQueryBufferType() ==
+                inserted_itr->second.lock()->getQueryBufferType());
     }
   }
 
@@ -941,8 +942,8 @@ std::map<GpuId, QueryLayoutBufferWkPtr> LineDataTable::getAttributeDataBuffers(
     }
 
     CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
-          rtn.begin()->second.lock()->getResourceType() ==
-              inserted_itr->second.lock()->getResourceType());
+          rtn.begin()->second.lock()->getQueryBufferType() ==
+              inserted_itr->second.lock()->getQueryBufferType());
   }
 
   return rtn;
@@ -1263,7 +1264,7 @@ LineDataTable::createVBOData() const {
 std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 LineDataTable::createSSBOData() const {
   ShaderBlockLayoutShPtr block_layout =
-      std::make_shared<ShaderBlockLayout>(BufferType::kShaderStorageBuffer);
+      std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
 
   ColumnMap::iterator itr;
 

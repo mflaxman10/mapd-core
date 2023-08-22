@@ -1,5 +1,7 @@
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
 
+#include <sstream>
+
 namespace gfx {
 
 /*
@@ -145,9 +147,9 @@ struct BufferAttrTypeSelector<BufferAttrType::kMat3x2d> {
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.
-ShaderBlockLayout::ShaderBlockLayout(BufferType buffer_type)
+ShaderBlockLayout::ShaderBlockLayout(ShaderBlockType block_type)
     : BaseBufferLayout(BufferLayoutType::kInterleaved)
-    , buffer_type_(buffer_type)
+    , block_type_(block_type)
     , adding_attrs_(false) {
   item_byte_size_ = 0;
 }
@@ -185,7 +187,9 @@ void ShaderBlockLayout::beginAddingAttrs() {
 }
 
 void ShaderBlockLayout::endAddingAttrs() {
-  if (buffer_type_ == BufferType::kUniformBuffer) {
+  if (block_type_ == ShaderBlockType::kUniformBuffer) {
+    // std430 block padding
+    // can be removed with 'scalar' layout type
     static const uint64_t byte_alignment = 4 * sizeof(float);
     uint64_t offset;
     if ((offset = item_byte_size_ % byte_alignment) != 0) {
@@ -322,56 +326,51 @@ void ShaderBlockLayout::addAttribute(const std::string& attr_name,
       CHECK(false);
   }
 
-  const auto offset = _addDataFromSizeInternal(data_size, num_components);
+  const auto offset = addDataFromSizeInternal(data_size, num_components);
 
   attr_map_.emplace_back(attr_name, type, type_glsl, -1, item_byte_size_);
   item_byte_size_ += offset;
 }
 
-std::string ShaderBlockLayout::buildShaderBlockCode(
-    const std::string& block_name,
-    const std::string& instance_name,
-    ShaderBlockStorageQualifierType storage_qualifier_type) {
+std::string ShaderBlockLayout::buildShaderBlockCode(const std::string& block_name,
+                                                    const std::string& instance_name) {
   CHECK(!adding_attrs_) << "Please call the endAddingAttrs() method before calling "
                            "methods requiring the all attributes to be added.";
 
-  std::string rtn;
+  std::stringstream ss;
 
-  if (storage_qualifier_type == ShaderBlockStorageQualifierType::kUniform) {
-    rtn += "layout(std430) uniform " + block_name + " {\n";
+  if (block_type_ == ShaderBlockType::kUniformBuffer) {
+    ss << "layout(std430) uniform " << block_name << " {\n";
     for (auto& attr_info : attr_map_) {
-      rtn += "  " + attr_info.type_info->declString() + " " + attr_info.name + ";\n";
+      ss << "  " << attr_info.type_info->declString() << " " << attr_info.name << ";\n";
     }
-    rtn += "}";
+    ss << "}";
 
     if (instance_name.length()) {
-      rtn += " " + instance_name + ";\n";
+      ss << " " << instance_name << ";\n";
     } else {
-      rtn += ";\n";
+      ss << ";\n";
     }
-  } else if (storage_qualifier_type == ShaderBlockStorageQualifierType::kBuffer) {
+  } else if (block_type_ == ShaderBlockType::kStorageBuffer) {
     // also must have valid instance name
-    CHECK_GT(instance_name.length(), 0u) << "SSBOs must have a valid instance name";
+    CHECK(!instance_name.empty()) << "SSBOs must have a valid instance name";
 
-    rtn = "struct " + block_name + "Type {\n";
+    ss << "struct " << block_name << "Type {\n";
     for (auto& attr_info : attr_map_) {
-      rtn += "  " + attr_info.type_info->declString() + " " + attr_info.name + ";\n";
+      ss << "  " << attr_info.type_info->declString() << " " << attr_info.name << ";\n";
     }
-    rtn += "};\n";
+    ss << "};\n";
 
-    rtn += "layout(std430) readonly buffer " + block_name + " {\n";
-    rtn += "  " + block_name + "Type " + instance_name + "[];\n";
-    rtn += "};";
-  } else {
-    CHECK(false) << "Unsupported ShaderBlockStorageQualifierType ("
-                 << to_string(storage_qualifier_type) << ")";
+    ss << "layout(std430) readonly buffer " << block_name << " {\n";
+    ss << "  " << block_name << "Type " << instance_name << "[];\n";
+    ss << "};";
   }
 
-  return rtn;
+  return ss.str();
 }
 
-uint64_t ShaderBlockLayout::_addDataFromSizeInternal(const uint64_t data_size,
-                                                     const uint32_t num_components) {
+uint64_t ShaderBlockLayout::addDataFromSizeInternal(const uint64_t data_size,
+                                                    const uint32_t num_components) {
   if (num_components == 3) {
     return data_size * 4;
   }

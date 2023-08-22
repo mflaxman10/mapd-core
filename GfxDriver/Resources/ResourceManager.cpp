@@ -54,8 +54,6 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
                                                     create_info,
                                                     oom_logging_cb);
       break;
-    case BufferType::kUniformBuffer:
-    case BufferType::kShaderStorageBuffer:
     case BufferType::kAccelerationStructureBuffer:
     case BufferType::kShaderBindingTableBuffer:
     case BufferType::kSlabWrapperBuffer:
@@ -184,11 +182,9 @@ const ResourceManager::Stats ResourceManager::getStats() const {
         case ResourceType::kBaseBuffer:
         case ResourceType::kVertexBuffer:
         case ResourceType::kIndexBuffer:
-        case ResourceType::kUniformBuffer:
         case ResourceType::kPixelBuffer:
         case ResourceType::kIndirectDrawVertexBuffer:
         case ResourceType::kIndirectDrawIndexBuffer:
-        case ResourceType::kShaderStorageBuffer:
         case ResourceType::kAccelerationStructureBuffer:
         case ResourceType::kShaderBindingTableBuffer:
         case ResourceType::kSlabWrapperBuffer: {

@@ -396,7 +396,7 @@ void VulkanMaterial::setImageLoadStoreArrayAttribute(
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
                                                     const BufferWrapper& ssbo) {
-  CHECK_NE(ssbo.getType(), BufferType::kUniformBuffer);
+  CHECK(any_bits_set(ssbo.getUsageBits() & BufferUsageBits::kStorageBufferBit));
   for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getShaderStorageBufferBinding(block_name);
@@ -427,7 +427,7 @@ void VulkanMaterial::setAccelerationStructureAttribute(
 
 void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_name,
                                                       const BufferWrapper& ubo) {
-  CHECK_EQ(ubo.getType(), BufferType::kUniformBuffer);
+  CHECK(any_bits_set(ubo.getUsageBits() & BufferUsageBits::kUniformBufferBit));
   for (auto const& cache : shader_caches_) {
     auto const& external_uniform_buffer_names = cache->getExternalUniformBufferNames();
     if (external_uniform_buffer_names.find(block_name) !=

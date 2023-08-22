@@ -412,7 +412,7 @@ struct ImportCudaBufferTestExecutor : public InteropTest {
       // wrap CUDA buffers with Vulkan buffers
       auto chunk_wrapper =
           resource_mgr.createBuffer("Chunk Wrapper",
-                                    {gfx::BufferType::kShaderStorageBuffer,
+                                    {gfx::BufferType::kUnspecified,
                                      chunk.padded_size,
                                      gfx::BufferUsageBits::kStorageBufferBit |
                                          gfx::BufferUsageBits::kDeviceAddressBit,
@@ -420,7 +420,7 @@ struct ImportCudaBufferTestExecutor : public InteropTest {
                                      chunk.fd});
       auto qob_wrapper =
           resource_mgr.createBuffer("QOB Wrapper",
-                                    {gfx::BufferType::kShaderStorageBuffer,
+                                    {gfx::BufferType::kUnspecified,
                                      qob.padded_size,
                                      gfx::BufferUsageBits::kStorageBufferBit |
                                          gfx::BufferUsageBits::kDeviceAddressBit,
@@ -582,9 +582,9 @@ struct SlabAllocatedBufferTestExecutor : public InteropTest {
 
       auto slab_allocated_buffer_1 =
           resource_mgr.createBuffer("Slab-Allocated Buffer 1",
-                                    {gfx::BufferType::kShaderStorageBuffer,
+                                    {gfx::BufferType::kUnspecified,
                                      kBufferSize,
-                                     gfx::BufferUsageBits::kNone},
+                                     gfx::BufferUsageBits::kStorageBufferBit},
                                     dummy_slab_allocator);
       CHECK(slab_allocated_buffer_1);
 
@@ -594,9 +594,9 @@ struct SlabAllocatedBufferTestExecutor : public InteropTest {
 
       auto slab_allocated_buffer_2 =
           resource_mgr.createBuffer("Slab-Allocated Buffer 2",
-                                    {gfx::BufferType::kShaderStorageBuffer,
+                                    {gfx::BufferType::kUnspecified,
                                      kBufferSize,
-                                     gfx::BufferUsageBits::kNone},
+                                     gfx::BufferUsageBits::kStorageBufferBit},
                                     dummy_slab_allocator);
       CHECK(slab_allocated_buffer_2);
 

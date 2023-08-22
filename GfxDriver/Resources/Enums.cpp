@@ -21,10 +21,6 @@ std::string to_string(const ResourceType value) {
       return "VertexBuffer";
     case ResourceType::kIndexBuffer:
       return "IndexBuffer";
-    case ResourceType::kUniformBuffer:
-      return "UniformBuffer";
-    case ResourceType::kShaderStorageBuffer:
-      return "ShaderStorageBuffer";
     case ResourceType::kIndirectDrawVertexBuffer:
       return "IndirectDrawVertexBuffer";
     case ResourceType::kIndirectDrawIndexBuffer:
@@ -171,11 +167,19 @@ std::string to_string(const SamplerWrapMode value) {
 std::string to_string(const BufferLayoutType value) {
   switch (value) {
     case BufferLayoutType::kInterleaved:
-      return "INTERLEAVED";
+      return "Interleaved";
     case BufferLayoutType::kSequential:
-      return "SEQUENTIAL";
-    case BufferLayoutType::kCustom:
-      return "CUSTOM";
+      return "Sequential";
+  }
+  return "";
+}
+
+std::string to_string(const ShaderBlockType value) {
+  switch (value) {
+    case ShaderBlockType::kUniformBuffer:
+      return "Uniform";
+    case ShaderBlockType::kStorageBuffer:
+      return "Storage";
   }
   return "";
 }
@@ -300,16 +304,6 @@ std::string to_string(const BufferAttrType value) {
   return "";
 }
 
-std::string to_string(const ShaderBlockStorageQualifierType value) {
-  switch (value) {
-    case ShaderBlockStorageQualifierType::kUniform:
-      return "UNIFORM";
-    case ShaderBlockStorageQualifierType::kBuffer:
-      return "BUFFER";
-  }
-  return "";
-}
-
 std::string to_string(const IndexBufferDataType value) {
   switch (value) {
     case IndexBufferDataType::kUnsigned16:
@@ -326,16 +320,12 @@ std::string to_string(const BufferType value) {
       return "VERTEX";
     case BufferType::kPixelBuffer:
       return "PIXEL";
-    case BufferType::kUniformBuffer:
-      return "UNIFORM";
     case BufferType::kIndexBuffer:
       return "INDEX";
     case BufferType::kIndirectDrawVertexBuffer:
       return "INDIRECT_DRAW_VERTEX";
     case BufferType::kIndirectDrawIndexBuffer:
       return "INDIRECT_DRAW_INDEX";
-    case BufferType::kShaderStorageBuffer:
-      return "SHADER_STORAGE";
     case BufferType::kAccelerationStructureBuffer:
       return "RAY_ACCELERATION_STRUCTURE";
     case BufferType::kShaderBindingTableBuffer:
@@ -401,16 +391,12 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
       return ResourceType::kVertexBuffer;
     case BufferType::kPixelBuffer:
       return ResourceType::kPixelBuffer;
-    case BufferType::kUniformBuffer:
-      return ResourceType::kUniformBuffer;
     case BufferType::kIndexBuffer:
       return ResourceType::kIndexBuffer;
     case BufferType::kIndirectDrawVertexBuffer:
       return ResourceType::kIndirectDrawVertexBuffer;
     case BufferType::kIndirectDrawIndexBuffer:
       return ResourceType::kIndirectDrawIndexBuffer;
-    case BufferType::kShaderStorageBuffer:
-      return ResourceType::kShaderStorageBuffer;
     case BufferType::kAccelerationStructureBuffer:
       return ResourceType::kAccelerationStructureBuffer;
     case BufferType::kShaderBindingTableBuffer:
@@ -552,12 +538,12 @@ std::ostream& operator<<(std::ostream& os, const BufferLayoutType value) {
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const BufferAttrType value) {
+std::ostream& operator<<(std::ostream& os, const ShaderBlockType value) {
   os << to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value) {
+std::ostream& operator<<(std::ostream& os, const BufferAttrType value) {
   os << to_string(value);
   return os;
 }

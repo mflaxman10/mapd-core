@@ -89,7 +89,6 @@ void validate_data_layout_for_thrust(const AggOp* curr_op,
       break;
     }
     case BufferLayoutType::kSequential:
-    case BufferLayoutType::kCustom:
       throw std::runtime_error("Data layouts of type " +
                                to_string(data_layout->getLayoutType()) +
                                " are not currently supported for aggregation operators.");

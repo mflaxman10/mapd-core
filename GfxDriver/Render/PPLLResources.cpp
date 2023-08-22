@@ -38,21 +38,27 @@ PPLLResources::PPLLResources(const DeviceContext& device,
 
   // create image data uniform buffer
   image_info_buffer_ = resource_mgr.createBuffer(
-      "PPLL Image Data UBO", {gfx::BufferType::kUniformBuffer, sizeof(ImageInfo)});
+      "PPLL Image Data UBO",
+      {BufferType::kUnspecified, sizeof(ImageInfo), BufferUsageBits::kUniformBufferBit});
 
   // create tiles uniform buffer
-  tile_info_buffer_ = resource_mgr.createBuffer(
-      "PPLL Tiles UBO",
-      {gfx::BufferType::kUniformBuffer, sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles});
+  tile_info_buffer_ =
+      resource_mgr.createBuffer("PPLL Tiles UBO",
+                                {gfx::BufferType::kUnspecified,
+                                 sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles,
+                                 BufferUsageBits::kUniformBufferBit});
 
   // create stats buffer
-  stats_buffer_ = resource_mgr.createBuffer(
-      "PPLL Fragment Stats",
-      {gfx::BufferType::kShaderStorageBuffer, sizeof(PPLLFragmentStats) * kNumPPLLTiles});
+  stats_buffer_ = resource_mgr.createBuffer("PPLL Fragment Stats",
+                                            {gfx::BufferType::kUnspecified,
+                                             sizeof(PPLLFragmentStats) * kNumPPLLTiles,
+                                             BufferUsageBits::kStorageBufferBit});
 
   // create fragment alloc atomic buffer
-  alloc_buffer_ = resource_mgr.createBuffer(
-      "PPLL Alloc", {gfx::BufferType::kShaderStorageBuffer, sizeof(uint32_t)});
+  alloc_buffer_ = resource_mgr.createBuffer("PPLL Alloc",
+                                            {gfx::BufferType::kUnspecified,
+                                             sizeof(uint32_t),
+                                             BufferUsageBits::kStorageBufferBit});
 
   // Set static resource descriptors
   auto const& stats_buffer = getStatsBuffer();
@@ -272,12 +278,11 @@ void PPLLResources::createOrResizeListBuffers(
       notifyChanged(NotifyChangedCallback::kRecordBuffer);
     }
   } else {
-    list_buffer_ = resource_mgr.createBuffer("PPLL Records",
-                                             {BufferType::kShaderStorageBuffer,
-                                              list_buffer_size,
-                                              BufferUsageBits::kStorageBufferBit},
-                                             std::nullopt,  // @TODO(se) buffer allocator
-                                             oom_logging_cb);
+    list_buffer_ = resource_mgr.createBuffer(
+        "PPLL Records",
+        {BufferType::kUnspecified, list_buffer_size, BufferUsageBits::kStorageBufferBit},
+        std::nullopt,  // @TODO(se) buffer allocator
+        oom_logging_cb);
     notifyChanged(NotifyChangedCallback::kRecordBuffer);
   }
 
@@ -291,7 +296,7 @@ void PPLLResources::createOrResizeListBuffers(
     } else {
       payload_buffer_ =
           resource_mgr.createBuffer("PPLL Payload",
-                                    {BufferType::kShaderStorageBuffer,
+                                    {BufferType::kUnspecified,
                                      payload_buffer_size,
                                      BufferUsageBits::kStorageBufferBit},
                                     std::nullopt,  // @TODO(se) buffer allocator

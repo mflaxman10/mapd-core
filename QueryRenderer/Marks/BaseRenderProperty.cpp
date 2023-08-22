@@ -393,18 +393,22 @@ bool BaseRenderProperty::initGpuResources(const std::vector<GpuId>& add_gpus,
         if (data_->hasAttribute(vbo_attr_name_)) {
           QueryLayoutBufferShPtr buffer =
               data_->getAttributeDataBuffer(gpu_id, vbo_attr_name_).lock();
-          switch (buffer->getResourceType()) {
-            case gfx::ResourceType::kVertexBuffer:
+          switch (buffer->getQueryBufferType()) {
+            case QueryBufferType::kVertex:
+              CHECK(buffer->getBufferWrapper()->getResourceType() ==
+                    gfx::ResourceType::kVertexBuffer);
               gpu_data.vbo = std::dynamic_pointer_cast<QueryVertexBuffer>(buffer);
               CHECK(!gpu_data.vbo.expired());
               break;
-            case gfx::ResourceType::kShaderStorageBuffer:
+            case QueryBufferType::kStorage:
+              CHECK(any_bits_set(buffer->getBufferWrapper()->getUsageBits() &
+                                 gfx::BufferUsageBits::kStorageBufferBit));
               gpu_data.ssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(buffer);
               CHECK(!gpu_data.ssbo.expired());
               break;
             default:
-              CHECK(false) << "Unsupported resource type " << buffer->getResourceType()
-                           << " for render properties.";
+              CHECK(false) << "Unsupported QueryBuffer type "
+                           << buffer->getQueryBufferType() << " for render properties.";
           }
         } else if (!isUndefined()) {
           // could just be empty data, so only reset if it's not empty data
@@ -473,37 +477,38 @@ bool BaseRenderProperty::initBuffers(
 
   auto first_item = buffer_map.begin();
   CHECK(!first_item->second.expired());
-  auto rsrc_type = first_item->second.lock()->getResourceType();
+  auto query_layout_buffer = first_item->second.lock();
+  auto query_buffer_type = query_layout_buffer->getQueryBufferType();
 
-  switch (rsrc_type) {
-    case gfx::ResourceType::kVertexBuffer: {
+  switch (query_buffer_type) {
+    case QueryBufferType::kVertex: {
       QueryVertexBufferShPtr qvbo;
       for (auto const& itr : buffer_map) {
         auto my_itr = per_gpu_data_.find(itr.first);
         CHECK(my_itr != per_gpu_data_.end() && !itr.second.expired());
-        auto rsrc = itr.second.lock();
-        CHECK(rsrc_type == rsrc->getResourceType());
-        qvbo = std::dynamic_pointer_cast<QueryVertexBuffer>(rsrc);
+        auto resource = itr.second.lock();
+        CHECK(query_buffer_type == resource->getQueryBufferType());
+        qvbo = std::dynamic_pointer_cast<QueryVertexBuffer>(resource);
         CHECK(qvbo);
         my_itr->second.vbo = qvbo;
       }
       break;
     }
-    case gfx::ResourceType::kShaderStorageBuffer: {
+    case QueryBufferType::kStorage: {
       QueryShaderStorageBufferShPtr qssbo;
       for (auto const& itr : buffer_map) {
         auto my_itr = per_gpu_data_.find(itr.first);
         CHECK(my_itr != per_gpu_data_.end() && !itr.second.expired());
-        auto rsrc = itr.second.lock();
-        CHECK(rsrc_type == rsrc->getResourceType());
-        qssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(rsrc);
+        auto resource = itr.second.lock();
+        CHECK(query_buffer_type == resource->getQueryBufferType());
+        qssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(resource);
         my_itr->second.ssbo = qssbo;
       }
       break;
     }
 
     default:
-      CHECK(false) << "Unsupported resource type " << rsrc_type
+      CHECK(false) << "Unsupported QueryBuffer type " << query_buffer_type
                    << " for render properties.";
   }
 

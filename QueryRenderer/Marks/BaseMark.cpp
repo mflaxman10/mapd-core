@@ -1500,8 +1500,8 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
         ssbo->getLayoutManager().getBufferLayoutAtIndex(0));
 
     // Storage buffers are tagged as readonly
-    std::string shader_block_code = shader_block_layout->buildShaderBlockCode(
-        *ssbo_name, *ssbo_instance_name, gfx::ShaderBlockStorageQualifierType::kBuffer);
+    std::string shader_block_code =
+        shader_block_layout->buildShaderBlockCode(*ssbo_name, *ssbo_instance_name);
 
     for (auto& builder : builders) {
       builder->replaceFirstTag(*ssbo_instance_name, shader_block_code);

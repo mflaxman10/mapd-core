@@ -18,8 +18,6 @@ enum class ResourceType : uint8_t {
   kBaseBuffer,
   kVertexBuffer,
   kIndexBuffer,
-  kUniformBuffer,
-  kShaderStorageBuffer,
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
   kPixelBuffer,
@@ -114,11 +112,9 @@ enum class SamplerWrapMode : uint8_t {
 enum class BufferType : uint8_t {
   kVertexBuffer,
   kPixelBuffer,
-  kUniformBuffer,
   kIndexBuffer,
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
-  kShaderStorageBuffer,
   kAccelerationStructureBuffer,
   kShaderBindingTableBuffer,
   kSlabWrapperBuffer,
@@ -128,10 +124,11 @@ enum class BufferType : uint8_t {
 
 enum class BufferUsageBits {
   kNone = 0,
-  kStorageBufferBit = 1 << 0,
-  kDeviceAddressBit = 1 << 1,
-  kAccelerationStructureReadOnlyBit = 1 << 2,
-  kLayoutBufferBit = 1 << 3
+  kUniformBufferBit = 1 << 0,
+  kStorageBufferBit = 1 << 1,
+  kDeviceAddressBit = 1 << 2,
+  kAccelerationStructureReadOnlyBit = 1 << 3,
+  kLayoutBufferBit = 1 << 4
 };
 
 enum class BufferAttrType : uint8_t {
@@ -171,11 +168,8 @@ enum class BufferAttrType : uint8_t {
   kCOUNT
 };
 
-enum class BufferLayoutType : uint8_t { kInterleaved, kSequential, kCustom };
-
-// Storage qualifiers for interface blocks: see
-// https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
-enum class ShaderBlockStorageQualifierType : uint8_t { kUniform, kBuffer };
+enum class BufferLayoutType : uint8_t { kInterleaved, kSequential };
+enum class ShaderBlockType { kUniformBuffer, kStorageBuffer };
 
 // index buffer data type. Note: the enum value is the byte size of the underlying type.
 enum class IndexBufferDataType {
@@ -205,9 +199,9 @@ std::string to_string(const SamplerFilterMode value);
 std::string to_string(const SamplerMipmapMode value);
 std::string to_string(const SamplerWrapMode value);
 std::string to_string(const BufferLayoutType value);
+std::string to_string(const ShaderBlockType value);
 std::string to_string_glsl_decl(const BufferAttrType value);
 std::string to_string(const BufferAttrType value);
-std::string to_string(const ShaderBlockStorageQualifierType value);
 std::string to_string(const IndexBufferDataType value);
 std::string to_string(const BufferType value);
 std::string to_string(const AccelerationStructureType value);
@@ -239,8 +233,8 @@ std::ostream& operator<<(std::ostream& os, const SamplerFilterMode value);
 std::ostream& operator<<(std::ostream& os, const SamplerMipmapMode value);
 std::ostream& operator<<(std::ostream& os, const SamplerWrapMode value);
 std::ostream& operator<<(std::ostream& os, const BufferLayoutType value);
+std::ostream& operator<<(std::ostream& os, const ShaderBlockType value);
 std::ostream& operator<<(std::ostream& os, const BufferAttrType value);
-std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value);
 std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value);
 std::ostream& operator<<(std::ostream& os, const BufferType value);
 std::ostream& operator<<(std::ostream& os, const AccelerationStructureType value);

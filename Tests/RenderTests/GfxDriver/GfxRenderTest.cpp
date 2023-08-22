@@ -314,12 +314,12 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
     float vert_value;
     float frag_value;
   };
-  auto external_uniform_buffer_wrapper =
-      resource_mgr.createBuffer("External Uniform Buffer",
-                                {BufferType::kUniformBuffer,
-                                 8,
-                                 BufferUsageBits::kLayoutBufferBit,
-                                 BufferAccessType::kHostVisible});
+  auto external_uniform_buffer_wrapper = resource_mgr.createBuffer(
+      "External Uniform Buffer",
+      {BufferType::kUnspecified,
+       8,
+       BufferUsageBits::kUniformBufferBit | BufferUsageBits::kLayoutBufferBit,
+       BufferAccessType::kHostVisible});
 
   // material
   auto material1 = resource_mgr.createMaterial("Test1", caches1);
@@ -1125,7 +1125,8 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
 
   // image stats SSBO
   auto image_stats_ssbo_buffer = resource_mgr.createHostVisibleBuffer(
-      "ImageLoadStoreTest stats", {BufferType::kShaderStorageBuffer, sizeof(ImageStats)});
+      "ImageLoadStoreTest stats",
+      {BufferType::kUnspecified, sizeof(ImageStats), BufferUsageBits::kStorageBufferBit});
   ASSERT_NE(image_stats_ssbo_buffer, nullptr);
   auto& image_stats_ssbo = image_stats_ssbo_buffer->getSourceBufferWrapper();
 
@@ -1534,7 +1535,8 @@ TEST_F(RenderTest, PBRMaterialTest) {
   uint64_t buffer_size = instances_host_buffer.size() * sizeof(glm::vec4);
 
   auto instances_ssbo = resource_mgr.createBuffer(
-      "Instances", {BufferType::kShaderStorageBuffer, buffer_size});
+      "Instances",
+      {BufferType::kUnspecified, buffer_size, BufferUsageBits::kStorageBufferBit});
 
   instances_ssbo->updateSubData(instances_host_buffer.data(), buffer_size, 0);
 
@@ -1547,9 +1549,9 @@ TEST_F(RenderTest, PBRMaterialTest) {
   ModelMatrices model_matrices;
   auto model_matrices_ubo =
       resource_mgr.createBuffer("Model Matrices UBO",
-                                {gfx::BufferType::kUniformBuffer,
+                                {gfx::BufferType::kUnspecified,
                                  sizeof(ModelMatrices),
-                                 gfx::BufferUsageBits::kNone,
+                                 gfx::BufferUsageBits::kUniformBufferBit,
                                  gfx::BufferAccessType::kHostVisible});
   model_matrices_ubo->updateSubData(&model_matrices, sizeof(ModelMatrices), 0);
 
@@ -1766,7 +1768,8 @@ TEST_F(RenderTest, PBRSceneTest) {
   uint64_t buffer_size = instances_host_buffer.size() * sizeof(glm::vec4);
 
   auto instances_ssbo = resource_mgr.createBuffer(
-      "Instances", {BufferType::kShaderStorageBuffer, buffer_size});
+      "Instances",
+      {BufferType::kUnspecified, buffer_size, BufferUsageBits::kStorageBufferBit});
 
   instances_ssbo->updateSubData(instances_host_buffer.data(), buffer_size, 0);
 
@@ -1779,9 +1782,9 @@ TEST_F(RenderTest, PBRSceneTest) {
   ModelMatrices model_matrices;
   auto model_matrices_ubo =
       resource_mgr.createBuffer("Model Matrices UBO",
-                                {gfx::BufferType::kUniformBuffer,
+                                {gfx::BufferType::kUnspecified,
                                  sizeof(ModelMatrices),
-                                 gfx::BufferUsageBits::kNone,
+                                 gfx::BufferUsageBits::kUniformBufferBit,
                                  gfx::BufferAccessType::kHostVisible});
   model_matrices_ubo->updateSubData(&model_matrices, sizeof(ModelMatrices), 0);
 
@@ -1946,7 +1949,8 @@ TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {
 
   // create a directly-host-visible SSBO
   auto ssbo = resource_mgr.createHostVisibleBuffer(
-      "Test", {BufferType::kShaderStorageBuffer, kBufferSize});
+      "Test",
+      {BufferType::kUnspecified, kBufferSize, BufferUsageBits::kStorageBufferBit});
   ASSERT_NE(ssbo, nullptr);
   auto const& ssbo_buffer = ssbo->getSourceBufferWrapper();
 
@@ -2017,25 +2021,20 @@ TEST_F(VulkanRenderTest, BufferDeviceAddressTest) {
 
   // create some more directly-host-visible SSBOs for BDA experiments
   // QOB
-  auto qob = resource_mgr.createHostVisibleBuffer("QOB",
-                                                  {BufferType::kShaderStorageBuffer,
-                                                   sizeof(uint64_t) * kNumRows,
-                                                   BufferUsageBits::kDeviceAddressBit});
+  static constexpr BufferUsageBits usage_bits =
+      BufferUsageBits::kStorageBufferBit | BufferUsageBits::kDeviceAddressBit;
+  auto qob = resource_mgr.createHostVisibleBuffer(
+      "QOB", {BufferType::kUnspecified, sizeof(uint64_t) * kNumRows, usage_bits});
   ASSERT_NE(qob, nullptr);
   auto const& qob_buffer = qob->getSourceBufferWrapper();
   // chunks
-  auto chunk = resource_mgr.createHostVisibleBuffer("Chunk",
-                                                    {BufferType::kShaderStorageBuffer,
-                                                     sizeof(double) * kNumRows * 2,
-                                                     BufferUsageBits::kDeviceAddressBit});
+  auto chunk = resource_mgr.createHostVisibleBuffer(
+      "Chunk", {BufferType::kUnspecified, sizeof(double) * kNumRows * 2, usage_bits});
   ASSERT_NE(chunk, nullptr);
   auto const& chunk_buffer = chunk->getSourceBufferWrapper();
   // results
-  auto results =
-      resource_mgr.createHostVisibleBuffer("Results",
-                                           {BufferType::kShaderStorageBuffer,
-                                            sizeof(double) * kNumRows * 2,
-                                            BufferUsageBits::kDeviceAddressBit});
+  auto results = resource_mgr.createHostVisibleBuffer(
+      "Results", {BufferType::kUnspecified, sizeof(double) * kNumRows * 2, usage_bits});
   ASSERT_NE(results, nullptr);
   auto const& results_buffer = results->getSourceBufferWrapper();
 

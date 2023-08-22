@@ -332,10 +332,11 @@ void VulkanAccelerationStructure::build(
   auto& resource_mgr = vk_device.getResourceManager();
 
   // Create scratch buffer
-  auto scratch_buffer = resource_mgr.createBuffer("Accel Scratch",
-                                                  {BufferType::kShaderStorageBuffer,
-                                                   build_sizes_info.buildScratchSize,
-                                                   BufferUsageBits::kDeviceAddressBit});
+  auto scratch_buffer = resource_mgr.createBuffer(
+      "Accel Scratch",
+      {BufferType::kUnspecified,
+       build_sizes_info.buildScratchSize,
+       BufferUsageBits::kStorageBufferBit | BufferUsageBits::kDeviceAddressBit});
 
   ScopeGuard scratch_cleanup = [&]() {
     resource_mgr.destroyBuffer(std::move(scratch_buffer));

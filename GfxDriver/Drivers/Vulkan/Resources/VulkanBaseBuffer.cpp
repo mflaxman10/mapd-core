@@ -12,6 +12,10 @@ namespace gfx {
 namespace {
 
 void apply_usage_bits_to_flags(VkFlags& flags, const BufferUsageBits usage) {
+  if (any_bits_set(usage & BufferUsageBits::kUniformBufferBit)) {
+    flags |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+  }
+
   if (any_bits_set(usage & BufferUsageBits::kStorageBufferBit)) {
     flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
   }
@@ -31,18 +35,12 @@ VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
     case BufferType::kVertexBuffer:
       flags |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
       break;
-    case BufferType::kUniformBuffer:
-      flags |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-      break;
     case BufferType::kIndexBuffer:
       flags |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
       break;
     case BufferType::kIndirectDrawVertexBuffer:
     case BufferType::kIndirectDrawIndexBuffer:
       flags |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
-      break;
-    case BufferType::kShaderStorageBuffer:
-      flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
       break;
     case BufferType::kPixelBuffer:
       break;

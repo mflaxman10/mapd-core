@@ -145,15 +145,15 @@ uint64_t LightManager::Impl::getBufferDataSize() const {
 BufferWrapperUqPtr LightManager::Impl::createBuffer(ResourceManager& resource_mgr,
                                                     BufferAccessType access_type) const {
   return resource_mgr.createBuffer("Lights SSBO",
-                                   {BufferType::kShaderStorageBuffer,
+                                   {BufferType::kUnspecified,
                                     getBufferDataSize(),
-                                    BufferUsageBits::kNone,
+                                    BufferUsageBits::kStorageBufferBit,
                                     access_type});
 }
 
 void LightManager::Impl::updateBufferData(BufferWrapper& buffer) {
   if (is_buffer_dirty_) {
-    CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
+    CHECK(any_bits_set(buffer.getUsageBits() & BufferUsageBits::kStorageBufferBit));
     auto buffer_size = getBufferDataSize();
     if (!buffer.isUsable() || buffer.getNumBytes() < buffer_size) {
       buffer.rebuild(lights_.data(), buffer_size);
@@ -167,7 +167,7 @@ void LightManager::Impl::updateBufferData(BufferWrapper& buffer) {
 void LightManager::Impl::bindToMaterial(Material& material,
                                         BufferWrapper& buffer,
                                         float shadow_bias) {
-  CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
+  CHECK(any_bits_set(buffer.getUsageBits() & BufferUsageBits::kStorageBufferBit));
   material.bindShaderStorageBufferToBlock("LIGHT_DATA_SSBO", buffer);
   material.setUniformAttribute("numLights", static_cast<uint32_t>(lights_.size()));
   material.setUniformAttribute("shadowBias", shadow_bias);

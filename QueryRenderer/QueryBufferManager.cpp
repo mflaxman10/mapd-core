@@ -245,7 +245,8 @@ void QueryBufferManager::updateSlabAddressTableAndBuffers() {
               resource_mgr.createBuffer(ss.str(),
                                         {gfx::BufferType::kSlabWrapperBuffer,
                                          allocation.size,
-                                         gfx::BufferUsageBits::kDeviceAddressBit,
+                                         gfx::BufferUsageBits::kStorageBufferBit |
+                                             gfx::BufferUsageBits::kDeviceAddressBit,
                                          gfx::BufferAccessType::kDeviceLocal,
                                          exported_fd});
         } catch (std::exception&) {

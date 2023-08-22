@@ -14,6 +14,7 @@ using gfx::InterleavedBufferLayout;
 using gfx::SequentialBufferLayout;
 using gfx::ShaderBlockLayout;
 using gfx::ShaderBlockLayoutShPtr;
+using gfx::ShaderBlockType;
 
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
@@ -306,7 +307,7 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
 ShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
   if (!_convertedLayout) {
     _convertedLayout =
-        std::make_shared<ShaderBlockLayout>(gfx::BufferType::kShaderStorageBuffer);
+        std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
     ShaderBlockLayout* layout = dynamic_cast<ShaderBlockLayout*>(_convertedLayout.get());
 
     layout->beginAddingAttrs();

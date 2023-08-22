@@ -35,6 +35,7 @@ using ::gfx::InterleavedBufferLayout;
 using ::gfx::SequentialBufferLayout;
 using ::gfx::ShaderBlockLayout;
 using ::gfx::ShaderBlockLayoutShPtr;
+using ::gfx::ShaderBlockType;
 
 namespace {
 std::string build_poly_render_query(const std::string& poly_table_name,
@@ -43,11 +44,13 @@ std::string build_poly_render_query(const std::string& poly_table_name,
                                     const std::string& agg_expr,
                                     const std::string& facts_key,
                                     const std::string& polys_key) {
-  return "SELECT " + poly_table_name + ".rowid, " + agg_expr + " FROM " +
-         facts_table_name + ", " + poly_table_name + " WHERE " + filter_expr +
-         (filter_expr.empty() ? "" : " AND ") + facts_table_name + "." + facts_key +
-         " = " + poly_table_name + "." + polys_key + " GROUP BY " + poly_table_name +
-         ".rowid;";
+  std::stringstream ss;
+  ss << "SELECT " << poly_table_name << ".rowid, " << agg_expr << " FROM "
+     << facts_table_name << ", " << poly_table_name << " WHERE " << filter_expr
+     << (filter_expr.empty() ? "" : " AND ") << facts_table_name << "." << facts_key
+     << " = " << poly_table_name << "." << polys_key << " GROUP BY " << poly_table_name
+     << ".rowid;";
+  return ss.str();
 }
 
 std::string transform_to_poly_render_query(const std::string& query_str,
@@ -551,8 +554,8 @@ SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
         continue;
       }
       CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
-            rtn.begin()->second.lock()->getResourceType() ==
-                inserted_itr->second.lock()->getResourceType());
+            rtn.begin()->second.lock()->getQueryBufferType() ==
+                inserted_itr->second.lock()->getQueryBufferType());
     }
   }
   return rtn;
@@ -1405,8 +1408,8 @@ std::map<GpuId, QueryLayoutBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
     }
 
     CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
-          rtn.begin()->second.lock()->getResourceType() ==
-              inserted_itr->second.lock()->getResourceType());
+          rtn.begin()->second.lock()->getQueryBufferType() ==
+              inserted_itr->second.lock()->getQueryBufferType());
   }
 
   return rtn;
@@ -1769,7 +1772,7 @@ PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const
 std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 PolyDataTable::createSSBOData() const {
   ShaderBlockLayoutShPtr block_layout =
-      std::make_shared<ShaderBlockLayout>(BufferType::kShaderStorageBuffer);
+      std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
 
   ColumnMap::iterator itr;
 
@@ -1966,7 +1969,7 @@ std::pair<ShaderBlockLayoutShPtr, std::vector<uint32_t>>
 PolyDataTable::createPolyRowIDsData() const {
   // layout with a single uint32_t
   ShaderBlockLayoutShPtr layout =
-      std::make_shared<ShaderBlockLayout>(BufferType::kShaderStorageBuffer);
+      std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
   layout->beginAddingAttrs();
   layout->addAttribute<unsigned int>("rowid");
   layout->endAddingAttrs();

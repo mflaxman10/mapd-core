@@ -415,12 +415,10 @@ TYPED_TEST(TypedDeviceContextTest, CopyAndFillBufferTest) {
 
 // Tests creating host-visible buffers.
 TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
-  static constexpr std::array<BufferType, 6> generic_buffer_types = {
+  static constexpr std::array<BufferType, 3> generic_buffer_types = {
       BufferType::kVertexBuffer,
-      BufferType::kUniformBuffer,
       BufferType::kIndirectDrawVertexBuffer,
-      BufferType::kIndirectDrawIndexBuffer,
-      BufferType::kShaderStorageBuffer};
+      BufferType::kIndirectDrawIndexBuffer};
   constexpr uint64_t buffer_size = 1024;
   for (auto& device : this->device_contexts_) {
     auto& resource_mgr = device->getResourceManager();
@@ -503,12 +501,10 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
 
 // Test resource_ptr, shared_resource_ptr, with generic Buffer types
 TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
-  static constexpr std::array<BufferType, 5> generic_buffer_types = {
+  static constexpr std::array<BufferType, 3> generic_buffer_types = {
       BufferType::kVertexBuffer,
-      BufferType::kUniformBuffer,
       BufferType::kIndirectDrawVertexBuffer,
-      BufferType::kIndirectDrawIndexBuffer,
-      BufferType::kShaderStorageBuffer};
+      BufferType::kIndirectDrawIndexBuffer};
   constexpr uint64_t buffer_size = 1024;
   for (auto& device : this->device_contexts_) {
     auto& resource_mgr = device->getResourceManager();

@@ -144,11 +144,12 @@ void Material::createLocalUniformBuffers() {
         // create the buffer
         auto buffer_resource_tracking_string =
             resource_tracking_string_ + " UBO(" + std::to_string(binding) + ")";
-        local_uniform_buffers_[binding] = rsrc_mgr.createBuffer(
-            buffer_resource_tracking_string,
-            BufferCreateInfo{.buffer_type = BufferType::kUniformBuffer,
-                             .size = required_buffer_size,
-                             .access_type = BufferAccessType::kHostVisible});
+        local_uniform_buffers_[binding] =
+            rsrc_mgr.createBuffer(buffer_resource_tracking_string,
+                                  {BufferType::kUnspecified,
+                                   required_buffer_size,
+                                   BufferUsageBits::kUniformBufferBit,
+                                   BufferAccessType::kHostVisible});
       }
     }
     // ensure we found all the expected external uniform buffers

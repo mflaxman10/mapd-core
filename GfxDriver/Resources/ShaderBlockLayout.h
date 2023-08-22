@@ -6,7 +6,7 @@ namespace gfx {
 
 class ShaderBlockLayout : public BaseBufferLayout {
  public:
-  ShaderBlockLayout(BufferType buffer_type);
+  ShaderBlockLayout(ShaderBlockType block_type);
   ~ShaderBlockLayout() override;
 
   bool operator==(const ShaderBlockLayout& layout) const;
@@ -41,7 +41,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
     // Starting with the basics.
 
     int data_size = sizeof(T);
-    const auto offset = _addDataFromSizeInternal(data_size, num_components);
+    const auto offset = addDataFromSizeInternal(data_size, num_components);
 
     attr_map_.emplace_back(attr_name, type, type_glsl, -1, item_byte_size_);
     item_byte_size_ += offset;
@@ -49,17 +49,14 @@ class ShaderBlockLayout : public BaseBufferLayout {
 
   void addAttribute(const std::string& attr_name, const BufferAttrType type);
 
-  // TODO(croot): what about other shader block options (i.e. bindings/locations, matrix
-  // storage order, etc.)
-  // Storage buffers are marked as readonly
-  std::string buildShaderBlockCode(
-      const std::string& block_name,
-      const std::string& instance_name,
-      ShaderBlockStorageQualifierType storage_qualifier_type);
+  // Build shader code declaring the shader block (uniform or storage buffer)
+  // Storage buffer blocks require a valid instance name
+  std::string buildShaderBlockCode(const std::string& block_name,
+                                   const std::string& instance_name);
 
  private:
-  uint64_t _addDataFromSizeInternal(const uint64_t data_size,
-                                    const uint32_t num_components);
+  uint64_t addDataFromSizeInternal(const uint64_t data_size,
+                                   const uint32_t num_components);
 
   void bindToMaterial(BindAttributeLambda bind_attribute,
                       const Material& material,
@@ -68,7 +65,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
                       const std::string& shader_attr = "",
                       const uint32_t num_instances_per_attr = 0) const override;
 
-  BufferType buffer_type_;
+  ShaderBlockType block_type_;
   bool adding_attrs_;
 };
 

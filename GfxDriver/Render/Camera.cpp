@@ -313,9 +313,9 @@ uint64_t Camera::getBufferDataSize() {
 BufferWrapperUqPtr Camera::createBuffer(ResourceManager& resource_mgr,
                                         BufferAccessType access_type) {
   return resource_mgr.createBuffer("Projection UBO",
-                                   {BufferType::kUniformBuffer,
+                                   {BufferType::kUnspecified,
                                     getBufferDataSize(),
-                                    BufferUsageBits::kNone,
+                                    BufferUsageBits::kUniformBufferBit,
                                     access_type});
 }
 

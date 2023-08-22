@@ -206,6 +206,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Utils/NumericUtils.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES
+  Interop/Enums.cpp
   Interop/QueryBuffer.cpp
   Interop/InteropBufferMgr.cpp)
 

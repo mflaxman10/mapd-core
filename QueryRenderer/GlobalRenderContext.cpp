@@ -169,13 +169,13 @@ void GlobalRenderContext::initCachesAndResources(
   gfx::ShaderCacheShPtrVector ppll_stats_cache;
   gfx::ShaderCacheShPtrVector ppll_tile_stats_cache;
   gfx::ShaderCacheShPtrVector ppll_debug_viz_cache;
-  auto ppll_stats_builder = shader_mgr.createBuilderVector({{"Marks/ppllStats.comp"}});
+  auto ppll_stats_builder = shader_mgr.createBuilderVector({{"PPLL/ppllStats.comp"}});
   ppll_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
-  ppll_stats_builder[0]->setExternalUniformBuffers({"IMAGE_DATA_UBO"});
+  ppll_stats_builder[0]->setExternalUniformBuffers({"IMAGE_INFO_UBO"});
   ppll_stats_cache = shader_mgr.createCacheVector(std::move(ppll_stats_builder));
 
   auto ppll_tile_stats_builder =
-      shader_mgr.createBuilderVector({{"Marks/ppllStatsTiled.comp"}});
+      shader_mgr.createBuilderVector({{"PPLL/ppllStatsTiled.comp"}});
   ppll_tile_stats_builder[0]->replaceFirstTag(
       "numTiles", std::to_string(gfx::kNumPPLLSharedUboTiles));
   ppll_tile_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
@@ -184,10 +184,10 @@ void GlobalRenderContext::initCachesAndResources(
       shader_mgr.createCacheVector(std::move(ppll_tile_stats_builder));
 
   auto ppll_debug_viz_builder =
-      shader_mgr.createBuilderVector({{"Marks/ppllDebugVisualizer.comp"}});
+      shader_mgr.createBuilderVector({{"PPLL/ppllDebugVisualizer.comp"}});
   ppll_debug_viz_builder[0]->replaceFirstTag("numSamples", std::to_string(num_samples_));
   ppll_debug_viz_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
-  ppll_debug_viz_builder[0]->setExternalUniformBuffers({"IMAGE_DATA_UBO"});
+  ppll_debug_viz_builder[0]->setExternalUniformBuffers({"IMAGE_INFO_UBO"});
   ppll_debug_viz_cache = shader_mgr.createCacheVector(std::move(ppll_debug_viz_builder));
 
   //

@@ -259,7 +259,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   draw_material->bindShaderStorageBufferToBlock("PPLL_TEST_SSBO_TYPE",
                                                 *indir_draw_buffer);
 
-  draw_material->setImageLoadStoreAttribute("fragmentCount", *storage_image);
+  draw_material->setImageLoadStoreAttribute("fragment_count_image", *storage_image);
 
   // static uniforms
   mat4x4 view_tm;
@@ -309,7 +309,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
                                 Pipeline& pipeline,
                                 FragmentStats& stats) {
     material.bindShaderStorageBufferToBlock("PPLL_TEST_COUNTERS_SSBO", *stats_buffer);
-    material.setImageLoadStoreAttribute("fragmentCounts", *storage_image);
+    material.setImageLoadStoreAttribute("fragment_count_image", *storage_image);
 
     ASSERT_NO_THROW(material.setUniformAttribute("image_size", dimensions));
 

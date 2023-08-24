@@ -214,7 +214,7 @@ void PolyMark::updateShader() {
   auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
     auto fragment_count_builders = shader_mgr.createBuilderVector(
-        {{"Marks/ppllPolyTemplate_count.vert"}, {"Marks/ppllCountFragments.frag"}});
+        {{"Marks/ppllPolyTemplate_count.vert"}, {"PPLL/ppllCountFragments.frag"}});
 
     auto fragment_capture_builders =
         shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_capture.vert"},
@@ -233,7 +233,7 @@ void PolyMark::updateShader() {
         shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_composite.comp"}});
 
     fragment_composite_builders[0]->setExternalUniformBuffers(
-        {"IMAGE_DATA_UBO", "IMAGE_TILES_UBO"});
+        {"IMAGE_INFO_UBO", "IMAGE_TILES_UBO"});
     fragment_composite_builders[0]->replaceFirstTag("numSamples", num_samples_str);
     fragment_composite_builders[0]->replaceFirstTag(
         "defaultMaxUniqueIds", std::to_string(DEFAULT_MAX_UNIQUE_IDS));

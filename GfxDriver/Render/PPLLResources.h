@@ -18,27 +18,6 @@
 
 namespace gfx {
 
-struct PPLLFragmentStats {
-  uint64_t num_fragments = 0ull;
-  uint64_t num_deep_pixel_fragments = 0ull;
-  uint32_t max_fragments_per_pixel = 0u;
-  void reset() {
-    num_fragments = 0ull;
-    num_deep_pixel_fragments = 0ull;
-    max_fragments_per_pixel = 0u;
-  }
-  void print(std::ostream& os, int name_width = 25, int value_width = 11) const {
-    auto format = [&](std::string_view name) -> std::ostream& {
-      os << std::left << std::setw(name_width) << name << std::right
-         << std::setw(value_width);
-      return os;
-    };
-    format("Fragments:") << num_fragments << "\n";
-    format("Deep pixel fragments:") << num_deep_pixel_fragments << "\n";
-    format("Max fragments per pixel:") << max_fragments_per_pixel;
-  }
-};
-
 /**
  * PPLLResources class
  *
@@ -96,7 +75,7 @@ class PPLLResources : private boost::noncopyable {
                          PipelineResources&& debug_vis_pipeline_resources);
   ~PPLLResources();
 
-  // Update ImageData, Tiles, and counts texture
+  // Update ImageInfo, Tiles, and counts texture
   // If an external counts texture is not set create a local one
   void prepareRenderTargets(uint32_t width, uint32_t height);
 

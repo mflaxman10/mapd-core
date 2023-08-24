@@ -4,6 +4,7 @@
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Render/PPLLConstants.h"
+#include "GfxDriver/Render/shaders/PPLL/ppllCommon.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
@@ -65,7 +66,7 @@ PPLLResources::PPLLResources(const DeviceContext& device,
   auto const& image_info_buffer = getImageInfoBuffer();
   auto* material = getPipelineMaterial(PPLLResources::PipelineType::kStats);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
-  material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_info_buffer);
+  material->bindExternalUniformBufferToBlock("IMAGE_INFO_UBO", image_info_buffer);
 
   material = getPipelineMaterial(PPLLResources::PipelineType::kTileStats);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
@@ -73,7 +74,7 @@ PPLLResources::PPLLResources(const DeviceContext& device,
 
   material = getPipelineMaterial(PPLLResources::PipelineType::kDebugVis);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
-  material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_info_buffer);
+  material->bindExternalUniformBufferToBlock("IMAGE_INFO_UBO", image_info_buffer);
 }
 
 PPLLResources::~PPLLResources() {
@@ -249,16 +250,17 @@ void PPLLResources::updateCountsTextureDependencies() {
   Texture* counts_texture = getCountsTexture();
   auto* material = getPipelineMaterial(PipelineType::kStats);
   material->setImageLoadStoreAttribute(
-      "fragmentCounts", *counts_texture, counts_view_id_);
+      "fragment_count_image", *counts_texture, counts_view_id_);
   material->updateDescriptorSets();
 
   material = getPipelineMaterial(PipelineType::kTileStats);
   material->setImageLoadStoreAttribute(
-      "fragmentCounts", *counts_texture, counts_view_id_);
+      "fragment_count_image", *counts_texture, counts_view_id_);
   material->updateDescriptorSets();
 
   material = getPipelineMaterial(PipelineType::kDebugVis);
-  material->setImageLoadStoreAttribute("fragmentCount", *counts_texture, counts_view_id_);
+  material->setImageLoadStoreAttribute(
+      "fragment_count_image", *counts_texture, counts_view_id_);
   // Debug visualizer requires the PPLLRender output_image descriptor
   // so skip updateDescriptorSets
 

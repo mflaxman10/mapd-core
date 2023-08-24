@@ -1,27 +1,16 @@
 #extension GL_KHR_shader_subgroup_vote: enable
 #extension GL_KHR_shader_subgroup_arithmetic: enable
 
+#include <PPLL/ppllCommon.h>
+
 #define numTiles <numTiles>
 
 layout (local_size_x = <workgroupSize>, local_size_y = 1, local_size_z = 1) in;
 
-layout(r32ui) uniform restrict readonly uimage2D fragmentCounts;
-
-struct StatData {
-  uint64_t totalFragmentCount;
-  uint64_t deepPixelFragmentCount;
-  uint32_t maxFragmentCount;
-};
+layout(r32ui) uniform restrict readonly uimage2D fragment_count_image;
 
 layout(std430) buffer PPLL_STAT_COUNTERS_SSBO {
-  StatData stats[numTiles];
-};
-
-struct Tile {
-  int32_t x;
-  int32_t y;
-  uint32_t w;
-  uint32_t h;
+  PPLLFragmentStats stats[numTiles];
 };
 
 layout(std430, binding = 0) uniform IMAGE_TILES_UBO {
@@ -39,7 +28,7 @@ void main() {
 
   ivec2 framebuffer_coord = ivec2(gl_GlobalInvocationID.x + tiles[pushConstants.tileIndex].x,
                                   gl_GlobalInvocationID.y + tiles[pushConstants.tileIndex].y);
-  uint32_t fragment_count = imageLoad(fragmentCounts, framebuffer_coord).r;
+  uint32_t fragment_count = imageLoad(fragment_count_image, framebuffer_coord).r;
   uint32_t deep_pixel_fragment_count = fragment_count > 1 ? fragment_count : 0;
 
   bool have_fragments = fragment_count > 0;
@@ -51,9 +40,9 @@ void main() {
 
     if (subgroupElect()) {
       int i = int(pushConstants.tileIndex);
-      atomicAdd(stats[i].totalFragmentCount, subgroup_sum);
-      atomicMax(stats[i].maxFragmentCount, subgroup_max);
-      atomicAdd(stats[i].deepPixelFragmentCount, subgroup_deep_pixel_sum);
+      atomicAdd(stats[i].total_fragment_count, subgroup_sum);
+      atomicAdd(stats[i].deep_pixel_fragment_count, subgroup_deep_pixel_sum);
+      atomicMax(stats[i].max_fragment_count, subgroup_max);
     }
   }
 }

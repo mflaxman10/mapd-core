@@ -1,6 +1,6 @@
 // VERTEX SHADER
 #include <Marks/typeDefines.glsl>
-#include <Marks/colorConvertSubroutines.glsl>
+#include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
 #define NUM_BARB_TYPES <numBarbTypes>

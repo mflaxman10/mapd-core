@@ -1,4 +1,5 @@
 // FRAGMENT SHADER
+#include <PPLL/ppllCommon.h>
 
 #define numSamples <numSamples>
 #define numTiles <numTiles>
@@ -7,23 +8,16 @@
 layout(location = 0) flat in uint32_t fPolygonID;
 
 // Per pixel fragment counts
-layout(r32ui) uniform restrict readonly uimage2D fragmentCount;
+layout(r32ui) uniform restrict readonly uimage2D fragment_count_image;
 
 // Uniforms
-struct Tile {
-  int32_t x;
-  int32_t y;
-  uint32_t w;
-  uint32_t h;
-};
-
 layout(std430, binding = 4) uniform IMAGE_TILES_UBO {
   Tile tiles[numTiles];
 };
 
 // Fragment slot allocation atomic
 layout(std430) buffer PPLL_ALLOC_SSBO {
-  uint32_t recordCount;
+  uint32_t record_count;
 };
 
 // Fragment buffer
@@ -38,7 +32,7 @@ layout(push_constant) uniform PPLL_CAPTURE_FRAG_PUSH_CONSTANTS {
 // "Allocate" an index to use for the next record. Reserve width*height
 // records for the list head record
 uint32_t allocIndex(uint32_t list_head_region_size) {
-  return list_head_region_size + atomicAdd(recordCount, 1);
+  return list_head_region_size + atomicAdd(record_count, 1);
 }
 
 // sample mask, polygon id, next index
@@ -58,7 +52,7 @@ uint32_t allocIndex(uint32_t list_head_region_size) {
 
 void main(void) {
   ivec2 P = ivec2(gl_FragCoord.xy);
-  uint32_t fragment_count = imageLoad(fragmentCount, P).r;
+  uint32_t fragment_count = imageLoad(fragment_count_image, P).r;
   uint32_t tile_index = pushConstants.tileIndex;
   uint32_t head_index = uint32_t(P.x - tiles[tile_index].x
                              + ((P.y - tiles[tile_index].y) * tiles[tile_index].w));

@@ -1,6 +1,6 @@
 layout (local_size_x = <workgroupSize>, local_size_y = 1, local_size_z = 1) in;
 
-layout(r32ui) uniform restrict readonly uimage2D fragmentCounts;
+layout(r32ui) uniform restrict readonly uimage2D fragment_count_image;
 
 layout(std430) buffer PPLL_TEST_COUNTERS_SSBO {
   uint64_t total_fragment_count;
@@ -18,7 +18,7 @@ void main() {
     return;
   }
 
-  uint32_t num_fragments = imageLoad(fragmentCounts, ivec2(gl_GlobalInvocationID.xy)).r;
+  uint32_t num_fragments = imageLoad(fragment_count_image, ivec2(gl_GlobalInvocationID.xy)).r;
   if (num_fragments > 0) {
     atomicAdd(stats.total_fragment_count, num_fragments);
     atomicAdd(stats.num_nonzero_count, 1);

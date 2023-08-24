@@ -224,8 +224,10 @@ uint32_t Material::getVertexAttributeLocation(std::string_view attr_name) const 
       return static_cast<uint32_t>(reflection.getVertexAttrLocation(attr_name));
     }
   }
-  THROW_RUNTIME_EX("Attribute '" + std::string(attr_name) +
-                   "' does not exist in shader. Cannot get attribute location.");
+  THROW_RUNTIME_EX(
+      "Attribute '" + std::string(attr_name) +
+      "' does not exist in shader. Cannot get attribute location in Material '" +
+      resource_tracking_string_ + "'");
 }
 
 const ShaderReflection::ItemInfo& Material::getUniformBufferAttrInfo(
@@ -238,7 +240,8 @@ const ShaderReflection::ItemInfo& Material::getUniformBufferAttrInfo(
     }
   }
   THROW_RUNTIME_EX("Failed to find Uniform Buffer AttrInfo for '" +
-                   std::string(uniform_buffer_name) + "'");
+                   std::string(uniform_buffer_name) + "' in Material '" +
+                   resource_tracking_string_ + "'");
 }
 
 const ShaderReflection::ItemInfo& Material::getShaderStorageBufferAttrInfo(
@@ -252,7 +255,8 @@ const ShaderReflection::ItemInfo& Material::getShaderStorageBufferAttrInfo(
     }
   }
   THROW_RUNTIME_EX("Failed to find Shader Storage Buffer AttrInfo for '" +
-                   std::string(shader_storage_buffer_name) + "'");
+                   std::string(shader_storage_buffer_name) + "' in Material '" +
+                   resource_tracking_string_ + "'");
 }
 
 std::pair<int, int> Material::getSamplerBindingAndArraySize(
@@ -266,7 +270,7 @@ std::pair<int, int> Material::getSamplerBindingAndArraySize(
     }
   }
   THROW_RUNTIME_EX("Failed to find Sampler AttrInfo for '" + std::string(sampler_name) +
-                   "'");
+                   "' in Material '" + resource_tracking_string_ + "'");
 }
 
 std::pair<int, int> Material::getStorageImageBindingAndArraySize(
@@ -280,7 +284,8 @@ std::pair<int, int> Material::getStorageImageBindingAndArraySize(
     }
   }
   THROW_RUNTIME_EX("Failed to find StorageImage AttrInfo for '" +
-                   std::string(storage_image_name) + "'");
+                   std::string(storage_image_name) + "' in Material '" +
+                   resource_tracking_string_ + "'");
 }
 
 }  // namespace gfx

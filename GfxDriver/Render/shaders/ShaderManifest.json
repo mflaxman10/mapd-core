@@ -104,6 +104,48 @@
       "internal_path": "Shading/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "ppllCommon.h",
+      "file_path": "./PPLL/",
+      "internal_path": "PPLL/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "ppllDebugVisualizer.comp",
+      "file_path": "./PPLL/",
+      "internal_path": "PPLL/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
+      "filename": "ppllStats.comp",
+      "file_path": "./PPLL/",
+      "internal_path": "PPLL/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
+      "filename": "ppllStatsTiled.comp",
+      "file_path": "./PPLL/",
+      "internal_path": "PPLL/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
+      "filename": "ppllCountFragments.frag",
+      "file_path": ".//PPLL/",
+      "internal_path": "PPLL/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "colorConvertSubroutines.glsl",
+      "file_path": "./",
+      "internal_path": "Utils/",
+      "language": "glsl",
+      "class": "glsl"
     }
   ]
 }

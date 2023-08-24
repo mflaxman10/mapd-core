@@ -1,28 +1,26 @@
 #extension GL_KHR_shader_subgroup_vote: enable
 #extension GL_KHR_shader_subgroup_arithmetic: enable
 
+#include <PPLL/ppllCommon.h>
+
 layout (local_size_x = <workgroupSize>, local_size_y = 1, local_size_z = 1) in;
 
-layout(r32ui) uniform restrict readonly uimage2D fragmentCounts;
+layout(r32ui) uniform restrict readonly uimage2D fragment_count_image;
 
 layout(std430) buffer PPLL_STAT_COUNTERS_SSBO {
-  uint64_t totalFragmentCount;
-  uint64_t deepPixelFragmentCount;
-  uint32_t maxFragmentCount;
-} stats;
+  PPLLFragmentStats stats;
+};
 
-layout(std430, binding = 0) uniform IMAGE_DATA_UBO {
-  uint32_t imageWidth;
-  uint32_t imageHeight;
-  uint32_t numPixels;
-} imageData;
+layout(std430, binding = 0) uniform IMAGE_INFO_UBO {
+  ImageInfo image_info;
+};
 
 void main() {
-  if (gl_GlobalInvocationID.x >= imageData.imageWidth) {
+  if (gl_GlobalInvocationID.x >= image_info.width) {
     return;
   }
 
-  uint32_t fragment_count = imageLoad(fragmentCounts, ivec2(gl_GlobalInvocationID.xy)).r;
+  uint32_t fragment_count = imageLoad(fragment_count_image, ivec2(gl_GlobalInvocationID.xy)).r;
   uint32_t deep_pixel_fragment_count = fragment_count > 1 ? fragment_count : 0;
 
   bool have_fragments = fragment_count > 0;
@@ -33,9 +31,9 @@ void main() {
     uint32_t subgroup_deep_pixel_sum = subgroupAdd(deep_pixel_fragment_count);
 
     if (subgroupElect()) {
-      atomicAdd(stats.totalFragmentCount, subgroup_sum);
-      atomicMax(stats.maxFragmentCount, subgroup_max);
-      atomicAdd(stats.deepPixelFragmentCount, subgroup_deep_pixel_sum);
+      atomicAdd(stats.total_fragment_count, subgroup_sum);
+      atomicAdd(stats.deep_pixel_fragment_count, subgroup_deep_pixel_sum);
+      atomicMax(stats.max_fragment_count, subgroup_max);
     }
   }
 }

@@ -2,7 +2,7 @@
 #extension GL_ARB_shader_draw_parameters : require
 
 #include <Marks/typeDefines.glsl>
-#include <Marks/colorConvertSubroutines.glsl>
+#include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
 // Color conversion stubs

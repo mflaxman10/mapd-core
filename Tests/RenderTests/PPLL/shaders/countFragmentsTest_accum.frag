@@ -1,6 +1,5 @@
-layout(r32ui) uniform restrict uimage2D fragmentCount;
+layout(r32ui) uniform restrict uimage2D fragment_count_image;
 
-void main(void)
-{
-  imageAtomicAdd(fragmentCount, ivec2(gl_FragCoord.xy), 1);
+void main(void) {
+  imageAtomicAdd(fragment_count_image, ivec2(gl_FragCoord.xy), 1);
 }

@@ -1,4 +1,5 @@
-#include <Marks/colorConvertSubroutines.glsl>
+#include <Utils/colorConvertSubroutines.glsl>
+#include <PPLL/ppllCommon.h>
 
 #define numSamples <numSamples>
 #define workgroupSize <workgroupSize>
@@ -8,45 +9,41 @@ const int kFragmentDensityColor = 1;
 const int kFragmentCountMono    = 2;
 const int kFragmentCountColor   = 3;
 
-layout(r32ui) uniform restrict readonly uimage2D fragmentCount;
+layout(r32ui) uniform restrict readonly uimage2D fragment_count_image;
 
 layout(std430) buffer PPLL_STAT_COUNTERS_SSBO {
-  uint64_t totalFragmentCount;
-  uint64_t deepPixelFragmentCount;
-  uint32_t maxFragmentCount;
-} stats;
-
-layout(std430) uniform PPLL_DEBUG_VIS_UBO_TYPE {
-  int visualizeMode;
+  PPLLFragmentStats stats;
 };
 
-layout(std430, binding = 0) uniform IMAGE_DATA_UBO {
-  uint32_t imageWidth;
-  uint32_t imageHeight;
-  uint32_t numPixels;
-} imageData;
+layout(std430) uniform PPLL_DEBUG_VIS_UBO_TYPE {
+  int visualize_mode;
+};
+
+layout(std430, binding = 0) uniform IMAGE_INFO_UBO {
+  ImageInfo image_info;
+};
 
 // output
 #if numSamples == 1
-layout (rgba8) uniform image2D outputImage;
+layout (rgba8) uniform image2D output_image;
 #else
-layout (rgba8) uniform image2DMS outputImage;
+layout (rgba8) uniform image2DMS output_image;
 #endif
 
 layout (local_size_x = workgroupSize, local_size_y = workgroupSize, local_size_z = 1) in;
 
 void main(void) {
-  if (gl_GlobalInvocationID.x >= imageData.imageWidth
-   || gl_GlobalInvocationID.y >= imageData.imageHeight) {
+  if (gl_GlobalInvocationID.x >= image_info.width ||
+      gl_GlobalInvocationID.y >= image_info.height) {
     return;
   }
 
   ivec2 P = ivec2(gl_GlobalInvocationID.xy);
-  uint32_t fragment_count = imageLoad(fragmentCount, P).r;
-  float density = float(fragment_count) / float(stats.maxFragmentCount);
+  uint32_t fragment_count = imageLoad(fragment_count_image, P).r;
+  float density = float(fragment_count) / float(stats.max_fragment_count);
   vec4 color;
 
-  switch (visualizeMode) {
+  switch (visualize_mode) {
     // Density modes
     case kFragmentDensityMono:
       color = vec4(vec3(density), 1);
@@ -65,14 +62,14 @@ void main(void) {
       color = unpackBGRColor(fragment_count, 1);
       break;
     default:
-      color = vec4(1,0,1,1);
+      color = vec4(1, 0, 1, 1);
   }
 
 #if numSamples == 1
-  imageStore(outputImage, P, color);
+  imageStore(output_image, P, color);
 #else
   for (int s = 0; s < numSamples; s++) {
-    imageStore(outputImage, P, s, color);
+    imageStore(output_image, P, s, color);
   }
 #endif
 }

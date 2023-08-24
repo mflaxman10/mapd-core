@@ -201,7 +201,7 @@ glm::vec3 wCell_delta_fbm_basic(const glm::vec3& p,
   float F[1];
   uint32_t ID[1];
 
-  glm::vec3 value;
+  glm::vec3 value{};
 
   // inner loop of fractal construction
   glm::vec3 tp(p);
@@ -238,7 +238,7 @@ glm::vec3 wCell_delta_fbm_chips(const glm::vec3& p,
   float F[2];
   uint32_t ID[2];
 
-  glm::vec3 value;
+  glm::vec3 value{};
 
   // inner loop of fractal construction
   glm::vec3 tp(p);

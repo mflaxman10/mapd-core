@@ -50,17 +50,18 @@ class ShaderManager : boost::noncopyable {
    * */
   class Builder {
    public:
-    enum class Requires { kNothing = 0, kSaveArtifacts = 1 << 0 };
+    enum class Requirements { kNothing = 0, kSaveArtifacts = 1 << 0 };
 
     struct ConstructionArgs {
       std::string template_name;
-      Requires requires;
+      Requirements requirements;
       std::string entry_point;
       ConstructionArgs(std::string template_name,
-                       Requires requires = Requires::kNothing,
+                       Requirements requirements = Requirements::kNothing,
                        std::string entry_point = std::string())
-          : template_name{std::move(template_name)}, requires {requires}
-      , entry_point{std::move(entry_point)} {}
+          : template_name{std::move(template_name)}
+          , requirements{requirements}
+          , entry_point{std::move(entry_point)} {}
       ConstructionArgs() = delete;
     };
 
@@ -80,7 +81,7 @@ class ShaderManager : boost::noncopyable {
     };
 
     explicit Builder(const Library::Item& library_item,
-                     Requires req,
+                     Requirements req,
                      const std::string& entry_point);
 
     ~Builder();
@@ -208,7 +209,7 @@ class ShaderManager : boost::noncopyable {
     // Be sure to update ShaderManager::clone() when adding stashes here
     const Library::Item library_item_;
     ShaderStage shader_stage_;
-    Requires requires_;
+    Requirements requirements_;
     std::string entry_point_;
     std::set<std::string_view> external_uniform_buffer_names_;
     uint32_t raytracing_hit_group_index_;
@@ -240,7 +241,7 @@ class ShaderManager : boost::noncopyable {
 
   BuilderUqPtr createBuilder(
       const std::string& template_name,
-      const Builder::Requires requires = Builder::Requires::kNothing,
+      const Builder::Requirements requirements = Builder::Requirements::kNothing,
       const std::string& entry_point = std::string()) const;
 
   BuilderUqPtrVector createBuilderVector(
@@ -302,4 +303,4 @@ class ShaderManager : boost::noncopyable {
 
 }  // namespace gfx
 
-ENABLE_BITMASK_OPS(gfx::ShaderManager::Builder::Requires);
+ENABLE_BITMASK_OPS(gfx::ShaderManager::Builder::Requirements);

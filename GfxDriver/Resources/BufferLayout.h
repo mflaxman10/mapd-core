@@ -65,10 +65,8 @@ class BaseBufferLayout {
   inline int numAttributes() const { return attr_map_.size(); }
   const BufferAttrInfo& operator[](const uint32_t i) const;
 
-  virtual bool operator==(const BaseBufferLayout& layout) const;
-  virtual bool operator!=(const BaseBufferLayout& layout) const {
-    return !operator==(layout);
-  }
+  bool operator==(const BaseBufferLayout& layout) const;
+  bool operator!=(const BaseBufferLayout& layout) const { return !operator==(layout); }
 
   using BindAttributeLambda = std::function<void(gfx::BaseTypeGLSL* attr,
                                                  uint32_t location,

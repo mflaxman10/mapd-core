@@ -300,7 +300,7 @@ void QueryRenderSMAAPass::initBaseResources() {
   auto edge_detect_builders = shader_mgr.createBuilderVector(
       {{"Rendering/SMAAPassThru.vert"},
        {"Rendering/SMAAEdgeDetection.frag",
-        gfx::ShaderManager::Builder::Requires::kNothing,
+        gfx::ShaderManager::Builder::Requirements::kNothing,
         std::string(
             edge_detect_type_to_func_name[static_cast<int>(edge_detect_type_)])}});
 

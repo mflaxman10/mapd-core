@@ -258,7 +258,7 @@ struct ShaderManager::Serializer {
     }
 
     auto builder = shader_mgr.createBuilder(
-        template_name.GetString(), Builder::Requires::kNothing, entry_point);
+        template_name.GetString(), Builder::Requirements::kNothing, entry_point);
     CHECK(builder);
 
     if (doc.HasMember("operators")) {
@@ -395,12 +395,12 @@ ShaderManager::BuilderUqPtr ShaderManager::deserializeBuilder(
 }
 
 ShaderManager::Builder::Builder(const Library::Item& lib_item,
-                                Requires requires,
+                                Requirements requirements,
                                 const std::string& entry_point)
     : library_item_(lib_item)
     , shader_stage_(
           template_type_to_shader_stage(std::get<Library::ItemPos::kType>(lib_item)))
-    , requires_(requires)
+    , requirements_(requirements)
     , entry_point_(entry_point)
     , raytracing_hit_group_index_{0} {}
 
@@ -903,7 +903,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
     ShaderArtifactTypeBits artifacts_to_save;
 
     if (save_artifacts ||
-        any_bits_set(builder.requires_ & Builder::Requires::kSaveArtifacts)) {
+        any_bits_set(builder.requirements_ & Builder::Requirements::kSaveArtifacts)) {
       artifacts_to_save = ShaderArtifactTypeBits::kAll;
     } else {
       artifacts_to_save = always_save_artifacts_;
@@ -1070,23 +1070,24 @@ ShaderCacheShPtrVector ShaderManager::createCacheVectorFromTemplate(
 
 ShaderManager::BuilderUqPtr ShaderManager::createBuilder(
     const std::string& template_name,
-    const Builder::Requires requires,
+    const Builder::Requirements requirements,
     const std::string& entry_point) const {
-  return std::make_unique<Builder>(library_->get(template_name), requires, entry_point);
+  return std::make_unique<Builder>(
+      library_->get(template_name), requirements, entry_point);
 }
 
 ShaderManager::BuilderUqPtrVector ShaderManager::createBuilderVector(
     const std::vector<Builder::ConstructionArgs>& builderArgs) const {
   BuilderUqPtrVector rtn;
   for (const auto& args : builderArgs) {
-    rtn.push_back(createBuilder(args.template_name, args.requires, args.entry_point));
+    rtn.push_back(createBuilder(args.template_name, args.requirements, args.entry_point));
   }
   return rtn;
 }
 
 ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) const {
   auto clone =
-      std::make_unique<Builder>(src.library_item_, src.requires_, src.entry_point_);
+      std::make_unique<Builder>(src.library_item_, src.requirements_, src.entry_point_);
   clone->op_list_ = src.op_list_;
   clone->subroutine_map_ = src.subroutine_map_;
   // Save two string copies if they'd just be ignored anyway

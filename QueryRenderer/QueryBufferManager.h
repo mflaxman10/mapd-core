@@ -10,7 +10,7 @@
 #include "GfxInterop/BufferMemoryDescriptor.h"
 #include "QueryRenderer/QueryBufferAllocator.h"
 #include "QueryRenderer/SlabAddressTable.h"
-
+#include "Shared/uuid.h"
 namespace QueryRenderer {
 
 class QueryBufferManager : boost::noncopyable {
@@ -37,7 +37,7 @@ class QueryBufferManager : boost::noncopyable {
   const gfx::BufferWrapper* getSlabAddressTableBuffer() const;
   void updateSlabAddressTableAndBuffers();
 
-  void slabsChangedCB(const int gpu_id, const bool is_slab);
+  void slabsChangedCB(const heavyai::UUID gpu_uuid, const bool is_slab);
 
   gfx::BufferAllocatorShPtr getBufferAllocator() const;
 

@@ -24,8 +24,8 @@ QueryBufferManager::QueryBufferManager(gfx::DeviceContext& device_ctx,
     // register interest in device memory allocation map changed
     slabs_changed_cbid_ =
         data_mgr_->getCudaMgr()->getDeviceMemoryAllocationMap().registerMapChangedCB(
-            [this](const int gpu_id, const bool is_slab) {
-              this->slabsChangedCB(gpu_id, is_slab);
+            [this](const heavyai::UUID gpu_uuid, const bool is_slab) {
+              this->slabsChangedCB(gpu_uuid, is_slab);
             });
 
     // create buffer allocator
@@ -70,10 +70,24 @@ QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createQueryBuffer(
           reinterpret_cast<int8_t*>(result.buffer->getAllocationBasePtr() +
                                     result.buffer->getAllocationOffsetBytes());
     } else {
+      // get the CUDA device_num which may not be the same as our gpu_id
+      // find the index of the DeviceProperties with the matching UUID
+      // this is a bit ugly, but this code will go away with slab-allocation
+      int cuda_device_num = 0;
+      auto const& all_cuda_device_properties =
+          data_mgr_->getCudaMgr()->getAllDeviceProperties();
+      auto const num_cuda_devices = static_cast<int>(all_cuda_device_properties.size());
+      for (; cuda_device_num < num_cuda_devices; cuda_device_num++) {
+        if (all_cuda_device_properties[cuda_device_num].uuid ==
+            device_ctx_.getGpuUUID()) {
+          break;
+        }
+      }
+      CHECK_LT(cuda_device_num, num_cuda_devices);
+
       // allocate memory
-      auto const gpu_id = device_ctx_.getGpuId();
       result.descriptor.handle =
-          data_mgr_->getCudaMgr()->allocateDeviceMem(create_info.size, gpu_id);
+          data_mgr_->getCudaMgr()->allocateDeviceMem(create_info.size, cuda_device_num);
       CHECK(result.descriptor.handle);
 
       // get map and find the allocation we just made
@@ -237,7 +251,7 @@ void QueryBufferManager::updateSlabAddressTableAndBuffers() {
           // construct meaningful name
           std::stringstream ss;
           ss << "Slab " << slab_address_table_->numEntries() << " Wrapper Buffer, GPU "
-             << allocation.device_num << ", Device Address 0x" << std::hex << cuda_addr
+             << allocation.device_uuid << ", Device Address 0x" << std::hex << cuda_addr
              << std::dec << ", Size " << allocation.size;
 
           // create buffer
@@ -289,9 +303,10 @@ void QueryBufferManager::destroyWrapperBuffers() {
   wrapper_buffers_.clear();
 }
 
-void QueryBufferManager::slabsChangedCB(const int gpu_id, const bool is_slab) {
+void QueryBufferManager::slabsChangedCB(const heavyai::UUID gpu_uuid,
+                                        const bool is_slab) {
   std::lock_guard<std::mutex> lock(slabs_changed_mutex_);
-  if (gpu_id == static_cast<int>(device_ctx_.getGpuId()) && is_slab) {
+  if (gpu_uuid == device_ctx_.getGpuUUID() && is_slab) {
     // slabs on this GPU have changed
     slabs_changed_ = true;
   }

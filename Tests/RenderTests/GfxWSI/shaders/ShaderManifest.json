@@ -29,14 +29,21 @@
       "class": "fragment"
     },
     {
-      "filename": "multiSymbol_FragMain.glsl",
-      "file_path": ".",
+      "filename": "symbolSandbox_FragMain.glsl",
+      "file_path": "../SymbolSandbox/shaders",
       "internal_path": "WSITests/",
       "language": "glsl",
       "class": "glsl"
     },
     {
-      "filename": "multiSymbol_Background.frag",
+      "filename": "windbarbSandbox_FragMain.glsl",
+      "file_path": "../WindBarbSandbox/shaders",
+      "internal_path": "WSITests/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "background.frag",
       "file_path": ".",
       "internal_path": "WSITests/",
       "language": "glsl",

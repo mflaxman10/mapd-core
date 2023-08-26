@@ -1,35 +1,7 @@
 {
   "sources": [
     {
-      "filename": "shadingCommon.glsl",
-      "file_path": "./",
-      "internal_path": "Shading/",
-      "language": "glsl",
-      "class": "glsl"
-    },
-    {
-      "filename": "rtIntersection.glsl",
-      "file_path": "./",
-      "internal_path": "Shading/",
-      "language": "glsl",
-      "class": "glsl"
-    },
-    {
       "filename": "projection.glsl",
-      "file_path": "./",
-      "internal_path": "Shading/",
-      "language": "glsl",
-      "class": "glsl"
-    },
-    {
-      "filename": "lighting.glsl",
-      "file_path": "./",
-      "internal_path": "Shading/",
-      "language": "glsl",
-      "class": "glsl"
-    },
-    {
-      "filename": "shading.glsl",
       "file_path": "./",
       "internal_path": "Shading/",
       "language": "glsl",
@@ -64,43 +36,43 @@
       "class": "glsl"
     },
     {
-      "filename": "rtUtils.glsl",
-      "file_path": "./",
+      "filename": "lighting.glsl",
+      "file_path": "./PBRShading/",
       "internal_path": "Shading/",
       "language": "glsl",
       "class": "glsl"
     },
     {
-      "filename": "rtShadowsSimple.glsl",
-      "file_path": "./",
+      "filename": "shadingCommon.glsl",
+      "file_path": "./PBRShading/",
       "internal_path": "Shading/",
       "language": "glsl",
       "class": "glsl"
     },
     {
-      "filename": "rtShadowsSimple.miss",
-      "file_path": ".",
+      "filename": "shading.glsl",
+      "file_path": "./PBRShading/",
       "internal_path": "Shading/",
       "language": "glsl",
-      "class": "ray_miss"
+      "class": "glsl"
     },
     {
       "filename": "shadingBase.vert",
-      "file_path": "./",
+      "file_path": "./PBRShading/",
       "internal_path": "Shading/",
       "language": "glsl",
       "class": "vertex"
     },
     {
       "filename": "shadingMain.vert",
-      "file_path": "./",
+      "file_path": "./PBRShading/",
       "internal_path": "Shading/",
       "language": "glsl",
       "class": "vertex"
     },
     {
       "filename": "shadingMain.frag",
-      "file_path": "./",
+      "file_path": "./PBRShading/",
       "internal_path": "Shading/",
       "language": "glsl",
       "class": "fragment"
@@ -139,6 +111,34 @@
       "internal_path": "PPLL/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "rtIntersection.glsl",
+      "file_path": "./Raytracing/",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "rtUtils.glsl",
+      "file_path": "./Raytracing/",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "rtShadowsSimple.glsl",
+      "file_path": "./Raytracing/",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "rtShadowsSimple.miss",
+      "file_path": "./Raytracing/",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "ray_miss"
     },
     {
       "filename": "colorConvertSubroutines.glsl",

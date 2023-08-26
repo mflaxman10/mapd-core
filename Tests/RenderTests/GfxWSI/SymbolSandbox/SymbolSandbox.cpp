@@ -1,4 +1,4 @@
-#include "Tests/RenderTests/GfxWSI/MultiSymbol.h"
+#include "Tests/RenderTests/GfxWSI/SymbolSandbox/SymbolSandbox.h"
 
 #include <iostream>
 #include <random>
@@ -34,7 +34,7 @@ static SymbolDefinitions g_symbol_defs = {};
 static std::vector<std::string> g_shape_strings;
 
 static std::string general_help_text =
-    R"general_help(MultiSymbol procedural symbol rendering sandbox
+    R"general_help(SymbolSandbox procedural symbol rendering sandbox
 Press 'u' to open the main UI and select the Help tab for interactive usage
 )general_help";
 
@@ -49,11 +49,11 @@ Table editing:
   ctrl+left click on slider to type value
 )editor_help";
 
-void MultiSymbol::appPrintHelp(std::ostream& os) {
+void SymbolSandbox::appPrintHelp(std::ostream& os) {
   os << general_help_text << "\n";
 }
 
-void MultiSymbol::addOrModifyProgramOptions(WSIAppOptions& options) {
+void SymbolSandbox::addOrModifyProgramOptions(WSIAppOptions& options) {
   // Override default options and reinit
   options.window_width = 1800;
   options.window_height = 1200;
@@ -63,7 +63,9 @@ void MultiSymbol::addOrModifyProgramOptions(WSIAppOptions& options) {
   // TODO: add more options
 }
 
-void MultiSymbol::shaderLibraryInit(Library& library) {
+void SymbolSandbox::shaderLibraryInit(Library& library) {
+  library.addFromManifestFile("ShaderManifest.json",
+                              std::string(GFX_DRIVER_PATH) + "Render/shaders/");
   library.addFromManifestFile("ShaderManifest.json",
                               std::string(RENDER_TESTS_PATH) + "GfxWSI/shaders/");
   library.addFromManifestFile("ShaderManifest.json",
@@ -129,7 +131,7 @@ void inject_into_fragment_shader(ShaderManager::Builder& builder,
   builder.addSubroutineBinding(
       "mapDistanceToColor", "mapDistanceToColorFillAndStroke", true);
 
-  builder.appendTemplate("WSITests/multiSymbol_FragMain.glsl");
+  builder.appendTemplate("WSITests/symbolSandbox_FragMain.glsl");
 }
 
 void inject_into_geometry_shader(ShaderManager::Builder& builder) {
@@ -138,7 +140,7 @@ void inject_into_geometry_shader(ShaderManager::Builder& builder) {
   builder.replaceFirstTag("doHeatmapEdgePad", "0");
 }
 
-void MultiSymbol::initMaterialsAndPipelines() {
+void SymbolSandbox::initMaterialsAndPipelines() {
   auto& resource_mgr = device_->getResourceManager();
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
 
@@ -218,7 +220,7 @@ void MultiSymbol::initMaterialsAndPipelines() {
   pipeline_geom_->create(*render_pass_);
 }
 
-void MultiSymbol::appInit() {
+void SymbolSandbox::appInit() {
   QueryRenderer::init_symbol_defs(g_symbol_defs);
 
   for (int type = 0; type < (int)SymbolShapeType::kCOUNT; ++type) {
@@ -291,7 +293,7 @@ struct SymbolVertex {
   uint32_t shape;
 };
 
-void MultiSymbol::initVertexBuffers() {
+void SymbolSandbox::initVertexBuffers() {
   auto& resource_mgr = device_->getResourceManager();
 
   buffer_layout_ = std::make_shared<InterleavedBufferLayout>();
@@ -338,7 +340,7 @@ void MultiSymbol::initVertexBuffers() {
   updateRandomDistribution();
 }
 
-void MultiSymbol::updateSymbolDefinitionUniforms() {
+void SymbolSandbox::updateSymbolDefinitionUniforms() {
   auto update_material = [](Material& material) {
     material.setUniformAttribute("uSymbolFlags", g_symbol_defs.flags);
     material.setUniformAttribute("uVertCounts", g_symbol_defs.segment_counts);
@@ -357,7 +359,7 @@ inline void apply_eccentricity(float& w, float& h, const float eccentricity) {
   }
 }
 
-void MultiSymbol::updateSingleDistribution() {
+void SymbolSandbox::updateSingleDistribution() {
   auto& data = distribution_data_[Distribution::kSingle];
   CHECK(data.vbo);
 
@@ -377,7 +379,7 @@ void MultiSymbol::updateSingleDistribution() {
   single_distribution_dirty_ = false;
 }
 
-void MultiSymbol::updateGridDistribution() {
+void SymbolSandbox::updateGridDistribution() {
   auto& data = distribution_data_[Distribution::kGrid];
   CHECK(data.vbo);
   std::vector<SymbolVertex> vertex_data(data.num_symbols);
@@ -412,7 +414,7 @@ void MultiSymbol::updateGridDistribution() {
   grid_distribution_dirty_ = false;
 }
 
-void MultiSymbol::updateRandomDistribution() {
+void SymbolSandbox::updateRandomDistribution() {
   auto& data = distribution_data_[Distribution::kRandom];
   CHECK(data.vbo);
 
@@ -445,7 +447,7 @@ void MultiSymbol::updateRandomDistribution() {
   random_distribution_dirty_ = false;
 }
 
-void MultiSymbol::maybeResetTime() {
+void SymbolSandbox::maybeResetTime() {
   // Reset timing stats if anything changed that would invalidate current totals
   if ((distribution_ == Distribution::kSingle && single_distribution_dirty_) ||
       (distribution_ == Distribution::kGrid && grid_distribution_dirty_) ||
@@ -458,7 +460,7 @@ void MultiSymbol::maybeResetTime() {
   }
 }
 
-void MultiSymbol::updateUniforms() {
+void SymbolSandbox::updateUniforms() {
   if (symbol_defs_dirty_) {
     updateSymbolDefinitionUniforms();
     symbol_defs_dirty_ = false;
@@ -505,7 +507,7 @@ void MultiSymbol::updateUniforms() {
   }
 }
 
-void MultiSymbol::render() {
+void SymbolSandbox::render() {
   maybeResetTime();
 
   // Update distribution vertex buffer
@@ -564,7 +566,7 @@ void MultiSymbol::render() {
   wsi_->copyAndPresentTexture(*render_targets_.textures[0]);
 }
 
-void MultiSymbol::drawUI() {
+void SymbolSandbox::drawUI() {
   imgui_bridge_->beginRecording();
 
   //
@@ -573,7 +575,7 @@ void MultiSymbol::drawUI() {
   if (show_ui_) {
     imgui_bridge_->setNextWindowPos(ImGuiBridge::kTopLeft, 5.0f, ImGuiCond_Once);
     ImGui::SetNextWindowSize(ImVec2(640, 800), ImGuiCond_Once);
-    if (ImGui::Begin("MultiSymbol", &show_ui_)) {
+    if (ImGui::Begin("SymbolSandbox", &show_ui_)) {
       if (ImGui::BeginTabBar("Tabs", ImGuiTabBarFlags_None)) {
         if (ImGui::BeginTabItem("Settings")) {
           //
@@ -750,7 +752,7 @@ void MultiSymbol::drawUI() {
 //
 // Symbol editor
 //
-void MultiSymbol::drawSymbolEditor() {
+void SymbolSandbox::drawSymbolEditor() {
   imgui_bridge_->setNextWindowPos(ImGuiBridge::kTopRight, 5.0f, ImGuiCond_Once);
   if (show_editor_) {
     // Buttons
@@ -816,7 +818,7 @@ void MultiSymbol::drawSymbolEditor() {
   }
 }
 
-void MultiSymbol::destroyMaterialsAndPipelines() {
+void SymbolSandbox::destroyMaterialsAndPipelines() {
   auto& resource_mgr = device_->getResourceManager();
   if (pipeline_points_) {
     resource_mgr.destroyPipeline(std::move(pipeline_points_));
@@ -832,7 +834,7 @@ void MultiSymbol::destroyMaterialsAndPipelines() {
   material_geom_ = nullptr;
 }
 
-void MultiSymbol::appShutdown() {
+void SymbolSandbox::appShutdown() {
   auto& resource_mgr = device_->getResourceManager();
   destroyMaterialsAndPipelines();
   background_->shutdown();
@@ -850,7 +852,7 @@ void MultiSymbol::appShutdown() {
   }
 }
 
-void MultiSymbol::reloadShaders() {
+void SymbolSandbox::reloadShaders() {
   LOG(INFO) << "Reloading shaders";
   destroyMaterialsAndPipelines();
   background_->shutdown();
@@ -866,7 +868,7 @@ void MultiSymbol::reloadShaders() {
   view_uniforms_dirty_ = true;
 }
 
-void MultiSymbol::handleWSIEvent(const WSIEvent& event) {
+void SymbolSandbox::handleWSIEvent(const WSIEvent& event) {
   if (event.type() == WSIEvent::Type::kWindowResize) {
     handleWindowResizeEvent(static_cast<const WSIWindowResizeEvent&>(event));
   } else if (event.type() == WSIEvent::Type::kKeyboard) {
@@ -874,7 +876,7 @@ void MultiSymbol::handleWSIEvent(const WSIEvent& event) {
   }
 }
 
-void MultiSymbol::handleWindowResizeEvent(const WSIWindowResizeEvent& event) {
+void SymbolSandbox::handleWindowResizeEvent(const WSIWindowResizeEvent& event) {
   single_distribution_dirty_ = true;
   grid_distribution_dirty_ = true;
   random_distribution_dirty_ = true;
@@ -883,7 +885,7 @@ void MultiSymbol::handleWindowResizeEvent(const WSIWindowResizeEvent& event) {
   background_->setImageSize(event.width(), event.height());
 }
 
-void MultiSymbol::handleKeyboardEvent(const WSIKeyboardEvent& event) {
+void SymbolSandbox::handleKeyboardEvent(const WSIKeyboardEvent& event) {
   // Handle keys we care about first
   if (event.action() == WSIKeyboardAction::kPress) {
     switch (event.key()) {
@@ -943,4 +945,4 @@ void MultiSymbol::handleKeyboardEvent(const WSIKeyboardEvent& event) {
   }
 }
 
-DECLARE_WSI_APP_MAIN(MultiSymbol)
+DECLARE_WSI_APP_MAIN(SymbolSandbox)

@@ -143,9 +143,9 @@ if (GLFW3_FOUND)
     GfxWSI/GfxWSITest.cpp
     Utils/AttachmentUtils.cpp)
 
-  add_executable(MultiSymbol
+  add_executable(SymbolSandbox
     GfxWSI/WSIAppBase.cpp
-    GfxWSI/MultiSymbol.cpp
+    GfxWSI/SymbolSandbox/SymbolSandbox.cpp
     GfxWSI/Background.cpp
     Utils/AttachmentUtils.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/SymbolDefinitions.cpp
@@ -155,7 +155,7 @@ if (GLFW3_FOUND)
 
   add_executable(WindBarbSandbox
     GfxWSI/WSIAppBase.cpp
-    GfxWSI/WindBarbSandbox.cpp
+    GfxWSI/WindBarbSandbox/WindBarbSandbox.cpp
     GfxWSI/Background.cpp
     Utils/AttachmentUtils.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/WindBarbDefinitions.cpp
@@ -164,7 +164,7 @@ if (GLFW3_FOUND)
     )
 
   target_link_libraries(GfxWSITest GfxDriver Shared ${CMAKE_DL_LIBS})
-  target_link_libraries(MultiSymbol GfxDriver Shared ${CMAKE_DL_LIBS})
+  target_link_libraries(SymbolSandbox GfxDriver Shared ${CMAKE_DL_LIBS})
   target_link_libraries(WindBarbSandbox GfxDriver Shared ${CMAKE_DL_LIBS})
 
   add_custom_target(wsi_test
@@ -172,9 +172,9 @@ if (GLFW3_FOUND)
       DEPENDS GfxWSITest
       USES_TERMINAL)
 
-  add_custom_target(multisymbol
-      COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/MultiSymbol
-      DEPENDS MultiSymbol
+  add_custom_target(symbol_sandbox
+      COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/SymbolSandbox
+      DEPENDS SymbolSandbox
       USES_TERMINAL)
 
   add_custom_target(windbarb_sandbox
@@ -184,7 +184,7 @@ if (GLFW3_FOUND)
 
   set(RENDER_SANDBOXES
       GfxWSITest
-      MultiSymbol
+      SymbolSandbox
       WindBarbSandbox)
 
   add_custom_target(render_sandboxes DEPENDS ${RENDER_SANDBOXES})

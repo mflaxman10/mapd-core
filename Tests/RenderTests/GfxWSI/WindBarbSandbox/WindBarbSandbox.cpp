@@ -1,4 +1,4 @@
-#include "Tests/RenderTests/GfxWSI/WindBarbSandbox.h"
+#include "Tests/RenderTests/GfxWSI/WindBarbSandbox/WindBarbSandbox.h"
 
 #include <iostream>
 #include <sstream>
@@ -54,6 +54,8 @@ void WindBarbSandbox::addOrModifyProgramOptions(WSIAppOptions& options) {
 
 void WindBarbSandbox::shaderLibraryInit(Library& library) {
   library.addFromManifestFile("ShaderManifest.json",
+                              std::string(GFX_DRIVER_PATH) + "Render/shaders/");
+  library.addFromManifestFile("ShaderManifest.json",
                               std::string(RENDER_TESTS_PATH) + "GfxWSI/shaders/");
   library.addFromManifestFile("ShaderManifest.json",
                               std::string(RENDER_TESTS_PATH) + "../../QueryRenderer/");
@@ -96,7 +98,7 @@ void inject_base_props_into_builders(ShaderManager::BuilderUqPtrVector& builders
   builders[1]->replaceFirstTag("showBillboard", std::to_string(show_billboards));
   builders[1]->replaceFirstTag("isMultiSampling", num_samples > 1 ? "1" : "0");
 
-  builders[1]->appendTemplate("WSITests/multiSymbol_FragMain.glsl");
+  builders[1]->appendTemplate("WSITests/windbarbSandbox_FragMain.glsl");
 
   // Geometry shader
   builders[2]->replaceFirstTag("numBarbTypes", num_barb_types_str);

@@ -31,7 +31,7 @@ void Background::init(RasterSampleCount raster_sample_count,
   auto& resource_mgr = device_.getResourceManager();
 
   auto caches = resource_mgr.getShaderManager().createCacheVectorFromTemplate(
-      {{"WSITests/fullScreenTriangle.vert"}, {"WSITests/multiSymbol_Background.frag"}});
+      {{"WSITests/fullScreenTriangle.vert"}, {"WSITests/background.frag"}});
 
   // material
   material_ = resource_mgr.createMaterial("Background", caches);

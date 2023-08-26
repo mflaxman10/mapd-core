@@ -14,7 +14,7 @@
 #include "Tests/RenderTests/GfxWSI/Background.h"
 
 //
-// MultiSymbol procedural symbol rendering sandbox app
+// SymbolSandbox procedural symbol rendering sandbox app
 //
 // Future improvements:
 // - Interactive multisampling settings (will require full app re-init)
@@ -31,11 +31,11 @@
 // - Editor: Symbol flags
 // - Editor: Add and remove vertices
 
-class MultiSymbol : public gfx::WSIAppBase {
+class SymbolSandbox : public gfx::WSIAppBase {
  public:
-  ~MultiSymbol() override = default;
+  ~SymbolSandbox() override = default;
 
-  std::string_view getAppName() const override { return "MultiSymbol"; }
+  std::string_view getAppName() const override { return "SymbolSandbox"; }
   void appPrintHelp(std::ostream& os) override;
   void addOrModifyProgramOptions(gfx::WSIAppOptions& options) override;
   void shaderLibraryInit(gfx::Library& library) override;

@@ -19,32 +19,56 @@
 
 namespace {
 
-std::string build_hittest_projection_query(
-    const shared::TableKey& table_key,
-    const std::unordered_map<std::string, int64_t> rowid_info,
-    const std::vector<std::string>& col_names) {
-  const auto catalog =
-      Catalog_Namespace::SysCatalog::instance().getCatalog(table_key.db_id);
-  CHECK(catalog);
-  const auto td = catalog->getMetadataForTable(table_key.table_id);
-  CHECK(td) << "Table doesn't exist for " << table_key;
+struct HitTestProjectionQueryInfo {
+  std::set<const QueryRenderer::HitTestTableInfo*> table_infos;
+  std::vector<std::string> projections;
 
-  // TODO(alex): fix potential SQL injection issues?
-  auto projection = boost::algorithm::join(col_names, ", ");
-
-  CHECK_GT(rowid_info.size(), 0u);
-
-  auto itr = rowid_info.begin();
-  std::string filter = "(" + itr->first + "=" + std::to_string(itr->second);
-  while (++itr != rowid_info.end()) {
-    filter += " AND " + itr->first + "=" + std::to_string(itr->second);
+  // helper function if you know there is just one table info
+  const QueryRenderer::HitTestTableInfo& getSingleTableInfo() const {
+    CHECK_EQ(table_infos.size(), 1u);
+    return *(*table_infos.begin());
   }
-  filter += ")";
+};
 
+std::string build_hittest_projection_query(const HitTestProjectionQueryInfo& info) {
+  // gather these
+  std::vector<std::string> table_names;
+  std::vector<std::string> rowid_filters;
+
+  // iterate the data
+  for (auto const* ti : info.table_infos) {
+    // get the table info and key
+    CHECK(ti);
+    auto const& table_key = ti->getTableKeyRef();
+
+    // get and validate the table descriptor
+    auto const catalog =
+        Catalog_Namespace::SysCatalog::instance().getCatalog(table_key.db_id);
+    CHECK(catalog);
+    auto const* td = catalog->getMetadataForTable(table_key.table_id);
+    CHECK(td) << "Table doesn't exist for " << table_key;
+
+    // append table name
+    table_names.push_back(catalog->name() + "." + td->tableName);
+
+    // append rowid filter
+    auto const& rowid_map = ti->col_rowid_map;
+    CHECK_EQ(rowid_map.size(), 1u);
+    auto const value = rowid_map.begin()->second;
+    rowid_filters.push_back(catalog->name() + "." + td->tableName +
+                            ".rowid = " + std::to_string(value));
+  }
+
+  // concat the lists
+  auto const all_tables = boost::algorithm::join(table_names, ", ");
+  auto const all_rowid_filters = boost::algorithm::join(rowid_filters, " AND ");
+  auto const all_projections = boost::algorithm::join(info.projections, ", ");
+
+  // assemble query string
   // TODO(croot): what about non-projection queries?
   // TODO(croot): what about poly tables?
-  return "SELECT " + projection + " FROM " + catalog->name() + "." + td->tableName +
-         " WHERE " + filter;
+  return "SELECT " + all_projections + " FROM " + all_tables + " WHERE " +
+         all_rowid_filters;
 }
 
 #ifdef MAPD_EDITION_EE
@@ -488,11 +512,9 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         size_t i;
         TRow trow;
 
-        std::unordered_map<const ::QueryRenderer::HitTestTableInfo*,
-                           std::vector<std::string>>
-            unused_projected_cols;
-        std::unordered_map<const ::QueryRenderer::HitTestTableInfo*, std::vector<size_t>>
-            unused_projected_col_idx;
+        auto const num_queries = itr->second.size();
+        std::vector<HitTestProjectionQueryInfo> hit_test_projection_query_infos(
+            num_queries);
 
         // iterate through the columns requested by the user, and look for
         // it in the generated results (results are either cached or generated
@@ -500,7 +522,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // If the particular column is not found, then keep those as we'll
         // run a final query to get those columns for a specific rowid of
         // the original table
-        for (size_t idx = 0; idx < itr->second.size(); ++idx) {
+        for (size_t idx = 0; idx < num_queries; ++idx) {
           std::string colName = itr->second[idx];
 
           // check for colName being a projection "something AS x"
@@ -512,6 +534,8 @@ void RenderHandler::Impl::get_result_row_for_pixel(
           // iterate through results to see if we've already generated results
           // for this particular column.
           const Analyzer::ColumnVar* col_var = nullptr;
+          Analyzer::Expr* target_expr = nullptr;
+          bool colvar_references_multiple_tables = false;
           for (i = 0; i < result_targets.size(); ++i) {
             auto target = result_targets[i];
             CHECK(target) << "Undefined target at idx " << i;
@@ -525,12 +549,12 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 // columns that reference a single table for now. For example, if we
                 // have a column from a join query that references columns from each
                 // table in the join, then we'll throw an error.
-                auto expr = target->get_expr();
-                CHECK(expr) << "No expr for target: " << target->toString();
+                target_expr = target->get_expr();
+                CHECK(target_expr) << "No expr for target: " << target->toString();
                 std::set<const Analyzer::ColumnVar*,
                          bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>
                     colvar_set(Analyzer::ColumnVar::colvar_comp);
-                expr->collect_column_var(colvar_set, false);
+                target_expr->collect_column_var(colvar_set, false);
                 if (!colvar_set.empty()) {
                   col_var = *(colvar_set.begin());
                   const auto table_key = col_var->getTableKey();
@@ -540,14 +564,59 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                                         [&table_key](const auto col_var_ptr) {
                                           return col_var_ptr->getTableKey() == table_key;
                                         })) != colvar_set.size()) {
-                    throw std::runtime_error(
-                        "Column \"" + colName + "\" from the query \"" + query_str +
-                        "\" references columns from separate tables. Hit-testing "
-                        "columns of this type is not currently supported");
+                    colvar_references_multiple_tables = true;
                   }
                 }
               }
               break;
+            }
+          }
+
+          //
+          // limited handling of colvar-references-multiple-tables case
+          //
+
+          if (colvar_references_multiple_tables) {
+            // must be a projection query
+            // we already know it doesn't have rows
+            // doesn't matter if a project-as or not, as we're gonna rebuild the SQL
+            // anyway
+            if (is_projection_query) {
+              // we still have the target expression
+              CHECK(target_expr);
+              // fetch the colvar set again
+              std::set<const Analyzer::ColumnVar*,
+                       bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>
+                  colvar_set(Analyzer::ColumnVar::colvar_comp);
+              target_expr->collect_column_var(colvar_set, false);
+              // we know it's not empty, from before
+              CHECK(!colvar_set.empty());
+              for (auto const* cv : colvar_set) {
+                // get table info for this colvar
+                auto& all_table_by_key =
+                    all_table_info.get<::QueryRenderer::HitTestTableInfo::KeyTag>();
+                auto table_itr = all_table_by_key.find(cv->getTableKey());
+                CHECK(table_itr != all_table_by_key.end());
+                auto const* ti = &(*table_itr);
+                CHECK(ti);
+
+                // add it as a table to be projected from in this query
+                hit_test_projection_query_infos[idx].table_infos.emplace(ti);
+              }
+
+              // build SQL for the target expression
+              QueryRenderer::ProjHitTestColSqlBuilder sql_builder(*target_expr, colName);
+              auto const sql = sql_builder.build();
+              hit_test_projection_query_infos[idx].projections.push_back(sql);
+
+              // skip to next column (idx loop)
+              continue;
+            } else {
+              // error as before
+              throw std::runtime_error(
+                  "Column \"" + colName + "\" from the query \"" + query_str +
+                  "\" references columns from separate tables. Hit-testing columns of "
+                  "this type is not currently supported (not a projection query)");
             }
           }
 
@@ -556,7 +625,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             // into the return format expected
 
             if (ret.row_set.row_desc.empty()) {
-              ret.row_set.row_desc.resize(itr->second.size());
+              ret.row_set.row_desc.resize(num_queries);
             }
             const auto& target_entry = *result_targets[i];
             const auto expr = target_entry.get_expr();
@@ -568,7 +637,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
             if (column_format) {
               if (ret.row_set.columns.empty()) {
-                ret.row_set.columns.resize(itr->second.size());
+                ret.row_set.columns.resize(num_queries);
               }
               const auto crt_row = result_row_ptr->getRowAt(row_id);
               if (crt_row.empty()) {
@@ -583,7 +652,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
               ret.row_set.columns[idx] = tcol;
             } else {
               if (trow.cols.empty()) {
-                trow.cols.resize(itr->second.size());
+                trow.cols.resize(num_queries);
               }
               const auto crt_row = result_row_ptr->getRowAt(row_id);
               if (crt_row.empty()) {
@@ -632,7 +701,9 @@ void RenderHandler::Impl::get_result_row_for_pixel(
               // expression possibilities, but it may not be all that bad. My
               // regex-foo is just not very strong.
               QueryRenderer::ProjHitTestColSqlBuilder sql_builder(*expr, colName);
-              unused_projected_cols[table_ptr_to_use].emplace_back(sql_builder.build());
+              hit_test_projection_query_infos[idx].table_infos.emplace(table_ptr_to_use);
+              hit_test_projection_query_infos[idx].projections.push_back(
+                  sql_builder.build());
             } else {
               if (projectAsMatch.empty()) {
                 // TODO(croot): this does not handle the case where the user is
@@ -652,9 +723,10 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 }
                 table_ptr_to_use = &(*table_itr);
               }
-              unused_projected_cols[table_ptr_to_use].emplace_back(itr->second[idx]);
+              hit_test_projection_query_infos[idx].table_infos.emplace(table_ptr_to_use);
+              hit_test_projection_query_infos[idx].projections.push_back(
+                  itr->second[idx]);
             }
-            unused_projected_col_idx[table_ptr_to_use].emplace_back(idx);
           } else {
             throw std::runtime_error("Cannot find column " + colName +
                                      " in hit-test cache for query \"" + query_str +
@@ -681,11 +753,18 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             }
           }
 
-          for (auto item : unused_projected_cols) {
-            auto& hittest_table_info = *item.first;
+          for (size_t idx = 0; idx < num_queries; ++idx) {
+            auto const& info = hit_test_projection_query_infos[idx];
+            if (info.table_infos.size() == 0u) {
+              // no source tables gathered for this query, leave output slot empty
+              continue;
+            }
 
             std::string hittest_query_str;
             if (has_rows) {
+              // extract what must be a single info
+              auto const& hittest_table_info = info.getSingleTableInfo();
+
               // the rowids needed to do queries against the original tables haven't
               // been found yet. Look for it in the results. This can happen if a query
               // could run in-situ but was forced non-insitu for some reason.
@@ -746,13 +825,15 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                     "\" in catalog \"" + table_name.db_name + "\".");
               }
 
-              hittest_query_str = build_hittest_projection_query(
-                  hittest_table_info.getTableKeyRef(), col_rowid_map_copy, item.second);
+              // make a copy of info but with the replacement col_rowid_map
+              QueryRenderer::HitTestTableInfo hittest_table_info_copy{hittest_table_info};
+              hittest_table_info_copy.col_rowid_map = col_rowid_map_copy;
+              HitTestProjectionQueryInfo info_copy{{&hittest_table_info_copy},
+                                                   info.projections};
+
+              hittest_query_str = build_hittest_projection_query(info_copy);
             } else {
-              hittest_query_str =
-                  build_hittest_projection_query(hittest_table_info.getTableKeyRef(),
-                                                 hittest_table_info.col_rowid_map,
-                                                 item.second);
+              hittest_query_str = build_hittest_projection_query(info);
             }
 
             ExecutionResult tmp_exec_result;
@@ -777,23 +858,21 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
             // build out the results of from the hit-test query, placed in the
             // appropriate slot index
-            auto proj_col_itr = unused_projected_col_idx.find(&hittest_table_info);
-            CHECK(proj_col_itr != unused_projected_col_idx.end());
-            CHECK_EQ(tmp_result.row_set.row_desc.size(), proj_col_itr->second.size());
+            auto const num_projections = info.projections.size();
+            CHECK_EQ(tmp_result.row_set.row_desc.size(), num_projections);
             CHECK(column_format || tmp_result.row_set.rows.size() == 1)
                 << "column_format: " << column_format
                 << ", row size: " << tmp_result.row_set.rows.size();
 
             if (ret.row_set.row_desc.empty()) {
-              ret.row_set.row_desc.resize(itr->second.size());
+              ret.row_set.row_desc.resize(num_queries);
             }
-            for (i = 0; i < proj_col_itr->second.size(); ++i) {
-              auto idx = proj_col_itr->second[i];
+            for (i = 0; i < num_projections; ++i) {
               ret.row_set.row_desc[idx] = tmp_result.row_set.row_desc[i];
 
               if (column_format) {
                 if (ret.row_set.columns.empty()) {
-                  ret.row_set.columns.resize(itr->second.size());
+                  ret.row_set.columns.resize(num_queries);
                 }
                 ret.row_set.columns[idx] = tmp_result.row_set.columns[i];
               } else {

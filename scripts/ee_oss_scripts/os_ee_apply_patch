@@ -1,16 +1,30 @@
 #!/bin/bash
 
+# Colours for messaging.
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+NC='\033[0m' # No Colour
+
 #set -x
 #set -e
 
 #
-# A simple script to help apply git patches to a repository. 
+# A simple script to help apply git patches to a repository.
 # It expects the patches in the folder ../patches relative to
 # the directory where the script is run.
 
 # As patches are applied they are moved to the ../patches/completed
 # directory, which allows the script to be restarted after applying
 # some of the patches.
+
+function print_red() {
+  echo -e "${RED}$1${NC}"
+}
+
+function print_green() {
+  echo -e "${GREEN}$1${NC}"
+}
 
 if [[ ! -d ../patches ]]  ; then
   echo "Expect directory ../patches not found. Exiting."
@@ -22,23 +36,24 @@ fi
 
 mkdir -p ../patches/completed
 for p in ../patches/*.patch ; do
-        echo "Checking patch $p with git apply --check"
-	git apply --check $p 
-        echo "End of git apply report"
-        echo 
-        read -p "was patch clean [Y/n] (if 'n' will add reject option to git am) " clean
-        clean=${clean:-Y}
-        if [[ $clean == 'Y' ]] ; then 
-                echo "Applying am"
-		git am --signoff $p
-	else 
-                echo 
-                echo "Applying am with reject options"
-		git am --reject --signoff $p
-                echo "************************"
-		read -p "Enter to continue when editing  is complete..... (the script will run git am --continue)"
-                git am --continue
-	fi
-	mv $p ../patches/completed
-done 	
-	
+  # Ending the echo with RED will show any git messaging in RED.
+  echo -e "Checking patch $p with git apply --check${RED}"
+  git apply --check $p
+  apply_result=$?
+  echo -e "${NC}End of git apply report"
+  if [ ${apply_result} -ne 0 ]; then
+    print_red "patch was not clean"
+    echo "Applying am with reject options"
+    git am --reject --signoff $p
+    echo "************************"
+    read -p "Enter to continue when editing is complete..... (the script will run git am --continue)"
+    git am --continue
+  else
+    print_green "patch was clean"
+    echo "Applying am"
+    # This while loop will display any stderr messaging from git in red.
+    git am --signoff $p 2> >(while read line; do echo -e "${RED}${line}${NC}" >&2; done)
+  fi
+  echo
+  mv $p ../patches/completed
+done

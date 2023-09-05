@@ -83,6 +83,7 @@ enum class ObjectType {
   User,
   Role,
   ForeignTable,
+  Server,
   CustomExpression
 };
 
@@ -172,6 +173,8 @@ std::string to_string(const ObjectType& type) {
       return "ROLE";
     case (ObjectType::ForeignTable):
       return "FOREIGN TABLE";
+    case (ObjectType::Server):
+      return "SERVER";
     case (ObjectType::CustomExpression):
       return "CUSTOM EXPRESSION";
   }
@@ -215,9 +218,9 @@ std::string ctas(const std::string& name, const std::string& source) {
   return create(ObjectType::Table, name, " AS SELECT * FROM " + source);
 }
 
-std::string select(const std::string& name) {
+std::string select(const std::string& name, const std::string& order = "ORDER BY i") {
   std::stringstream ss;
-  ss << "SELECT * FROM " << name << " ORDER BY i;";
+  ss << "SELECT * FROM " << name << " " << order << ";";
   return ss.str();
 }
 
@@ -454,12 +457,17 @@ class CloudEnvironment : public ::testing::Environment {
 
     std::vector<ServerPorts> ports;
     for (size_t i = 0; i < num_servers; ++i) {
-      std::string log_file = "server_" + std::to_string(i) + ".log";
+      std::string server_name = "server_" + std::to_string(i);
+      std::string log_file_name = server_name + ".log";
+      std::string disk_cache_name = server_name + "_cache";
       std::filesystem::remove(binary_path.parent_path().string() + "/" + base_path +
-                              "/log/" + log_file);
+                              "/log/" + log_file_name);
+      std::filesystem::remove(binary_path.parent_path().string() + "/" + base_path + "/" +
+                              disk_cache_name);
       ports.emplace_back(ServerPorts());
       // Start servers on separate processes.
-      child_processes_.emplace_back(startServerCommand(ports[i], base_path, log_file));
+      child_processes_.emplace_back(
+          startServerCommand(ports[i], base_path, log_file_name, disk_cache_name));
     }
 
     std::cout << "waiting for servers to start...\n";
@@ -487,14 +495,16 @@ class CloudEnvironment : public ::testing::Environment {
 
   std::string startServerCommand(const ServerPorts& ports,
                                  const std::string& base_path,
-                                 const std::string& server_name) const {
+                                 const std::string& log_file_name,
+                                 const std::string& disk_cache_name) const {
     // ServerPorts ports;
     std::stringstream ss;
     ss << binary_path.parent_path().string() << "/../bin/heavydb --port " << ports.server
        << " --http-port " << ports.http << " --calcite-port " << ports.calcite
        << " --http-binary-port " << ports.http_binary
-       << " --multi-instance true --allowed-import-paths=[\"/\"] --disk-cache-level=none "
-       << "--log-severity=DEBUG2 --log-file-name=" << server_name << " " << base_path;
+       << " --multi-instance true --allowed-import-paths=[\"/\"] --disk-cache-path="
+       << disk_cache_name << " --log-severity=DEBUG2 --log-file-name=" << log_file_name
+       << " " << base_path;
     std::cout << "starting server: " << ss.str() << "\n";
     return ss.str();
   }
@@ -652,6 +662,23 @@ void assert_results_equal(const ExpectedResultSet& expected,
                           const MultiServerResults& results) {
   for (auto& result : results) {
     EXPECT_NO_THROW(DBHandlerTestFixture::assertResultSetEqual(expected, result));
+  }
+}
+
+void assert_unordered_equal(const std::unordered_set<std::string>& server_names,
+                            const MultiServerResults& results) {
+  for (auto& result : results) {
+    ASSERT_EQ(result.row_set.is_columnar, false);
+    ASSERT_EQ(result.row_set.row_desc[0].col_type.type, TDatumType::STR);
+    ASSERT_EQ(result.row_set.row_desc[0].col_name, "server_name");
+    const size_t num_rows = result.row_set.rows.size();
+    ASSERT_EQ(num_rows, server_names.size());
+    std::unordered_set<std::string> result_set;
+    for (size_t i = 0; i < num_rows; ++i) {
+      ASSERT_TRUE(server_names.count(result.row_set.rows[i].cols[0].val.str_val) > 0);
+      result_set.insert(result.row_set.rows[i].cols[0].val.str_val);
+    }
+    ASSERT_EQ(result_set.size(), server_names.size());
   }
 }
 
@@ -916,6 +943,35 @@ TEST_F(DBTest, DropNotExists) {
                        run_on_all_servers(get_databases));
 }
 
+TEST(DatabaseTest, RecreateDB) {
+  sql_execute("DROP DATABASE IF EXISTS db1;");
+  sql_execute("CREATE DATABASE db1;");
+  g_cloud_env->servers_[0].client->connect(
+      g_cloud_env->servers_[0].session, "admin", "HyperInteractive", "db1");
+  sql_execute("CREATE TABLE tb1 (i int)");
+  g_cloud_env->servers_[1].client->connect(
+      g_cloud_env->servers_[1].session, "admin", "HyperInteractive", "db1");
+  EXPECT_NO_THROW(sql_execute("SHOW CREATE TABLE tb1;", 1));
+  sql_execute("DROP TABLE tb1;");
+  sql_execute("DROP DATABASE db1;");
+  sql_execute("CREATE DATABASE db1;");
+  g_cloud_env->servers_[0].client->connect(
+      g_cloud_env->servers_[0].session, "admin", "HyperInteractive", "db1");
+  sql_execute("CREATE TABLE tb1 (i int)");
+  g_cloud_env->servers_[1].client->connect(
+      g_cloud_env->servers_[1].session, "admin", "HyperInteractive", "db1");
+  EXPECT_NO_THROW(sql_execute("SHOW CREATE TABLE tb1;", 1));
+  sql_execute("DROP DATABASE IF EXISTS db1;");
+  g_cloud_env->servers_[0].client->connect(g_cloud_env->servers_[0].session,
+                                           "admin",
+                                           "HyperInteractive",
+                                           shared::kDefaultDbName);
+  g_cloud_env->servers_[1].client->connect(g_cloud_env->servers_[1].session,
+                                           "admin",
+                                           "HyperInteractive",
+                                           shared::kDefaultDbName);
+}
+
 class DashboardTest : public TableTest {
  public:
   size_t dash_id_{0};
@@ -1105,35 +1161,120 @@ TEST_F(ImportTableTest, Copy) {
 
 class ForeignTableTest : public TableTest {
  public:
+  // schema needs to be initialized at runtime because the path is relative to the binary.
+  std::string foreign_schema = "";
   ObjectType type() override { return ObjectType::ForeignTable; }
+  inline static const ExpectedResultSet example_results{{"a", i(1), 1.1},
+                                                        {"aa", i(1), 1.1},
+                                                        {"aa", i(2), 2.2},
+                                                        {"aaa", i(1), 1.1},
+                                                        {"aaa", i(2), 2.2},
+                                                        {"aaa", i(3), 3.3}};
+
+  void SetUp() override {
+    foreign_schema =
+        "(s text, i int, d double) SERVER default_local_delimited WITH (file_path = '" +
+        binary_path.parent_path().string() + "/../../Tests/FsiDataFiles/example_2.csv')";
+    TableTest::SetUp();
+  }
 };
 
-TEST(DatabaseTest, RecreateDB) {
-  sql_execute("DROP DATABASE IF EXISTS db1;");
-  sql_execute("CREATE DATABASE db1;");
-  g_cloud_env->servers_[0].client->connect(
-      g_cloud_env->servers_[0].session, "admin", "HyperInteractive", "db1");
-  sql_execute("CREATE TABLE tb1 (i int)");
-  g_cloud_env->servers_[1].client->connect(
-      g_cloud_env->servers_[1].session, "admin", "HyperInteractive", "db1");
-  EXPECT_NO_THROW(sql_execute("SHOW CREATE TABLE tb1;", 1));
-  sql_execute("DROP TABLE tb1;");
-  sql_execute("DROP DATABASE db1;");
-  sql_execute("CREATE DATABASE db1;");
-  g_cloud_env->servers_[0].client->connect(
-      g_cloud_env->servers_[0].session, "admin", "HyperInteractive", "db1");
-  sql_execute("CREATE TABLE tb1 (i int)");
-  g_cloud_env->servers_[1].client->connect(
-      g_cloud_env->servers_[1].session, "admin", "HyperInteractive", "db1");
-  EXPECT_NO_THROW(sql_execute("SHOW CREATE TABLE tb1;", 1));
-  sql_execute("DROP DATABASE IF EXISTS db1;");
+TEST_F(ForeignTableTest, Create) {
+  catch_on_all_servers("not found", sql_execute, select(name));
+  EXPECT_NO_THROW(sql_execute(create(type(), name, foreign_schema)));
+  assert_results_equal(example_results,
+                       run_on_all_servers(select(name, "ORDER BY s, i")));
+}
+
+TEST_F(ForeignTableTest, CreateAlreadyExists) {
+  catch_on_all_servers("not found", sql_execute, select(name));
+  EXPECT_NO_THROW(sql_execute(create(type(), name, foreign_schema)));
+  catch_on_all_servers(
+      "already exists", sql_execute, create(type(), name, foreign_schema));
+  assert_results_equal(example_results,
+                       run_on_all_servers(select(name, "ORDER BY s, i")));
+}
+
+TEST_F(ForeignTableTest, Alter) {
+  EXPECT_NO_THROW(sql_execute(create(type(), name, foreign_schema)));
+  assert_results_equal(example_results,
+                       run_on_all_servers(select(name, "ORDER BY s, i")));
+  catch_on_all_servers("not found", sql_execute, select(name_1));
+  EXPECT_NO_THROW(sql_execute(alter(type(), name, name_1)));
+  catch_on_all_servers("not found", sql_execute, select(name));
+  assert_results_equal(example_results,
+                       run_on_all_servers(select(name_1, "ORDER BY s, i")));
+}
+
+TEST_F(ForeignTableTest, Drop) {
+  catch_on_all_servers("not found", sql_execute, select(name));
+  EXPECT_NO_THROW(sql_execute(create(type(), name, foreign_schema)));
+  EXPECT_NO_THROW(sql_execute(drop(type(), name)));
+  catch_on_all_servers("not found", sql_execute, select(name));
+}
+
+TEST_F(ForeignTableTest, DropNotExists) {
+  catch_on_all_servers("not found", sql_execute, select(name));
+  catch_on_all_servers("not exist", sql_execute, drop(type(), name));
+}
+
+class ForeignServerTest : public TableTest {
+ public:
+  inline static const std::string show_servers{"SHOW SERVERS"};
+  inline static const std::unordered_set<std::string> default_servers{
+      "default_local_delimited",
+      "default_local_parquet",
+      "default_local_regex_parsed"};
+  inline static const std::unordered_set<std::string> added_servers{
+      "default_local_delimited",
+      "default_local_parquet",
+      "default_local_regex_parsed",
+      name};
+  inline static const std::string schema{
+      "FOREIGN DATA WRAPPER delimited_file WITH (storage_type = 'LOCAL_FILE')"};
+  ObjectType type() override { return ObjectType::Server; }
+};
+
+TEST_F(ForeignServerTest, Create) {
+  assert_unordered_equal(default_servers, run_on_all_servers(show_servers));
+  EXPECT_NO_THROW(sql_execute(create(type(), name, schema)));
+  assert_unordered_equal(added_servers, run_on_all_servers(show_servers));
+}
+
+TEST_F(ForeignServerTest, CreateAlreadyExists) {
+  assert_unordered_equal(default_servers, run_on_all_servers(show_servers));
+  EXPECT_NO_THROW(sql_execute(create(type(), name, schema)));
+  catch_on_all_servers("already exists", sql_execute, create(type(), name, schema));
+  assert_unordered_equal(added_servers, run_on_all_servers(show_servers));
+}
+
+TEST_F(ForeignServerTest, Alter) {
+  EXPECT_NO_THROW(sql_execute(create(type(), name, schema)));
+  assert_unordered_equal(added_servers, run_on_all_servers(show_servers));
+  EXPECT_NO_THROW(sql_execute(alter(type(), name, name_1)));
+  assert_unordered_equal({"default_local_delimited",
+                          "default_local_parquet",
+                          "default_local_regex_parsed",
+                          name_1},
+                         run_on_all_servers(show_servers));
+}
+
+TEST_F(ForeignServerTest, Drop) {
+  assert_unordered_equal(default_servers, run_on_all_servers(show_servers));
+  EXPECT_NO_THROW(sql_execute(create(type(), name, schema)));
+  EXPECT_NO_THROW(sql_execute(drop(type(), name)));
+  assert_unordered_equal(default_servers, run_on_all_servers(show_servers));
+}
+
+TEST_F(ForeignServerTest, DropNotExists) {
+  assert_unordered_equal(default_servers, run_on_all_servers(show_servers));
+  catch_on_all_servers("not exist", sql_execute, drop(type(), name));
+  assert_unordered_equal(default_servers, run_on_all_servers(show_servers));
 }
 
 /*
   TODO(Misiu):
   Add tests for untested thrift API functions.
-  Add foreign table tests once FSI is supported.
-  Add disk cache tests once DC is supported.
   Add tests for user-defined functions
   Add tests for Licensing.
 */

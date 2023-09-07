@@ -8,6 +8,7 @@
 #include "LockMgr/LockMgr.h"
 #include "QueryEngine/QueryDispatchQueue.h"
 #include "QueryEngine/Rendering/RenderInfo.h"
+#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "Shared/measure.h"
 
 namespace QueryRenderer {
@@ -191,6 +192,16 @@ class RenderHandler::Impl : public boost::noncopyable {
                                 const int64_t requested_render_id = -1);
 
   void dispatch_query_task(std::shared_ptr<QueryDispatchQueue::Task> query_task);
+
+  void getResultRowForPixelLocal(
+      TPixelTableRowResult& _return,
+      const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
+      const TPixel& pixel,
+      const VegaTableColNamesMap& table_col_names,
+      const bool column_format,
+      const std::string& vega_table_name,
+      QueryRenderer::ResultCacheId cache_id,
+      int64_t row_id);
 
   friend class RenderHandler;
   friend class QueryRenderer::RenderQueryRunner;

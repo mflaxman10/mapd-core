@@ -5,6 +5,7 @@ set(EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS)
 
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderHandlerImpl.cpp
+      RenderHandlerImplHitTest.cpp
       RenderQueryUtils/SQLSelectedTablesBuilder.cpp
       RenderQueryUtils/RenderQueryRunner.cpp
       RenderQueryUtils/RenderQueryRunnerAgg.cpp

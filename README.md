@@ -325,13 +325,20 @@ The [scripts/mapd-deps-ubuntu.sh](scripts/mapd-deps-ubuntu.sh) and [scripts/mapd
 
 ## Arch
 
-[scripts/mapd-deps-arch.sh](scripts/mapd-deps-arch.sh) is provided that will use [yay](https://aur.archlinux.org/packages/yay/) to install packages from the [Arch User Repository](https://wiki.archlinux.org/index.php/Arch_User_Repository) and a custom PKGBUILD script for Apache Arrow. If you don't have yay yet, install it first: https://github.com/Jguer/yay#installation
+[scripts/mapd-deps-arch.sh](scripts/mapd-deps-arch.sh) is provided that will use [yay](https://aur.archlinux.org/packages/yay/) to install packages from the [Arch User Repository](https://wiki.archlinux.org/index.php/Arch_User_Repository) and custom PKGBUILD scripts for a few packages listed below. If you don't have `yay` yet, install it first: https://github.com/Jguer/yay#installation
 
-Note: Apache Arrow, while available in the AUR, requires a few custom build flags in order to be used with Core. A custom PKGBUILD for it is included.
+### Package Version Requirements:
 
-Note: Package folly, while available in the AUR, is not supported while for building Core on Arch. Similarly for AWS S3. If these packages are installed, support for them should be disabled when building Core. To do so, use the following options when running CMake:
+ * The latest compatible version of Thrift is 0.18. This must be manually installed and then "frozen" to prevent updates. To do this, add `thrift` to the `IgnorePkg` line in `/etc/pacman.conf`. (Building with Thrift 0.19 will result in build errors.)
+ * Custom packages for `arrow`, `onedal`, and `bison++` are included in the script `scripts/mapd-deps-arch.sh`. After installing these packages, it's recommended to add `arrow` and `onedal` to the `IgnorePkg` line to prevent unintended updates.
+ * The `folly` package is available in the AUR but is not supported for building Core on Arch Linux. The same applies to AWS S3. If these packages are installed, disable support for them during the Core build process. To disable, use the CMake options `-DENABLE_FOLLY=off -DENABLE_AWS_S3=off`.
+ * The script `scripts/mapd-deps-arch.sh` installs `clang14`, `compiler-rt14`, and `llvm14`. To avoid conflicts during the build, it seems necessary to remove the corresponding current packages using `yum -R clang compiler-rt llvm`. Consequently, it is also recommended to add `clang`, `compiler-rt`, and `llvm` to the `IgnorePkg` line.
 
-    cmake -DENABLE_FOLLY=off -DENABLE_AWS_S3=off ..
+### Recommended CMake Build Command:
+
+The recommended command for building with CMake is:
+
+    cmake -DENABLE_FOLLY=off -DENABLE_AWS_S3=off -DCMAKE_FIND_ROOT_PATH="/usr/lib/llvm14/lib/cmake/llvm;/usr/lib/llvm14/lib/cmake/clang" ..
 
 ### CUDA
 

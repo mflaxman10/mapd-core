@@ -1,5 +1,6 @@
 #include "StringDictionaryClient.h"
 #include "Logger/Logger.h"
+#include "Shared/LruCache.h"
 #include "Shared/ThriftClient.h"
 #include "StringOps/StringOpInfo.h"
 
@@ -16,7 +17,7 @@ StringDictionaryClient::StringDictionaryClient(const LeafHostInfo& server_host,
                                                const DictRef dict_ref,
                                                const bool with_timeout)
     : server_host_(server_host)
-    , id_to_string_cache_(1000000)
+    , id_to_string_cache_(EvictionMetricType::EntryCount, 1000000)
     , dict_ref_(dict_ref)
     , with_timeout_(with_timeout) {
   connMgr_ = std::make_shared<ThriftClientConnection>();

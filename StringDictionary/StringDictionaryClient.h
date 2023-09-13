@@ -19,7 +19,7 @@
 
 #include "DictRef.h"
 #include "LeafHostInfo.h"
-#include "LruCache.hpp"
+#include "Shared/LruCache.h"
 #include "Shared/ThriftClient.h"
 #include "StringDictionary.h"
 #include "StringDictionary/gen-cpp/RemoteStringDictionary.h"

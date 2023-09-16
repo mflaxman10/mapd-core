@@ -22,7 +22,7 @@ first time.
 7. Connect to the development container by running `docker exec -it odbc-fsi-dev_odbc-fsi-dev_1 /bin/bash`.
 This should take you to the source directory within the docker container where you can go through the
 normal build process i.e. creating a build directory, running 
-`cmake -DCMAKE_BUILD_TYPE=debug -DENABLE_FSI_ODBC=on ..`, `make -j 4`, etc.
+`cmake -DCMAKE_BUILD_TYPE=debug ..`, `make -j 4`, etc.
 
 8. After a development/testing session, exit the development container and run `docker-compose down` to shutdown 
 all test docker containers.

@@ -61,6 +61,6 @@ RUN sqlite3 /var/lib/odbc-fsi-dev/test_db.sqlite
 
 RUN echo "source /usr/local/mapd-deps/mapd-deps.sh" >> /root/.bashrc
 
-RUN echo "LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH" >> /root/.bashrc
+RUN echo "LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu:\${LD_LIBRARY_PATH}" >> /root/.bashrc
 
 WORKDIR /odbc-fsi-src

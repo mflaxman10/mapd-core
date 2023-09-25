@@ -217,6 +217,10 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         return SqlStringOpKind::BASE64_ENCODE;
       case TStringOpKind::BASE64_DECODE:
         return SqlStringOpKind::BASE64_DECODE;
+      case TStringOpKind::URL_ENCODE:
+        return SqlStringOpKind::URL_ENCODE;
+      case TStringOpKind::URL_DECODE:
+        return SqlStringOpKind::URL_DECODE;
       case TStringOpKind::TRY_STRING_CAST:
         return SqlStringOpKind::TRY_STRING_CAST;
       case TStringOpKind::POSITION:

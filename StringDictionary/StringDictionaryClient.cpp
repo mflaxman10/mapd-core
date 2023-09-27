@@ -111,11 +111,11 @@ int64_t StringDictionaryClient::storage_entry_count() {
   return client_->storage_entry_count(ref);
 }
 
-std::vector<int32_t> StringDictionaryClient::get_like(const std::string& pattern,
-                                                      const bool icase,
-                                                      const bool is_simple,
-                                                      const char escape,
-                                                      const int64_t generation) {
+std::vector<int32_t> StringDictionaryClient::get_like_i32(const std::string& pattern,
+                                                          const bool icase,
+                                                          const bool is_simple,
+                                                          const char escape,
+                                                          const int64_t generation) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   CHECK(client_);
   std::string escape_str(1, escape);
@@ -124,12 +124,36 @@ std::vector<int32_t> StringDictionaryClient::get_like(const std::string& pattern
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    client_->get_like(_return, pattern, icase, is_simple, escape_str, generation, ref);
+    client_->get_like_i32(
+        _return, pattern, icase, is_simple, escape_str, generation, ref);
     return _return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  client_->get_like(_return, pattern, icase, is_simple, escape_str, generation, ref);
+  client_->get_like_i32(_return, pattern, icase, is_simple, escape_str, generation, ref);
+  return _return;
+}
+
+std::vector<int64_t> StringDictionaryClient::get_like_i64(const std::string& pattern,
+                                                          const bool icase,
+                                                          const bool is_simple,
+                                                          const char escape,
+                                                          const int64_t generation) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
+  std::string escape_str(1, escape);
+  std::vector<int64_t> _return;
+  TDictRef ref;
+  ref.dbId = dict_ref_.dbId;
+  ref.dictId = dict_ref_.dictId;
+  try {
+    client_->get_like_i64(
+        _return, pattern, icase, is_simple, escape_str, generation, ref);
+    return _return;
+  } catch (const TTransportException&) {
+    setupClient();
+  }
+  client_->get_like_i64(_return, pattern, icase, is_simple, escape_str, generation, ref);
   return _return;
 }
 

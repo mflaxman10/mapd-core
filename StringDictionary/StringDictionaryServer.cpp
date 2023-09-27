@@ -100,18 +100,33 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     return getStringDictionary(ref)->storageEntryCount();
   }
 
-  void get_like(std::vector<int32_t>& _return,
-                const std::string& pattern,
-                const bool icase,
-                const bool is_simple,
-                const std::string& escape,
-                const int64_t generation,
-                const TDictRef& dict_ref) override {
+  void get_like_i32(std::vector<int32_t>& _return,
+                    const std::string& pattern,
+                    const bool icase,
+                    const bool is_simple,
+                    const std::string& escape,
+                    const int64_t generation,
+                    const TDictRef& dict_ref) override {
     if (size_t(1) != escape.size()) {
       throw_sds_exception("Expected a 1-character escape");
     }
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
-    _return = getStringDictionary(ref)->getLike(
+    _return = getStringDictionary(ref)->getLike<int32_t>(
+        pattern, icase, is_simple, escape.front(), generation);
+  }
+
+  void get_like_i64(std::vector<int64_t>& _return,
+                    const std::string& pattern,
+                    const bool icase,
+                    const bool is_simple,
+                    const std::string& escape,
+                    const int64_t generation,
+                    const TDictRef& dict_ref) override {
+    if (size_t(1) != escape.size()) {
+      throw_sds_exception("Expected a 1-character escape");
+    }
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    _return = getStringDictionary(ref)->getLike<int64_t>(
         pattern, icase, is_simple, escape.front(), generation);
   }
 

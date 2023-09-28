@@ -223,6 +223,17 @@ TEST_F(CreateUserMappingTest, FsiDisabled) {
       "Unsupported command: CREATE USER MAPPING");
 }
 
+TEST_F(CreateUserMappingTest, CreateOrReplaceUserMapping) {
+  std::string query{
+      "CREATE OR REPLACE USER MAPPING FOR PUBLIC SERVER  test_s3_server WITH "
+      "(S3_ACCESS_KEY = 'test_value_1', S3_SECRET_KEY = 'test_value_2');"};
+  // using a partial exception for the sake of brevity
+  queryAndAssertPartialException(query,
+                                 R"(SQL Error: Encountered "USER" at line 1, column 19.
+Was expecting:
+    "MODEL" ...)");
+}
+
 class S3CreateUserMappingTest : public UserMappingTest {};
 
 TEST_F(S3CreateUserMappingTest, UnsupportedOption) {

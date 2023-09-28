@@ -115,9 +115,10 @@ class CommandExecutor : boost::noncopyable {
                           uint64_t num_bytes,
                           uint64_t offset) = 0;
 
-  virtual void drawMeshTasksNV(Pipeline& pipeline,
-                               uint32_t task_count,
-                               uint32_t first_task) = 0;
+  virtual void drawMeshTasks(Pipeline& pipeline,
+                             uint32_t group_count_x,
+                             uint32_t group_count_y,
+                             uint32_t group_count_z) = 0;
 
   virtual void copyBuffer(const Buffer& src_buffer,
                           const Buffer& dst_buffer,

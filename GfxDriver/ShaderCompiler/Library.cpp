@@ -28,8 +28,8 @@ static std::unordered_map<std::string, Library::TemplateType> class_name_to_type
     {"ray_miss", Library::TemplateType::kMiss},
     {"ray_intersection", Library::TemplateType::kIntersection},
     {"ray_callable", Library::TemplateType::kCallable},
-    {"mesh", Library::TemplateType::kMeshNV},
-    {"task", Library::TemplateType::kTaskNV},
+    {"mesh", Library::TemplateType::kMesh},
+    {"task", Library::TemplateType::kTask},
     {"glsl", Library::TemplateType::kGlsl},
 };
 

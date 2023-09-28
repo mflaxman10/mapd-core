@@ -81,8 +81,8 @@ void CmdDrawIndexedMulti::executeImpl(CommandExecutor& executor) {
                        start_instance);
 }
 
-void CmdDrawMeshTasksNV::executeImpl(CommandExecutor& executor) {
-  executor.drawMeshTasksNV(pipeline, task_count, first_task);
+void CmdDrawMeshTasks::executeImpl(CommandExecutor& executor) {
+  executor.drawMeshTasks(pipeline, group_count_x, group_count_y, group_count_z);
 }
 
 void CmdFillBuffer::executeImpl(CommandExecutor& executor) {

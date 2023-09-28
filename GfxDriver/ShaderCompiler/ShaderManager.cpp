@@ -60,9 +60,9 @@ std::string stage_to_extension(ShaderStage stage) {
       return "call";
     case ShaderStage::kCompute:
       return "comp";
-    case ShaderStage::kMeshNV:
+    case ShaderStage::kMesh:
       return "mesh";
-    case ShaderStage::kTaskNV:
+    case ShaderStage::kTask:
       return "task";
   }
   return "";
@@ -94,10 +94,10 @@ ShaderStage template_type_to_shader_stage(Library::TemplateType type) {
       return ShaderStage::kIntersection;
     case Library::TemplateType::kCallable:
       return ShaderStage::kCallable;
-    case Library::TemplateType::kMeshNV:
-      return ShaderStage::kMeshNV;
-    case Library::TemplateType::kTaskNV:
-      return ShaderStage::kTaskNV;
+    case Library::TemplateType::kMesh:
+      return ShaderStage::kMesh;
+    case Library::TemplateType::kTask:
+      return ShaderStage::kTask;
     // TODO(scb) need to handle this better without breaking
     // the ShaderStage enum
     case Library::TemplateType::kGlsl:

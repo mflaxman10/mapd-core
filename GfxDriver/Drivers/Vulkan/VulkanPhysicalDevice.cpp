@@ -110,21 +110,11 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
                     &properties_.raytracing_pipeline_props);
   }
 
-  // Mesh and Task shaders (NVidia)
-  if (supportsExtension(VK_NV_MESH_SHADER_EXTENSION_NAME)) {
-    // Note: support for mesh shaders also requires the device to support spirv 1.4
-    // which in turn requires shader float controls. All 3 need to be enabled but
-    // we only need to check for mesh shader support
-    capability_bits_ |= DeviceCapabilityBits::kMeshShaders;
-    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_NV,
-                    &properties_.mesh_shader_props_nv);
-
-    // Nvidia driver < 460 crashes with Task shaders
-    if (properties_.vendor == DeviceVendor::kNvidia) {
-      if (std::get<0>(unpack_nvidia_driver_version(getDriverVersion())) >= 460u) {
-        capability_bits_ |= DeviceCapabilityBits::kTaskShaders;
-      }
-    }
+  // Mesh and Task shaders
+  if (supportsExtension(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
+    // actual support is in features
+    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT,
+                    &properties_.mesh_shader_props);
   }
 
   // populate props chain
@@ -181,6 +171,12 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
                        &properties_.ray_query_features);
   }
 
+  // Mesh and Task shaders
+  if (supportsExtension(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
+    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT,
+                       &properties_.mesh_shader_features);
+  }
+
   // Get features from device
   vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2);
 
@@ -214,6 +210,13 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
 
   if (properties_.ray_query_features.rayQuery == VK_TRUE) {
     capability_bits_ |= DeviceCapabilityBits::kRayQuery;
+  }
+
+  if (properties_.mesh_shader_features.meshShader == VK_TRUE) {
+    capability_bits_ |= DeviceCapabilityBits::kMeshShaders;
+  }
+  if (properties_.mesh_shader_features.taskShader == VK_TRUE) {
+    capability_bits_ |= DeviceCapabilityBits::kTaskShaders;
   }
 
   queryExternalObjectSupport();
@@ -252,17 +255,35 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
   }
   if (any_bits_set(capability_bits_ &
                    DeviceCapabilityBits::kMeshShaders)) {
-    auto const& mesh_props = properties_.mesh_shader_props_nv;
-    limits_.max_draw_mesh_tasks_count = mesh_props.maxDrawMeshTasksCount;
-    limits_.mesh_max_output_vertices = mesh_props.maxMeshOutputVertices;
-    limits_.mesh_max_output_primitives = mesh_props.maxMeshOutputPrimitives;
-    limits_.mesh_max_workgroup_size = mesh_props.maxMeshWorkGroupSize[0];
-    limits_.mesh_max_total_memory_size = mesh_props.maxMeshTotalMemorySize;
+    auto const& mesh_props = properties_.mesh_shader_props;
+
+    for (int i = 0; i < 3; i++) {
+      limits_.max_task_workgroup_count[i] = mesh_props.maxTaskWorkGroupCount[i];
+      limits_.max_task_workgroup_size[i] = mesh_props.maxTaskWorkGroupSize[i];
+      limits_.max_mesh_workgroup_count[i] = mesh_props.maxMeshWorkGroupCount[i];
+      limits_.max_mesh_workgroup_size[i] = mesh_props.maxMeshWorkGroupSize[i];
+    }
+
+    limits_.max_task_workgroup_total_count = mesh_props.maxTaskWorkGroupTotalCount;
+    limits_.max_task_workgroup_invocations = mesh_props.maxTaskWorkGroupInvocations;
+    limits_.max_task_payload_size = mesh_props.maxTaskPayloadSize;
+    limits_.max_task_shared_memory_size = mesh_props.maxTaskSharedMemorySize;
+    limits_.max_task_payload_and_shared_memory_size = mesh_props.maxTaskPayloadAndSharedMemorySize;
+    limits_.max_mesh_workgroup_total_count = mesh_props.maxMeshWorkGroupTotalCount;
+    limits_.max_mesh_workgroup_invocations = mesh_props.maxMeshWorkGroupInvocations;
+    limits_.max_mesh_shared_memory_size = mesh_props.maxMeshSharedMemorySize;
+    limits_.max_mesh_payload_and_shared_memory_size = mesh_props.maxMeshPayloadAndSharedMemorySize;
+    limits_.max_mesh_output_memory_size = mesh_props.maxMeshOutputMemorySize;
+    limits_.max_mesh_payload_and_output_memory_size = mesh_props.maxMeshPayloadAndOutputMemorySize;
+    limits_.max_mesh_output_components = mesh_props.maxMeshOutputComponents;
+    limits_.max_mesh_output_vertices = mesh_props.maxMeshOutputVertices;
+    limits_.max_mesh_output_primitives = mesh_props.maxMeshOutputPrimitives;
+    limits_.max_mesh_output_layers = mesh_props.maxMeshOutputLayers;
+    limits_.max_mesh_multiview_view_count = mesh_props.maxMeshMultiviewViewCount;
     limits_.mesh_output_per_vertex_granularity = mesh_props.meshOutputPerVertexGranularity;
     limits_.mesh_output_per_primitive_granularity = mesh_props.meshOutputPerPrimitiveGranularity;
-    limits_.task_max_workgroup_size = mesh_props.maxTaskWorkGroupSize[0];
-    limits_.task_max_output_size = mesh_props.maxTaskOutputCount;
-    limits_.task_max_total_memory_size = mesh_props.maxTaskTotalMemorySize;
+    limits_.max_preferred_task_workgroup_invocations = mesh_props.maxPreferredTaskWorkGroupInvocations;
+    limits_.max_preferred_mesh_workgroup_invocations = mesh_props.maxPreferredMeshWorkGroupInvocations;
   }
   // clang-format on
 }

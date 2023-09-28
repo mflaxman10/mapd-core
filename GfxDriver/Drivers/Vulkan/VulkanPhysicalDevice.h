@@ -64,8 +64,8 @@ class VulkanPhysicalDevice : boost::noncopyable {
   }
 
   const DeviceLimits& getLimits() const { return limits_; }
-  const VkPhysicalDeviceMeshShaderPropertiesNV& getMeshShaderProps() const {
-    return properties_.mesh_shader_props_nv;
+  const VkPhysicalDeviceMeshShaderPropertiesEXT& getMeshShaderProps() const {
+    return properties_.mesh_shader_props;
   }
 
   // Raytracing
@@ -140,6 +140,8 @@ class VulkanPhysicalDevice : boost::noncopyable {
     // Optional features
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fragment_shader_interlock_features;
     VkPhysicalDeviceRayQueryFeaturesKHR ray_query_features;
+    VkPhysicalDeviceMeshShaderPropertiesEXT mesh_shader_props;
+    VkPhysicalDeviceMeshShaderFeaturesEXT mesh_shader_features;
 
     // External API support
     VkExternalBufferProperties external_vertex_or_storage_buffer_props;
@@ -149,9 +151,6 @@ class VulkanPhysicalDevice : boost::noncopyable {
     VkPhysicalDeviceRayTracingPipelinePropertiesKHR raytracing_pipeline_props;
     VkPhysicalDeviceAccelerationStructureFeaturesKHR raytracing_accel_features;
     VkPhysicalDeviceRayTracingPipelineFeaturesKHR raytracing_pipeline_features;
-
-    // NVidia extensions
-    VkPhysicalDeviceMeshShaderPropertiesNV mesh_shader_props_nv;
   } properties_;
 
   void findQueueFamilies(const VkSurfaceKHR surface);

@@ -280,13 +280,14 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
   return *this;
 }
 
-CommandList& CommandList::drawMeshTasksNV(Pipeline& pipeline,
-                                          uint32_t task_count,
-                                          uint32_t first_task) {
+CommandList& CommandList::drawMeshTasks(Pipeline& pipeline,
+                                        uint32_t group_count_x,
+                                        uint32_t group_count_y,
+                                        uint32_t group_count_z) {
   CHECK_EQ(is_inside_renderpass_, true)
-      << "drawMeshTasksNV command must be recorded inside a render pass";
-  CHECK_GT(task_count, 0u);
-  addCommand<CmdDrawMeshTasksNV>(pipeline, task_count, first_task);
+      << "drawMeshTasks command must be recorded inside a render pass";
+  // removed count validation, per dispatchCompute
+  addCommand<CmdDrawMeshTasks>(pipeline, group_count_x, group_count_y, group_count_z);
   return *this;
 }
 

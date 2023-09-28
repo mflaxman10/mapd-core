@@ -60,8 +60,8 @@ void Material::validateShaderCaches() const {
   // Standard graphics pipeline Material
   if (stages.count(ShaderStage::kVertex)) {
     RUNTIME_EX_ASSERT(stages.count(ShaderStage::kCompute) +
-                              stages.count(ShaderStage::kMeshNV) +
-                              stages.count(ShaderStage::kTaskNV) ==
+                              stages.count(ShaderStage::kMesh) +
+                              stages.count(ShaderStage::kTask) ==
                           0,
                       "Invalid ShaderStage combination in Material");
   }
@@ -70,13 +70,13 @@ void Material::validateShaderCaches() const {
     RUNTIME_EX_ASSERT(
         stages.count(ShaderStage::kGeometry) + stages.count(ShaderStage::kFragment) +
                 stages.count(ShaderStage::kTessControl) +
-                stages.count(ShaderStage::kTessEval) +
-                stages.count(ShaderStage::kMeshNV) + stages.count(ShaderStage::kTaskNV) ==
+                stages.count(ShaderStage::kTessEval) + stages.count(ShaderStage::kMesh) +
+                stages.count(ShaderStage::kTask) ==
             0,
         "Invalid ShaderStage combination in Material");
   }
   // Mesh / Task Material
-  if (stages.count(ShaderStage::kMeshNV)) {
+  if (stages.count(ShaderStage::kMesh)) {
     RUNTIME_EX_ASSERT(stages.count(ShaderStage::kGeometry) +
                               stages.count(ShaderStage::kTessControl) +
                               stages.count(ShaderStage::kTessEval) ==
@@ -89,8 +89,8 @@ void Material::validateShaderCaches() const {
         stages.count(ShaderStage::kCompute) + stages.count(ShaderStage::kGeometry) +
                 stages.count(ShaderStage::kFragment) +
                 stages.count(ShaderStage::kTessControl) +
-                stages.count(ShaderStage::kTessEval) +
-                stages.count(ShaderStage::kMeshNV) + stages.count(ShaderStage::kTaskNV) ==
+                stages.count(ShaderStage::kTessEval) + stages.count(ShaderStage::kMesh) +
+                stages.count(ShaderStage::kTask) ==
             0,
         "Invalid ShaderStage combination in Material");
   }

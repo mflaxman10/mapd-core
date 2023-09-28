@@ -432,9 +432,10 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
-  void drawMeshTasksNV(Pipeline& pipeline,
-                       uint32_t task_count,
-                       uint32_t first_task) override {
+  void drawMeshTasks(Pipeline& pipeline,
+                     uint32_t group_count_x,
+                     uint32_t group_count_y,
+                     uint32_t group_count_z) override {
     maybe_throw();
   }
 

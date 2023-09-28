@@ -28,9 +28,9 @@ std::string to_string(const ShaderStage value) {
       return "Intersection";
     case ShaderStage::kCallable:
       return "Callable";
-    case ShaderStage::kMeshNV:
+    case ShaderStage::kMesh:
       return "Mesh";
-    case ShaderStage::kTaskNV:
+    case ShaderStage::kTask:
       return "Task";
   }
   return "";

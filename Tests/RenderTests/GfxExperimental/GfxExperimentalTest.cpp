@@ -149,7 +149,7 @@ TEST_F(ExperimentalTest, MeshShaderDrawTriangleTest) {
       0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
-      .drawMeshTasksNV(*pipeline, 1, 0)
+      .drawMeshTasks(*pipeline, 1u, 1u, 1u)
       .endRenderPass()
       .flush(kFlushName);
 
@@ -186,9 +186,9 @@ TEST_F(ExperimentalTest, MeshShaderWorkgroupIDTest) {
 
   // Check device meets required limits
   auto const& limits = device.getLimits();
-  ASSERT_GE(limits.mesh_max_workgroup_size, num_tasks);
-  ASSERT_GE(limits.mesh_max_output_vertices, num_quads * 4);
-  ASSERT_GE(limits.mesh_max_output_primitives, num_quads * 2);
+  ASSERT_GE(limits.max_mesh_workgroup_size[0], num_tasks);
+  ASSERT_GE(limits.max_mesh_output_vertices, num_quads * 4);
+  ASSERT_GE(limits.max_mesh_output_primitives, num_quads * 2);
 
   // Generate spirv
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
@@ -248,13 +248,116 @@ TEST_F(ExperimentalTest, MeshShaderWorkgroupIDTest) {
       0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
-      .drawMeshTasksNV(*pipeline, num_tasks, 0)
+      .drawMeshTasks(*pipeline, num_tasks, 1u, 1u)
       .endRenderPass()
       .flush(kFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
       *framebuffer, Framebuffer::Attachment::kColor0, "mesh_shader_workgroup_id_test"));
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+}
+
+//
+// Mesh Shader Points test
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedExperimentalTest, MeshShaderPointsTest) {
+#else
+TEST_F(ExperimentalTest, MeshShaderPointsTest) {
+#endif
+  auto& device = *this->device_contexts_[0];
+
+  if (!any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kMeshShaders)) {
+    GTEST_SKIP() << "Device does not support mesh shaders";
+  }
+
+  static constexpr uint32_t num_local_workgroups = 32;
+  static constexpr uint32_t num_global_workgroups = 16;
+  static constexpr uint32_t num_points = num_local_workgroups * num_global_workgroups;
+
+  // Check device meets required limits
+  auto const& limits = device.getLimits();
+  ASSERT_GE(limits.max_mesh_workgroup_size[0], num_global_workgroups);
+  ASSERT_GE(limits.max_mesh_output_vertices, num_local_workgroups);
+  ASSERT_GE(limits.max_mesh_output_primitives, num_local_workgroups);
+
+  // Generate spirv
+  auto const& shader_mgr = this->gfx_context_->getShaderManager();
+  auto builders =
+      shader_mgr.createBuilderVector({{"ExperimentalTests/meshShaderPointsTest.mesh"},
+                                      {"ExperimentalTests/meshShaderPointsTest.frag"}});
+
+  builders[0]->replaceFirstTag("numLocalWorkgroups",
+                               std::to_string(num_local_workgroups));
+  builders[0]->replaceFirstTag("numGlobalWorkgroups",
+                               std::to_string(num_global_workgroups));
+  builders[0]->replaceFirstTag("numPoints", std::to_string(num_points));
+
+  auto caches = shader_mgr.createCacheVector(std::move(builders));
+  ASSERT_TRUE(validate_shader_caches(caches));
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("meshShaderPointsTest", caches);
+  ASSERT_NE(material, nullptr);
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        render_width,
+                        render_height,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+  // renderpass and framebuffer
+  auto render_pass = resource_mgr.createRenderPass("meshShaderPointsTest",
+                                                   attachment_mgr.getLayout(),
+                                                   gfx::RenderPass::ClearBits::kAll,
+                                                   ImageLayout::kUndefined,
+                                                   ImageLayout::kAttachment);
+  ASSERT_NE(render_pass, nullptr);
+  auto framebuffer = resource_mgr.createFramebuffer("meshShaderPointsTest",
+                                                    *render_pass,
+                                                    attachment_mgr,
+                                                    render_width,
+                                                    render_height,
+                                                    1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  std::array<float, 2> dimensions{static_cast<float>(render_width),
+                                  static_cast<float>(render_height)};
+  ASSERT_NO_THROW(material->setUniformAttribute("imageSize", dimensions));
+  ASSERT_NO_THROW(material->updateDescriptorSets());
+
+  // pipeline
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setFaceCullMode(FaceCullMode::kNone);
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "meshShaderWorkgroupIDTest", *material, pipeline_desc);
+
+  pipeline->create(*render_pass);
+
+  // render via command list
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list.beginRenderPass(*render_pass, *framebuffer)
+      .drawMeshTasks(*pipeline, num_global_workgroups, 1u, 1u)
+      .endRenderPass()
+      .flush(kFlushName);
+
+  // Compare to golden image
+  EXPECT_TRUE(this->golden_image_->write(
+      *framebuffer, Framebuffer::Attachment::kColor0, "mesh_shader_points_test"));
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));
@@ -285,8 +388,8 @@ TEST_F(ExperimentalTest, TaskShaderTest) {
 
   // Check device meets required limits
   auto const& limits = device.getLimits();
-  ASSERT_GE(limits.mesh_max_output_vertices, num_quads * 4);
-  ASSERT_GE(limits.mesh_max_output_primitives, num_quads * 2);
+  ASSERT_GE(limits.max_mesh_output_vertices, num_quads * 4);
+  ASSERT_GE(limits.max_mesh_output_primitives, num_quads * 2);
 
   // Generate spirv
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
@@ -327,7 +430,7 @@ TEST_F(ExperimentalTest, TaskShaderTest) {
   ASSERT_NE(framebuffer, nullptr);
 
   static constexpr uint32_t task_count = render_height;
-  ASSERT_GE(limits.max_draw_mesh_tasks_count, task_count);
+  ASSERT_GE(limits.max_mesh_workgroup_count[0], task_count);
 
   std::array<uint32_t, 2> dimensions{render_width, render_height};
   // Set image size in both task and mesh stages (we don't support shared UBOs)
@@ -348,7 +451,7 @@ TEST_F(ExperimentalTest, TaskShaderTest) {
       0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
-      .drawMeshTasksNV(*pipeline, task_count, 0)
+      .drawMeshTasks(*pipeline, task_count, 1u, 1u)
       .endRenderPass()
       .flush(kFlushName);
 

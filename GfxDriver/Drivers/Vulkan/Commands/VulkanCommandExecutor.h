@@ -111,9 +111,10 @@ class VulkanCommandExecutor : public CommandExecutor {
                    uint32_t instance_count,
                    uint32_t start_instance) override;
 
-  void drawMeshTasksNV(Pipeline& pipeline,
-                       uint32_t task_count,
-                       uint32_t first_task) override;
+  void drawMeshTasks(Pipeline& pipeline,
+                     uint32_t group_count_x,
+                     uint32_t group_count_y,
+                     uint32_t group_count_z) override;
 
   void fillBuffer(const Buffer& buffer,
                   uint32_t data,

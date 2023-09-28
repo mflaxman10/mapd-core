@@ -188,10 +188,10 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
       return VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
     case ShaderStage::kTessEval:
       return VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
-    case ShaderStage::kMeshNV:
-      return VK_SHADER_STAGE_MESH_BIT_NV;
-    case ShaderStage::kTaskNV:
-      return VK_SHADER_STAGE_TASK_BIT_NV;
+    case ShaderStage::kMesh:
+      return VK_SHADER_STAGE_MESH_BIT_EXT;
+    case ShaderStage::kTask:
+      return VK_SHADER_STAGE_TASK_BIT_EXT;
     case ShaderStage::kCompute:
       return VK_SHADER_STAGE_COMPUTE_BIT;
     case ShaderStage::kRayGen:

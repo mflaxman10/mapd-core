@@ -29,6 +29,20 @@
       "class": "fragment"
     },
     {
+      "filename": "meshShaderPointsTest.mesh",
+      "file_path": ".",
+      "internal_path": "ExperimentalTests/",
+      "language": "glsl",
+      "class": "mesh"
+    },
+    {
+      "filename": "meshShaderPointsTest.frag",
+      "file_path": ".",
+      "internal_path": "ExperimentalTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "taskShaderTest.task",
       "file_path": ".",
       "internal_path": "ExperimentalTests/",

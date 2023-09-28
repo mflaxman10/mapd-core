@@ -523,9 +523,10 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
       vk_cmd_buffer, index_count, instance_count, first_index, 0, first_instance);
 }
 
-void VulkanCommandExecutor::drawMeshTasksNV(Pipeline& pipeline,
-                                            uint32_t task_count,
-                                            uint32_t first_task) {
+void VulkanCommandExecutor::drawMeshTasks(Pipeline& pipeline,
+                                          uint32_t group_count_x,
+                                          uint32_t group_count_y,
+                                          uint32_t group_count_z) {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
@@ -536,7 +537,8 @@ void VulkanCommandExecutor::drawMeshTasksNV(Pipeline& pipeline,
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
-  device_funcs_.vkCmdDrawMeshTasksNV(vk_cmd_buffer, task_count, first_task);
+  device_funcs_.vkCmdDrawMeshTasksEXT(
+      vk_cmd_buffer, group_count_x, group_count_y, group_count_z);
 }
 
 void VulkanCommandExecutor::fillBuffer(const Buffer& buffer,

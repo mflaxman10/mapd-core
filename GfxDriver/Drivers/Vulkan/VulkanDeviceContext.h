@@ -57,9 +57,9 @@ struct VulkanDeviceFunctions {
   // Optional
   //
   // Mesh and Task shaders
-  PFN_vkCmdDrawMeshTasksNV vkCmdDrawMeshTasksNV = nullptr;
-  PFN_vkCmdDrawMeshTasksIndirectNV vkCmdDrawMeshTasksIndirectNV = nullptr;
-  PFN_vkCmdDrawMeshTasksIndirectCountNV vkCmdDrawMeshTasksIndirectCountNV = nullptr;
+  PFN_vkCmdDrawMeshTasksEXT vkCmdDrawMeshTasksEXT = nullptr;
+  PFN_vkCmdDrawMeshTasksIndirectEXT vkCmdDrawMeshTasksIndirectEXT = nullptr;
+  PFN_vkCmdDrawMeshTasksIndirectCountEXT vkCmdDrawMeshTasksIndirectCountEXT = nullptr;
 };
 
 class VulkanDeviceContext : public DeviceContext {

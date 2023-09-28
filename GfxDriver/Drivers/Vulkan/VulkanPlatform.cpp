@@ -68,7 +68,7 @@ struct CapabilityExtensionInfo {
 // Mesh shader extension info
 static CapabilityExtensionInfo g_mesh_shader_capability_extension_info = {
     DeviceCapabilityBits::kMeshShaders,
-    {VK_NV_MESH_SHADER_EXTENSION_NAME}};
+    {VK_EXT_MESH_SHADER_EXTENSION_NAME}};
 
 // Fragment shader interlock extension info
 static CapabilityExtensionInfo g_fragment_shader_interlock_extension_info = {
@@ -704,12 +704,12 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
     auto const& capability_bits = physical_device.getCapabilityBits();
 
     // Mesh shaders
-    VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
+    VkPhysicalDeviceMeshShaderFeaturesEXT mesh_shader_features = {};
     if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
-      features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV,
-                         &mesh_shader_features_nv);
-      mesh_shader_features_nv.meshShader = VK_TRUE;
-      mesh_shader_features_nv.taskShader = VK_TRUE;
+      features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT,
+                         &mesh_shader_features);
+      mesh_shader_features.meshShader = VK_TRUE;
+      mesh_shader_features.taskShader = VK_TRUE;
     }
 
     // Fragment shader interlock

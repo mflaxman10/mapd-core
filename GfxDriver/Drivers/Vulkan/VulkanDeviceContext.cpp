@@ -415,13 +415,13 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
   }
 
   if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
-    vkCmdDrawMeshTasksNV = (PFN_vkCmdDrawMeshTasksNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksNV");
-    vkCmdDrawMeshTasksIndirectNV = (PFN_vkCmdDrawMeshTasksIndirectNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectNV");
-    vkCmdDrawMeshTasksIndirectCountNV = (PFN_vkCmdDrawMeshTasksIndirectCountNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectNV");
+    vkCmdDrawMeshTasksEXT = (PFN_vkCmdDrawMeshTasksEXT)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksEXT");
+    vkCmdDrawMeshTasksIndirectEXT = (PFN_vkCmdDrawMeshTasksIndirectEXT)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectEXT");
+    vkCmdDrawMeshTasksIndirectCountEXT = (PFN_vkCmdDrawMeshTasksIndirectCountEXT)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectEXT");
 
-    CHECK(vkCmdDrawMeshTasksNV);
-    CHECK(vkCmdDrawMeshTasksIndirectNV);
-    CHECK(vkCmdDrawMeshTasksIndirectCountNV);
+    CHECK(vkCmdDrawMeshTasksEXT);
+    CHECK(vkCmdDrawMeshTasksIndirectEXT);
+    CHECK(vkCmdDrawMeshTasksIndirectCountEXT);
   }
   // clang-format on
 }

@@ -201,12 +201,19 @@ struct CmdDrawIndexedMulti final : public Command<CmdDrawIndexedMulti> {
   void executeImpl(CommandExecutor& executor);
 };
 
-struct CmdDrawMeshTasksNV final : public Command<CmdDrawMeshTasksNV> {
+struct CmdDrawMeshTasks final : public Command<CmdDrawMeshTasks> {
   Pipeline& pipeline;
-  uint32_t task_count;
-  uint32_t first_task;
-  CmdDrawMeshTasksNV(Pipeline& pipeline, uint32_t task_count, uint32_t first_task)
-      : pipeline{pipeline}, task_count{task_count}, first_task{first_task} {}
+  uint32_t group_count_x;
+  uint32_t group_count_y;
+  uint32_t group_count_z;
+  CmdDrawMeshTasks(Pipeline& pipeline,
+                   uint32_t group_count_x,
+                   uint32_t group_count_y,
+                   uint32_t group_count_z)
+      : pipeline{pipeline}
+      , group_count_x{group_count_x}
+      , group_count_y{group_count_y}
+      , group_count_z{group_count_z} {}
   void executeImpl(CommandExecutor& executor);
 };
 

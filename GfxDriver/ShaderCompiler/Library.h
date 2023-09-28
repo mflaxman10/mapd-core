@@ -25,8 +25,8 @@ class Library {
     kMiss,
     kIntersection,
     kCallable,
-    kMeshNV,
-    kTaskNV,
+    kMesh,
+    kTask,
     kGlsl
   };
 

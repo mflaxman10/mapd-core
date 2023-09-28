@@ -1,6 +1,6 @@
-#extension GL_NV_mesh_shader : enable
+#extension GL_EXT_mesh_shader : enable
 
-layout (local_size_x = 1) in;
+layout (local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
 layout (triangles, max_vertices = 3, max_primitives = 1) out;
 
 layout (location = 0) out PerVertexData {
@@ -13,15 +13,13 @@ const vec3 colors[3] = {vec3(1,0,0), vec3(0,1,0), vec3(0,0,1)};
 
 void main()
 {
-  // output vertex positions
-  vec4 pos = vec4(vertices[0] * scale, 0.0, 1.0);
-  gl_MeshVerticesNV[0].gl_Position = pos;
+  // size output for 3 vertices and 1 primitive (triangle)
+  SetMeshOutputsEXT(3, 1);
 
-  pos = vec4(vertices[1] * scale, 0.0, 1.0);
-  gl_MeshVerticesNV[1].gl_Position = pos;
-
-  pos = vec4(vertices[2] * scale, 0.0, 1.0);
-  gl_MeshVerticesNV[2].gl_Position = pos;
+  // vertex positions
+  gl_MeshVerticesEXT[0].gl_Position = vec4(vertices[0] * scale, 0.0, 1.0);
+  gl_MeshVerticesEXT[1].gl_Position = vec4(vertices[1] * scale, 0.0, 1.0);
+  gl_MeshVerticesEXT[2].gl_Position = vec4(vertices[2] * scale, 0.0, 1.0);
 
   // vertex colors
   v_out[0].color = vec4(colors[0], 1.0);
@@ -29,9 +27,5 @@ void main()
   v_out[2].color = vec4(colors[2], 1.0);
 
   // triangle indices
-  gl_PrimitiveIndicesNV[0] = 0;
-  gl_PrimitiveIndicesNV[1] = 1;
-  gl_PrimitiveIndicesNV[2] = 2;
-
-  gl_PrimitiveCountNV = 1;
+  gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0, 1, 2);
 }

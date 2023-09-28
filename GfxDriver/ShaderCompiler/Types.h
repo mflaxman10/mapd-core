@@ -25,8 +25,8 @@ enum class ShaderStage : uint8_t {
   kMiss,
   kIntersection,
   kCallable,
-  kMeshNV,
-  kTaskNV
+  kMesh,
+  kTask
 };
 
 // must be kept in sync with enum

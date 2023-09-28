@@ -40,10 +40,10 @@ static EShLanguage shader_stage_to_glslang_enum(ShaderStage eStage) {
       return EShLangIntersect;
     case ShaderStage::kCallable:
       return EShLangCallable;
-    case ShaderStage::kMeshNV:
-      return EShLangMeshNV;
-    case ShaderStage::kTaskNV:
-      return EShLangTaskNV;
+    case ShaderStage::kMesh:
+      return EShLangMesh;
+    case ShaderStage::kTask:
+      return EShLangTask;
   }
   THROW_RUNTIME_EX("Unknown shader stage");
   return EShLangVertex;

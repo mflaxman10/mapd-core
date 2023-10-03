@@ -10,6 +10,7 @@ struct BufferCreateInfo {
   BufferUsageBits usage = BufferUsageBits::kNone;
   BufferAccessType access_type = BufferAccessType::kDeviceLocal;
   int32_t import_allocation_fd = -1;
+  IndexBufferDataType index_buffer_data_type = IndexBufferDataType::kUnsigned32;
 };
 
 }  // namespace gfx

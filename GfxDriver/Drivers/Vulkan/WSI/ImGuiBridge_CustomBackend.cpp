@@ -77,10 +77,11 @@ void ImGuiBridge_CustomBackend::init(const RenderPass& render_pass,
       resource_mgr.convertToHostVisibleBuffer(std::move(vertex_buffer_wrapper));
 
   BufferCreateInfo ibo_ci = {};
+  ibo_ci.buffer_type = BufferType::kIndexBuffer;
   ibo_ci.access_type = BufferAccessType::kHostVisible;
   ibo_ci.size = 2048 * sizeof(ImDrawIdx);
-  auto index_buffer_wrapper =
-      resource_mgr.createIndexBuffer("ImGui", ibo_ci, IndexBufferDataType::kUnsigned16);
+  ibo_ci.index_buffer_data_type = IndexBufferDataType::kUnsigned16;
+  auto index_buffer_wrapper = resource_mgr.createBuffer("ImGui", ibo_ci);
   num_indices_ = kInitialBufferItemCapacity;
   index_buffer_ =
       resource_mgr.convertToHostVisibleBuffer(std::move(index_buffer_wrapper));

@@ -14,7 +14,6 @@ class IndexBuffer : public BufferWrapper {
   explicit IndexBuffer(std::string_view resource_tracking_string,
                        BufferAllocatorShPtr buffer_allocator,
                        const BufferCreateInfo& create_info,
-                       IndexBufferDataType data_type,
                        std::optional<LoggingCallback> oom_logging_cb);
 
   ~IndexBuffer() override = default;
@@ -22,7 +21,7 @@ class IndexBuffer : public BufferWrapper {
   uint32_t numItems() const { return num_items_; }
 
   IndexBufferDataType getIndexDataType() const { return data_type_; }
-  uint32_t getIndexDataTypeByteSize() const { return static_cast<uint32_t>(data_type_); }
+  uint32_t getIndexDataTypeByteSize() const { return type_size_; }
 
   void create(const void* data,
               uint64_t num_bytes,
@@ -51,6 +50,7 @@ class IndexBuffer : public BufferWrapper {
 
  private:
   IndexBufferDataType data_type_;
+  uint32_t type_size_;
   uint32_t num_items_;
   std::unique_ptr<PrimitiveAssemblyDependency> primitive_assembly_dependency_;
 };

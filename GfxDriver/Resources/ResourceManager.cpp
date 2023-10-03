@@ -7,7 +7,6 @@
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
-#include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/LocalBufferAllocator.h"
 #include "GfxDriver/Resources/RenderPass.h"
@@ -40,6 +39,12 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
                                                       create_info,
                                                       oom_logging_cb);
       break;
+    case BufferType::kIndexBuffer:
+      buffer_wrapper = std::make_unique<IndexBuffer>(resource_tracking_string,
+                                                     std::move(buffer_allocator),
+                                                     create_info,
+                                                     oom_logging_cb);
+      break;
     case BufferType::kIndirectDrawVertexBuffer:
       buffer_wrapper =
           std::make_unique<IndirectDrawVertexBuffer>(resource_tracking_string,
@@ -67,29 +72,6 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
       CHECK(false) << "Unsupported BufferType (" << create_info.buffer_type
                    << ") in createBuffer";
   }
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
-
-BufferWrapperUqPtr ResourceManager::createIndexBuffer(
-    std::string_view resource_tracking_string,
-    const BufferCreateInfo& create_info,
-    IndexBufferDataType data_type,
-    std::optional<BufferAllocatorShPtr> buffer_allocator_opt,
-    std::optional<LoggingCallback> oom_logging_cb) {
-  CHECK_EQ(create_info.buffer_type, BufferType::kIndexBuffer) << "Invalid buffer_type";
-  BufferAllocatorShPtr buffer_allocator =
-      buffer_allocator_opt
-          ? buffer_allocator_opt.value()
-          : std::make_shared<DefaultBufferAllocator>(
-                resource_tracking_string, *this, create_info, oom_logging_cb);
-  buffer_allocator->validateCreateInfo(create_info);
-
-  auto buffer_wrapper = std::make_unique<IndexBuffer>(resource_tracking_string,
-                                                      std::move(buffer_allocator),
-                                                      create_info,
-                                                      data_type,
-                                                      oom_logging_cb);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }

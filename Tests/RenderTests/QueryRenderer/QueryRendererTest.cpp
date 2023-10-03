@@ -228,7 +228,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
       vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
 
   auto index_buffer_wrapper =
-      resource_mgr.createIndexBuffer("DrawQuadTest", {BufferType::kIndexBuffer});
+      resource_mgr.createBuffer("DrawQuadTest", {BufferType::kIndexBuffer});
   auto* index_buffer = index_buffer_cast(index_buffer_wrapper);
   index_buffer->create(index_data);
   PrimitiveAssemblyAttrInfo attr_info{

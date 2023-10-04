@@ -190,21 +190,20 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
     }
 
     // create new buffers
-    // the freq below is kDynamic only because of the createWithLayout line after
-    // it. Otherwise this buffer would be static (which doesn't matter in vulkan)
     instanced_geom_vbo = rsrc_mgr.createBuffer("SymbolMark (old) VBO",
                                                {gfx::BufferType::kVertexBuffer,
-                                                0,
+                                                rect_data.size() * sizeof(float),
                                                 gfx::BufferUsageBits::kLayoutBufferBit,
                                                 gfx::BufferAccessType::kDeviceLocal});
-    static_cast<gfx::VertexBuffer*>(instanced_geom_vbo.get())
-        ->createWithLayout(&rect_data[0], rect_data.size() * sizeof(float), rect_layout);
+    instanced_geom_vbo->updateSubDataWithLayout(
+        &rect_data[0], instanced_geom_vbo->getNumBytes(), 0, rect_layout);
     instanced_geom_ibo = rsrc_mgr.createBuffer("SymbolMark (old) IBO",
                                                {gfx::BufferType::kIndexBuffer,
-                                                0,
+                                                rect_ibo.size() * sizeof(uint32_t),
                                                 gfx::BufferUsageBits::kNone,
                                                 gfx::BufferAccessType::kDeviceLocal});
-    index_buffer_cast(instanced_geom_ibo)->create(rect_ibo);
+    instanced_geom_ibo->updateSubData(
+        rect_ibo.data(), instanced_geom_ibo->getNumBytes(), 0);
   }
 }
 

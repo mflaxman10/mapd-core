@@ -150,14 +150,14 @@ class MeshImpl : public Mesh {
     auto vertex_buffer_wrapper =
         resource_mgr.createBuffer(name + " VBO",
                                   {BufferType::kVertexBuffer,
-                                   0,
+                                   vertexDataSize(),
                                    BufferUsageBits::kLayoutBufferBit | extra_usage_bits});
 
     CHECK(vertex_buffer_wrapper != nullptr);
     auto buffer_layout = buildVertexBufferLayout();
 
-    auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-    vertex_buffer->createWithLayout(vertexData(), vertexDataSize(), buffer_layout);
+    vertex_buffer_wrapper->updateSubDataWithLayout(
+        vertexData(), vertexDataSize(), 0, buffer_layout);
 
     return {std::move(buffer_layout), std::move(vertex_buffer_wrapper)};
   }
@@ -167,9 +167,13 @@ class MeshImpl : public Mesh {
                                   BufferUsageBits extra_usage_bits) const override {
     auto [buffer_layout, vertex_buffer_wrapper] =
         buildVertexResources(resource_mgr, name, extra_usage_bits);
-    auto index_buffer_wrapper = resource_mgr.createBuffer(
-        name + " IBO", {BufferType::kIndexBuffer, 0, extra_usage_bits});
-    index_buffer_cast(index_buffer_wrapper)->create(this->getIndices());
+    auto index_buffer_wrapper =
+        resource_mgr.createBuffer(name + " IBO",
+                                  {BufferType::kIndexBuffer,
+                                   this->indices_.size() * sizeof(uint32_t),
+                                   extra_usage_bits});
+    index_buffer_wrapper->updateSubData(
+        this->indices_.data(), index_buffer_wrapper->getNumBytes(), 0);
 
     return {std::move(buffer_layout),
             std::move(vertex_buffer_wrapper),

@@ -366,10 +366,6 @@ struct ImportCudaBufferTestExecutor : public InteropTest {
       ASSERT_NE(framebuffer, nullptr);
 
       // vertex buffer, layout, and attr map
-      auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-          "Test", {BufferType::kVertexBuffer, 0ULL, BufferUsageBits::kLayoutBufferBit});
-      ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
       auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
       ASSERT_NE(buffer_layout, nullptr);
       buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
@@ -381,9 +377,16 @@ struct ImportCudaBufferTestExecutor : public InteropTest {
                                          0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
       // clang-format on
 
+      auto vertex_buffer_wrapper =
+          resource_mgr.createBuffer("Test",
+                                    {BufferType::kVertexBuffer,
+                                     vertex_data.size() * sizeof(float),
+                                     BufferUsageBits::kLayoutBufferBit});
+      ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
       auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-      vertex_buffer->createWithLayout(
-          vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+      vertex_buffer->updateSubDataWithLayout(
+          vertex_data.data(), vertex_buffer_wrapper->getNumBytes(), 0, buffer_layout);
 
       PrimitiveAssemblyAttrInfo attr_info{
           {vertex_buffer, buffer_layout},

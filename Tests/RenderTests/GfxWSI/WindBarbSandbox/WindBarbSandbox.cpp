@@ -284,57 +284,43 @@ struct FieldBarbVertex {
   glm::vec4 stroke_color;
 };
 
-void WindBarbSandbox::initVertexBuffers() {
-  auto& resource_mgr = device_->getResourceManager();
+template <typename T>
+void create_distribution_buffer(ResourceManager& resource_mgr,
+                                DistributionData& data,
+                                const std::vector<T>& vertices,
+                                const std::string& name,
+                                bool is_field) {
+  data.name = name;
+  data.num_barbs = vertices.size();
+  uint64_t vertex_size{0};
 
+  data.buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  CHECK(data.buffer_layout);
+  data.buffer_layout->addAttribute("x", BufferAttrType::kFloat);
+  data.buffer_layout->addAttribute("y", BufferAttrType::kFloat);
+  data.buffer_layout->addAttribute("size", BufferAttrType::kFloat);
+  data.buffer_layout->addAttribute("speed", BufferAttrType::kFloat);
+  if (is_field) {
+    data.buffer_layout->addAttribute("direction", BufferAttrType::kFloat);
+    data.buffer_layout->addAttribute("fillColor", BufferAttrType::kVec4f);
+    data.buffer_layout->addAttribute("strokeColor", BufferAttrType::kVec4f);
+  }
+  vertex_size = sizeof(T);
+
+  auto buffer_size = data.num_barbs * vertex_size;
+  data.vbo = resource_mgr.createBuffer(
+      name + " VBO",
+      {BufferType::kVertexBuffer, buffer_size, BufferUsageBits::kLayoutBufferBit});
+
+  data.vbo->updateSubDataWithLayout(vertices.data(), buffer_size, 0, data.buffer_layout);
+}
+
+void WindBarbSandbox::initVertexBuffers() {
   //
   // Populate DistributionData and create vertex buffer
   //
-  auto create_distribution = [&](DistributionData& data,
-                                 uint32_t num_barbs,
-                                 const std::string& name,
-                                 bool is_field) {
-    data.name = name;
-    data.num_barbs = num_barbs;
-    uint64_t vertex_size{0};
-
-    data.buffer_layout = std::make_shared<InterleavedBufferLayout>();
-    CHECK(data.buffer_layout);
-    data.buffer_layout->addAttribute("x", BufferAttrType::kFloat);
-    data.buffer_layout->addAttribute("y", BufferAttrType::kFloat);
-    data.buffer_layout->addAttribute("size", BufferAttrType::kFloat);
-    data.buffer_layout->addAttribute("speed", BufferAttrType::kFloat);
-    if (is_field) {
-      data.buffer_layout->addAttribute("direction", BufferAttrType::kFloat);
-      data.buffer_layout->addAttribute("fillColor", BufferAttrType::kVec4f);
-      data.buffer_layout->addAttribute("strokeColor", BufferAttrType::kVec4f);
-      vertex_size = sizeof(FieldBarbVertex);
-    } else {
-      vertex_size = sizeof(BarbVertex);
-    }
-
-    data.vbo = resource_mgr.createBuffer(
-        name + " VBO",
-        {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-
-    auto* vertex_buffer = static_cast<VertexBuffer*>(data.vbo.get());
-    vertex_buffer->createWithLayout(
-        nullptr, data.num_barbs * vertex_size, data.buffer_layout);
-  };
-
-  // Single distribution
-  create_distribution(distribution_data_[Distribution::kSingle], 1, "Single", false);
   updateSingleDistribution();
-
-  // Grid distribution
-  create_distribution(distribution_data_[Distribution::kGrid], 30, "Grid", false);
   updateGridDistribution();
-
-  // Field distribution
-  create_distribution(distribution_data_[Distribution::kField],
-                      kMaxFieldDensity * kMaxFieldDensity,
-                      "Field",
-                      true);
   updateFieldDistribution();
 }
 
@@ -348,8 +334,7 @@ void WindBarbSandbox::updateBarbDefinitionUniforms(Material& material) {
 
 void WindBarbSandbox::updateSingleDistribution() {
   auto& data = distribution_data_[Distribution::kSingle];
-  CHECK(data.vbo);
-
+  data.num_barbs = 1;
   float size = static_cast<float>(std::min(window_width_, window_height_)) * 0.5f;
 
   BarbVertex v = {};
@@ -358,7 +343,12 @@ void WindBarbSandbox::updateSingleDistribution() {
   v.size = size;
   v.speed = static_cast<float>(single_barb_speed_);
 
-  data.vbo->updateSubData(&v, sizeof(BarbVertex), 0);
+  if (data.vbo) {
+    data.vbo->updateSubData(&v, sizeof(BarbVertex), 0);
+  } else {
+    create_distribution_buffer<BarbVertex>(
+        device_->getResourceManager(), data, {v}, "Single", false);
+  }
   single_distribution_dirty_ = false;
 }
 
@@ -367,7 +357,8 @@ void WindBarbSandbox::updateGridDistribution() {
   static constexpr uint32_t kGridRows = 5;
 
   auto& data = distribution_data_[Distribution::kGrid];
-  CHECK(data.vbo);
+  data.num_barbs = kGridColumns * kGridRows;
+
   std::vector<BarbVertex> vertex_data(data.num_barbs);
 
   float fwindow_width = static_cast<float>(window_width_);
@@ -390,16 +381,25 @@ void WindBarbSandbox::updateGridDistribution() {
       vertex.speed = speed;
     }
   }
-  data.vbo->updateSubData(vertex_data.data(), vertex_data.size() * sizeof(BarbVertex), 0);
+
+  if (data.vbo) {
+    data.vbo->updateSubData(
+        vertex_data.data(), vertex_data.size() * sizeof(BarbVertex), 0);
+  } else {
+    create_distribution_buffer<BarbVertex>(
+        device_->getResourceManager(), data, vertex_data, "Grid", false);
+  }
 
   grid_distribution_dirty_ = false;
 }
 
 void WindBarbSandbox::updateFieldDistribution() {
   auto& data = distribution_data_[Distribution::kField];
-  CHECK(data.vbo);
-  std::vector<FieldBarbVertex> vertex_data(field_density_ * field_density_);
-  field_draw_count_ = field_density_ * field_density_;
+
+  data.num_barbs = field_density_ * field_density_;
+
+  std::vector<FieldBarbVertex> vertex_data(data.num_barbs);
+  field_draw_count_ = data.num_barbs;
 
   float fwindow_width = static_cast<float>(window_width_);
   float fwindow_height = static_cast<float>(window_height_);
@@ -444,8 +444,22 @@ void WindBarbSandbox::updateFieldDistribution() {
       }
     }
   }
-  data.vbo->updateSubData(
-      vertex_data.data(), vertex_data.size() * sizeof(FieldBarbVertex), 0);
+
+  auto required_size = vertex_data.size() * sizeof(FieldBarbVertex);
+  if (data.vbo && data.vbo->getNumBytes() < required_size) {
+    device_->getResourceManager().destroyBuffer(std::move(data.vbo));
+  }
+
+  if (data.vbo) {
+    if (data.vbo->getNumBytes() < required_size) {
+      data.vbo->rebuild(vertex_data.data(), required_size);
+    } else {
+      data.vbo->updateSubData(vertex_data.data(), required_size, 0);
+    }
+  } else {
+    create_distribution_buffer<FieldBarbVertex>(
+        device_->getResourceManager(), data, vertex_data, "Field", true);
+  }
 
   field_distribution_dirty_ = false;
 }

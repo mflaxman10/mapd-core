@@ -114,6 +114,10 @@ BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
           : std::make_shared<DefaultBufferAllocator>(
                 resource_tracking_string, *this, create_info, oom_logging_cb);
   buffer_allocator->validateCreateInfo(create_info);
+  RUNTIME_EX_ASSERT(
+      width > 0 && height > 0,
+      "Invalid dimensions for the 2d pixel buffer:" + std::to_string(width) + "x" +
+          std::to_string(height) + ". Dimensions must be > 0");
   auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(resource_tracking_string,
                                                               std::move(buffer_allocator),
                                                               width,

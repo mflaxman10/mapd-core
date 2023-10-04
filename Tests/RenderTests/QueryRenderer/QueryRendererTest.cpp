@@ -111,10 +111,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
   buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
@@ -126,9 +122,16 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
                                      0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
   // clang-format on
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer->getNumBytes(), 0, buffer_layout);
 
   PrimitiveAssemblyAttrInfo attr_info{
       {vertex_buffer, buffer_layout},
@@ -205,10 +208,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "DrawQuadTest", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
   buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
@@ -223,19 +222,27 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
   std::vector<uint32_t> index_data{0, 1, 2, 0, 2, 3};
   // clang-format on
 
-  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("DrawQuadTest",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
-  auto index_buffer_wrapper =
-      resource_mgr.createBuffer("DrawQuadTest", {BufferType::kIndexBuffer});
-  auto* index_buffer = index_buffer_cast(index_buffer_wrapper);
-  index_buffer->create(index_data);
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer->getNumBytes(), 0, buffer_layout);
+
+  auto index_buffer_wrapper = resource_mgr.createBuffer(
+      "DrawQuadTest", {BufferType::kIndexBuffer, index_data.size() * 4});
+  index_buffer_wrapper->updateSubData(
+      index_data.data(), index_buffer_wrapper->getNumBytes(), 0);
   PrimitiveAssemblyAttrInfo attr_info{
       {vertex_buffer, buffer_layout},
       {{"in_position", "in_position"}, {"in_uv", "in_uv"}}};
 
   // pipeline
+  auto* index_buffer = index_buffer_cast(index_buffer_wrapper);
   auto primitive_assembly =
       resource_mgr.createPrimitiveAssembly("DrawQuadTest",
                                            PrimitiveTopology::kTriangleList,
@@ -395,11 +402,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "DrawPointsTest",
-      {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
   buffer_layout->addAttribute("in_position", BufferAttrType::kVec3f);
@@ -428,9 +430,16 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
     vertex_data[index++] = kPointSize;  // size
   }
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("DrawPointsTest",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer->getNumBytes(), 0, buffer_layout);
 
   PrimitiveAssemblyAttrInfo attr_info = {
       {vertex_buffer, buffer_layout},
@@ -662,16 +671,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
   auto material = resource_mgr.createMaterial("DrawLinesTest", caches);
   ASSERT_NE(material, nullptr);
 
-  // vertex buffer
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "DrawLinesTest Vertex",
-      {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
-  // indirect draw buffer
-  auto indirect_draw_buffer_wrapper = resource_mgr.createBuffer(
-      "DrawLinesTest Indirect", {BufferType::kIndirectDrawVertexBuffer});
-
   // layout
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
@@ -732,9 +731,16 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
   }
 
   // create and fill vertex buffer
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("DrawLinesTest Vertex",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer->getNumBytes(), 0, buffer_layout);
 
   // indirect draw buffer contents
   std::vector<IndirectDrawVertexData> indirect_draw_data;
@@ -745,11 +751,16 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
   }
 
   // create and fill indirect draw buffer
+  // indirect draw buffer
+  auto indirect_draw_buffer_wrapper = resource_mgr.createBuffer(
+      "DrawLinesTest Indirect",
+      {BufferType::kIndirectDrawVertexBuffer,
+       indirect_draw_data.size() * sizeof(IndirectDrawVertexData)});
+
   auto* indirect_draw_buffer =
       static_cast<IndirectDrawVertexBuffer*>(indirect_draw_buffer_wrapper.get());
-  indirect_draw_buffer->create(
-      indirect_draw_data.data(),
-      indirect_draw_data.size() * sizeof(IndirectDrawVertexData));
+  indirect_draw_buffer->updateSubData(
+      indirect_draw_data.data(), indirect_draw_buffer_wrapper->getNumBytes(), 0);
 
   // vertex buffer attr info
   PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},

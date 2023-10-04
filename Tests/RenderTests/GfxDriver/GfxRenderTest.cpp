@@ -218,10 +218,6 @@ TEST_F(RenderTest, DrawOneTriangle) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
   buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
@@ -233,9 +229,16 @@ TEST_F(RenderTest, DrawOneTriangle) {
                                      0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
   // clang-format on
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer->getNumBytes(), 0, buffer_layout);
 
   PrimitiveAssemblyAttrInfo attr_info{
       {vertex_buffer, buffer_layout},
@@ -352,10 +355,6 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
   buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
@@ -367,9 +366,16 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
                                      0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
   // clang-format on
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer_wrapper->getNumBytes(), 0, buffer_layout);
 
   PrimitiveAssemblyAttrInfo attr_info{
       {vertex_buffer, buffer_layout},
@@ -480,10 +486,6 @@ TEST_F(RenderTest, PushConstantTest) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "Test", {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
   buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
@@ -492,9 +494,16 @@ TEST_F(RenderTest, PushConstantTest) {
   std::array<float, 6> vertex_data{
       -triangle_size, triangle_size, 0.0f, -triangle_size, triangle_size, triangle_size};
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer_wrapper->getNumBytes(), 0, buffer_layout);
 
   PrimitiveAssemblyAttrInfo attr_info{{vertex_buffer, buffer_layout},
                                       {{"in_position", "in_position"}}};
@@ -1190,11 +1199,6 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      "ImageLoadStoreTest",
-      {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  ASSERT_NE(vertex_buffer_wrapper, nullptr);
-
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
   buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
@@ -1217,9 +1221,16 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
     vertex_data[index++] = 30.0f;  // size
   }
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("ImageLoadStoreTest",
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer_wrapper->getNumBytes(), 0, buffer_layout);
 
   PrimitiveAssemblyAttrInfo attr_info = {
       {vertex_buffer, buffer_layout},
@@ -1414,9 +1425,6 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
   buffer_layout->addAttribute("in_key", BufferAttrType::kFloat);
 
   static constexpr uint32_t kNumPoints = 1000;
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      kTestName, {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-  CHECK(vertex_buffer_wrapper);
 
   // Generate spiral of vertices to use for points
   std::vector<float> vertex_data(kNumPoints * 3);
@@ -1430,9 +1438,16 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
     vertex_data[index++] = mu;
   }
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer(kTestName,
+                                {BufferType::kVertexBuffer,
+                                 vertex_data.size() * sizeof(float),
+                                 BufferUsageBits::kLayoutBufferBit});
+  CHECK(vertex_buffer_wrapper);
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      vertex_data.data(), vertex_buffer_wrapper->getNumBytes(), 0, buffer_layout);
 
   PrimitiveAssemblyAttrInfo attr_info = {
       {vertex_buffer, buffer_layout},
@@ -1729,8 +1744,7 @@ TEST_F(RenderTest, PBRSceneTest) {
   const float kInstanceScale = 0.15f;
   std::vector<glm::vec4> instances_host_buffer(kNumInstances);
 
-  PBRScene scene;
-  scene.createResources(resource_mgr);
+  PBRScene scene(resource_mgr);
 
   // Create grid of spheres alternating cook-torrance and blinn-phong
   const glm::vec4 cook_torrance_albedo{0.5f, 0.8f, 0.4f, 1.0f};
@@ -1912,7 +1926,7 @@ TEST_F(RenderTest, PBRSceneTest) {
   resource_mgr.destroyBuffer(std::move(instances_ssbo));
   resource_mgr.destroyBuffer(std::move(model_matrices_ubo));
   resource_mgr.destroyBuffer(std::move(projection_ubo));
-  scene.destroyResources(resource_mgr);
+  scene.destroyResources();
   mesh_data.destroyResources(resource_mgr);
 }
 

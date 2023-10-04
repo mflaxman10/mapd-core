@@ -20,6 +20,14 @@
 // Modes 1 and 2 share Material/Pipeline setup, testing direction as a uniform
 // Mode 3 (field) add direction and color properties to the vertex data
 
+struct DistributionData {
+  std::string name;
+  uint32_t num_barbs = 0;
+  gfx::InterleavedBufferLayoutShPtr buffer_layout;
+  gfx::BufferWrapperUqPtr vbo;
+  gfx::PrimitiveAssemblyUqPtr primitive_assembly;
+};
+
 class WindBarbSandbox : public gfx::WSIAppBase {
  public:
   ~WindBarbSandbox() override = default;
@@ -49,13 +57,6 @@ class WindBarbSandbox : public gfx::WSIAppBase {
   enum Distribution { kSingle, kGrid, kField };
   static constexpr int kNumDistributions = 3;
 
-  struct DistributionData {
-    std::string name;
-    uint32_t num_barbs = 0;
-    gfx::InterleavedBufferLayoutShPtr buffer_layout;
-    gfx::BufferWrapperUqPtr vbo;
-    gfx::PrimitiveAssemblyUqPtr primitive_assembly;
-  };
   std::array<DistributionData, kNumDistributions> distribution_data_;
 
   // Background resources

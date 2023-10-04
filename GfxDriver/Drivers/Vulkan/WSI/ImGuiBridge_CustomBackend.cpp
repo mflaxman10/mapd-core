@@ -57,21 +57,22 @@ void ImGuiBridge_CustomBackend::init(const RenderPass& render_pass,
   // Vertex and index buffers
   //
   static constexpr uint32_t kInitialBufferItemCapacity = 2048;
-  auto vertex_buffer_wrapper =
-      resource_mgr.createBuffer("ImGui",
-                                {BufferType::kVertexBuffer,
-                                 0,
-                                 BufferUsageBits::kLayoutBufferBit,
-                                 BufferAccessType::kHostVisible});
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   buffer_layout->addAttribute("aPos", BufferAttrType::kVec2f);
   buffer_layout->addAttribute("aUV", BufferAttrType::kVec2f);
   buffer_layout->addAttribute("aColor", BufferAttrType::kVec4f);
 
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("ImGui",
+                                {BufferType::kVertexBuffer,
+                                 kInitialBufferItemCapacity * sizeof(ImDrawVert),
+                                 BufferUsageBits::kLayoutBufferBit,
+                                 BufferAccessType::kHostVisible});
+
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  vertex_buffer->createWithLayout(
-      nullptr, kInitialBufferItemCapacity * sizeof(ImDrawVert), buffer_layout);
+  vertex_buffer->updateSubDataWithLayout(
+      nullptr, vertex_buffer_wrapper->getNumBytes(), 0, buffer_layout);
   num_verts_ = kInitialBufferItemCapacity;
   vertex_buffer_ =
       resource_mgr.convertToHostVisibleBuffer(std::move(vertex_buffer_wrapper));

@@ -281,10 +281,7 @@ void QueryVertexBuffer::updateSubDataWithLayout(const void* data,
 
 QueryIndexBuffer::QueryIndexBuffer(QueryBufferManager& query_buffer_mgr,
                                    const uint64_t num_bytes)
-    : QueryBuffer(query_buffer_mgr, QueryBufferType::kIndex, num_bytes) {
-  auto* source_buffer = getBufferWrapper();
-  CHECK_EQ(source_buffer->getType(), gfx::BufferType::kIndexBuffer);
-}
+    : QueryBuffer(query_buffer_mgr, QueryBufferType::kIndex, num_bytes) {}
 
 QueryIndexBuffer::QueryIndexBuffer(QueryBufferManager& query_buffer_mgr,
                                    const std::vector<uint32_t>& items)
@@ -292,9 +289,7 @@ QueryIndexBuffer::QueryIndexBuffer(QueryBufferManager& query_buffer_mgr,
                   QueryBufferType::kIndex,
                   items.size() * sizeof(uint32_t)) {
   auto* source_buffer = getBufferWrapper();
-  CHECK_EQ(source_buffer->getType(), gfx::BufferType::kIndexBuffer);
-  auto& index_buffer = static_cast<gfx::IndexBuffer&>(*source_buffer);
-  index_buffer.updateSubData(items.data(), source_buffer->getNumBytes(), 0);
+  source_buffer->updateSubData(items.data(), source_buffer->getNumBytes(), 0);
 }
 
 gfx::IndexBuffer* QueryIndexBuffer::unmapForDraw() {

@@ -15,12 +15,12 @@ BufferWrapper::BufferWrapper(std::string_view resource_tracking_string,
     , buffer_allocator_{buffer_allocator}
     , buffer_type_{create_info.buffer_type}
     , buffer_usage_{create_info.usage} {
+  RUNTIME_EX_ASSERT(create_info.size > 0u,
+                    "Error constructing BufferWrapper: size must be > 0");
   if (any_bits_set(buffer_usage_ & BufferUsageBits::kLayoutBufferBit)) {
     layout_mgr_ = std::make_unique<BufferLayoutManager>(*this);
   }
-  if (create_info.size) {
-    allocate(create_info.size, oom_logging_cb);
-  }
+  allocate(create_info.size, oom_logging_cb);
 }
 
 BufferWrapper::~BufferWrapper() {
@@ -162,6 +162,7 @@ BufferLayoutManager* BufferWrapper::getLayoutManager() const {
   return layout_mgr_.get();
 }
 
+#if 0
 void BufferWrapper::createWithLayout(const void* data,
                                      const uint64_t num_bytes,
                                      const BufferLayoutShPtr& layout,
@@ -179,6 +180,7 @@ void BufferWrapper::createWithLayout(const void* data,
     layout_mgr_->deleteAllBufferLayouts();
   }
 }
+#endif
 
 void BufferWrapper::updateSubDataWithLayout(const void* data,
                                             const uint64_t num_bytes,
@@ -191,7 +193,7 @@ void BufferWrapper::updateSubDataWithLayout(const void* data,
   if (layout) {
     layout_mgr_->updateBufferLayouts(layout, num_bytes, offset_bytes);
   } else {
-    CHECK_EQ(layout_mgr_->getNumBufferLayouts(), 0u);
+    layout_mgr_->deleteAllBufferLayouts();
   }
 }
 

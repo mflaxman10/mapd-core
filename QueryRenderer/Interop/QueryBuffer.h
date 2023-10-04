@@ -134,8 +134,9 @@ class QueryLayoutBuffer {
                              void* data,
                              const uint64_t num_bytes,
                              const gfx::BufferLayoutShPtr& layout_ptr)
-      : src_interop_buffer_(query_buffer_mgr, buffer_type, 0) {
-    src_interop_buffer_.getBufferWrapper()->createWithLayout(data, num_bytes, layout_ptr);
+      : src_interop_buffer_(query_buffer_mgr, buffer_type, num_bytes) {
+    src_interop_buffer_.getBufferWrapper()->updateSubDataWithLayout(
+        data, num_bytes, 0, layout_ptr);
   }
 
   gfx::BufferLayoutManager& getLayoutManagerInternal();

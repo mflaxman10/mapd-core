@@ -157,8 +157,8 @@ TypeGLSLShPtr BaseBufferLayout::getAttributeTypeGLSL(const std::string& attr_nam
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = name_lookup.find(attr_name)) != name_lookup.end(),
-                    "BaseBufferLayout::getAttributeTypeGLSL(): attribute " + attr_name +
-                        " does not exist in layout.");
+                    "BaseBufferLayout::getAttributeTypeGLSL(): attribute \'" + attr_name +
+                        "\' does not exist in layout.");
 
   return itr->type_info->clone();
 }
@@ -170,8 +170,8 @@ BufferAttrType BaseBufferLayout::getAttributeType(const std::string& attr_name) 
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = name_lookup.find(attr_name)) != name_lookup.end(),
-                    "BaseBufferLayout::getAttributeType(): attribute \"" + attr_name +
-                        "\" does not exist in layout.");
+                    "BaseBufferLayout::getAttributeType(): attribute \'" + attr_name +
+                        "\' does not exist in layout.");
 
   return itr->type;
 }
@@ -184,8 +184,8 @@ const BufferAttrInfo& BaseBufferLayout::getAttributeInfo(
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = name_lookup.find(attr_name)) != name_lookup.end(),
-                    "BaseBufferLayout::getAttributeInfo(): attribute " + attr_name +
-                        " does not exist in layout.");
+                    "BaseBufferLayout::getAttributeInfo(): attribute \'" + attr_name +
+                        "\' does not exist in layout.");
 
   return *itr;
 }
@@ -223,8 +223,8 @@ const BufferAttrInfo& BaseBufferLayout::operator[](const uint32_t i) const {
 void InterleavedBufferLayout::addAttribute(const std::string& attr_name,
                                            const BufferAttrType type) {
   RUNTIME_EX_ASSERT(!hasAttribute(attr_name) && attr_name.length(),
-                    "InterleavedBufferLayout::addAttribute(): attribute " + attr_name +
-                        " already exists in the layout.");
+                    "InterleavedBufferLayout::addAttribute(): attribute \'" + attr_name +
+                        "\' already exists in the layout.");
 
   // TODO(croot), set the stride of all currently existing attrs, or leave
   // that for when the layout is bound to the renderer/shader/VAO
@@ -247,8 +247,8 @@ void InterleavedBufferLayout::bindToMaterial(
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = name_lookup.find(attr)) != name_lookup.end(),
-                    "InterleavedBufferLayout::bindToMaterial(): attribute " + attr +
-                        " does not exist in layout.");
+                    "InterleavedBufferLayout::bindToMaterial(): attribute \'" + attr +
+                        "\' does not exist in layout.");
   bind_attribute(
       itr->type_info,
       material.getVertexAttributeLocation(shader_attr.length() ? shader_attr : itr->name),
@@ -260,8 +260,8 @@ void InterleavedBufferLayout::bindToMaterial(
 void SequentialBufferLayout::addAttribute(const std::string& attr_name,
                                           BufferAttrType type) {
   RUNTIME_EX_ASSERT(!hasAttribute(attr_name) && attr_name.length(),
-                    "SequentialBufferLayout::addAttribute(): attribute " + attr_name +
-                        " already exists in the layout.");
+                    "SequentialBufferLayout::addAttribute(): attribute \'" + attr_name +
+                        "\' already exists in the layout.");
 
   uint32_t enum_val = static_cast<uint32_t>(type);
   attr_map_.emplace_back(attr_name,
@@ -280,8 +280,8 @@ void SequentialBufferLayout::bindToMaterial(BindAttributeLambda bind_attribute,
                                             const std::string& shader_attr,
                                             const uint32_t num_instances_for_attr) const {
   RUNTIME_EX_ASSERT(hasAttribute(attr),
-                    "SequentialBufferLayout::bindToRenderer(): attribute " + attr +
-                        " doesn't exist in layout.");
+                    "SequentialBufferLayout::bindToRenderer(): attribute \'" + attr +
+                        "\' doesn't exist in layout.");
 
   uint64_t attr_offset_bytes = 0u;
   auto num_verts = used_bytes / item_byte_size_;

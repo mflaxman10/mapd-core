@@ -282,20 +282,7 @@ void SymbolSandbox::appInit() {
   wsi_->registerEventHandler([this](const WSIEvent& event) { handleWSIEvent(event); });
 }
 
-// SymbolVertex struct
-// Used to populate vertex buffers
-// Must match buffer_layout_
-struct SymbolVertex {
-  float x;
-  float y;
-  float width;
-  float height;
-  uint32_t shape;
-};
-
 void SymbolSandbox::initVertexBuffers() {
-  auto& resource_mgr = device_->getResourceManager();
-
   buffer_layout_ = std::make_shared<InterleavedBufferLayout>();
   CHECK(buffer_layout_);
   buffer_layout_->addAttribute("x", BufferAttrType::kFloat);
@@ -307,37 +294,24 @@ void SymbolSandbox::initVertexBuffers() {
   // buffer_layout_->addAttribute("angle", BufferAttrType::kFloat);
 
   //
-  // Populate DistributionData and create vertex buffer
+  // Populate DistributionData and create vertex buffers
   //
-  auto create_distribution = [this, &resource_mgr](DistributionData& data,
-                                                   uint32_t num_symbols,
-                                                   const std::string& name) {
-    data.name = name;
-    data.num_symbols = num_symbols;
-
-    data.vbo = resource_mgr.createBuffer(
-        name + " VBO",
-        {BufferType::kVertexBuffer, 0u, BufferUsageBits::kLayoutBufferBit});
-
-    auto* vertex_buffer = static_cast<VertexBuffer*>(data.vbo.get());
-    vertex_buffer->createWithLayout(
-        nullptr, data.num_symbols * sizeof(SymbolVertex), buffer_layout_);
-  };
-
-  // Single distribution
-  create_distribution(distribution_data_[Distribution::kSingle], 1, "Single");
   updateSingleDistribution();
-
-  // Grid distribution
-  create_distribution(distribution_data_[Distribution::kGrid],
-                      static_cast<uint32_t>(SymbolShapeType::kCOUNT),
-                      "Grid");
   updateGridDistribution();
-
-  // Random distribution
-  create_distribution(
-      distribution_data_[Distribution::kRandom], kMaxRandomSymbols, "Random");
   updateRandomDistribution();
+}
+
+void SymbolSandbox::createDistributionBuffer(DistributionData& data,
+                                             const std::vector<SymbolVertex>& vertices,
+                                             const std::string& name) {
+  data.name = name;
+  data.num_symbols = vertices.size();
+  auto buffer_size = data.num_symbols * sizeof(SymbolVertex);
+  data.vbo = device_->getResourceManager().createBuffer(
+      name + " VBO",
+      {BufferType::kVertexBuffer, buffer_size, BufferUsageBits::kLayoutBufferBit});
+
+  data.vbo->updateSubDataWithLayout(vertices.data(), buffer_size, 0, buffer_layout_);
 }
 
 void SymbolSandbox::updateSymbolDefinitionUniforms() {
@@ -361,7 +335,7 @@ inline void apply_eccentricity(float& w, float& h, const float eccentricity) {
 
 void SymbolSandbox::updateSingleDistribution() {
   auto& data = distribution_data_[Distribution::kSingle];
-  CHECK(data.vbo);
+  data.num_symbols = 1;
 
   float fwidth = static_cast<float>(window_width_) * 0.5f;
   float fheight = static_cast<float>(window_height_) * 0.5f;
@@ -375,13 +349,18 @@ void SymbolSandbox::updateSingleDistribution() {
   apply_eccentricity(v.width, v.height, eccentricity_);
   v.shape = static_cast<uint32_t>(single_symbol_type_);
 
-  data.vbo->updateSubData(&v, sizeof(SymbolVertex), 0);
+  if (data.vbo) {
+    data.vbo->updateSubData(&v, sizeof(SymbolVertex), 0);
+  } else {
+    createDistributionBuffer(data, std::vector<SymbolVertex>{v}, "Single");
+  }
   single_distribution_dirty_ = false;
 }
 
 void SymbolSandbox::updateGridDistribution() {
   auto& data = distribution_data_[Distribution::kGrid];
-  CHECK(data.vbo);
+  data.num_symbols = static_cast<uint32_t>(SymbolShapeType::kCOUNT);
+
   std::vector<SymbolVertex> vertex_data(data.num_symbols);
 
   float fwindow_width = static_cast<float>(window_width_);
@@ -408,15 +387,21 @@ void SymbolSandbox::updateGridDistribution() {
       vertex.shape = symbol_id;
     }
   }
-  data.vbo->updateSubData(
-      vertex_data.data(), vertex_data.size() * sizeof(SymbolVertex), 0);
+  if (data.vbo) {
+    data.vbo->updateSubData(
+        vertex_data.data(), vertex_data.size() * sizeof(SymbolVertex), 0);
+
+  } else {
+    createDistributionBuffer(
+        distribution_data_[Distribution::kGrid], vertex_data, "Grid");
+  }
 
   grid_distribution_dirty_ = false;
 }
 
 void SymbolSandbox::updateRandomDistribution() {
   auto& data = distribution_data_[Distribution::kRandom];
-  CHECK(data.vbo);
+  data.num_symbols = kMaxRandomSymbols;
 
   std::mt19937 p_gen;
   p_gen.seed(1);
@@ -441,8 +426,13 @@ void SymbolSandbox::updateRandomDistribution() {
     vertex.height = s_dis(s_gen) * size_range + min_size_;
     vertex.shape = i % static_cast<uint32_t>(SymbolShapeType::kCOUNT);
   }
-  data.vbo->updateSubData(
-      vertex_data.data(), vertex_data.size() * sizeof(SymbolVertex), 0);
+  if (data.vbo) {
+    data.vbo->updateSubData(
+        vertex_data.data(), vertex_data.size() * sizeof(SymbolVertex), 0);
+  } else {
+    createDistributionBuffer(
+        distribution_data_[Distribution::kRandom], vertex_data, "Random");
+  }
 
   random_distribution_dirty_ = false;
 }

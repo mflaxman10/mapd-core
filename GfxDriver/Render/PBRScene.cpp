@@ -4,17 +4,18 @@
 
 namespace gfx {
 
-void PBRScene::createResources(ResourceManager& resource_mgr) {
-  material_data_buffer_ = material_mgr_.createBuffer(resource_mgr);
-  light_data_buffer_ = material_mgr_.createBuffer(resource_mgr);
+PBRScene::PBRScene(ResourceManager& resource_mgr) : resource_mgr_{resource_mgr} {}
+
+PBRScene::~PBRScene() {
+  destroyResources();
 }
 
-void PBRScene::destroyResources(ResourceManager& resource_mgr) {
+void PBRScene::destroyResources() {
   if (material_data_buffer_) {
-    resource_mgr.destroyBuffer(std::move(material_data_buffer_));
+    resource_mgr_.destroyBuffer(std::move(material_data_buffer_));
   }
   if (light_data_buffer_) {
-    resource_mgr.destroyBuffer(std::move(light_data_buffer_));
+    resource_mgr_.destroyBuffer(std::move(light_data_buffer_));
   }
 }
 
@@ -28,6 +29,9 @@ void PBRScene::updateMaterialProperties(const PBRMaterialDescriptor& material_de
 }
 
 void PBRScene::updateMaterialDataBuffer() {
+  if (!material_data_buffer_) {
+    material_data_buffer_ = material_mgr_.createBuffer(resource_mgr_);
+  }
   CHECK(material_data_buffer_);
   material_mgr_.updateBufferData(*material_data_buffer_);
 }
@@ -42,6 +46,9 @@ void PBRScene::updateLightProperties(const LightDescriptor& light_desc) {
 }
 
 void PBRScene::updateLightDataBuffer() {
+  if (!light_data_buffer_) {
+    light_data_buffer_ = light_mgr_.createBuffer(resource_mgr_);
+  }
   CHECK(light_data_buffer_);
   light_mgr_.updateBufferData(*light_data_buffer_);
 }

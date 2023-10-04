@@ -128,6 +128,20 @@ class SymbolSandbox : public gfx::WSIAppBase {
   void destroyMaterialsAndPipelines();
   void reloadShaders();
 
+  // SymbolVertex struct
+  // Used to populate vertex buffers
+  // Must match buffer_layout_
+  struct SymbolVertex {
+    float x;
+    float y;
+    float width;
+    float height;
+    uint32_t shape;
+  };
+
+  void createDistributionBuffer(DistributionData& data,
+                                const std::vector<SymbolVertex>& vertices,
+                                const std::string& name);
   void updateSingleDistribution();
   void updateGridDistribution();
   void updateRandomDistribution();

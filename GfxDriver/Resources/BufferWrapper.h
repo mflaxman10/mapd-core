@@ -51,10 +51,12 @@ class BufferWrapper {
   //
   bool hasLayout() const;
   BufferLayoutManager* getLayoutManager() const;
+#if 0
   void createWithLayout(const void* data,
                         const uint64_t num_bytes,
                         const BufferLayoutShPtr& layout,
                         std::optional<LoggingCallback> oom_logging_cb = std::nullopt);
+#endif
   virtual void updateSubDataWithLayout(const void* data,
                                        const uint64_t num_bytes,
                                        const uint64_t offset_bytes,

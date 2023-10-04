@@ -20,9 +20,11 @@ namespace gfx {
 //
 class PBRScene {
  public:
+  explicit PBRScene(ResourceManager& resource_mgr);
+  ~PBRScene();
+
   // create/destroy buffer resources
-  void createResources(ResourceManager& resource_mgr);
-  void destroyResources(ResourceManager& resource_mgr);
+  void destroyResources();
 
   //
   // PBRMaterialManager facade
@@ -115,6 +117,8 @@ class PBRScene {
   void bindBuffersToMaterial(Material& material);
 
  private:
+  ResourceManager& resource_mgr_;
+
   PBRMaterialManager material_mgr_;
   std::vector<PBRMaterialDescriptor> material_descs_;
   BufferWrapperUqPtr material_data_buffer_;

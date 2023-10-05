@@ -4961,6 +4961,7 @@ class ParquetDetectColumnTest : public ThriftTest,
   }
 
   void TearDown() override {
+    g_detect_test_sample_size = std::nullopt;
     ThriftTest::TearDown();
   }
 
@@ -5015,14 +5016,32 @@ TEST_P(ParquetDetectColumnTest, GeoTypes) {
   // clang-format on
 }
 
+TEST_P(ParquetDetectColumnTest, ArrayTypesWithSmallNumSamples) {
+  g_detect_test_sample_size = 5;
+
+  auto result = detectParquet("detect_large_array.parquet");
+
+  assertExpectedColumns(result, {"index", "i32_array"}, {{kINT}, getArrayType(kINT)});
+
+  assertExpectedSampleRows(result,
+                           {
+                               {"0", "{1,2}"},
+                               {"1", "{3,4,5}"},
+                               {"2", "{0,1,2,3,4,5,6,7}"},
+                               {"3", "{6}"},
+                               {"4", "NULL"},
+                           });
+}
+
 TEST_P(ParquetDetectColumnTest, NumSampleRowsLessThanRowGroup) {
   g_detect_test_sample_size = 1;
+
   auto result = detectParquet("example_2.parquet");
 
   assertExpectedColumns(
       result,
       {"text_", "int_", "double_"},
-      {getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 32), {kBIGINT}, {kDOUBLE}});
+      {getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 0), {kBIGINT}, {kDOUBLE}});
   // clang-format off
   assertExpectedSampleRows(result,
     {
@@ -5030,7 +5049,6 @@ TEST_P(ParquetDetectColumnTest, NumSampleRowsLessThanRowGroup) {
     }
     );
   // clang-format on
-  g_detect_test_sample_size = std::nullopt;
 }
 
 TEST_P(ParquetDetectColumnTest, ArrayTypes) {
@@ -5060,7 +5078,7 @@ TEST_P(ParquetDetectColumnTest, ArrayTypes) {
        getArrayType(kTIME),
        getArrayType(kTIMESTAMP, kENCODING_NONE, std::pair<int, int>{3, 0}),
        getArrayType(kDATE),
-       getArrayType(kTEXT, kENCODING_DICT, std::nullopt, 32),
+       getArrayType(kTEXT, kENCODING_DICT, std::nullopt, 0),
        getArrayType(kDECIMAL, kENCODING_NONE, std::pair<int, int>{10, 5})});
   // clang-format off
   assertExpectedSampleRows(result,
@@ -5155,8 +5173,8 @@ TEST_P(ParquetDetectColumnTest, ScalarTypes) {
        {kTIME},
        getSqlType(kTIMESTAMP, kENCODING_NONE, std::pair<int, int>{3, 0}),
        getSqlType(kDATE),
-       getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 32),
-       getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 32)});
+       getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 0),
+       getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 0)});
 
   // clang-format off
   assertExpectedSampleRows(result,

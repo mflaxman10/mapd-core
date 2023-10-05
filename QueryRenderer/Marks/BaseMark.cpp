@@ -1,5 +1,6 @@
 #include "QueryRenderer/Marks/BaseMark.h"
 
+#include <algorithm>
 #include <regex>
 #include <set>
 
@@ -1226,6 +1227,105 @@ void BaseMark::projectionRefUpdateCB(RefEventType ref_event_type,
       THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " +
                        std::to_string(static_cast<int>(ref_event_type)) +
                        " isn't currently supported for projection reference updates.");
+  }
+}
+
+std::string BaseMark::buildVertexShaderInputs() const {
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+  // TODO: what do we do if the dynamic cast fails?
+  CHECK(data) << "Mark must have a valid BaseQueryDataTableSQLJSON data object";
+  auto const* layout = data->getVboBufferLayout().get();
+  CHECK(layout);
+#if 0
+  // Dump layout attribute infos
+  auto num_layout_attrs = layout->numAttributes();
+  std::cout << "Layout from BaseQueryDataTable:" << std::endl;
+  for (int i = 0; i < num_layout_attrs; ++i) {
+    auto const& attr_info = (*layout)[i];
+    std::cout << "layout attr [" << i << "]: \'" << attr_info.name
+              << "\' offset: " << attr_info.offset << std::endl;
+  }
+#endif
+
+  // Build VBO render props string
+  // We need to pair the BaseRenderProperty with the gfx::BufferLayout's attr info
+  struct PropAttrInfo {
+    const BaseRenderProperty* prop;
+    const gfx::BufferAttrInfo* attr_info;
+    PropAttrInfo(const BaseRenderProperty* prop, const gfx::BufferAttrInfo* attr_info)
+        : prop{prop}, attr_info{attr_info} {}
+  };
+
+  std::vector<PropAttrInfo> prop_attr_infos;
+  for (auto const& prop : prop_buf_loc_state_.vbo_props) {
+    auto const& attr_info = layout->getAttributeInfo(prop->getDataColumnName());
+    prop_attr_infos.emplace_back(prop, &attr_info);
+  }
+
+  // Sort properties in ascending byte offset order
+  std::sort(prop_attr_infos.begin(),
+            prop_attr_infos.end(),
+            [](const PropAttrInfo& a, const PropAttrInfo& b) {
+              return a.attr_info->offset < b.attr_info->offset;
+            });
+
+  std::stringstream ss;
+  int location = 0;
+
+#define LOG_SHADER_INPUTS 0
+
+#if LOG_SHADER_INPUTS
+  std::cout << "Vertex shader inputs: " << std::endl;
+#endif
+
+  // Loop over the sorted PropAttrInfo structs and generate the vertex shader 'in' string
+  for (auto const& info : prop_attr_infos) {
+    ss << "layout (location = " << location << ") in "
+       << info.prop->getInTypeGLSL()->declString() << " " << info.prop->getName()
+       << ";\n";
+    location++;
+
+#if LOG_SHADER_INPUTS
+    std::cout << "(location = " << location << ") "
+              << info.prop->getInTypeGLSL()->declString() << " " << info.prop->getName()
+              << "  "
+              << "layout attr: \'" << info.attr_info->name
+              << "\' offset: " << info.attr_info->offset << std::endl;
+#endif
+  }
+
+  return ss.str();
+}
+
+void BaseMark::addCommonRenderPropUniforms(
+    gfx::GlslStructBuilder& ubo_struct_builder) const {
+  auto check_for_decimal = [&](const BaseRenderProperty* prop) {
+    if (prop->isDecimal()) {
+      ubo_struct_builder.addMember(prop->getName() + "_ExpScale",
+                                   gfx::BufferAttrType::kUint64);
+    }
+  };
+
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
+    ubo_struct_builder.addMember(prop->getName(), *prop->getInTypeGLSL());
+    check_for_decimal(prop);
+  }
+
+  // Add decimal scales for vertex attributes
+  for (auto const& prop : prop_buf_loc_state_.vbo_props) {
+    check_for_decimal(prop);
+  }
+
+  // Add decimal scales for ssbo attributes
+  for (auto const& prop : prop_buf_loc_state_.ssbo_props) {
+    check_for_decimal(prop);
+  }
+
+  // ID offsets array when using more than one ID
+  auto num_ids = render_props_->ids.size();
+  if (num_ids > 1) {
+    ubo_struct_builder.addMember(
+        "id_offsets", gfx::BufferAttrType::kInt, {}, true, num_ids);
   }
 }
 

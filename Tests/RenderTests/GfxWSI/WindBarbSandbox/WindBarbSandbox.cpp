@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <sstream>
+#include <tuple>
 #include <vector>
 
 #include <imgui/imgui.h>
@@ -17,6 +18,7 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Utils/NoiseUtils.h"
 #include "GfxDriver/WSI/WindowSystemIntegration.h"
@@ -87,7 +89,6 @@ void inject_base_props_into_builders(ShaderManager::BuilderUqPtrVector& builders
 
   builders[0]->replaceFirstTag("numid", "0");
   builders[0]->replaceFirstTag("useKey", "0");
-  builders[0]->replaceFirstTag("useUkey", "0");
 
   std::string num_barb_types_str = std::to_string(g_barb_defs.pennant_counts.size());
 
@@ -121,9 +122,40 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
     return builders;
   };
 
+  auto stream_vbo_prop =
+      [](std::ostream& os, const std::string& name, BufferAttrType type, int& location) {
+        os << "layout (location = " << location << ") in " << to_string_glsl_decl(type)
+           << " " << name << ";\n";
+        location++;
+      };
+
+  auto build_base_props = [&]() {
+    std::stringstream vbo_ss;
+    GlslStructBuilder ubo_struct_builder("WIND_BARB_VERT_UBO_TYPE");
+    ubo_struct_builder.addMember("quantizeDirection", BufferAttrType::kBool);
+    int location = 0;
+    for (auto const& prop : base_vertex_properties) {
+      if (prop.is_uniform) {
+        ubo_struct_builder.addMember(prop.name, prop.type);
+      } else {
+        stream_vbo_prop(vbo_ss, prop.name, prop.type, location);
+      }
+    }
+    return std::make_tuple(std::move(vbo_ss), location, std::move(ubo_struct_builder));
+  };
+
   // Single / grid material
   {
     auto builders = create_builders();
+    auto [vbo_ss, location, ubo_struct_builder] = build_base_props();
+    ubo_struct_builder.addMember("fillColor", BufferAttrType::kVec4f);
+    ubo_struct_builder.addMember("strokeColor", BufferAttrType::kVec4f);
+    ubo_struct_builder.addMember("direction", BufferAttrType::kFloat);
+
+    builders[0]->replaceFirstTag("VertexProperties", vbo_ss.str());
+    builders[0]->replaceFirstTag("UniformProperties",
+                                 ubo_struct_builder.createStructString());
+
     builders[0]->setAllPropertyTypes("fillColor", true, BufferAttrType::kVec4f);
     builders[0]->setAllPropertyTypes("strokeColor", true, BufferAttrType::kVec4f);
     builders[0]->setAllPropertyTypes("direction", true, BufferAttrType::kFloat);
@@ -138,9 +170,19 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
   // Field material
   {
     auto builders = create_builders();
+    auto [vbo_ss, location, ubo_struct_builder] = build_base_props();
+    // Ordering must match attr_pairs ordering in create_primitive_assembly
+    stream_vbo_prop(vbo_ss, "direction", BufferAttrType::kFloat, location);
+    stream_vbo_prop(vbo_ss, "fillColor", BufferAttrType::kVec4f, location);
+    stream_vbo_prop(vbo_ss, "strokeColor", BufferAttrType::kVec4f, location);
+
+    builders[0]->replaceFirstTag("VertexProperties", vbo_ss.str());
+    builders[0]->replaceFirstTag("UniformProperties",
+                                 ubo_struct_builder.createStructString());
+
+    builders[0]->setAllPropertyTypes("direction", false, BufferAttrType::kFloat);
     builders[0]->setAllPropertyTypes("fillColor", false, BufferAttrType::kVec4f);
     builders[0]->setAllPropertyTypes("strokeColor", false, BufferAttrType::kVec4f);
-    builders[0]->setAllPropertyTypes("direction", false, BufferAttrType::kFloat);
     builders[2]->replaceFirstTag("useUdirection", "0");
 
     auto spirv_caches = shader_mgr.createCacheVector(std::move(builders), true);
@@ -435,7 +477,7 @@ void WindBarbSandbox::updateFieldDistribution() {
       auto dir = glm::normalize(glm::vec2(np - nx, np - ny));
       vertex.direction = glm::degrees(std::atan2(dir.y, dir.x));
       if (field_use_auto_color_) {
-        auto color = HLSAtoRGBA(vertex.speed + 230.f, 1.0f, 0.75f, 1.0f);
+        auto color = HLSAtoRGBA(vertex.speed + 230.f, 0.75f, 1.0f, 1.0f);
         vertex.fill_color = color;
         vertex.stroke_color = color;
       } else {

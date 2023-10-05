@@ -61,32 +61,7 @@ layout (std430, binding = 5) uniform IMAGE_INFO_UBO {
   ImageInfo image_info;
 };
 
-layout (std430) uniform COMP_FRAGMENTS_UBO_TYPE {
-  int colorOutputMode;
-
-#if useSSBO == 1
-  uint32_t ssboMaxIndex;
-#endif
-
-#if useUfillColor == 1
-  inTfillColor fillColor;
-#endif
-  uint64_t fillColor_ExpScale;
-
-#if useUopacity == 1
-  inTopacity opacity;
-#endif
-  uint64_t opacity_ExpScale;
-
-#if useUfillOpacity == 1
-  inTfillOpacity fillOpacity;
-#endif
-  uint64_t fillOpacity_ExpScale;
-
-#if numid > 1
-  int id_offsets[numid - 1];
-#endif
-}; // COMP_FRAGMENTS_UBO_TYPE
+layout(std430) uniform <UniformProperties>;
 
 outTfillColor getfillColor(in inTfillColor fillColor) {
 #if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \

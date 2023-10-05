@@ -13,6 +13,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -140,7 +141,13 @@ void PolyMark::buildShaders(ShaderBuilderVector& builders,
                             const BaseRenderPropertyConstSet& props,
                             const std::string& ssbo_name,
                             const std::string& ssbo_instance_name,
-                            const bool auto_inject_main) {
+                            const bool auto_inject_main,
+                            const std::string& ubo_block_string) {
+  auto vbo_str = buildVertexShaderInputs();
+  builders[0]->replaceFirstTag("VertexProperties", std::move(vbo_str));
+
+  builders[0]->replaceFirstTag("UniformProperties", std::move(ubo_block_string));
+
   // TODO(croot): support per vertex colors?
   bool use_per_vert_color = false;
   for (auto& builder : builders) {
@@ -210,6 +217,19 @@ void PolyMark::updateShader() {
   RENDER_LOG_SCOPE() << "building glsl shaders";
   ctx_.clearMarkShaders(*this);
 
+  const bool use_ssbo =
+      (getFillBlockName().size() && !prop_buf_loc_state_.ssbo_props.empty());
+
+  // Build vertex shader inputs and uniform block strings to use in the various shaders
+  auto vbo_str = buildVertexShaderInputs();
+  gfx::GlslStructBuilder vertex_ubo_builder("POLYMARK_VERTEX_UBO");
+  vertex_ubo_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
+  addCommonRenderPropUniforms(vertex_ubo_builder);
+  if (use_ssbo) {
+    vertex_ubo_builder.addMember("uSSBOIndexBase", gfx::BufferAttrType::kInt);
+  }
+  auto vertex_ubo_string = vertex_ubo_builder.createStructString();
+
   bool do_fill = render_props_->isFillActive();
   auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
@@ -219,6 +239,9 @@ void PolyMark::updateShader() {
     auto fragment_capture_builders =
         shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_capture.vert"},
                                         {"Marks/ppllPolyTemplate_capture.frag"}});
+
+    fragment_count_builders[0]->replaceFirstTag("VertexProperties", vbo_str);
+    fragment_capture_builders[0]->replaceFirstTag("VertexProperties", std::move(vbo_str));
 
     fragment_capture_builders[1]->setExternalUniformBuffers({"IMAGE_TILES_UBO"});
     auto num_samples_str = std::to_string(ctx_.getGlobalContext().getNumSamples());
@@ -244,21 +267,31 @@ void PolyMark::updateShader() {
         std::to_string(
             ctx_.getGlobalContext().getGfxContext().getDeviceLimits().subgroup_size));
 
+    gfx::GlslStructBuilder comp_ubo_builder("POLYMARK_COMPOSITE_UBO");
+    comp_ubo_builder.addMember("colorOutputMode", gfx::BufferAttrType::kInt);
+    if (use_ssbo) {
+      comp_ubo_builder.addMember("ssboMaxIndex", gfx::BufferAttrType::kInt);
+    }
+    addCommonRenderPropUniforms(comp_ubo_builder);
+
     buildShaders(fragment_count_builders,
                  used_fill_props_const_,
                  getFillBlockName(),
                  "polyData",
-                 false);
+                 false,
+                 vertex_ubo_string);
     buildShaders(fragment_capture_builders,
                  used_fill_props_const_,
                  getFillBlockName(),
                  "polyData",
-                 false);
+                 false,
+                 vertex_ubo_string);
     buildShaders(fragment_composite_builders,
                  used_fill_props_const_,
                  getFillBlockName(),
                  "polyData",
-                 false);
+                 false,
+                 comp_ubo_builder.createStructString());
 
     buildSubroutineBindings(*fragment_capture_builders[0], used_fill_props_const_);
     buildSubroutineBindings(*fragment_composite_builders[0], used_fill_props_const_);
@@ -284,8 +317,12 @@ void PolyMark::updateShader() {
                                                          {"Marks/lineTemplate.frag"},
                                                          {"Marks/lineTemplate.geom"}});
 
-    buildShaders(
-        line_builders, used_stroke_props_const_, getStrokeBlockName(), "lineData", true);
+    buildShaders(line_builders,
+                 used_stroke_props_const_,
+                 getStrokeBlockName(),
+                 "lineData",
+                 true,
+                 vertex_ubo_string);
     line_builders[2]->replaceFirstTag("doStrokeAccum", std::to_string(false));
 
     buildSubroutineBindings(*line_builders[0], used_stroke_props_const_);

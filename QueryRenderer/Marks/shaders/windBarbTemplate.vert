@@ -12,61 +12,51 @@ vec4 unpackfillColor(in uint c) { return vec4(0); }
 vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
 // Input RenderProperties
-#define useUx <useUx>
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
 #define outTx <outTxType>
 #define outTxEnum <outTxEnum>
 
-#define useUy <useUy>
 #define inTy <inTyType>
 #define inTyEnum <inTyEnum>
 #define outTy <outTyType>
 #define outTyEnum <outTyEnum>
 
-#define useUsize <useUsize>
 #define inTsize <inTsizeType>
 #define inTsizeEnum <inTsizeEnum>
 #define outTsize <outTsizeType>
 #define outTsizeEnum <outTsizeEnum>
 
-#define useUspeed <useUspeed>
 #define inTspeed <inTspeedType>
 #define inTspeedEnum <inTspeedEnum>
 #define outTspeed <outTspeedType>
 #define outTspeedEnum <outTspeedEnum>
 
-#define useUopacity <useUopacity>
 #define inTopacity <inTopacityType>
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
 
-#define useUdirection <useUdirection>
 #define inTdirection <inTdirectionType>
 #define inTdirectionEnum <inTdirectionEnum>
 #define outTdirection <outTdirectionType>
 #define outTdirectionEnum <outTdirectionEnum>
 
-#define useUanchorScale <useUanchorScale>
 #define inTanchorScale <inTanchorScaleType>
 #define inTanchorScaleEnum <inTanchorScaleEnum>
 #define outTanchorScale <outTanchorScaleType>
 #define outTanchorScaleEnum <outTanchorScaleEnum>
 
-#define useUfillColor <useUfillColor>
 #define inTfillColor <inTfillColorType>
 #define inTfillColorEnum <inTfillColorEnum>
 #define outTfillColor <outTfillColorType>
 #define outTfillColorEnum <outTfillColorEnum>
 
-#define useUstrokeColor <useUstrokeColor>
 #define inTstrokeColor <inTstrokeColorType>
 #define inTstrokeColorEnum <inTstrokeColorEnum>
 #define outTstrokeColor <outTstrokeColorType>
 #define outTstrokeColorEnum <outTstrokeColorEnum>
 
-#define useUstrokeWidth <useUstrokeWidth>
 #define inTstrokeWidth <inTstrokeWidthType>
 #define inTstrokeWidthEnum <inTstrokeWidthEnum>
 #define outTstrokeWidth <outTstrokeWidthType>
@@ -75,63 +65,8 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #define numid <numid>
 
 #define useKey <useKey>
-#define useUkey <useUkey>
 
-#if useUx == 0
-in inTx x;
-#endif
-
-#if useUy == 0
-in inTy y;
-#endif
-
-#if useUsize == 0
-in inTsize size;
-#endif
-
-#if useUspeed == 0
-in inTspeed speed;
-#endif
-
-#if useUdirection == 0
-in inTdirection direction;
-#endif
-
-#if useUanchorScale == 0
-in inTanchorScale anchorScale;
-#endif
-
-#if useUopacity == 0
-in inTopacity opacity;
-#endif
-
-#if useUfillColor == 0
-in inTfillColor fillColor;
-#endif
-
-#if useUstrokeColor == 0
-in inTstrokeColor strokeColor;
-#endif
-
-#if useUstrokeWidth == 0
-in inTstrokeWidth strokeWidth;
-#endif
-
-#if numid >= 1
-in int64_t id;
-#endif
-#if numid >= 2
-in int64_t id1;
-#endif
-#if numid >= 3
-in int64_t id2;
-#endif
-
-#if useKey == 1
-#if useUkey == 0
-in int64_t key;
-#endif
-#endif
+<VertexProperties>
 
 struct Viewport {
   int x;
@@ -144,70 +79,7 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std430) uniform WIND_BARB_VERT_UBO_TYPE {
-  bool quantizeDirection; // Quantize to 36 compass headings
-
-#if useUx == 1
-  inTx x;
-#endif
-  uint64_t x_ExpScale;
-
-#if useUy == 1
-  inTy y;
-#endif
-  uint64_t y_ExpScale;
-
-#if useUsize == 1
-  inTsize size;
-#endif
-  uint64_t size_ExpScale;
-
-#if useUspeed == 1
-  inTspeed speed;
-#endif
-  uint64_t speed_ExpScale;
-
-#if useUdirection == 1
-  inTdirection direction;
-#endif
-  uint64_t direction_ExpScale;
-
-#if useUanchorScale == 1
-  inTanchorScale anchorScale;
-#endif
-  uint64_t anchorScale_ExpScale;
-
-#if useUopacity == 1
-  inTopacity opacity;
-#endif
-  uint64_t opacity_ExpScale;
-
-#if useUfillColor == 1
-  inTfillColor fillColor;
-#endif
-  uint64_t fillColor_ExpScale;
-
-#if useUstrokeColor == 1
-  inTstrokeColor strokeColor;
-#endif
-  uint64_t strokeColor_ExpScale;
-
-#if useUstrokeWidth == 1
-  inTstrokeWidth strokeWidth;
-#endif
-  uint64_t strokeWidth_ExpScale;
-
-#if numid > 1
-  int id_offsets[numid - 1];
-#endif
-
-#if useKey == 1
-#if useUkey == 1
-  int64_t key;
-#endif
-  int64_t invalidKey;
-#endif
-};
+layout(std430) uniform <UniformProperties>;
 
 outTx getx(in inTx x) {
 #if inTxEnum == outTxEnum

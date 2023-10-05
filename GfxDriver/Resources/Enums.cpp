@@ -238,6 +238,8 @@ std::string to_string_glsl_decl(const BufferAttrType value) {
       return "mat3x2";
     case BufferAttrType::kMat3x2d:
       return "dmat3x2";
+    case BufferAttrType::kBool:
+      return "bool";
     case BufferAttrType::kCOUNT:
       CHECK(false);
   }
@@ -298,6 +300,8 @@ std::string to_string(const BufferAttrType value) {
       return "FLOAT_MAT3x2";
     case BufferAttrType::kMat3x2d:
       return "DOUBLE_MAT3x2";
+    case BufferAttrType::kBool:
+      return "BOOL";
     case BufferAttrType::kCOUNT:
       CHECK(false);
   }

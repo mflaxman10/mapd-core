@@ -7,6 +7,7 @@
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
@@ -108,10 +109,37 @@ void PointMark::updateShader() {
 
   auto& shader_mgr = ctx_.getShaderManager();
 
+  // Create builders and replace tags
   auto builders = shader_mgr.createBuilderVector(
       {{"Marks/pointTemplate.vert"}, {"Marks/pointTemplate.frag"}});
 
+  // Build vertex shader uniform render props
+  gfx::GlslStructBuilder ubo_struct_builder("POINT_VERT_UBO_TYPE");
+  ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
+  ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
+
+  addCommonRenderPropUniforms(ubo_struct_builder);
+
+  // Build vertex->fragment interface block
+  gfx::GlslStructBuilder block_builder("FragShaderInputs");
+  std::vector<gfx::GlslStructBuilder::Qualifier> quals = {
+      gfx::GlslStructBuilder::Qualifier::kFlat};
+  block_builder.addMember("fRowId", gfx::BufferAttrType::kUint64, quals);
+  block_builder.addMember("fColor", gfx::BufferAttrType::kVec4f, quals);
+  block_builder.addMember("fPointSize", gfx::BufferAttrType::kFloat, quals);
+  // Generate string, reserving location=1 for accumIdx;
+  auto block_str = block_builder.createInterfaceBlockString(true, {1});
+
+  // vertex -> fragment interface block
+  builders[0]->replaceFirstTag("VertexOutputs", block_str);
+  builders[1]->replaceFirstTag("VertexInputs", block_str);
+
   BaseMark::setKeyInShaderBuilder(*builders[0]);
+
+  // Vertex shader inputs
+  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
+  builders[0]->replaceFirstTag("UniformProperties",
+                               ubo_struct_builder.createStructString());
 
   // Set multisampling flag
   // controls use of gl_SamplePosition

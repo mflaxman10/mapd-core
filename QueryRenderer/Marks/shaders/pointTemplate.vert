@@ -6,42 +6,38 @@
 
 #define IS_MULTISAMPLING <isMultiSampling>
 
+out <VertexOutputs>;
+
 // Color conversion declarations
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
 
 // Properties
-#define useUx <useUx>
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
 #define outTx <outTxType>
 #define outTxEnum <outTxEnum>
 
-#define useUy <useUy>
 #define inTy <inTyType>
 #define inTyEnum <inTyEnum>
 #define outTy <outTyType>
 #define outTyEnum <outTyEnum>
 
-#define useUsize <useUsize>
 #define inTsize <inTsizeType>
 #define inTsizeEnum <inTsizeEnum>
 #define outTsize <outTsizeType>
 #define outTsizeEnum <outTsizeEnum>
 
-#define useUopacity <useUopacity>
 #define inTopacity <inTopacityType>
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
 
-#define useUfillColor <useUfillColor>
 #define inTfillColor <inTfillColorType>
 #define inTfillColorEnum <inTfillColorEnum>
 #define outTfillColor <outTfillColorType>
 #define outTfillColorEnum <outTfillColorEnum>
 
-#define useUfillOpacity <useUfillOpacity>
 #define inTfillOpacity <inTfillOpacityType>
 #define inTfillOpacityEnum <inTfillOpacityEnum>
 #define outTfillOpacity <outTfillOpacityType>
@@ -50,47 +46,8 @@ vec4 unpackfillColor(in uint c) { return vec4(0); }
 #define numid <numid>
 
 #define useKey <useKey>
-#define useUkey <useUkey>
 
-#if useUx == 0
-in inTx x;
-#endif
-
-#if useUy == 0
-in inTy y;
-#endif
-
-#if useUsize == 0
-in inTsize size;
-#endif
-
-#if useUopacity == 0
-in inTopacity opacity;
-#endif
-
-#if useUfillColor == 0
-in inTfillColor fillColor;
-#endif
-
-#if useUfillOpacity == 0
-in inTfillOpacity fillOpacity;
-#endif
-
-#if numid >= 1
-in int64_t id;
-#endif
-#if numid >= 2
-in int64_t id1;
-#endif
-#if numid >= 3
-in int64_t id2;
-#endif
-
-#if useKey == 1
-#if useUkey == 0
-in int64_t key;
-#endif
-#endif
+<VertexProperties>
 
 // viewport data
 struct Viewport {
@@ -104,50 +61,7 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std430) uniform POINT_VERT_UBO_TYPE {
-  mat3x2 uViewProjMatrix;
-
-#if useUx == 1
-  inTx x;
-#endif
-  uint64_t x_ExpScale;
-
-#if useUy == 1
-  inTy y;
-#endif
-  uint64_t y_ExpScale;
-
-#if useUsize == 1
-  inTsize size;
-#endif
-  uint64_t size_ExpScale;
-
-#if useUopacity == 1
-  inTopacity opacity;
-#endif
-  uint64_t opacity_ExpScale;
-
-#if useUfillColor == 1
-  inTfillColor fillColor;
-#endif
-  uint64_t fillColor_ExpScale;
-
-#if useUfillOpacity == 1
-  inTfillOpacity fillOpacity;
-#endif
-  uint64_t fillOpacity_ExpScale;
-
-#if numid > 1
-  int id_offsets[numid - 1];
-#endif
-
-#if useKey == 1
-#if useUkey == 1
-  int64_t key;
-#endif
-  int64_t invalidKey;
-#endif
-};
+layout(std430) uniform <UniformProperties>;
 
 inTx projectx(in inTx x) {
   return x;
@@ -209,14 +123,6 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
 }
 
 ////////////////////////////////////////////////////////////////
-/**
- * Non-interpolated shader outputs.
- */
-layout(location = 0) flat out uint64_t fRowId;     // the row id in the table
-// location 1 reserved for accumIdx injection
-layout(location = 2) flat out vec4 fColor;         // the output color of the primitive
-layout(location = 3) flat out float fPointSize;    // the point size of the vertex
-
 // Grow primitive slightly to avoid multi-sampling issues at the edges
 // This is compensated in the fragment shader which shrinks the circle diameter
 // by 2 pixels

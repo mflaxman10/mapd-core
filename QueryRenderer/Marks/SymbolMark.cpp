@@ -650,11 +650,29 @@ void SymbolMark::updateShader() {
        shape_.getUniformValue<int>() != static_cast<int>(SymbolShapeType::kCircle));
 
   auto& shader_mgr = ctx_.getShaderManager();
+
+  auto vbo_props_str = buildVertexShaderInputs();
+
+  gfx::GlslStructBuilder ubo_struct_builder("SYMBOL_VERT_UBO_TYPE");
+  ubo_struct_builder.addMember("totalNumInstances", gfx::BufferAttrType::kUint);
+  ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
+  ubo_struct_builder.addMember("uPivotx", gfx::BufferAttrType::kFloat);
+  ubo_struct_builder.addMember("uPivoty", gfx::BufferAttrType::kFloat);
+  ubo_struct_builder.addMember("uSinAngle", gfx::BufferAttrType::kFloat);
+  ubo_struct_builder.addMember("uCosAngle", gfx::BufferAttrType::kFloat);
+  ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
+
+  addCommonRenderPropUniforms(ubo_struct_builder);
+  auto ubo_props_str = ubo_struct_builder.createStructString();
+
   if (do_fill) {
     circle_fill_builders = shader_mgr.createBuilderVector(
         {{"Marks/symbolTemplate.vert"}, {"Marks/symbolTemplate.frag"}});
 
     // vertex shader
+    circle_fill_builders[0]->replaceFirstTag("VertexProperties", vbo_props_str);
+    circle_fill_builders[0]->replaceFirstTag("UniformProperties", ubo_props_str);
+
     circle_fill_builders[0]->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(pos_dim_types_.x_type)));
     circle_fill_builders[0]->replaceFirstTag(
@@ -694,6 +712,9 @@ void SymbolMark::updateShader() {
   const bool do_stroke = render_props_->isStrokeActive();
   if (do_stroke) {
     auto stroke_vert_builder = shader_mgr.createBuilder("Marks/symbolTemplate.vert");
+
+    stroke_vert_builder->replaceFirstTag("VertexProperties", vbo_props_str);
+    stroke_vert_builder->replaceFirstTag("UniformProperties", ubo_props_str);
 
     stroke_vert_builder->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(pos_dim_types_.x_type)));

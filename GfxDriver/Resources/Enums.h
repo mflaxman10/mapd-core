@@ -165,6 +165,8 @@ enum class BufferAttrType : uint8_t {
   kMat3x2f,
   kMat3x2d,
 
+  kBool,
+
   kCOUNT
 };
 

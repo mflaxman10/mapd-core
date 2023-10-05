@@ -143,6 +143,11 @@ struct BufferAttrTypeSelector<BufferAttrType::kMat3x2d> {
   using type = double;
   static const int num_components = 6;
 };
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kBool> {
+  using type = int;
+  static const int num_components = 1;
+};
 
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
@@ -321,6 +326,10 @@ void ShaderBlockLayout::addAttribute(const std::string& attr_name,
     case BufferAttrType::kMat3x2d:
       data_size = sizeof(BufferAttrTypeSelector<BufferAttrType::kMat3x2d>::type);
       num_components = BufferAttrTypeSelector<BufferAttrType::kMat3x2d>::num_components;
+      break;
+    case BufferAttrType::kBool:
+      data_size = sizeof(BufferAttrTypeSelector<BufferAttrType::kBool>::type);
+      num_components = BufferAttrTypeSelector<BufferAttrType::kBool>::num_components;
       break;
     case BufferAttrType::kCOUNT:
       CHECK(false);

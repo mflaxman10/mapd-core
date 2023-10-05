@@ -3,6 +3,12 @@
   "operators": [
     {
       "name": "kReplaceFirstTag",
+      "string1": "VertexInputs",
+      "string2": "FragShaderInputs {\n  layout (location = 0) flat vec4 fColor;\n  layout (location = 2) flat float fPointSize;\n  layout (location = 3) flat uint64_t fRowId;\n}",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "isMultiSampling",
       "string2": "1",
       "required": false
@@ -15,49 +21,25 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTfillColorType",
-      "string2": "vec4",
+      "string1": "inTxType",
+      "string2": "double",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTfillColorEnum",
-      "string2": "FLOAT_VEC4",
+      "string1": "inTxEnum",
+      "string2": "DOUBLE",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTfillColorType",
-      "string2": "vec4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillColorEnum",
-      "string2": "FLOAT_VEC4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityType",
+      "string1": "outTxType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityEnum",
+      "string1": "outTxEnum",
       "string2": "FLOAT",
       "required": false
     },
@@ -87,50 +69,26 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTsizeType",
-      "string2": "float",
+      "string1": "inTfillColorType",
+      "string2": "vec4",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTsizeEnum",
-      "string2": "FLOAT",
+      "string1": "inTfillColorEnum",
+      "string2": "FLOAT_VEC4",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTsizeType",
-      "string2": "float",
+      "string1": "outTfillColorType",
+      "string2": "vec4",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTsizeEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTxType",
-      "string2": "double",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTxEnum",
-      "string2": "DOUBLE",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTxType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTxEnum",
-      "string2": "FLOAT",
+      "string1": "outTfillColorEnum",
+      "string2": "FLOAT_VEC4",
       "required": false
     },
     {
@@ -159,13 +117,55 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useSSBO",
-      "string2": "0",
+      "string1": "inTsizeType",
+      "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUid",
+      "string1": "inTsizeEnum",
+      "string2": "FLOAT",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTsizeType",
+      "string2": "float",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTsizeEnum",
+      "string2": "FLOAT",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTfillOpacityType",
+      "string2": "float",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTfillOpacityEnum",
+      "string2": "FLOAT",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTfillOpacityType",
+      "string2": "float",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTfillOpacityEnum",
+      "string2": "FLOAT",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useSSBO",
       "string2": "0",
       "required": false
     },
@@ -177,7 +177,7 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUx",
+      "string1": "useUid",
       "string2": "0",
       "required": false
     },
@@ -189,8 +189,8 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUfillColor",
-      "string2": "1",
+      "string1": "useUx",
+      "string2": "0",
       "required": false
     },
     {
@@ -201,13 +201,19 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUopacity",
+      "string1": "useUsize",
       "string2": "1",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUsize",
+      "string1": "useUfillColor",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUopacity",
       "string2": "1",
       "required": false
     },

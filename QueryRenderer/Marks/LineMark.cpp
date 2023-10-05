@@ -114,6 +114,21 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
                             const BaseRenderPropertyConstSet& props,
                             const std::string& ssbo_name,
                             const std::string& ssbo_instance_name) {
+  // Build vertex shader uniform render props
+  gfx::GlslStructBuilder ubo_struct_builder("LINE_VERT_UBO_TYPE");
+  ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
+  const bool use_ssbo = (!ssbo_name.empty() && !ssbo_instance_name.empty() &&
+                         prop_buf_loc_state_.ssbo_props.size() > 0);
+  if (use_ssbo) {
+    ubo_struct_builder.addMember("uSSBOIndexBase", gfx::BufferAttrType::kInt);
+  }
+
+  addCommonRenderPropUniforms(ubo_struct_builder);
+
+  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
+  builders[0]->replaceFirstTag("UniformProperties",
+                               ubo_struct_builder.createStructString());
+
   // TODO(croot): support per vertex colors?
   bool use_per_vert_color = false;
   for (auto& builder : builders) {

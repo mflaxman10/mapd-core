@@ -12,35 +12,30 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 // Input RenderProperties definitions
 
 // x
-#define useUx <useUx>
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
 #define outTx <outTxType>
 #define outTxEnum <outTxEnum>
 
 // y
-#define useUy <useUy>
 #define inTy <inTyType>
 #define inTyEnum <inTyEnum>
 #define outTy <outTyType>
 #define outTyEnum <outTyEnum>
 
 // opacity
-#define useUopacity <useUopacity>
 #define inTopacity <inTopacityType>
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
 
 // fillColor
-#define useUfillColor <useUfillColor>
 #define inTfillColor <inTfillColorType>
 #define inTfillColorEnum <inTfillColorEnum>
 #define outTfillColor <outTfillColorType>
 #define outTfillColorEnum <outTfillColorEnum>
 
 // fillOpacity
-#define useUfillOpacity <useUfillOpacity>
 #define inTfillOpacity <inTfillOpacityType>
 #define inTfillOpacityEnum <inTfillOpacityEnum>
 #define outTfillOpacity <outTfillOpacityType>
@@ -50,36 +45,7 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #define numid <numid>
 
 // VBO-input props
-
-#if useUx == 0
-in inTx x;
-#endif
-
-#if useUy == 0
-in inTy y;
-#endif
-
-#if useUopacity == 0
-in inTopacity opacity;
-#endif
-
-#if useUfillColor == 0
-in inTfillColor fillColor;
-#endif
-
-#if useUfillOpacity == 0
-in inTfillOpacity fillOpacity;
-#endif
-
-#if numid >= 1
-in int64_t id;
-#endif
-#if numid >= 2
-in int64_t id1;
-#endif
-#if numid >= 3
-in int64_t id2;
-#endif
+<VertexProperties>
 
 // viewport ubo
 struct Viewport {
@@ -95,41 +61,7 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
 
 
 // RenderProperty ubo
-// NOTE: *_ExpScale properties are exponents for decimal properties.
-// They go unused if the prop is not a decimal.
-layout(std430) uniform MESH2D_VERT_UBO_TYPE {
-	mat3x2 uViewProjMatrix;
-
-#if useUx == 1
-  inTx x;
-#endif
-  uint64_t x_ExpScale;
-
-#if useUy == 1
-  inTy y;
-#endif
-  uint64_t y_ExpScale;
-
-#if useUopacity == 1
-  inTopacity opacity;
-#endif
-  uint64_t opacity_ExpScale;
-
-#if useUfillColor == 1
-  inTfillColor fillColor;
-#endif
-  uint64_t fillColor_ExpScale;
-
-#if useUfillOpacity == 1
-  inTfillOpacity fillOpacity;
-#endif
-  uint64_t fillOpacity_ExpScale;
-
-// offsets that are used to pack all the rowids into a single 64-bit value
-#if numid > 1
-  int id_offsets[numid - 1];
-#endif
-};
+layout(std430) uniform <UniformProperties>;
 
 // RenderProperty getter stubs.
 // If the property is able to be defined with a scale, then these stubs can be replaced by

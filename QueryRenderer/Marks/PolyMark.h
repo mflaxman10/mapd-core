@@ -59,7 +59,8 @@ class PolyMark : public BaseMark {
                     const BaseRenderPropertyConstSet& props,
                     const std::string& ssbo_name,
                     const std::string& ssbo_instance_name,
-                    const bool auto_inject_main);
+                    const bool auto_inject_main,
+                    const std::string& ubo_block_string);
 
   void updateShader() final;
   void setUniformAttributes(PerGpuData& gpu_data) final;

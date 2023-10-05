@@ -10,6 +10,7 @@
 #include "GfxDriver/Render/PPLLRender.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/VertexBufferRef.h"
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
@@ -266,6 +267,9 @@ class BaseMark {
   void setProjectionUniformAttributes(gfx::Material& active_material);
   void bindIDPropUniformAttributes(gfx::Material& active_material);
   void bindKeyPropUniformAttributes(gfx::Material& active_material);
+
+  std::string buildVertexShaderInputs() const;
+  void addCommonRenderPropUniforms(gfx::GlslStructBuilder& ubo_struct_builder) const;
 
   void insertPropertyCodeInShaderBuilders(
       ShaderBuilderVector& builders,

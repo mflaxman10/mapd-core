@@ -14,8 +14,7 @@
 #define outTy <outTyType>
 #define outTyEnum <outTyEnum>
 
-in inTx x;
-in inTy y;
+<VertexProperties>
 
 // viewport data
 struct Viewport {

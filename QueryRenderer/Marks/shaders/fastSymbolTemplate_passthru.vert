@@ -94,62 +94,13 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #define useKey <useKey>
 #define useUkey <useUkey>
 
-#if useUshape == 0
-in inTshape shape;
-#endif
-
-#if useUx == 0
-in inTx x;
-#endif
-
-#if useUx2 == 0
-in inTx2 x2;
-#endif
-
-#if useUxc == 0
-in inTxc xc;
-#endif
-
-#if useUy == 0
-in inTy y;
-#endif
-
-#if useUy2 == 0
-in inTy2 y2;
-#endif
-
-#if useUyc == 0
-in inTyc yc;
-#endif
-
-#if useUwidth == 0
-in inTwidth width;
-#endif
-
-#if useUheight == 0
-in inTheight height;
-#endif
-
-#if useUopacity == 0
-in inTopacity opacity;
-#endif
-
-#if useUangle == 0
-in inTangle angle;
-#endif
-
-#if useUangleUnit == 0
-in inTangleUnit angleUnit;
-#endif
+<VertexProperties>
 
 #define useUfillColor <useUfillColor>
 #define inTfillColor <inTfillColorType>
 #define inTfillColorEnum <inTfillColorEnum>
 #define outTfillColor <outTfillColorType>
 #define outTfillColorEnum <outTfillColorEnum>
-#if useUfillColor == 0
-in inTfillColor fillColor;
-#endif
 
 #define useUfillOpacity <useUfillOpacity>
 #define inTfillOpacity <inTfillOpacityType>
@@ -157,27 +108,17 @@ in inTfillColor fillColor;
 #define outTfillOpacity <outTfillOpacityType>
 #define outTfillOpacityEnum <outTfillOpacityEnum>
 
-#if useUfillOpacity == 0
-in inTfillOpacity fillOpacity;
-#endif
-
 #define useUstrokeColor <useUstrokeColor>
 #define inTstrokeColor <inTstrokeColorType>
 #define inTstrokeColorEnum <inTstrokeColorEnum>
 #define outTstrokeColor <outTstrokeColorType>
 #define outTstrokeColorEnum <outTstrokeColorEnum>
-#if useUstrokeColor == 0
-in inTstrokeColor strokeColor;
-#endif
 
 #define useUstrokeWidth <useUstrokeWidth>
 #define inTstrokeWidth <inTstrokeWidthType>
 #define inTstrokeWidthEnum <inTstrokeWidthEnum>
 #define outTstrokeWidth <outTstrokeWidthType>
 #define outTstrokeWidthEnum <outTstrokeWidthEnum>
-#if useUstrokeWidth == 0
-in inTstrokeWidth strokeWidth;
-#endif
 
 #define useUstrokeOpacity <useUstrokeOpacity>
 #define inTstrokeOpacity <inTstrokeOpacityType>
@@ -185,25 +126,7 @@ in inTstrokeWidth strokeWidth;
 #define outTstrokeOpacity <outTstrokeOpacityType>
 #define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
 
-#if useUstrokeOpacity == 0
-in inTstrokeOpacity strokeOpacity;
-#endif
-
-#if numid >= 1
-in int64_t id;
-#endif
-#if numid >= 2
-in int64_t id1;
-#endif
-#if numid >= 3
-in int64_t id2;
-#endif
-
-#if useKey == 1
-#if useUkey == 0
-in int64_t key;
-#endif
-#endif
+layout(std430) uniform <UniformProperties>;
 
 struct Viewport {
   int x;
@@ -214,104 +137,6 @@ struct Viewport {
 
 layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
-};
-
-layout(std430) uniform FAST_SYMBOL_VERT_UBO_TYPE {
-#if useUshape == 1
-  inTshape shape;
-#endif
-  uint64_t shape_ExpScale;
-
-#if useUx == 1
-  inTx x;
-#endif
-  uint64_t x_ExpScale;
-
-#if useUx2 == 1
-  inTx2 x2;
-#endif
-  uint64_t x2_ExpScale;
-
-#if useUxc == 1
-  inTxc xc;
-#endif
-  uint64_t xc_ExpScale;
-
-#if useUy == 1
-  inTy y;
-#endif
-  uint64_t y_ExpScale;
-
-#if useUy2 == 1
-  inTy2 y2;
-#endif
-  uint64_t y2_ExpScale;
-
-#if useUyc == 1
-  inTyc yc;
-#endif
-  uint64_t yc_ExpScale;
-
-#if useUwidth == 1
-  inTwidth width;
-#endif
-  uint64_t width_ExpScale;
-
-#if useUheight == 1
-  inTheight height;
-#endif
-  uint64_t height_ExpScale;
-
-#if useUopacity == 1
-  inTopacity opacity;
-#endif
-  uint64_t opacity_ExpScale;
-
-#if useUangle == 1
-  inTangle angle;
-#endif
-  uint64_t angle_ExpScale;
-
-#if useUangleUnit == 1
-  inTangleUnit angleUnit;
-#endif
-  uint64_t angleUnit_ExpScale;
-
-#if useUfillColor == 1
-  inTfillColor fillColor;
-#endif
-  uint64_t fillColor_ExpScale;
-
-#if useUfillOpacity == 1
-  inTfillOpacity fillOpacity;
-#endif
-  uint64_t fillOpacity_ExpScale;
-
-#if useUstrokeColor == 1
-  inTstrokeColor strokeColor;
-#endif
-  uint64_t strokeColor_ExpScale;
-
-#if useUstrokeWidth == 1
-  inTstrokeWidth strokeWidth;
-#endif
-  uint64_t strokeWidth_ExpScale;
-
-#if useUstrokeOpacity == 1
-  inTstrokeOpacity strokeOpacity;
-#endif
-  uint64_t strokeOpacity_ExpScale;
-
-#if numid > 1
-  int id_offsets[numid - 1];
-#endif
-
-#if useKey == 1
-#if useUkey == 1
-  int64_t key;
-#endif
-  int64_t invalidKey;
-#endif
 };
 
 outTshape getshape(in inTshape shape) {

@@ -3,16 +3,14 @@
 #define IS_MULTISAMPLING <isMultiSampling>
 #define DO_DEVICE_LOST_TEST_LOOP <doDeviceLostTestLoop>
 
+in <VertexInputs>;
+
 #if DO_DEVICE_LOST_TEST_LOOP
 layout(std430) uniform POINT_FRAG_UBO_TYPE {
   int uTestLoopEnd;
 };
 #endif
 
-layout(location = 0) flat in uint64_t fRowId;
-// location 1 reserved for accumIdx injection
-layout(location = 2) flat in vec4 fColor;
-layout(location = 3) flat in float fPointSize;
 
 const vec2 halfvec = vec2(0.5);
 

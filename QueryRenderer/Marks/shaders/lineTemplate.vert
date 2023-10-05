@@ -38,8 +38,7 @@ in int64_t id2;
 #endif
 #endif
 
-in inTx x;
-in inTy y;
+<VertexProperties>
 
 #define usePerVertColor <usePerVertColor>
 #define useUstrokeColor <useUstrokeColor>
@@ -108,49 +107,7 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std430) uniform LINE_VERT_UBO_TYPE {
-  mat3x2 uViewProjMatrix;
-
-#if numid > 1
-  int id_offsets[numid - 1];
-#endif
-
-  uint64_t x_ExpScale;
-  uint64_t y_ExpScale;
-
-#if useUstrokeColor == 1
-  inTstrokeColor strokeColor;
-#endif
-  uint64_t strokeColor_ExpScale;
-
-#if useUopacity == 1
-  inTopacity opacity;
-#endif
-  uint64_t opacity_ExpScale;
-
-#if useUstrokeWidth == 1
-  inTstrokeWidth strokeWidth;
-#endif
-  uint64_t strokeWidth_ExpScale;
-
-#if useUstrokeOpacity == 1
-  inTstrokeOpacity strokeOpacity;
-#endif
-  uint64_t strokeOpacity_ExpScale;
-
-#if useUlineJoin == 1
-  int lineJoin;
-#endif
-
-#if useUmiterLimit == 1
-  inTmiterLimit miterLimit;
-#endif
-  uint64_t miterLimit_ExpScale;
-
-#if useSSBO == 1
-  int uSSBOIndexBase;
-#endif
-};
+layout(std430) uniform <UniformProperties>;
 
 double projectx(in double x) {
   return x;

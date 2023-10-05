@@ -10,6 +10,7 @@
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
@@ -506,6 +507,8 @@ void SymbolMark_Proc::updateShader() {
 
   auto& shader_mgr = ctx_.getShaderManager();
   auto do_angle = doAngle();
+
+  // Create builders and replace tags
   ShaderManager::BuilderUqPtrVector builders;
   if (do_angle) {
     builders = shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
@@ -515,6 +518,22 @@ void SymbolMark_Proc::updateShader() {
     builders = shader_mgr.createBuilderVector(
         {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
   }
+
+  // Build vertex shader uniform render props
+  gfx::GlslStructBuilder ubo_struct_builder("FAST_SYMBOL_VERT_UBO_TYPE");
+  if (!do_angle) {
+    ubo_struct_builder.addMember("uVPmatrix", gfx::BufferAttrType::kMat3x2f);
+    ubo_struct_builder.addMember("uPivotx", gfx::BufferAttrType::kFloat);
+    ubo_struct_builder.addMember("uPivoty", gfx::BufferAttrType::kFloat);
+  }
+  ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
+
+  addCommonRenderPropUniforms(ubo_struct_builder);
+
+  // Vertex shader render prop inputs
+  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
+  builders[0]->replaceFirstTag("UniformProperties",
+                               ubo_struct_builder.createStructString());
 
   builders[0]->replaceFirstTag("computeX",
                                std::to_string(static_cast<int>(pos_dim_types_.x_type)));

@@ -75,9 +75,21 @@ void Mesh2dMark::updateShader() {
   RENDER_LOG_SCOPE() << "building glsl shaders";
 
   auto& shader_mgr = ctx_.getShaderManager();
+
   gfx::ShaderManager::BuilderUqPtrVector builders;
   builders = shader_mgr.createBuilderVector(
       {{"Marks/mesh2dTemplate.vert"}, {"Marks/mesh2dTemplate.frag"}});
+
+  // Build vertex shader uniform render props
+  gfx::GlslStructBuilder ubo_struct_builder("MESH2D_VERT_UBO_TYPE");
+  ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
+
+  addCommonRenderPropUniforms(ubo_struct_builder);
+
+  // Vertex shader inputs
+  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
+  builders[0]->replaceFirstTag("UniformProperties",
+                               ubo_struct_builder.createStructString());
 
   // NOTE: there is no handling of invalid key here as all mesh queries should be run
   // non-insitu, hence no invalid key

@@ -84,6 +84,7 @@ BufferAttrType QueryDataLayout::sql_type_to_render_type(const std::string& attr,
 SQLTypeInfo QueryDataLayout::render_type_to_sql_type(
     const BufferAttrType buffer_attr_type) {
   switch (buffer_attr_type) {
+    case BufferAttrType::kBool:
     case BufferAttrType::kUint:
     case BufferAttrType::kInt:
       return SQLTypeInfo(kINT, true);

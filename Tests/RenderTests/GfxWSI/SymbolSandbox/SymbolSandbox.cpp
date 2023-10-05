@@ -16,6 +16,7 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/WSI/WindowSystemIntegration.h"
 #include "Logger/Logger.h"
@@ -100,7 +101,12 @@ static std::vector<PropertyInfo> base_vertex_properties = {
     {"strokeWidth", true, BufferAttrType::kFloat}};
 
 void inject_into_vertex_shader(ShaderManager::Builder& builder,
-                               bool use_geometry_shader) {
+                               bool use_geometry_shader,
+                               const std::string& vbo_props_string,
+                               const std::string& ubo_props_string) {
+  builder.replaceFirstTag("VertexProperties", vbo_props_string);
+  builder.replaceFirstTag("UniformProperties", ubo_props_string);
+
   for (auto [name, is_uniform, type] : base_vertex_properties) {
     builder.setAllPropertyTypes(name, is_uniform, type);
   }
@@ -112,7 +118,6 @@ void inject_into_vertex_shader(ShaderManager::Builder& builder,
 
   builder.replaceFirstTag("numid", "0");
   builder.replaceFirstTag("useKey", "0");
-  builder.replaceFirstTag("useUkey", "0");
 
   builder.replaceFirstTag("doHeatmapEdgePad", "0");
   builder.replaceFirstTag("computeX", "0");
@@ -148,24 +153,48 @@ void SymbolSandbox::initMaterialsAndPipelines() {
   // Generate spirv
   //
 
-  // Point primitives
-  auto builders = shader_mgr.createBuilderVector(
-      {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
+  std::stringstream ss;
+  GlslStructBuilder ubo_block_builder("FAST_SYMBOL_VERT_UBO_TYPE");
+  int location = 0;
+  for (auto const& prop : base_vertex_properties) {
+    if (prop.is_uniform) {
+      ubo_block_builder.addMember(prop.name, prop.type);
+    } else {
+      ss << "layout (location = " << location << ") in " << to_string_glsl_decl(prop.type)
+         << " " << prop.name << ";\n";
+      location++;
+    }
+  }
 
-  inject_into_vertex_shader(*builders[0], false);
-  inject_into_fragment_shader(*builders[1], num_samples_, false);
-
-  auto caches_points = shader_mgr.createCacheVector(std::move(builders), true);
+  auto vbo_props_str = ss.str();
 
   // Geometry shader billboards
-  builders = shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
-                                             {"Marks/fastSymbolTemplate.frag"},
-                                             {"Marks/fastSymbolTemplate.geom"}});
-  inject_into_vertex_shader(*builders[0], true);
+  auto builders =
+      shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
+                                      {"Marks/fastSymbolTemplate.frag"},
+                                      {"Marks/fastSymbolTemplate.geom"}});
+
+  inject_into_vertex_shader(
+      *builders[0], true, vbo_props_str, ubo_block_builder.createStructString());
   inject_into_fragment_shader(*builders[1], num_samples_, true);
   inject_into_geometry_shader(*builders[2]);
 
   auto caches_geom = shader_mgr.createCacheVector(std::move(builders), true);
+
+  // Point shader buildboards
+  builders = shader_mgr.createBuilderVector(
+      {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
+
+  // Add uniforms for non-geometry shader variant
+  ubo_block_builder.addMember("uVPmatrix", gfx::BufferAttrType::kMat3x2f);
+  ubo_block_builder.addMember("uPivotx", gfx::BufferAttrType::kFloat);
+  ubo_block_builder.addMember("uPivoty", gfx::BufferAttrType::kFloat);
+
+  inject_into_vertex_shader(
+      *builders[0], false, vbo_props_str, ubo_block_builder.createStructString());
+  inject_into_fragment_shader(*builders[1], num_samples_, false);
+
+  auto caches_points = shader_mgr.createCacheVector(std::move(builders), true);
 
   //
   // Create materials

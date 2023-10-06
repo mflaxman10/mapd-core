@@ -10,6 +10,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
 #include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Marks/GlslPropWriters.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderProperty.h"  // For setColorConvertSubroutines
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
@@ -1329,151 +1330,6 @@ void BaseMark::addCommonRenderPropUniforms(
   }
 }
 
-namespace {
-
-class GLSLAbstractPropWriter {
- public:
-  GLSLAbstractPropWriter(const BaseRenderProperty* prop) : prop_{prop}, prnt_{nullptr} {}
-
-  GLSLAbstractPropWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
-      : prop_(prnt->prop_), prnt_(std::move(prnt)) {}
-
-  virtual ~GLSLAbstractPropWriter() {}
-  virtual std::string getTemplateStr() const = 0;
-  virtual std::string getFinalStr() const = 0;
-
- protected:
-  const BaseRenderProperty* prop_;
-  const std::unique_ptr<GLSLAbstractPropWriter> prnt_;
-};
-
-class PropArgWriter : public GLSLAbstractPropWriter {
- public:
-  PropArgWriter(const BaseRenderProperty* prop, const std::string* ssbo_instance_name)
-      : GLSLAbstractPropWriter(prop), ssbo_instance_name_{ssbo_instance_name} {
-    CHECK(!ssbo_instance_name || prop->getDataColumnNameRef().length() > 0)
-        << "prop " << prop->getName() << " isn't initialized with buffer data";
-  }
-
-  std::string getTemplateStr() const final {
-    return (ssbo_instance_name_
-                ? *ssbo_instance_name_ + "[iSSBOIndex].<" + prop_->getName() + ">"
-                : prop_->getName());
-  }
-
-  std::string getFinalStr() const final {
-    return (ssbo_instance_name_
-                ? *ssbo_instance_name_ + "[iSSBOIndex]." + prop_->getDataColumnName()
-                : prop_->getName());
-  }
-
- protected:
-  const std::string* ssbo_instance_name_;
-};
-
-class DecimalWriter : public GLSLAbstractPropWriter {
- public:
-  DecimalWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
-      : GLSLAbstractPropWriter(std::move(prnt)) {}
-
-  std::string getTemplateStr() const final { return prnt_->getTemplateStr(); }
-
-  std::string getFinalStr() const final {
-    return "convertDecimalToDouble(" + prnt_->getFinalStr() + ", " + prop_->getName() +
-           "_ExpScale)";
-  }
-};
-
-class DecompressGeoCoordWriter : public GLSLAbstractPropWriter {
- public:
-  DecompressGeoCoordWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
-      : GLSLAbstractPropWriter(std::move(prnt)) {}
-
-  std::string getTemplateStr() const final { return prnt_->getTemplateStr(); }
-
-  std::string getFinalStr() const final {
-    return "decompress_geo_coord_" + prop_->getName().substr(0, 1) + "(" +
-           prnt_->getFinalStr() + ")";
-  }
-};
-
-class PackedPixelCoordWriter : public GLSLAbstractPropWriter {
- public:
-  PackedPixelCoordWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
-      : GLSLAbstractPropWriter(std::move(prnt)) {}
-
-  std::string getTemplateStr() const final {
-    return "get" + prop_->getName() + "(project" + prop_->getName() + "(" +
-           prnt_->getTemplateStr() + "))";
-  }
-
-  std::string getFinalStr() const final {
-    return "unpack_pixel_coord_" + prop_->getName().substr(0, 1) + "(" +
-           prnt_->getFinalStr() + ")";
-  }
-};
-
-class ProjectWriter : public GLSLAbstractPropWriter {
- public:
-  ProjectWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt, const bool has_proj)
-      : GLSLAbstractPropWriter(std::move(prnt)), has_proj_{has_proj} {}
-
-  std::string getTemplateStr() const final {
-    return "project" + prop_->getName() + "(" + prnt_->getTemplateStr() + ")";
-  }
-
-  std::string getFinalStr() const final {
-    return (has_proj_ ? "project" + prop_->getName() + "(" + prnt_->getFinalStr() + ")"
-                      : prnt_->getFinalStr());
-  }
-
- private:
-  const bool has_proj_;
-};
-
-class CastWriter : public GLSLAbstractPropWriter {
- public:
-  CastWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt, const std::string& cast_str)
-      : GLSLAbstractPropWriter(std::move(prnt)), cast_str_{cast_str} {}
-
-  std::string getTemplateStr() const final {
-    // there should be no casting done in the templatized shaders
-    return prnt_->getTemplateStr();
-  }
-
-  std::string getFinalStr() const final {
-    return cast_str_ + "(" + prnt_->getFinalStr() + ")";
-  }
-
- private:
-  const std::string cast_str_;
-};  // namespace
-
-class ScaleFunctionWriter : public GLSLAbstractPropWriter {
- public:
-  ScaleFunctionWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt,
-                      const std::string& orig_func_name,
-                      const std::string& alt_func_name = "")
-      : GLSLAbstractPropWriter(std::move(prnt))
-      , orig_func_name_{orig_func_name}
-      , alt_func_name_{alt_func_name} {}
-
-  std::string getTemplateStr() const final {
-    return orig_func_name_ + "(" + prnt_->getTemplateStr() + ")";
-  }
-
-  std::string getFinalStr() const final {
-    return (alt_func_name_.size() ? alt_func_name_ + "(" + prnt_->getFinalStr() + ")"
-                                  : orig_func_name_ + "(" + prnt_->getFinalStr() + ")");
-  }
-
- private:
-  const std::string orig_func_name_;
-  std::string alt_func_name_;
-};
-
-}  // namespace
-
 ////////////////////////////////////////////////////////////////////////////////////////
 //
 // This function injects render property-related code into the templatized shader
@@ -1672,7 +1528,7 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
   // now inject extra function calls on the property. This can be done either via
   // scales, projections, decimal-to-double conversion, and/or casting.
   for (auto const& prop : props) {
-    std::unique_ptr<GLSLAbstractPropWriter> prop_writer = std::make_unique<PropArgWriter>(
+    std::unique_ptr<GlslAbstractPropWriter> prop_writer = std::make_unique<PropArgWriter>(
         prop,
         (ssbo_instance_name && prop_buf_loc_state_.ssbo_props.find(prop) !=
                                    prop_buf_loc_state_.ssbo_props.end()

@@ -26,6 +26,7 @@
 #include "QueryRenderer/Marks/WindBarbDefinitions.h"
 #include "Shared/measure.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
+#include "Tests/RenderTests/Utils/RenderPropertyUtils.h"
 
 using namespace gfx;
 using namespace QueryRenderer;
@@ -63,30 +64,38 @@ void WindBarbSandbox::shaderLibraryInit(Library& library) {
                               std::string(RENDER_TESTS_PATH) + "../../QueryRenderer/");
 }
 
-// Vertex shader properties for template injection
-struct PropertyInfo {
-  std::string name;
-  bool is_uniform{false};
-  BufferAttrType type{BufferAttrType::kCOUNT};
-};
-
-static std::vector<PropertyInfo> base_vertex_properties = {
+// Non-uniform ordering must match attr_pairs ordering in create_primitive_assembly
+static std::vector<PropertyInfo> single_grid_properties = {
     {"x", false, BufferAttrType::kFloat},
     {"y", false, BufferAttrType::kFloat},
     {"size", false, BufferAttrType::kFloat},
     {"speed", false, BufferAttrType::kFloat},
     {"anchorScale", true, BufferAttrType::kFloat},
+    {"quantizeDirection", true, BufferAttrType::kBool},
     {"opacity", true, BufferAttrType::kFloat},
-    {"strokeWidth", true, BufferAttrType::kFloat}};
+    {"strokeWidth", true, BufferAttrType::kFloat},
+    {"direction", true, BufferAttrType::kFloat},
+    {"fillColor", true, BufferAttrType::kVec4f},
+    {"strokeColor", true, BufferAttrType::kVec4f}};
 
-void inject_base_props_into_builders(ShaderManager::BuilderUqPtrVector& builders,
-                                     uint32_t num_samples,
-                                     bool show_billboards) {
+// Non-uniform ordering must match attr_pairs ordering in create_primitive_assembly
+static std::vector<PropertyInfo> field_properties = {
+    {"x", false, BufferAttrType::kFloat},
+    {"y", false, BufferAttrType::kFloat},
+    {"size", false, BufferAttrType::kFloat},
+    {"speed", false, BufferAttrType::kFloat},
+    {"anchorScale", true, BufferAttrType::kFloat},
+    {"quantizeDirection", true, BufferAttrType::kBool},
+    {"opacity", true, BufferAttrType::kFloat},
+    {"strokeWidth", true, BufferAttrType::kFloat},
+    {"direction", false, BufferAttrType::kFloat},
+    {"fillColor", false, BufferAttrType::kVec4f},
+    {"strokeColor", false, BufferAttrType::kVec4f}};
+
+void replace_common_markers(ShaderManager::BuilderUqPtrVector& builders,
+                            uint32_t num_samples,
+                            bool show_billboards) {
   // Vertex shader
-  for (auto [name, is_uniform, type] : base_vertex_properties) {
-    builders[0]->setAllPropertyTypes(name, is_uniform, type);
-  }
-
   builders[0]->replaceFirstTag("numid", "0");
   builders[0]->replaceFirstTag("useKey", "0");
 
@@ -113,52 +122,24 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
   //
   // Generate spirv and materials
   //
-  auto create_builders = [this, &shader_mgr]() {
+  auto create_builders = [&, this]() {
     auto builders = shader_mgr.createBuilderVector({{"Marks/windBarbTemplate.vert"},
                                                     {"Marks/windBarbTemplate.frag"},
                                                     {"Marks/windBarbTemplate.geom"}});
-
-    inject_base_props_into_builders(builders, num_samples_, show_billboards_);
+    replace_common_markers(builders, num_samples_, show_billboards_);
     return builders;
-  };
-
-  auto stream_vbo_prop =
-      [](std::ostream& os, const std::string& name, BufferAttrType type, int& location) {
-        os << "layout (location = " << location << ") in " << to_string_glsl_decl(type)
-           << " " << name << ";\n";
-        location++;
-      };
-
-  auto build_base_props = [&]() {
-    std::stringstream vbo_ss;
-    GlslStructBuilder ubo_struct_builder("WIND_BARB_VERT_UBO_TYPE");
-    ubo_struct_builder.addMember("quantizeDirection", BufferAttrType::kBool);
-    int location = 0;
-    for (auto const& prop : base_vertex_properties) {
-      if (prop.is_uniform) {
-        ubo_struct_builder.addMember(prop.name, prop.type);
-      } else {
-        stream_vbo_prop(vbo_ss, prop.name, prop.type, location);
-      }
-    }
-    return std::make_tuple(std::move(vbo_ss), location, std::move(ubo_struct_builder));
   };
 
   // Single / grid material
   {
     auto builders = create_builders();
-    auto [vbo_ss, location, ubo_struct_builder] = build_base_props();
-    ubo_struct_builder.addMember("fillColor", BufferAttrType::kVec4f);
-    ubo_struct_builder.addMember("strokeColor", BufferAttrType::kVec4f);
-    ubo_struct_builder.addMember("direction", BufferAttrType::kFloat);
-
-    builders[0]->replaceFirstTag("VertexProperties", vbo_ss.str());
+    auto [type_info_ss, vertex_attr_ss, ubo_struct_builder] =
+        create_render_prop_injectors(single_grid_properties, "WIND_BARB_VERT_UBO_TYPE");
+    builders[0]->replaceFirstTag("RenderPropertyTypeInfos", type_info_ss.str());
+    builders[0]->replaceFirstTag("VertexProperties", vertex_attr_ss.str());
     builders[0]->replaceFirstTag("UniformProperties",
                                  ubo_struct_builder.createStructString());
 
-    builders[0]->setAllPropertyTypes("fillColor", true, BufferAttrType::kVec4f);
-    builders[0]->setAllPropertyTypes("strokeColor", true, BufferAttrType::kVec4f);
-    builders[0]->setAllPropertyTypes("direction", true, BufferAttrType::kFloat);
     builders[2]->replaceFirstTag("useUdirection", "1");
 
     auto spirv_caches = shader_mgr.createCacheVector(std::move(builders), true);
@@ -170,19 +151,13 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
   // Field material
   {
     auto builders = create_builders();
-    auto [vbo_ss, location, ubo_struct_builder] = build_base_props();
-    // Ordering must match attr_pairs ordering in create_primitive_assembly
-    stream_vbo_prop(vbo_ss, "direction", BufferAttrType::kFloat, location);
-    stream_vbo_prop(vbo_ss, "fillColor", BufferAttrType::kVec4f, location);
-    stream_vbo_prop(vbo_ss, "strokeColor", BufferAttrType::kVec4f, location);
-
-    builders[0]->replaceFirstTag("VertexProperties", vbo_ss.str());
+    auto [type_info_ss, vertex_attr_ss, ubo_struct_builder] =
+        create_render_prop_injectors(field_properties, "WIND_BARB_VERT_UBO_TYPE");
+    builders[0]->replaceFirstTag("RenderPropertyTypeInfos", type_info_ss.str());
+    builders[0]->replaceFirstTag("VertexProperties", vertex_attr_ss.str());
     builders[0]->replaceFirstTag("UniformProperties",
                                  ubo_struct_builder.createStructString());
 
-    builders[0]->setAllPropertyTypes("direction", false, BufferAttrType::kFloat);
-    builders[0]->setAllPropertyTypes("fillColor", false, BufferAttrType::kVec4f);
-    builders[0]->setAllPropertyTypes("strokeColor", false, BufferAttrType::kVec4f);
     builders[2]->replaceFirstTag("useUdirection", "0");
 
     auto spirv_caches = shader_mgr.createCacheVector(std::move(builders), true);

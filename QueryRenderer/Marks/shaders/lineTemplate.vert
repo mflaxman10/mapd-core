@@ -5,6 +5,12 @@
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
+// Input RenderProperties
+<RenderPropertyTypeInfos>
+
+// Vertex attribute inputs
+<VertexProperties>
+
 // Color conversion stubs
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
 vec4 unpackstrokeColor(in uint c) { return vec4(0); }
@@ -12,16 +18,6 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 // set to 1 to handle accumulation rendering in a geometry shader
 #define supportsGeoAccum 1
 #define useSSBO <useSSBO>
-
-#define inTx <inTxType>
-#define inTxEnum <inTxEnum>
-#define outTx <outTxType>
-#define outTxEnum <outTxEnum>
-
-#define inTy <inTyType>
-#define inTyEnum <inTyEnum>
-#define outTy <outTyType>
-#define outTyEnum <outTyEnum>
 
 #define numid <numid>
 #define usePerVertId <usePerVertId>
@@ -38,52 +34,32 @@ in int64_t id2;
 #endif
 #endif
 
-<VertexProperties>
-
 #define usePerVertColor <usePerVertColor>
 #define useUstrokeColor <useUstrokeColor>
-#define inTstrokeColor <inTstrokeColorType>
-#define inTstrokeColorEnum <inTstrokeColorEnum>
-#define outTstrokeColor <outTstrokeColorType>
-#define outTstrokeColorEnum <outTstrokeColorEnum>
 #if usePerVertColor == 1
 in inTstrokeColor strokeColor;
 #endif
 
 #define usePerVertOpacity <usePerVertOpacity>
 #define useUopacity <useUopacity>
-#define inTopacity <inTopacityType>
-#define inTopacityEnum <inTopacityEnum>
-#define outTopacity <outTopacityType>
-#define outTopacityEnum <outTopacityEnum>
 #if usePerVertOpacity == 1
 in inTopacity opacity;
 #endif
 
 #define usePerVertWidth <usePerVertWidth>
 #define useUstrokeWidth <useUstrokeWidth>
-#define inTstrokeWidth <inTstrokeWidthType>
-#define inTstrokeWidthEnum <inTstrokeWidthEnum>
-#define outTstrokeWidth <outTstrokeWidthType>
-#define outTstrokeWidthEnum <outTstrokeWidthEnum>
 #if usePerVertWidth == 1
 in inTstrokeWidth strokeWidth;
 #endif
 
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 #define useUstrokeOpacity <useUstrokeOpacity>
-#define inTstrokeOpacity <inTstrokeOpacityType>
-#define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
-#define outTstrokeOpacity <outTstrokeOpacityType>
-#define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
 #if usePerVertStrokeOpacity == 1
 in inTstrokeOpacity strokeOpacity;
 #endif
 
 #define useUlineJoin <useUlineJoin>
 
-#define inTmiterLimit <inTmiterLimitType>
-#define outTmiterLimit <outTmiterLimitType>
 #define useUmiterLimit <useUmiterLimit>
 
 #if useSSBO == 1

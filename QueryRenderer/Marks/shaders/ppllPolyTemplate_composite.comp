@@ -15,23 +15,8 @@
 <polyData>
 #endif
 
-#define useUfillColor <useUfillColor>
-#define inTfillColor <inTfillColorType>
-#define inTfillColorEnum <inTfillColorEnum>
-#define outTfillColor <outTfillColorType>
-#define outTfillColorEnum <outTfillColorEnum>
-
-#define useUopacity <useUopacity>
-#define inTopacity <inTopacityType>
-#define inTopacityEnum <inTopacityEnum>
-#define outTopacity <outTopacityType>
-#define outTopacityEnum <outTopacityEnum>
-
-#define useUfillOpacity <useUfillOpacity>
-#define inTfillOpacity <inTfillOpacityType>
-#define inTfillOpacityEnum <inTfillOpacityEnum>
-#define outTfillOpacity <outTfillOpacityType>
-#define outTfillOpacityEnum <outTfillOpacityEnum>
+// Input RenderProperties
+<RenderPropertyTypeInfos>
 
 // Color conversion stub functions
 vec4 transformfillColorToRGB(in vec4 c) { return c; }

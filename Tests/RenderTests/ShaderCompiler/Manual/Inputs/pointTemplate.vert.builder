@@ -16,7 +16,7 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "VertexProperties",
-      "string2": "layout (location = 0) in int64_t key;\nlayout (location = 1) in int64_t id;\nlayout (location = 2) in double y;\nlayout (location = 3) in double x;\n",
+      "string2": "layout (location = 0) in int64_t key;\nlayout (location = 1) in double x;\nlayout (location = 2) in double y;\nlayout (location = 3) in int64_t id;\n",
       "required": false
     },
     {
@@ -33,146 +33,8 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTxType",
-      "string2": "double",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTxEnum",
-      "string2": "DOUBLE",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTxType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTxEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTopacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTopacityEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTopacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTopacityEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillColorType",
-      "string2": "vec4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillColorEnum",
-      "string2": "FLOAT_VEC4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillColorType",
-      "string2": "vec4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillColorEnum",
-      "string2": "FLOAT_VEC4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTyType",
-      "string2": "double",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTyEnum",
-      "string2": "DOUBLE",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTyType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTyEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTsizeType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTsizeEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTsizeType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTsizeEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityEnum",
-      "string2": "FLOAT",
+      "string1": "RenderPropertyTypeInfos",
+      "string2": "#define inTx double\n#define inTxEnum DOUBLE\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTsize float\n#define inTsizeEnum FLOAT\n#define outTsize float\n#define outTsizeEnum FLOAT\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define inTfillOpacity float\n#define inTfillOpacityEnum FLOAT\n#define outTfillOpacity float\n#define outTfillOpacityEnum FLOAT\n\n#define inTy double\n#define inTyEnum DOUBLE\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTfillColor vec4\n#define inTfillColorEnum FLOAT_VEC4\n#define outTfillColor vec4\n#define outTfillColorEnum FLOAT_VEC4\n\n#define useUfillColor 1\n#define useUfillOpacity 1\n#define useUopacity 1\n#define useUsize 1\n",
       "required": false
     },
     {
@@ -207,25 +69,25 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUfillOpacity",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUsize",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
       "string1": "useUfillColor",
       "string2": "1",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
+      "string1": "useUfillOpacity",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "useUopacity",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUsize",
       "string2": "1",
       "required": false
     },

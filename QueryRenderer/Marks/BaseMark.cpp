@@ -1330,6 +1330,25 @@ void BaseMark::addCommonRenderPropUniforms(
   }
 }
 
+void BaseMark::streamPropertyTypeInfoDefines(const BaseRenderPropertyConstSet& props,
+                                             std::ostream& os) {
+  for (auto const* prop : props) {
+    auto const& name = prop->getName();
+    auto const& in_type = *prop->getInTypeGLSL();
+    auto const& out_type = *prop->getOutTypeGLSL();
+    os << "#define inT" << name << " " << in_type.declString() << "\n";
+    os << "#define inT" << name << "Enum " << in_type.enumString() << "\n";
+    os << "#define outT" << name << " " << out_type.declString() << "\n";
+    os << "#define outT" << name << "Enum " << out_type.enumString() << "\n\n";
+  }
+}
+
+void BaseMark::streamUseUniformDefines(std::ostream& os) {
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
+    os << "#define useU" << prop->getName() << " 1\n";
+  }
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////
 //
 // This function injects render property-related code into the templatized shader
@@ -1410,25 +1429,25 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
     const std::string* ssbo_name,
     const std::string* ssbo_instance_name,
     const bool auto_inject_main) {
-  // update all the property types first
-  // This updates this macro property block:
-  //      #define inTx <inTxType>
-  //      #define inTxEnum <inTxEnum>
-  //      #define outTx <outTxType>
-  //      #define outTxEnum <outTxEnum>
-  // To look like this (if x is a double without a scale):
+  // Insert type information defines for all RenderProperties in the set
+  // Injects 4 defines for all properties:
+  //   #define inT<name>
+  //   #define inT<name>Enum
+  //   #define outT<name>
+  //   #define outT<name>Enum
+  // Injects 1 additional define for uniform properties. No define is added if the
+  // property is a vertex attribute
+  //   #define useU<name> 1
+  // Example (if x is a double without a scale, and not a uniform):
   //      #define inTx double
   //      #define inTxEnum DOUBLE
   //      #define outTx double
   //      #define outTxEnum DOUBLE
-  //
-  // The enum is a string representation of the various internally-supported buffer
-  // attribute types
-  for (auto const& prop : props) {
-    for (auto& builder : builders) {
-      builder->setPropertyInOutTypes(
-          prop->getName(), *prop->getInTypeGLSL(), *prop->getOutTypeGLSL());
-    }
+  std::stringstream ss;
+  streamPropertyTypeInfoDefines(props, ss);
+  streamUseUniformDefines(ss);
+  for (auto& builder : builders) {
+    builder->replaceFirstTag("RenderPropertyTypeInfos", ss.str());
   }
 
   // update SSBO use flag..

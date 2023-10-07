@@ -23,6 +23,7 @@
 #include "QueryRenderer/Marks/SymbolDefinitions.h"
 #include "Shared/measure.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
+#include "Tests/RenderTests/Utils/RenderPropertyUtils.h"
 
 using namespace gfx;
 using namespace QueryRenderer;
@@ -73,12 +74,6 @@ void SymbolSandbox::shaderLibraryInit(Library& library) {
                               std::string(RENDER_TESTS_PATH) + "../../QueryRenderer/");
 }
 
-struct PropertyInfo {
-  std::string name;
-  bool is_uniform{false};
-  BufferAttrType type{BufferAttrType::kCOUNT};
-};
-
 static std::vector<PropertyInfo> base_vertex_properties = {
     {"shape", false, BufferAttrType::kUint},
     {"x", false, BufferAttrType::kFloat},
@@ -101,20 +96,12 @@ static std::vector<PropertyInfo> base_vertex_properties = {
     {"strokeWidth", true, BufferAttrType::kFloat}};
 
 void inject_into_vertex_shader(ShaderManager::Builder& builder,
-                               bool use_geometry_shader,
+                               std::stringstream& type_info_stream,
                                const std::string& vbo_props_string,
                                const std::string& ubo_props_string) {
   builder.replaceFirstTag("VertexProperties", vbo_props_string);
   builder.replaceFirstTag("UniformProperties", ubo_props_string);
-
-  for (auto [name, is_uniform, type] : base_vertex_properties) {
-    builder.setAllPropertyTypes(name, is_uniform, type);
-  }
-
-  if (use_geometry_shader) {
-    builder.setAllPropertyTypes("angle", true, BufferAttrType::kFloat);
-    builder.setAllPropertyTypes("angleUnit", true, BufferAttrType::kUint);
-  }
+  builder.replaceFirstTag("RenderPropertyTypeInfos", type_info_stream.str());
 
   builder.replaceFirstTag("numid", "0");
   builder.replaceFirstTag("useKey", "0");
@@ -153,48 +140,47 @@ void SymbolSandbox::initMaterialsAndPipelines() {
   // Generate spirv
   //
 
-  std::stringstream ss;
-  GlslStructBuilder ubo_block_builder("FAST_SYMBOL_VERT_UBO_TYPE");
-  int location = 0;
-  for (auto const& prop : base_vertex_properties) {
-    if (prop.is_uniform) {
-      ubo_block_builder.addMember(prop.name, prop.type);
-    } else {
-      ss << "layout (location = " << location << ") in " << to_string_glsl_decl(prop.type)
-         << " " << prop.name << ";\n";
-      location++;
-    }
-  }
+  // Create stringstreams and struct builder for render property injection
+  auto [type_info_ss, vertex_attr_ss, ubo_struct_builder] =
+      create_render_prop_injectors(base_vertex_properties, "FAST_SYMBOL_VERT_UBO_TYPE");
 
-  auto vbo_props_str = ss.str();
+  auto vertex_attr_str = vertex_attr_ss.str();
+
+  // Generate geometry shader variant UBO before adding point variant members
+  auto geom_billboards_ubo_str = ubo_struct_builder.createStructString();
+
+  // Add uniforms for non-geometry shader variant
+  ubo_struct_builder.addMember("uVPmatrix", gfx::BufferAttrType::kMat3x2f);
+  ubo_struct_builder.addMember("uPivotx", gfx::BufferAttrType::kFloat);
+  ubo_struct_builder.addMember("uPivoty", gfx::BufferAttrType::kFloat);
+
+  // Point shader billboards
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
+
+  inject_into_vertex_shader(*builders[0],
+                            type_info_ss,
+                            vertex_attr_str,
+                            ubo_struct_builder.createStructString());
+  inject_into_fragment_shader(*builders[1], num_samples_, false);
+
+  auto caches_points = shader_mgr.createCacheVector(std::move(builders), true);
 
   // Geometry shader billboards
-  auto builders =
-      shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
-                                      {"Marks/fastSymbolTemplate.frag"},
-                                      {"Marks/fastSymbolTemplate.geom"}});
+  builders = shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
+                                             {"Marks/fastSymbolTemplate.frag"},
+                                             {"Marks/fastSymbolTemplate.geom"}});
+
+  // Add geometry billboard attr type info
+  stream_property_type_info(type_info_ss, {"angle", true, BufferAttrType::kFloat});
+  stream_property_type_info(type_info_ss, {"angleUnit", true, BufferAttrType::kUint});
 
   inject_into_vertex_shader(
-      *builders[0], true, vbo_props_str, ubo_block_builder.createStructString());
+      *builders[0], type_info_ss, vertex_attr_str, std::move(geom_billboards_ubo_str));
   inject_into_fragment_shader(*builders[1], num_samples_, true);
   inject_into_geometry_shader(*builders[2]);
 
   auto caches_geom = shader_mgr.createCacheVector(std::move(builders), true);
-
-  // Point shader buildboards
-  builders = shader_mgr.createBuilderVector(
-      {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
-
-  // Add uniforms for non-geometry shader variant
-  ubo_block_builder.addMember("uVPmatrix", gfx::BufferAttrType::kMat3x2f);
-  ubo_block_builder.addMember("uPivotx", gfx::BufferAttrType::kFloat);
-  ubo_block_builder.addMember("uPivoty", gfx::BufferAttrType::kFloat);
-
-  inject_into_vertex_shader(
-      *builders[0], false, vbo_props_str, ubo_block_builder.createStructString());
-  inject_into_fragment_shader(*builders[1], num_samples_, false);
-
-  auto caches_points = shader_mgr.createCacheVector(std::move(builders), true);
 
   //
   // Create materials

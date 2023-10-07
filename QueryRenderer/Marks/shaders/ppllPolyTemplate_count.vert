@@ -4,16 +4,10 @@
 #include <Marks/typeDefines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
-#define inTx <inTxType>
-#define inTxEnum <inTxEnum>
-#define outTx <outTxType>
-#define outTxEnum <outTxEnum>
+// Input RenderProperties
+<RenderPropertyTypeInfos>
 
-#define inTy <inTyType>
-#define inTyEnum <inTyEnum>
-#define outTy <outTyType>
-#define outTyEnum <outTyEnum>
-
+// Vertex attribute inputs
 <VertexProperties>
 
 // viewport data

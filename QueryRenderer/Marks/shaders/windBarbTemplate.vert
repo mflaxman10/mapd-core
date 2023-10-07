@@ -3,6 +3,12 @@
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
+// Input RenderProperties
+<RenderPropertyTypeInfos>
+
+// Vertex attribute inputs
+<VertexProperties>
+
 #define NUM_BARB_TYPES <numBarbTypes>
 
 // Color conversion stubs
@@ -11,62 +17,9 @@ vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
 vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
-// Input RenderProperties
-#define inTx <inTxType>
-#define inTxEnum <inTxEnum>
-#define outTx <outTxType>
-#define outTxEnum <outTxEnum>
-
-#define inTy <inTyType>
-#define inTyEnum <inTyEnum>
-#define outTy <outTyType>
-#define outTyEnum <outTyEnum>
-
-#define inTsize <inTsizeType>
-#define inTsizeEnum <inTsizeEnum>
-#define outTsize <outTsizeType>
-#define outTsizeEnum <outTsizeEnum>
-
-#define inTspeed <inTspeedType>
-#define inTspeedEnum <inTspeedEnum>
-#define outTspeed <outTspeedType>
-#define outTspeedEnum <outTspeedEnum>
-
-#define inTopacity <inTopacityType>
-#define inTopacityEnum <inTopacityEnum>
-#define outTopacity <outTopacityType>
-#define outTopacityEnum <outTopacityEnum>
-
-#define inTdirection <inTdirectionType>
-#define inTdirectionEnum <inTdirectionEnum>
-#define outTdirection <outTdirectionType>
-#define outTdirectionEnum <outTdirectionEnum>
-
-#define inTanchorScale <inTanchorScaleType>
-#define inTanchorScaleEnum <inTanchorScaleEnum>
-#define outTanchorScale <outTanchorScaleType>
-#define outTanchorScaleEnum <outTanchorScaleEnum>
-
-#define inTfillColor <inTfillColorType>
-#define inTfillColorEnum <inTfillColorEnum>
-#define outTfillColor <outTfillColorType>
-#define outTfillColorEnum <outTfillColorEnum>
-
-#define inTstrokeColor <inTstrokeColorType>
-#define inTstrokeColorEnum <inTstrokeColorEnum>
-#define outTstrokeColor <outTstrokeColorType>
-#define outTstrokeColorEnum <outTstrokeColorEnum>
-
-#define inTstrokeWidth <inTstrokeWidthType>
-#define inTstrokeWidthEnum <inTstrokeWidthEnum>
-#define outTstrokeWidth <outTstrokeWidthType>
-#define outTstrokeWidthEnum <outTstrokeWidthEnum>
-
 #define numid <numid>
 
 #define useKey <useKey>
-
-<VertexProperties>
 
 struct Viewport {
   int x;

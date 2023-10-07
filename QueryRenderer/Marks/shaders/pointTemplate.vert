@@ -6,48 +6,23 @@
 
 #define IS_MULTISAMPLING <isMultiSampling>
 
+// Input RenderProperties
+<RenderPropertyTypeInfos>
+
+// Vertex attribute inputs
+<VertexProperties>
+
+// Outputs to fragment shader
 out <VertexOutputs>;
 
 // Color conversion declarations
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
 
-// Properties
-#define inTx <inTxType>
-#define inTxEnum <inTxEnum>
-#define outTx <outTxType>
-#define outTxEnum <outTxEnum>
-
-#define inTy <inTyType>
-#define inTyEnum <inTyEnum>
-#define outTy <outTyType>
-#define outTyEnum <outTyEnum>
-
-#define inTsize <inTsizeType>
-#define inTsizeEnum <inTsizeEnum>
-#define outTsize <outTsizeType>
-#define outTsizeEnum <outTsizeEnum>
-
-#define inTopacity <inTopacityType>
-#define inTopacityEnum <inTopacityEnum>
-#define outTopacity <outTopacityType>
-#define outTopacityEnum <outTopacityEnum>
-
-#define inTfillColor <inTfillColorType>
-#define inTfillColorEnum <inTfillColorEnum>
-#define outTfillColor <outTfillColorType>
-#define outTfillColorEnum <outTfillColorEnum>
-
-#define inTfillOpacity <inTfillOpacityType>
-#define inTfillOpacityEnum <inTfillOpacityEnum>
-#define outTfillOpacity <outTfillOpacityType>
-#define outTfillOpacityEnum <outTfillOpacityEnum>
 
 #define numid <numid>
 
 #define useKey <useKey>
-
-<VertexProperties>
 
 // viewport data
 struct Viewport {

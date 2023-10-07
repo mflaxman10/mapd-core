@@ -148,6 +148,7 @@ if (GLFW3_FOUND)
     GfxWSI/SymbolSandbox/SymbolSandbox.cpp
     GfxWSI/Background.cpp
     Utils/AttachmentUtils.cpp
+    Utils/RenderPropertyUtils.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/SymbolDefinitions.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/Enums.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Utils/StringUtils.cpp
@@ -158,6 +159,7 @@ if (GLFW3_FOUND)
     GfxWSI/WindBarbSandbox/WindBarbSandbox.cpp
     GfxWSI/Background.cpp
     Utils/AttachmentUtils.cpp
+    Utils/RenderPropertyUtils.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/WindBarbDefinitions.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/Enums.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Utils/StringUtils.cpp

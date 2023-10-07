@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ostream>
 #include <vector>
 
 #include <rapidjson/document.h>
@@ -263,6 +264,10 @@ class BaseMark {
   void setKeyInShaderBuilder(ShaderBuilder& builder);
   void setColorConvertSubroutines(ShaderBuilder& builder,
                                   const BaseRenderProperty* color_prop);
+  // Insert type decl defines and type enum defines for RenderProperty in/out types
+  void streamPropertyTypeInfoDefines(const BaseRenderPropertyConstSet& props,
+                                     std::ostream& os);
+  void streamUseUniformDefines(std::ostream& os);
 
   void setProjectionUniformAttributes(gfx::Material& active_material);
   void bindIDPropUniformAttributes(gfx::Material& active_material);

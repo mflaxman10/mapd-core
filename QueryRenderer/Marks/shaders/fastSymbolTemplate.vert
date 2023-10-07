@@ -5,95 +5,23 @@
 
 #include <Marks/fastSymbolDefines.glsl>
 
+// Input RenderProperties
+<RenderPropertyTypeInfos>
+
+// Vertex attribute inputs
+<VertexProperties>
+
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
 vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
-// Input RenderProperties
-#define inTshape <inTshapeType>
-#define inTshapeEnum <inTshapeEnum>
-#define outTshape <outTshapeType>
-#define outTshapeEnum <outTshapeEnum>
-
-#define inTx <inTxType>
-#define inTxEnum <inTxEnum>
-#define outTx <outTxType>
-#define outTxEnum <outTxEnum>
-
-#define inTx2 <inTx2Type>
-#define inTx2Enum <inTx2Enum>
-#define outTx2 <outTx2Type>
-#define outTx2Enum <outTx2Enum>
-
-#define inTxc <inTxcType>
-#define inTxcEnum <inTxcEnum>
-#define outTxc <outTxcType>
-#define outTxcEnum <outTxcEnum>
-
-#define inTy <inTyType>
-#define inTyEnum <inTyEnum>
-#define outTy <outTyType>
-#define outTyEnum <outTyEnum>
-
-#define inTy2 <inTy2Type>
-#define inTy2Enum <inTy2Enum>
-#define outTy2 <outTy2Type>
-#define outTy2Enum <outTy2Enum>
-
-#define inTyc <inTycType>
-#define inTycEnum <inTycEnum>
-#define outTyc <outTycType>
-#define outTycEnum <outTycEnum>
-
-#define inTwidth <inTwidthType>
-#define inTwidthEnum <inTwidthEnum>
-#define outTwidth <outTwidthType>
-#define outTwidthEnum <outTwidthEnum>
-
-#define inTheight <inTheightType>
-#define inTheightEnum <inTheightEnum>
-#define outTheight <outTheightType>
-#define outTheightEnum <outTheightEnum>
-
-#define inTopacity <inTopacityType>
-#define inTopacityEnum <inTopacityEnum>
-#define outTopacity <outTopacityType>
-#define outTopacityEnum <outTopacityEnum>
-
-#define inTfillColor <inTfillColorType>
-#define inTfillColorEnum <inTfillColorEnum>
-#define outTfillColor <outTfillColorType>
-#define outTfillColorEnum <outTfillColorEnum>
-
-#define inTfillOpacity <inTfillOpacityType>
-#define inTfillOpacityEnum <inTfillOpacityEnum>
-#define outTfillOpacity <outTfillOpacityType>
-#define outTfillOpacityEnum <outTfillOpacityEnum>
-
-#define inTstrokeColor <inTstrokeColorType>
-#define inTstrokeColorEnum <inTstrokeColorEnum>
-#define outTstrokeColor <outTstrokeColorType>
-#define outTstrokeColorEnum <outTstrokeColorEnum>
-
-#define inTstrokeWidth <inTstrokeWidthType>
-#define inTstrokeWidthEnum <inTstrokeWidthEnum>
-#define outTstrokeWidth <outTstrokeWidthType>
-#define outTstrokeWidthEnum <outTstrokeWidthEnum>
-
-#define inTstrokeOpacity <inTstrokeOpacityType>
-#define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
-#define outTstrokeOpacity <outTstrokeOpacityType>
-#define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
-
 #define numid <numid>
 
 #define useKey <useKey>
 
 #define doHeatmapEdgePad <doHeatmapEdgePad>
-
-<VertexProperties>
 
 struct Viewport {
   int x;

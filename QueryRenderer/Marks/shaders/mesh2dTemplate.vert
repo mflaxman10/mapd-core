@@ -3,49 +3,20 @@
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
+// Input RenderProperties
+<RenderPropertyTypeInfos>
+
+// Vertex attribute inputs
+<VertexProperties>
+
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
 vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
-// Input RenderProperties definitions
-
-// x
-#define inTx <inTxType>
-#define inTxEnum <inTxEnum>
-#define outTx <outTxType>
-#define outTxEnum <outTxEnum>
-
-// y
-#define inTy <inTyType>
-#define inTyEnum <inTyEnum>
-#define outTy <outTyType>
-#define outTyEnum <outTyEnum>
-
-// opacity
-#define inTopacity <inTopacityType>
-#define inTopacityEnum <inTopacityEnum>
-#define outTopacity <outTopacityType>
-#define outTopacityEnum <outTopacityEnum>
-
-// fillColor
-#define inTfillColor <inTfillColorType>
-#define inTfillColorEnum <inTfillColorEnum>
-#define outTfillColor <outTfillColorType>
-#define outTfillColorEnum <outTfillColorEnum>
-
-// fillOpacity
-#define inTfillOpacity <inTfillOpacityType>
-#define inTfillOpacityEnum <inTfillOpacityEnum>
-#define outTfillOpacity <outTfillOpacityType>
-#define outTfillOpacityEnum <outTfillOpacityEnum>
-
 // number of rowid to process
 #define numid <numid>
-
-// VBO-input props
-<VertexProperties>
 
 // viewport ubo
 struct Viewport {

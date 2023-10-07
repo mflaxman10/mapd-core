@@ -143,9 +143,7 @@ void PolyMark::buildShaders(ShaderBuilderVector& builders,
                             const std::string& ssbo_instance_name,
                             const bool auto_inject_main,
                             const std::string& ubo_block_string) {
-  auto vbo_str = buildVertexShaderInputs();
-  builders[0]->replaceFirstTag("VertexProperties", std::move(vbo_str));
-
+  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties", std::move(ubo_block_string));
 
   // TODO(croot): support per vertex colors?

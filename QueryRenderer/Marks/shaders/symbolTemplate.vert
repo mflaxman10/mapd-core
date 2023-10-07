@@ -4,65 +4,11 @@
 #include <Marks/coordConvertSubroutines.glsl>
 #include <Marks/typeDefines.glsl>
 
-#define inTshape <inTshapeType>
-#define inTshapeEnum <inTshapeEnum>
-#define outTshape <outTshapeType>
-#define outTshapeEnum <outTshapeEnum>
+// Input RenderProperties
+<RenderPropertyTypeInfos>
 
-#define inTx <inTxType>
-#define inTxEnum <inTxEnum>
-#define outTx <outTxType>
-#define outTxEnum <outTxEnum>
-
-#define inTx2 <inTx2Type>
-#define inTx2Enum <inTx2Enum>
-#define outTx2 <outTx2Type>
-#define outTx2Enum <outTx2Enum>
-
-#define inTxc <inTxcType>
-#define inTxcEnum <inTxcEnum>
-#define outTxc <outTxcType>
-#define outTxcEnum <outTxcEnum>
-
-#define inTy <inTyType>
-#define inTyEnum <inTyEnum>
-#define outTy <outTyType>
-#define outTyEnum <outTyEnum>
-
-#define inTy2 <inTy2Type>
-#define inTy2Enum <inTy2Enum>
-#define outTy2 <outTy2Type>
-#define outTy2Enum <outTy2Enum>
-
-#define inTyc <inTycType>
-#define inTycEnum <inTycEnum>
-#define outTyc <outTycType>
-#define outTycEnum <outTycEnum>
-
-#define inTwidth <inTwidthType>
-#define inTwidthEnum <inTwidthEnum>
-#define outTwidth <outTwidthType>
-#define outTwidthEnum <outTwidthEnum>
-
-#define inTheight <inTheightType>
-#define inTheightEnum <inTheightEnum>
-#define outTheight <outTheightType>
-#define outTheightEnum <outTheightEnum>
-
-#define inTopacity <inTopacityType>
-#define inTopacityEnum <inTopacityEnum>
-#define outTopacity <outTopacityType>
-#define outTopacityEnum <outTopacityEnum>
-
-#define inTangle <inTangleType>
-#define inTangleEnum <inTangleEnum>
-#define outTangle <outTangleType>
-#define outTangleEnum <outTangleEnum>
-
-#define inTangleUnit <inTangleUnitType>
-#define inTangleUnitEnum <inTangleUnitEnum>
-#define outTangleUnit <outTangleUnitType>
-#define outTangleUnitEnum <outTangleUnitEnum>
+// Vertex attribute inputs
+<VertexProperties>
 
 #define numid <numid>
 
@@ -73,39 +19,7 @@ in float shapeposy;
 in float shapeu;
 in float shapev;
 
-<VertexProperties>
-
 #define isFillPass <isFillPass>
-#if isFillPass == 1
-#define inTfillColor <inTfillColorType>
-#define inTfillColorEnum <inTfillColorEnum>
-#define outTfillColor <outTfillColorType>
-#define outTfillColorEnum <outTfillColorEnum>
-
-#define inTfillOpacity <inTfillOpacityType>
-#define inTfillOpacityEnum <inTfillOpacityEnum>
-#define outTfillOpacity <outTfillOpacityType>
-#define outTfillOpacityEnum <outTfillOpacityEnum>
-
-#else  // isFillPass
-#define inTstrokeColor <inTstrokeColorType>
-#define inTstrokeColorEnum <inTstrokeColorEnum>
-#define outTstrokeColor <outTstrokeColorType>
-#define outTstrokeColorEnum <outTstrokeColorEnum>
-
-#define inTstrokeWidth <inTstrokeWidthType>
-#define inTstrokeWidthEnum <inTstrokeWidthEnum>
-#define outTstrokeWidth <outTstrokeWidthType>
-#define outTstrokeWidthEnum <outTstrokeWidthEnum>
-
-#define inTstrokeOpacity <inTstrokeOpacityType>
-#define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
-#define outTstrokeOpacity <outTstrokeOpacityType>
-#define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
-
-#define inTmiterLimit <inTmiterLimitType>
-#define outTmiterLimit <outTmiterLimitType>
-#endif  // isFillPass
 
 struct Viewport {
   int x;

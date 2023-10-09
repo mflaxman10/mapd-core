@@ -15,38 +15,8 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "usePerVertColor",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "usePerVertOpacity",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "usePerVertWidth",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "usePerVertStrokeOpacity",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "usePerVertId",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
       "string1": "RenderPropertyTypeInfos",
-      "string2": "#define inTx double\n#define inTxEnum DOUBLE\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define inTmiterLimit float\n#define inTmiterLimitEnum FLOAT\n#define outTmiterLimit float\n#define outTmiterLimitEnum FLOAT\n\n#define inTy double\n#define inTyEnum DOUBLE\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTstrokeWidth float\n#define inTstrokeWidthEnum FLOAT\n#define outTstrokeWidth float\n#define outTstrokeWidthEnum FLOAT\n\n#define inTstrokeOpacity float\n#define inTstrokeOpacityEnum FLOAT\n#define outTstrokeOpacity float\n#define outTstrokeOpacityEnum FLOAT\n\n#define inTstrokeColor int64_t\n#define inTstrokeColorEnum INT64_ARB\n#define outTstrokeColor vec4\n#define outTstrokeColorEnum FLOAT_VEC4\n\n#define inTlineJoin int\n#define inTlineJoinEnum INT\n#define outTlineJoin int\n#define outTlineJoinEnum INT\n\n#define useUlineJoin 1\n#define useUstrokeOpacity 1\n#define useUstrokeWidth 1\n#define useUmiterLimit 1\n#define useUopacity 1\n",
+      "string2": "#define inTx double\n#define inTxEnum DOUBLE\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTy double\n#define inTyEnum DOUBLE\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define inTstrokeColor int64_t\n#define inTstrokeColorEnum INT64_ARB\n#define outTstrokeColor vec4\n#define outTstrokeColorEnum FLOAT_VEC4\n\n#define inTstrokeWidth float\n#define inTstrokeWidthEnum FLOAT\n#define outTstrokeWidth float\n#define outTstrokeWidthEnum FLOAT\n\n#define inTstrokeOpacity float\n#define inTstrokeOpacityEnum FLOAT\n#define outTstrokeOpacity float\n#define outTstrokeOpacityEnum FLOAT\n\n#define inTlineJoin int\n#define inTlineJoinEnum INT\n#define outTlineJoin int\n#define outTlineJoinEnum INT\n\n#define inTmiterLimit float\n#define inTmiterLimitEnum FLOAT\n#define outTmiterLimit float\n#define outTmiterLimitEnum FLOAT\n\n#define useUmiterLimit 1\n#define useUlineJoin 1\n#define useUstrokeOpacity 1\n#define useUstrokeWidth 1\n#define useUopacity 1\n",
       "required": false
     },
     {
@@ -87,6 +57,12 @@
     },
     {
       "name": "kReplaceFirstTag",
+      "string1": "useUmiterLimit",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "useUlineJoin",
       "string2": "1",
       "required": false
@@ -100,12 +76,6 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "useUstrokeWidth",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUmiterLimit",
       "string2": "1",
       "required": false
     },

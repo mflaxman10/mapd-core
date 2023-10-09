@@ -129,36 +129,6 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
 
-  // TODO(croot): support per vertex colors?
-  bool use_per_vert_color = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertColor", std::to_string(use_per_vert_color));
-  }
-
-  // TODO(scb): support per vertex opacity?
-  bool use_per_vert_opacity = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertOpacity", std::to_string(use_per_vert_opacity));
-  }
-
-  // TODO(croot): support per vertex widths?
-  bool use_per_vert_width = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertWidth", std::to_string(use_per_vert_width));
-  }
-
-  // TODO(scb): support per vertex stroke opacity?
-  bool use_per_vert_stroke_opacity = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertStrokeOpacity",
-                             std::to_string(use_per_vert_stroke_opacity));
-  }
-
-  bool use_per_vert_id = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertId", std::to_string(use_per_vert_id));
-  }
-
   // setup the geom shader for potential accumulation rendering
   builders[2]->replaceFirstTag(
       "doStrokeAccum", std::to_string(render_props_->stroke_color->hasAccumulator()));

@@ -146,43 +146,6 @@ void PolyMark::buildShaders(ShaderBuilderVector& builders,
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties", std::move(ubo_block_string));
 
-  // TODO(croot): support per vertex colors?
-  bool use_per_vert_color = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertColor", std::to_string(use_per_vert_color));
-  }
-
-  // TODO(scb): support per vertex opacity?
-  bool use_per_vert_opacity = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertOpacity", std::to_string(use_per_vert_opacity));
-  }
-
-  // TODO(scb): support per vertex fill opacity?
-  bool use_per_vert_fill_opacity = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertFillOpacity",
-                             std::to_string(use_per_vert_fill_opacity));
-  }
-
-  // TODO(croot): support per vertex widths?
-  bool use_per_vert_width = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertWidth", std::to_string(use_per_vert_width));
-  }
-
-  // TODO(scb): support per vertex stroke opacity?
-  bool use_per_vert_stroke_opacity = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertStrokeOpacity",
-                             std::to_string(use_per_vert_stroke_opacity));
-  }
-
-  bool use_per_vert_id = false;
-  for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertId", std::to_string(use_per_vert_id));
-  }
-
   // Inject remaining code (prop types, scales, projections, casting, etc.)
   auto* ssbo_name_p = ssbo_name.size() ? &ssbo_name : nullptr;
   auto* ssbo_instance_name_p = ssbo_instance_name.size() ? &ssbo_instance_name : nullptr;

@@ -17,12 +17,6 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-#define usePerVertId <usePerVertId>
-
-#define usePerVertColor <usePerVertColor>
-#define usePerVertOpacity <usePerVertOpacity>
-#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
-
 #define doStrokeAccum <doStrokeAccum>
 
 #define LINE_JOIN_BEVEL 0
@@ -50,21 +44,9 @@ layout(location = 0) flat out uint64_t fRowId;
 layout(location = 1) flat out int accumIdx;
 #endif
 layout(location = 2) out vec2 fNormDistCoords;
-#if usePerVertColor == 1
-layout(location = 3) out vec4 fColor;
-#else
 layout(location = 3) flat out vec4 fColor;
-#endif
-#if usePerVertOpacity == 1
-layout(location = 4) out float fOpacity;
-#else
 layout(location = 4) flat out float fOpacity;
-#endif
-#if usePerVertStrokeOpacity == 1
-layout(location = 5) out float fStrokeOpacity;
-#else
 layout(location = 5) flat out float fStrokeOpacity;
-#endif
 // end output data
 
 vec2 ScreentoNDC(in vec2 v) {
@@ -76,20 +58,16 @@ vec2 ScreentoNDC(in vec2 v) {
 void emitVertex(
   in vec2 pos,
   in vec2 zw,
-  in uint64_t id,
-  in vec2 norm_dist_coords,
-  in vec4 color,
-  in float opacity,
-  in float stroke_opacity) {
+  in vec2 norm_dist_coords) {
   gl_Position = vec4(ScreentoNDC(pos), zw);
-  fRowId = id;
+  fRowId = gRowId[1];
 #if doStrokeAccum == 1
   accumIdx = gAccumIdx[1];
 #endif
   fNormDistCoords = norm_dist_coords;
-  fColor = color;
-  fOpacity = opacity;
-  fStrokeOpacity = stroke_opacity;
+  fColor = gColor[1];
+  fOpacity = gOpacity[1];
+  fStrokeOpacity = gStrokeOpacity[1];
   EmitVertex();
 }
 
@@ -107,22 +85,6 @@ void renderStroke(
   in vec2 pos2,
   in vec2 zw1,
   in vec2 zw2,
-  in uint64_t id1,
-#if usePerVertId == 1
-  in uint64_t id2,
-#endif
-  in vec4 color1,
-#if usePerVertColor == 1
-  in vec4 color2,
-#endif
-  in float opacity1,
-#if usePerVertOpacity == 1
-  in float opacity2,
-#endif
-  in float stroke_opacity1,
-#if usePerVertStrokeOpacity == 1
-  in float stroke_opacity2,
-#endif
   in float begin_line_width,
   in float end_line_width,
   in int line_join,
@@ -158,20 +120,6 @@ void renderStroke(
     vec2 pos2a = pos2 + end_line_half_width_offset;
     vec2 pos2b = pos2 - end_line_half_width_offset;
 
-    // if not doing per-vertex
-#if usePerVertId == 0
-    uint64_t id2 = id1;
-#endif
-#if usePerVertColor == 0
-    vec4 color2 = color1;
-#endif
-#if usePerVertOpacity == 0
-    float opacity2 = opacity1;
-#endif
-#if usePerVertStrokeOpacity == 0
-    float stroke_opacity2 = stroke_opacity1;
-#endif
-
     // draw the joint with the previous segment
     vec2 prev_segment_norm = orthogonal(prev_segment_dir);
     if (line_join == LINE_JOIN_BEVEL) {
@@ -179,16 +127,16 @@ void renderStroke(
       if (cross(prev_segment_dir, segment_dir) > 0.0) {
         // right turn
         vec2 prev_pos2a = pos1 + (begin_line_half_width * prev_segment_norm);
-        emitVertex(prev_pos2a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-        emitVertex(pos1a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-        emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        emitVertex(prev_pos2a, zw1, NO_DIST_COORDS);
+        emitVertex(pos1a, zw1, NO_DIST_COORDS);
+        emitVertex(pos1, zw1, NO_DIST_COORDS);
         EndPrimitive();
       } else {
         // left turn
         vec2 prev_pos2b = pos1 - (begin_line_half_width * prev_segment_norm);
-        emitVertex(prev_pos2b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-        emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-        emitVertex(pos1b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        emitVertex(prev_pos2b, zw1, NO_DIST_COORDS);
+        emitVertex(pos1, zw1, NO_DIST_COORDS);
+        emitVertex(pos1b, zw1, NO_DIST_COORDS);
         EndPrimitive();
       }
     } else {
@@ -209,17 +157,17 @@ void renderStroke(
           vec2 miter_pos = pos1 + (begin_line_half_width * miter_pos_norm);
           if (line_join == LINE_JOIN_ROUND) {
             // draw with coords for clipping
-            emitVertex(prev_pos2a, zw1, id1, prev_pos2a_norm, color1, opacity1, stroke_opacity1);
-            emitVertex(miter_pos, zw1, id1, miter_pos_norm, color1, opacity1, stroke_opacity1);
-            emitVertex(pos1, zw1, id1, vec2(0.0), color1, opacity1, stroke_opacity1);
-            emitVertex(pos1a, zw1, id1, pos1a_norm, color1, opacity1, stroke_opacity1);
+            emitVertex(prev_pos2a, zw1, prev_pos2a_norm);
+            emitVertex(miter_pos, zw1, miter_pos_norm);
+            emitVertex(pos1, zw1, vec2(0.0));
+            emitVertex(pos1a, zw1, pos1a_norm);
             EndPrimitive();
           } else {
             // draw with no coords
-            emitVertex(prev_pos2a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-            emitVertex(miter_pos, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-            emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-            emitVertex(pos1a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(prev_pos2a, zw1, NO_DIST_COORDS);
+            emitVertex(miter_pos, zw1, NO_DIST_COORDS);
+            emitVertex(pos1, zw1, NO_DIST_COORDS);
+            emitVertex(pos1a, zw1, NO_DIST_COORDS);
             EndPrimitive();
           }
         } else {
@@ -230,17 +178,17 @@ void renderStroke(
           vec2 miter_pos = pos1 - (begin_line_half_width * miter_pos_norm);
           if (line_join == LINE_JOIN_ROUND) {
             // draw with coords for clipping
-            emitVertex(prev_pos2b, zw1, id1, prev_pos2b_norm, color1, opacity1, stroke_opacity1);
-            emitVertex(pos1, zw1, id1, vec2(0.0), color1, opacity1, stroke_opacity1);
-            emitVertex(miter_pos, zw1, id1, miter_pos_norm, color1, opacity1, stroke_opacity1);
-            emitVertex(pos1b, zw1, id1, pos1b_norm, color1, opacity1, stroke_opacity1);
+            emitVertex(prev_pos2b, zw1, prev_pos2b_norm);
+            emitVertex(pos1, zw1, vec2(0.0));
+            emitVertex(miter_pos, zw1, miter_pos_norm);
+            emitVertex(pos1b, zw1, pos1b_norm);
             EndPrimitive();
           } else {
             // draw with no coords
-            emitVertex(prev_pos2b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-            emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-            emitVertex(miter_pos, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-            emitVertex(pos1b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(prev_pos2b, zw1, NO_DIST_COORDS);
+            emitVertex(pos1, zw1, NO_DIST_COORDS);
+            emitVertex(miter_pos, zw1, NO_DIST_COORDS);
+            emitVertex(pos1b, zw1, NO_DIST_COORDS);
             EndPrimitive();
           }
         }
@@ -248,10 +196,10 @@ void renderStroke(
     }
 
     // draw the main segment
-    emitVertex(pos1a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-    emitVertex(pos2a, zw2, id2, NO_DIST_COORDS, color2, opacity2, stroke_opacity2);
-    emitVertex(pos1b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
-    emitVertex(pos2b, zw2, id2, NO_DIST_COORDS, color2, opacity2, stroke_opacity2);
+    emitVertex(pos1a, zw1, NO_DIST_COORDS);
+    emitVertex(pos2a, zw2, NO_DIST_COORDS);
+    emitVertex(pos1b, zw1, NO_DIST_COORDS);
+    emitVertex(pos2b, zw2, NO_DIST_COORDS);
     EndPrimitive();
   }
 }
@@ -270,22 +218,6 @@ void main() {
       gl_in[2].gl_Position.xy,
       gl_in[1].gl_Position.zw,
       gl_in[2].gl_Position.zw,
-      gRowId[1],
-#if usePerVertId == 1
-      gRowId[2],
-#endif
-      gColor[1],
-#if usePerVertColor == 1
-      gColor[2],
-#endif
-      gOpacity[1],
-#if usePerVertOpacity == 1
-      gOpacity[2],
-#endif
-      gStrokeOpacity[1],
-#if usePerVertStrokeOpacity == 1
-      gStrokeOpacity[2],
-#endif
       gStrokeWidth[1],
       gStrokeWidth[2],
       gLineJoin[1],

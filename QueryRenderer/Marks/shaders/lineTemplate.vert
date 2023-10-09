@@ -20,46 +20,7 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #define useSSBO <useSSBO>
 
 #define numid <numid>
-#define usePerVertId <usePerVertId>
-
-#if usePerVertId == 1
-#if numid >= 1
-in int64_t id;
-#endif
-#if numid >= 2
-in int64_t id1;
-#endif
-#if numid >= 3
-in int64_t id2;
-#endif
-#endif
-
-#define usePerVertColor <usePerVertColor>
-#define useUstrokeColor <useUstrokeColor>
-#if usePerVertColor == 1
-in inTstrokeColor strokeColor;
-#endif
-
-#define usePerVertOpacity <usePerVertOpacity>
-#define useUopacity <useUopacity>
-#if usePerVertOpacity == 1
-in inTopacity opacity;
-#endif
-
-#define usePerVertWidth <usePerVertWidth>
-#define useUstrokeWidth <useUstrokeWidth>
-#if usePerVertWidth == 1
-in inTstrokeWidth strokeWidth;
-#endif
-
-#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
-#define useUstrokeOpacity <useUstrokeOpacity>
-#if usePerVertStrokeOpacity == 1
-in inTstrokeOpacity strokeOpacity;
-#endif
-
 #define useUlineJoin <useUlineJoin>
-
 #define useUmiterLimit <useUmiterLimit>
 
 #if useSSBO == 1
@@ -175,7 +136,7 @@ void main() {
            1.0);
 #endif
 
-#if useSSBO == 1 && usePerVertId == 0 && useUid == 0
+#if useSSBO == 1 && useUid == 0
 #if numid >= 1
   gRowId = lineData[iSSBOIndex].<id> + 1;
 #endif
@@ -201,25 +162,25 @@ void main() {
 #endif
 #endif
 
-#if useSSBO == 1 && usePerVertColor == 0 && useUstrokeColor == 0
+#if useSSBO == 1 && useUstrokeColor == 0
   gColor = transformstrokeColorToRGB(getstrokeColor(lineData[iSSBOIndex].<strokeColor>));
 #else
   gColor = transformstrokeColorToRGB(getstrokeColor(strokeColor));
 #endif
 
-#if useSSBO == 1 && usePerVertOpacity == 0 && useUopacity == 0
+#if useSSBO == 1 && useUopacity == 0
   gOpacity = float(getopacity(lineData[iSSBOIndex].<opacity>));
 #else
   gOpacity = float(getopacity(opacity));
 #endif
 
-#if useSSBO == 1 && usePerVertWidth == 0 && useUstrokeWidth == 0
+#if useSSBO == 1 && useUstrokeWidth == 0
   gStrokeWidth = float(getstrokeWidth(lineData[iSSBOIndex].<strokeWidth>));
 #else
   gStrokeWidth = float(getstrokeWidth(strokeWidth));
 #endif
 
-#if useSSBO == 1 && usePerVertStrokeOpacity == 0 && useUstrokeOpacity == 0
+#if useSSBO == 1 && useUstrokeOpacity == 0
   gStrokeOpacity = float(getstrokeOpacity(lineData[iSSBOIndex].<strokeOpacity>));
 #else
   gStrokeOpacity = float(getstrokeOpacity(strokeOpacity));

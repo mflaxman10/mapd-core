@@ -27,6 +27,12 @@
     },
     {
       "name": "kReplaceFirstTag",
+      "string1": "PropertyGetters",
+      "string2": "int64_t getkey(int64_t key) {\n  return key;\n}\n\nint64_t getid(int64_t id) {\n  return id;\n}\n\nfloat gety(double y) {\n  return float(y);\n}\n\nfloat getx(double x) {\n  return float(x);\n}\n\nfloat getopacity(float opacity) {\n  return opacity;\n}\n\nfloat getsize(float size) {\n  return size;\n}\n\nfloat getfillOpacity(float fillOpacity) {\n  return fillOpacity;\n}\n\nvec4 getfillColor(vec4 fillColor) {\n  return fillColor;\n}\n\n",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "isMultiSampling",
       "string2": "1",
       "required": false
@@ -34,7 +40,7 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "RenderPropertyTypeInfos",
-      "string2": "#define inTx double\n#define inTxEnum DOUBLE\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTsize float\n#define inTsizeEnum FLOAT\n#define outTsize float\n#define outTsizeEnum FLOAT\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define inTfillOpacity float\n#define inTfillOpacityEnum FLOAT\n#define outTfillOpacity float\n#define outTfillOpacityEnum FLOAT\n\n#define inTy double\n#define inTyEnum DOUBLE\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTfillColor vec4\n#define inTfillColorEnum FLOAT_VEC4\n#define outTfillColor vec4\n#define outTfillColorEnum FLOAT_VEC4\n\n#define useUfillColor 1\n#define useUfillOpacity 1\n#define useUopacity 1\n#define useUsize 1\n",
+      "string2": "#define inTx double\n#define inTxEnum DOUBLE\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTfillColor vec4\n#define inTfillColorEnum FLOAT_VEC4\n#define outTfillColor vec4\n#define outTfillColorEnum FLOAT_VEC4\n\n#define inTfillOpacity float\n#define inTfillOpacityEnum FLOAT\n#define outTfillOpacity float\n#define outTfillOpacityEnum FLOAT\n\n#define inTy double\n#define inTyEnum DOUBLE\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTsize float\n#define inTsizeEnum FLOAT\n#define outTsize float\n#define outTsizeEnum FLOAT\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define useUopacity 1\n#define useUsize 1\n#define useUfillOpacity 1\n#define useUfillColor 1\n",
       "required": false
     },
     {
@@ -69,7 +75,13 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUfillColor",
+      "string1": "useUopacity",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUsize",
       "string2": "1",
       "required": false
     },
@@ -81,13 +93,7 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUopacity",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUsize",
+      "string1": "useUfillColor",
       "string2": "1",
       "required": false
     },

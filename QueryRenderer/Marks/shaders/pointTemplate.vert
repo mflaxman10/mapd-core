@@ -1,28 +1,20 @@
 // VERTEX SHADER
-
 #include <Marks/typeDefines.glsl>
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
-#define IS_MULTISAMPLING <isMultiSampling>
+// Color conversion declaration stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
 
-// Input RenderProperties
+// RenderProperty type info defines
 <RenderPropertyTypeInfos>
 
 // Vertex attribute inputs
 <VertexProperties>
 
-// Outputs to fragment shader
-out <VertexOutputs>;
-
-// Color conversion declarations
-vec4 transformfillColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in uint c) { return vec4(0); }
-
-
-#define numid <numid>
-
-#define useKey <useKey>
+// Uniform RenderProperties
+layout(std430) uniform <UniformProperties>;
 
 // viewport data
 struct Viewport {
@@ -36,8 +28,10 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std430) uniform <UniformProperties>;
+// get* functions for properties
+<PropertyGetters>
 
+// project* functions for coord inputs
 inTx projectx(in inTx x) {
   return x;
 }
@@ -46,56 +40,13 @@ inTy projecty(in inTy y) {
   return y;
 }
 
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
-  return x;
-#else
-  return outTx(x);
-#endif
-}
+// Outputs to fragment shader
+out <VertexOutputs>;
 
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
-  return y;
-#else
-  return outTy(y);
-#endif
-}
-
-outTsize getsize(in inTsize size) {
-#if inTsizeEnum == outTsizeEnum
-  return size;
-#else
-  return outTsize(size);
-#endif
-}
-
-outTopacity getopacity(in inTopacity opacity) {
-#if inTopacityEnum == outTopacityEnum
-  return opacity;
-#else
-  return outTopacity(opacity);
-#endif
-}
-
-outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
-#if inTfillOpacityEnum == outTfillOpacityEnum
-  return fillOpacity;
-#else
-  return outTfillOpacity(fillOpacity);
-#endif
-}
-
-outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
-    outTfillColorEnum == FLOAT_VEC4
-  return unpackfillColor(fillColor);
-#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
-  return unpackfillColor(uint(fillColor));
-#else
-  return fillColor;
-#endif
-}
+// General #defines
+#define numid <numid>
+#define useKey <useKey>
+#define IS_MULTISAMPLING <isMultiSampling>
 
 ////////////////////////////////////////////////////////////////
 // Grow primitive slightly to avoid multi-sampling issues at the edges

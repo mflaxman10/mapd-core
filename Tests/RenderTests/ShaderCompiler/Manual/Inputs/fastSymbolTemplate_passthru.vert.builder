@@ -4,13 +4,19 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "VertexProperties",
-      "string2": "layout (location = 0) in int64_t key;\nlayout (location = 1) in double xc;\nlayout (location = 2) in double yc;\nlayout (location = 3) in int64_t height;\nlayout (location = 4) in int64_t width;\nlayout (location = 5) in int64_t shape;\nlayout (location = 6) in int64_t angle;\nlayout (location = 7) in int64_t fillColor;\nlayout (location = 8) in int64_t id;\n",
+      "string2": "layout (location = 0) in int64_t key;\nlayout (location = 1) in double xc;\nlayout (location = 2) in double yc;\nlayout (location = 3) in int64_t shape;\nlayout (location = 4) in int64_t width;\nlayout (location = 5) in int64_t height;\nlayout (location = 6) in int64_t angle;\nlayout (location = 7) in int64_t fillColor;\nlayout (location = 8) in int64_t id;\n",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
       "string1": "UniformProperties",
       "string2": "FAST_SYMBOL_VERT_UBO_TYPE {\n  int angleUnit;\n  float fillOpacity;\n  uint64_t invalidKey;\n  float opacity;\n  vec4 strokeColor;\n  float strokeOpacity;\n  float strokeWidth;\n  float x;\n  float x2;\n  float y;\n  float y2;\n}",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "PropertyGetters",
+      "string2": "int64_t getkey(int64_t key) {\n  return key;\n}\n\nint64_t getid(int64_t id) {\n  return id;\n}\n\nint getangle(int64_t angle) {\n  return int(angle);\n}\n\nuint getshape(int64_t shape) {\n  return uint(shape);\n}\n\nfloat getxc(double xc) {\n  return float(xc);\n}\n\nint getwidth(int64_t width) {\n  return int(width);\n}\n\nint getheight(int64_t height) {\n  return int(height);\n}\n\nfloat getyc(double yc) {\n  return float(yc);\n}\n\nvec4 getfillColor(int64_t fillColor) {\n  return unpackfillColor(uint(fillColor));\n}\n\nint getangleUnit(int angleUnit) {\n  return angleUnit;\n}\n\nfloat getstrokeWidth(float strokeWidth) {\n  return strokeWidth;\n}\n\nfloat getx(float x) {\n  return x;\n}\n\nfloat getx2(float x2) {\n  return x2;\n}\n\nfloat gety(float y) {\n  return y;\n}\n\nfloat getstrokeOpacity(float strokeOpacity) {\n  return strokeOpacity;\n}\n\nfloat gety2(float y2) {\n  return y2;\n}\n\nfloat getfillOpacity(float fillOpacity) {\n  return fillOpacity;\n}\n\nvec4 getstrokeColor(vec4 strokeColor) {\n  return strokeColor;\n}\n\nfloat getopacity(float opacity) {\n  return opacity;\n}\n\n",
       "required": false
     },
     {
@@ -52,7 +58,7 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "RenderPropertyTypeInfos",
-      "string2": "#define inTfillColor int64_t\n#define inTfillColorEnum INT64_ARB\n#define outTfillColor vec4\n#define outTfillColorEnum FLOAT_VEC4\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define inTstrokeColor vec4\n#define inTstrokeColorEnum FLOAT_VEC4\n#define outTstrokeColor vec4\n#define outTstrokeColorEnum FLOAT_VEC4\n\n#define inTyc double\n#define inTycEnum DOUBLE\n#define outTyc float\n#define outTycEnum FLOAT\n\n#define inTangleUnit int\n#define inTangleUnitEnum INT\n#define outTangleUnit int\n#define outTangleUnitEnum INT\n\n#define inTstrokeWidth float\n#define inTstrokeWidthEnum FLOAT\n#define outTstrokeWidth float\n#define outTstrokeWidthEnum FLOAT\n\n#define inTangle int64_t\n#define inTangleEnum INT64_ARB\n#define outTangle int\n#define outTangleEnum INT\n\n#define inTshape int64_t\n#define inTshapeEnum INT64_ARB\n#define outTshape uint\n#define outTshapeEnum UNSIGNED_INT\n\n#define inTxc double\n#define inTxcEnum DOUBLE\n#define outTxc float\n#define outTxcEnum FLOAT\n\n#define inTx float\n#define inTxEnum FLOAT\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTx2 float\n#define inTx2Enum FLOAT\n#define outTx2 float\n#define outTx2Enum FLOAT\n\n#define inTy float\n#define inTyEnum FLOAT\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTstrokeOpacity float\n#define inTstrokeOpacityEnum FLOAT\n#define outTstrokeOpacity float\n#define outTstrokeOpacityEnum FLOAT\n\n#define inTy2 float\n#define inTy2Enum FLOAT\n#define outTy2 float\n#define outTy2Enum FLOAT\n\n#define inTwidth int64_t\n#define inTwidthEnum INT64_ARB\n#define outTwidth int\n#define outTwidthEnum INT\n\n#define inTfillOpacity float\n#define inTfillOpacityEnum FLOAT\n#define outTfillOpacity float\n#define outTfillOpacityEnum FLOAT\n\n#define inTheight int64_t\n#define inTheightEnum INT64_ARB\n#define outTheight int\n#define outTheightEnum INT\n\n#define useUfillOpacity 1\n#define useUy2 1\n#define useUstrokeOpacity 1\n#define useUy 1\n#define useUx2 1\n#define useUx 1\n#define useUstrokeWidth 1\n#define useUangleUnit 1\n#define useUstrokeColor 1\n#define useUopacity 1\n",
+      "string2": "#define inTfillColor int64_t\n#define inTfillColorEnum INT64_ARB\n#define outTfillColor vec4\n#define outTfillColorEnum FLOAT_VEC4\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define inTstrokeColor vec4\n#define inTstrokeColorEnum FLOAT_VEC4\n#define outTstrokeColor vec4\n#define outTstrokeColorEnum FLOAT_VEC4\n\n#define inTyc double\n#define inTycEnum DOUBLE\n#define outTyc float\n#define outTycEnum FLOAT\n\n#define inTheight int64_t\n#define inTheightEnum INT64_ARB\n#define outTheight int\n#define outTheightEnum INT\n\n#define inTfillOpacity float\n#define inTfillOpacityEnum FLOAT\n#define outTfillOpacity float\n#define outTfillOpacityEnum FLOAT\n\n#define inTwidth int64_t\n#define inTwidthEnum INT64_ARB\n#define outTwidth int\n#define outTwidthEnum INT\n\n#define inTy2 float\n#define inTy2Enum FLOAT\n#define outTy2 float\n#define outTy2Enum FLOAT\n\n#define inTstrokeOpacity float\n#define inTstrokeOpacityEnum FLOAT\n#define outTstrokeOpacity float\n#define outTstrokeOpacityEnum FLOAT\n\n#define inTy float\n#define inTyEnum FLOAT\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTx2 float\n#define inTx2Enum FLOAT\n#define outTx2 float\n#define outTx2Enum FLOAT\n\n#define inTx float\n#define inTxEnum FLOAT\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTxc double\n#define inTxcEnum DOUBLE\n#define outTxc float\n#define outTxcEnum FLOAT\n\n#define inTshape int64_t\n#define inTshapeEnum INT64_ARB\n#define outTshape uint\n#define outTshapeEnum UNSIGNED_INT\n\n#define inTstrokeWidth float\n#define inTstrokeWidthEnum FLOAT\n#define outTstrokeWidth float\n#define outTstrokeWidthEnum FLOAT\n\n#define inTangle int64_t\n#define inTangleEnum INT64_ARB\n#define outTangle int\n#define outTangleEnum INT\n\n#define inTangleUnit int\n#define inTangleUnitEnum INT\n#define outTangleUnit int\n#define outTangleUnitEnum INT\n\n#define useUangleUnit 1\n#define useUstrokeWidth 1\n#define useUx 1\n#define useUx2 1\n#define useUy 1\n#define useUstrokeOpacity 1\n#define useUy2 1\n#define useUfillOpacity 1\n#define useUstrokeColor 1\n#define useUopacity 1\n",
       "required": false
     },
     {
@@ -75,19 +81,7 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUheight",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUwidth",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUxc",
+      "string1": "useUangle",
       "string2": "0",
       "required": false
     },
@@ -99,7 +93,19 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUangle",
+      "string1": "useUxc",
+      "string2": "0",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUwidth",
+      "string2": "0",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUheight",
       "string2": "0",
       "required": false
     },
@@ -117,37 +123,7 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUfillOpacity",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUy2",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUstrokeOpacity",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUy",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUx2",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUx",
+      "string1": "useUangleUnit",
       "string2": "1",
       "required": false
     },
@@ -159,7 +135,37 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUangleUnit",
+      "string1": "useUx",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUx2",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUy",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUstrokeOpacity",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUy2",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUfillOpacity",
       "string2": "1",
       "required": false
     },
@@ -325,10 +331,10 @@
     },
     {
       "name": "kReplaceWithSubBuilder",
-      "string1": "getangle",
+      "string1": "getheight",
       "string2": "",
       "sub_builder": {
-        "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
+        "baseTemplate": "Scales/ordinalScaleTemplate.vert",
         "operators": [
           {
             "name": "kReplaceFirstTag",
@@ -357,13 +363,13 @@
           {
             "name": "kReplaceFirstTag",
             "string1": "numDomains",
-            "string2": "2",
+            "string2": "3",
             "required": false
           },
           {
             "name": "kReplaceFirstTag",
             "string1": "numRanges",
-            "string2": "2",
+            "string2": "3",
             "required": false
           },
           {
@@ -375,13 +381,7 @@
           {
             "name": "kReplaceAllTags",
             "string1": "name",
-            "string2": "symbol_angle_angle",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "useClamp",
-            "string2": "0",
+            "string2": "symbol_size_height",
             "required": false
           }
         ]
@@ -390,13 +390,13 @@
     },
     {
       "name": "kReplaceAll",
-      "string1": "getangle(angle)",
-      "string2": "evalQuantitativeScale_symbol_angle_angle(domainType_symbol_angle_angle(angle))",
+      "string1": "getheight(height)",
+      "string2": "evalOrdinalScale_symbol_size_height(domainType_symbol_size_height(height))",
       "required": false
     },
     {
       "name": "kReplaceWithSubBuilder",
-      "string1": "getshape",
+      "string1": "getwidth",
       "string2": "",
       "sub_builder": {
         "baseTemplate": "Scales/ordinalScaleTemplate.vert",
@@ -416,13 +416,13 @@
           {
             "name": "kReplaceFirstTag",
             "string1": "rangeType",
-            "string2": "int",
+            "string2": "float",
             "required": false
           },
           {
             "name": "kReplaceAllTags",
             "string1": "rangeTypeEnum",
-            "string2": "INT",
+            "string2": "FLOAT",
             "required": false
           },
           {
@@ -446,7 +446,7 @@
           {
             "name": "kReplaceAllTags",
             "string1": "name",
-            "string2": "symbol_shape",
+            "string2": "symbol_size_width",
             "required": false
           }
         ]
@@ -455,8 +455,32 @@
     },
     {
       "name": "kReplaceAll",
-      "string1": "getshape(shape)",
-      "string2": "evalOrdinalScale_symbol_shape(domainType_symbol_shape(shape))",
+      "string1": "getwidth(width)",
+      "string2": "evalOrdinalScale_symbol_size_width(domainType_symbol_size_width(width))",
+      "required": false
+    },
+    {
+      "name": "kReplaceAll",
+      "string1": "projecty2(y2)",
+      "string2": "y2",
+      "required": false
+    },
+    {
+      "name": "kReplaceAll",
+      "string1": "projecty(y)",
+      "string2": "y",
+      "required": false
+    },
+    {
+      "name": "kReplaceAll",
+      "string1": "projectx2(x2)",
+      "string2": "x2",
+      "required": false
+    },
+    {
+      "name": "kReplaceAll",
+      "string1": "projectx(x)",
+      "string2": "x",
       "required": false
     },
     {
@@ -531,35 +555,76 @@
       "required": false
     },
     {
-      "name": "kReplaceAll",
-      "string1": "projectx(x)",
-      "string2": "x",
+      "name": "kReplaceWithSubBuilder",
+      "string1": "getshape",
+      "string2": "",
+      "sub_builder": {
+        "baseTemplate": "Scales/ordinalScaleTemplate.vert",
+        "operators": [
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "domainType",
+            "string2": "int64_t",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "domainTypeEnum",
+            "string2": "INT64_ARB",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "rangeType",
+            "string2": "int",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "rangeTypeEnum",
+            "string2": "INT",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "numDomains",
+            "string2": "3",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "numRanges",
+            "string2": "3",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "doAccum",
+            "string2": "0",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "name",
+            "string2": "symbol_shape",
+            "required": false
+          }
+        ]
+      },
       "required": false
     },
     {
       "name": "kReplaceAll",
-      "string1": "projectx2(x2)",
-      "string2": "x2",
-      "required": false
-    },
-    {
-      "name": "kReplaceAll",
-      "string1": "projecty(y)",
-      "string2": "y",
-      "required": false
-    },
-    {
-      "name": "kReplaceAll",
-      "string1": "projecty2(y2)",
-      "string2": "y2",
+      "string1": "getshape(shape)",
+      "string2": "evalOrdinalScale_symbol_shape(domainType_symbol_shape(shape))",
       "required": false
     },
     {
       "name": "kReplaceWithSubBuilder",
-      "string1": "getwidth",
+      "string1": "getangle",
       "string2": "",
       "sub_builder": {
-        "baseTemplate": "Scales/ordinalScaleTemplate.vert",
+        "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
         "operators": [
           {
             "name": "kReplaceFirstTag",
@@ -588,13 +653,13 @@
           {
             "name": "kReplaceFirstTag",
             "string1": "numDomains",
-            "string2": "3",
+            "string2": "2",
             "required": false
           },
           {
             "name": "kReplaceFirstTag",
             "string1": "numRanges",
-            "string2": "3",
+            "string2": "2",
             "required": false
           },
           {
@@ -606,73 +671,14 @@
           {
             "name": "kReplaceAllTags",
             "string1": "name",
-            "string2": "symbol_size_width",
-            "required": false
-          }
-        ]
-      },
-      "required": false
-    },
-    {
-      "name": "kReplaceAll",
-      "string1": "getwidth(width)",
-      "string2": "evalOrdinalScale_symbol_size_width(domainType_symbol_size_width(width))",
-      "required": false
-    },
-    {
-      "name": "kReplaceWithSubBuilder",
-      "string1": "getheight",
-      "string2": "",
-      "sub_builder": {
-        "baseTemplate": "Scales/ordinalScaleTemplate.vert",
-        "operators": [
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "domainType",
-            "string2": "int64_t",
+            "string2": "symbol_angle_angle",
             "required": false
           },
           {
             "name": "kReplaceAllTags",
-            "string1": "domainTypeEnum",
-            "string2": "INT64_ARB",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "rangeType",
-            "string2": "float",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "rangeTypeEnum",
-            "string2": "FLOAT",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numDomains",
-            "string2": "3",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numRanges",
-            "string2": "3",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "doAccum",
+            "string1": "useClamp",
             "string2": "0",
             "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "name",
-            "string2": "symbol_size_height",
-            "required": false
           }
         ]
       },
@@ -680,8 +686,8 @@
     },
     {
       "name": "kReplaceAll",
-      "string1": "getheight(height)",
-      "string2": "evalOrdinalScale_symbol_size_height(domainType_symbol_size_height(height))",
+      "string1": "getangle(angle)",
+      "string2": "evalQuantitativeScale_symbol_angle_angle(domainType_symbol_angle_angle(angle))",
       "required": false
     }
   ],
@@ -702,19 +708,24 @@
       "required": true
     },
     {
-      "call": "isNullValFunc_symbol_size_height",
-      "target": "isNullValPassThru_symbol_size_height",
-      "required": false
-    },
-    {
-      "call": "quantTransform_color_fillColor",
-      "target": "passThruTransform_color_fillColor",
+      "call": "quantTransform_symbol_angle_angle",
+      "target": "passThruTransform_symbol_angle_angle",
       "required": true
     },
     {
-      "call": "isNullValFunc_symbol_size_width",
-      "target": "isNullValPassThru_symbol_size_width",
+      "call": "quantInterp_symbol_angle_angle",
+      "target": "defaultInterp_symbol_angle_angle",
+      "required": true
+    },
+    {
+      "call": "isNullValFunc_symbol_angle_angle",
+      "target": "isNullValPassThru_symbol_angle_angle",
       "required": false
+    },
+    {
+      "call": "quantTransform_y_yc",
+      "target": "passThruTransform_y_yc",
+      "required": true
     },
     {
       "call": "isNullValFunc_symbol_shape",
@@ -737,23 +748,18 @@
       "required": false
     },
     {
-      "call": "quantTransform_symbol_angle_angle",
-      "target": "passThruTransform_symbol_angle_angle",
-      "required": true
-    },
-    {
-      "call": "quantInterp_symbol_angle_angle",
-      "target": "defaultInterp_symbol_angle_angle",
-      "required": true
-    },
-    {
-      "call": "isNullValFunc_symbol_angle_angle",
-      "target": "isNullValPassThru_symbol_angle_angle",
+      "call": "isNullValFunc_symbol_size_width",
+      "target": "isNullValPassThru_symbol_size_width",
       "required": false
     },
     {
-      "call": "quantTransform_y_yc",
-      "target": "passThruTransform_y_yc",
+      "call": "isNullValFunc_symbol_size_height",
+      "target": "isNullValPassThru_symbol_size_height",
+      "required": false
+    },
+    {
+      "call": "quantTransform_color_fillColor",
+      "target": "passThruTransform_color_fillColor",
       "required": true
     },
     {

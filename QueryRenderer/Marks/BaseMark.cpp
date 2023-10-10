@@ -1331,7 +1331,7 @@ void BaseMark::addCommonRenderPropUniforms(
 }
 
 void BaseMark::streamPropertyTypeInfoDefines(const BaseRenderPropertyConstSet& props,
-                                             std::ostream& os) {
+                                             std::ostream& os) const {
   for (auto const* prop : props) {
     auto const& name = prop->getName();
     auto const& in_type = *prop->getInTypeGLSL();
@@ -1343,9 +1343,77 @@ void BaseMark::streamPropertyTypeInfoDefines(const BaseRenderPropertyConstSet& p
   }
 }
 
-void BaseMark::streamUseUniformDefines(std::ostream& os) {
+void BaseMark::streamUseUniformDefines(std::ostream& os) const {
   for (auto const* prop : prop_buf_loc_state_.uniform_props) {
     os << "#define useU" << prop->getName() << " 1\n";
+  }
+}
+
+// Write "get<propname>" function definitions to convert the value of a renderProperty
+// from inType to outType
+//
+// The function takes the general form:
+//   outType getpropName(inType value) {
+//     return outType(value);
+//   }
+//
+// There are 2 special cases:
+//   1/ Properties that are projected (e.g. x, y coords that may be mercator projected).
+//      These properties must be converted to double as input to a project() function
+//      This requires direct access to the result data, so is currently only available
+//      for PolyMark and LineMark which handle this in the thrust pass
+//   2/ ColorRenderProperties that must be convertable to vec4. These may be packed
+//      colors (RGBA8) which must be unpacked into a vec4
+//
+// TODO(scb): add streamPropertyGetter(std::ostream&) to RenderProperty and this once
+// BDA and mesh shader support are working
+void BaseMark::streamPropertyGetters(
+    const BaseRenderPropertyConstSet& props,
+    std::ostream& os,
+    MarkProjectionShaderPolicy* projection_policy) const {
+  for (auto const* prop : props) {
+    auto const& name = prop->getName();
+
+    // Check if this property goes through a projection
+    if (projection_policy && projection_policy->isProjectionProp(prop) &&
+        any_bits_set(getSupportedCoordPackingTypes() &
+                     CoordPackingTypeBits::kCompressedGeo)) {
+      // for geo (line or poly) renders...
+      auto const attr_type = prop->getInTypeGLSL()->attrType();
+      if (attr_type == gfx::BufferAttrType::kInt ||
+          attr_type == gfx::BufferAttrType::kDouble) {
+        os << "double get" << name << "(double " << name << ") "
+           << "{\n  return " << name;
+      }
+    } else {
+      auto const& in_type = *prop->getInTypeGLSL();
+      auto const& out_type = *prop->getOutTypeGLSL();
+      auto in_attr_type = in_type.attrType();
+      auto out_attr_type = out_type.attrType();
+      os << out_type.declString() << " get" << name << "(" << in_type.declString() << " "
+         << name << ") {\n  return ";
+      auto color_prop = dynamic_cast<const ColorRenderProperty*>(prop);
+
+      if (color_prop) {
+        if ((in_attr_type == gfx::BufferAttrType::kInt ||
+             in_attr_type == gfx::BufferAttrType::kUint) &&
+            out_attr_type == gfx::BufferAttrType::kVec4f) {
+          os << "unpack" << name << "(" << name << ")";
+        } else if (in_attr_type == gfx::BufferAttrType::kInt64 ||
+                   in_attr_type == gfx::BufferAttrType::kUint64) {
+          os << "unpack" << name << "(uint(" << name << "))";
+        } else {
+          os << name;
+        }
+      } else {
+        if (in_attr_type == out_attr_type) {
+          os << name;
+        } else {
+          os << out_type.declString() << "(" << prop->getName() << ")";
+        }
+      }
+    }
+    os << ";\n}\n\n";
   }
 }
 
@@ -1539,7 +1607,8 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
   // check if the query generates a packed pixel coord data column
   bool has_packed_pixel_coord_data_column{false};
   std::string packed_pixel_coord_data_column_name;
-  if (getType() == GeomType::kSymbols || getType() == GeomType::kLegacySymbols) {
+  if (any_bits_set(getSupportedCoordPackingTypes() &
+                   CoordPackingTypeBits::kPackedPixel)) {
     has_packed_pixel_coord_data_column =
         hasPackedPixelCoordDataColumn(packed_pixel_coord_data_column_name);
   }
@@ -1578,7 +1647,8 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
 
       if (projection_policy.isProjectionProp(prop)) {
         // for geo (line or poly) renders...
-        if (getType() == GeomType::kLines || getType() == GeomType::kPolys) {
+        if (any_bits_set(getSupportedCoordPackingTypes() &
+                         CoordPackingTypeBits::kCompressedGeo)) {
           // first add a decompression, if needed
           // type must be double or int32_t
           auto const attr_type = prop->getInTypeGLSL()->attrType();

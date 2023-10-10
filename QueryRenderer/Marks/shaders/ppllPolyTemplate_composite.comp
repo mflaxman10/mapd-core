@@ -3,6 +3,8 @@
 #include <Marks/coordConvertSubroutines.glsl> // for decimalToDouble
 #include <PPLL/ppllCommon.h>
 
+layout (local_size_x = <workgroupSize>, local_size_y = 1, local_size_z = 1) in;
+
 #define numSamples <numSamples>
 #define defaultMaxUniqueIds <defaultMaxUniqueIds>
 #define numTiles <numTiles>
@@ -32,11 +34,6 @@ layout(std430) uniform OUTPUT_ID_UBO_TYPE {
   uint uResultCacheId;
 };
 
-// color output mode constants
-const int kColorModeNormal      = 0;
-const int kColorModeDebugPolyID = 5;
-const int kColorModeDebugIDA    = 7;
-
 // uniforms
 layout (std430, binding = 4) uniform IMAGE_TILES_UBO {
   Tile tiles[numTiles];
@@ -46,36 +43,11 @@ layout (std430, binding = 5) uniform IMAGE_INFO_UBO {
   ImageInfo image_info;
 };
 
+// Uniform RenderProperties
 layout(std430) uniform <UniformProperties>;
 
-outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
-    outTfillColorEnum == FLOAT_VEC4
-  return unpackfillColor(fillColor);
-#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
-  return unpackfillColor(uint(fillColor));
-#else
-  return fillColor;
-#endif
-}
-
-outTopacity getopacity(in inTopacity opacity) {
-#if inTopacityEnum == outTopacityEnum
-  return opacity;
-#else
-  return outTopacity(opacity);
-#endif
-}
-
-outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
-#if inTfillOpacityEnum == outTfillOpacityEnum
-  return fillOpacity;
-#else
-  return outTfillOpacity(fillOpacity);
-#endif
-}
-
-layout (local_size_x = <workgroupSize>, local_size_y = 1, local_size_z = 1) in;
+// get* functions for properties
+<PropertyGetters>
 
 // Resolve stats SSBO
 layout(std430) buffer PPLL_STATS_SSBO {
@@ -98,6 +70,11 @@ layout(push_constant) uniform PPLL_CAPTURE_FRAG_PUSH_CONSTANTS {
 // specialization constants
 layout (constant_id = 0) const uint32_t MAX_UNIQUE_IDS = defaultMaxUniqueIds;
 layout (constant_id = 1) const uint32_t IS_OVERFLOW_PASS = 0;
+
+// color output mode constants
+const int kColorModeNormal      = 0;
+const int kColorModeDebugPolyID = 5;
+const int kColorModeDebugIDA    = 7;
 
 // outputs
 layout (rgba8) uniform image2DMS outputImageMS;

@@ -5,102 +5,60 @@
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
+// Color conversion stubs
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
+
 // Input RenderProperties
 <RenderPropertyTypeInfos>
 
 // Vertex attribute inputs
 <VertexProperties>
 
-// Color conversion stubs
-vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-vec4 unpackstrokeColor(in uint c) { return vec4(0); }
-
-// set to 1 to handle accumulation rendering in a geometry shader
-#define supportsGeoAccum 1
-#define useSSBO <useSSBO>
-
-#define numid <numid>
-#define useUlineJoin <useUlineJoin>
-#define useUmiterLimit <useUmiterLimit>
-
-#if useSSBO == 1
-<lineData>
-#endif
+// Uniform RenderProperties
+layout(std430) uniform <UniformProperties>;
 
 // viewport data
-struct Viewport
-{
+struct Viewport {
   int x;
   int y;
   int width;
   int height;
 };
 
-layout(push_constant) uniform LINE_VERT_PUSH_CONSTANTS {
-  uint totalNumItems;
-} pushConstants;
-
 layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std430) uniform <UniformProperties>;
+// set to 1 to handle accumulation rendering in a geometry shader
+#define supportsGeoAccum 1
+#define useSSBO <useSSBO>
 
+// SSBO properties
+#if useSSBO == 1
+<lineData>
+#endif
+
+// Push constants
+layout(push_constant) uniform LINE_VERT_PUSH_CONSTANTS {
+  uint totalNumItems;
+} pushConstants;
+
+// get* functions for properties
+<PropertyGetters>
+
+// project* functions for coord inputs
 double projectx(in double x) {
   return x;
 }
 double projecty(in double y) {
   return y;
 }
-double getx(in double x) {
-  return x;
-}
-double gety(in double y) {
-  return y;
-}
 
-outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
-#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \
-    outTstrokeColorEnum == FLOAT_VEC4
-  return unpackstrokeColor(strokeColor);
-#elif inTstrokeColorEnum == INT64_ARB || inTstrokeColorEnum == UNSIGNED_INT64_ARB
-  return unpackstrokeColor(uint(strokeColor));
-#else
-  return strokeColor;
-#endif
-}
-
-outTopacity getopacity(in inTopacity opacity) {
-#if inTopacityEnum == outTopacityEnum
-  return opacity;
-#else
-  return outTopacity(opacity);
-#endif
-}
-
-outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth) {
-#if inTstrokeWidthEnum == outTstrokeWidthEnum
-  return strokeWidth;
-#else
-  return outTstrokeWidth(strokeWidth);
-#endif
-}
-
-outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
-#if inTstrokeOpacityEnum == outTstrokeOpacityEnum
-  return strokeOpacity;
-#else
-  return outTstrokeOpacity(strokeOpacity);
-#endif
-}
-
-outTmiterLimit getmiterLimit(in inTmiterLimit miterLimit) {
-#if inTmiterLimitEnum == outTmiterLimitEnum
-  return miterLimit;
-#else
-  return outTmiterLimit(miterLimit);
-#endif
-}
+// General #defines
+#define numid <numid>
+#define useUlineJoin <useUlineJoin>
+#define useUmiterLimit <useUmiterLimit>
 
 vec2 NDCtoScreen(in float x, in float y) {
   return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x,

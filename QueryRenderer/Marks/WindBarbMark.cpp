@@ -205,6 +205,10 @@ void WindBarbMark::updateShader() {
                                              {"Marks/windBarbTemplate.frag"},
                                              {"Marks/windBarbTemplate.geom"}});
 
+  std::stringstream get_prop_ss;
+  streamPropertyGetters(prop_buf_loc_state_.vbo_props, get_prop_ss);
+  streamPropertyGetters(prop_buf_loc_state_.uniform_props, get_prop_ss);
+
   // Vertex shader inputs
   // Build uniform render props
   gfx::GlslStructBuilder ubo_struct_builder("WIND_BARB_VERT_UBO_TYPE");
@@ -215,6 +219,7 @@ void WindBarbMark::updateShader() {
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
+  builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
 
   BaseMark::setKeyInShaderBuilder(*builders[0]);
   std::string num_barb_types_str = std::to_string(g_wind_barb_defs.pennant_counts.size());

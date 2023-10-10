@@ -3,25 +3,24 @@
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
-// Input RenderProperties
-<RenderPropertyTypeInfos>
-
-// Vertex attribute inputs
-<VertexProperties>
-
-#define NUM_BARB_TYPES <numBarbTypes>
-
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
 vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
-#define numid <numid>
+// Input RenderProperties
+<RenderPropertyTypeInfos>
 
-#define useKey <useKey>
+// Vertex attribute inputs
+<VertexProperties>
 
-struct Viewport {
+// Uniform RenderProperties
+layout(std430) uniform <UniformProperties>;
+
+// viewport data
+struct Viewport
+{
   int x;
   int y;
   int width;
@@ -32,94 +31,10 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std430) uniform <UniformProperties>;
+// get* functions for properties
+<PropertyGetters>
 
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
-  return x;
-#else
-  return outTx(x);
-#endif
-}
-
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
-  return y;
-#else
-  return outTy(y);
-#endif
-}
-
-outTsize getsize(in inTsize size) {
-#if inTsizeEnum == outTsizeEnum
-  return size;
-#else
-  return outTsize(size);
-#endif
-}
-
-outTspeed getspeed(in inTspeed speed) {
-#if inTspeedEnum == outTspeedEnum
-  return speed;
-#else
-  return outTspeed(speed);
-#endif
-}
-
-outTdirection getdirection(in inTdirection direction) {
-#if inTdirectionEnum == outTdirectionEnum
-  return direction;
-#else
-  return outTdirection(direction);
-#endif
-}
-
-outTanchorScale getanchorScale(in inTanchorScale anchorScale) {
-#if inTanchorScaleEnum == outTanchorScaleEnum
-  return anchorScale;
-#else
-  return outTanchorScale(anchorScale);
-#endif
-}
-
-outTopacity getopacity(in inTopacity opacity) {
-#if inTopacityEnum == outTopacityEnum
-  return opacity;
-#else
-  return outTopacity(opacity);
-#endif
-}
-
-outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
-    outTfillColorEnum == FLOAT_VEC4
-  return unpackfillColor(fillColor);
-#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
-  return unpackfillColor(uint(fillColor));
-#else
-  return fillColor;
-#endif
-}
-
-outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
-#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \
-    outTstrokeColorEnum == FLOAT_VEC4
-  return unpackstrokeColor(strokeColor);
-#elif inTstrokeColorEnum == INT64_ARB || inTstrokeColorEnum == UNSIGNED_INT64_ARB
-  return unpackstrokeColor(uint(strokeColor));
-#else
-  return strokeColor;
-#endif
-}
-
-outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth) {
-#if inTstrokeWidthEnum == outTstrokeWidthEnum
-  return strokeWidth;
-#else
-  return outTstrokeWidthEnum(strokeWidth);
-#endif
-}
-
+// project* functions for coord inputs
 inTx projectx(in inTx x) {
   return x;
 }
@@ -127,6 +42,10 @@ inTx projectx(in inTx x) {
 inTy projecty(in inTy y) {
   return y;
 }
+
+#define NUM_BARB_TYPES <numBarbTypes>
+#define numid <numid>
+#define useKey <useKey>
 
 layout(location = 0) flat out uint64_t gRowId;
 layout(location = 1) flat out float gPointSize;
@@ -172,7 +91,7 @@ void processVertex() {
 
 #if useUdirection == 0
   gDirection = float(getdirection(direction));
-  if (quantizeDirection) {
+  if (quantizeDirection == 1) {
     gDirection = float((int(gDirection) + 5) / 10) * 10.0;
   }
   gDirection = radians(gDirection);

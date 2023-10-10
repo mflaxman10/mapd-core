@@ -26,22 +26,20 @@ layout(std430) uniform POLY_CAPTURE_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 };
 
+// get* functions for properties
+<PropertyGetters>
+
+// project* functions for coord inputs
 double projectx(in double x) {
   return x;
 }
 double projecty(in double y) {
   return y;
 }
-double getx(in double x) {
-  return x;
-}
-double gety(in double y) {
-  return y;
-}
 
 layout(location = 0) flat out uint32_t fPolygonID;
 
-layout(std430) buffer POLY_CAPTURE_POLYGON_ID_SSBO {
+layout(binding = 5, std430) buffer POLY_CAPTURE_POLYGON_ID_SSBO {
   uint32_t polygonIDs[];
 };
 

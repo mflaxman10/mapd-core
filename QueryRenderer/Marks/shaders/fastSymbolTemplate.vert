@@ -5,24 +5,22 @@
 
 #include <Marks/fastSymbolDefines.glsl>
 
-// Input RenderProperties
-<RenderPropertyTypeInfos>
-
-// Vertex attribute inputs
-<VertexProperties>
-
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
 vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
-#define numid <numid>
+// RenderProperty type info defines
+<RenderPropertyTypeInfos>
 
-#define useKey <useKey>
+// Vertex attribute inputs
+<VertexProperties>
 
-#define doHeatmapEdgePad <doHeatmapEdgePad>
+// Uniform RenderProperties
+layout(std430) uniform <UniformProperties>;
 
+// viewport data
 struct Viewport {
   int x;
   int y;
@@ -34,139 +32,10 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std430) uniform <UniformProperties>;
+// get* functions for properties
+<PropertyGetters>
 
-outTshape getshape(in inTshape shape) {
-#if inTshapeEnum == outTshapeEnum
-  return shape;
-#else
-  return outTshape(shape);
-#endif
-}
-
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
-  return x;
-#else
-  return outTx(x);
-#endif
-}
-
-outTx2 getx2(in inTx2 x2) {
-#if inTx2Enum == outTx2Enum
-  return x2;
-#else
-  return outTx2(x2);
-#endif
-}
-
-outTxc getxc(in inTxc xc) {
-#if inTxcEnum == outTxcEnum
-  return xc;
-#else
-  return outTxc(xc);
-#endif
-}
-
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
-  return y;
-#else
-  return outTy(y);
-#endif
-}
-
-outTy2 gety2(in inTy2 y2) {
-#if inTy2Enum == outTy2Enum
-  return y2;
-#else
-  return outTy2(y2);
-#endif
-}
-
-outTyc getyc(in inTyc yc) {
-#if inTycEnum == outTycEnum
-  return yc;
-#else
-  return outTyc(yc);
-#endif
-}
-
-outTwidth getwidth(in inTwidth width) {
-#if inTwidthEnum == outTwidthEnum
-  return width;
-#else
-  return outTwidth(width);
-#endif
-}
-
-outTheight getheight(in inTheight height) {
-#if inTheightEnum == outTheightEnum
-  return height;
-#else
-  return outTheight(height);
-#endif
-}
-
-outTopacity getopacity(in inTopacity opacity) {
-#if inTopacityEnum == outTopacityEnum
-  return opacity;
-#else
-  return outTopacity(opacity);
-#endif
-}
-
-outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
-    outTfillColorEnum == FLOAT_VEC4
-  return unpackfillColor(fillColor);
-#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
-  return unpackfillColor(uint(fillColor));
-#else
-  return fillColor;
-#endif
-}
-
-outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
-#if inTfillOpacityEnum == outTfillOpacityEnum
-  return fillOpacity;
-#else
-  return outTfillOpacity(fillOpacity);
-#endif
-}
-
-outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
-#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \
-    outTstrokeColorEnum == FLOAT_VEC4
-  return unpackstrokeColor(strokeColor);
-#elif inTstrokeColorEnum == INT64_ARB || inTstrokeColorEnum == UNSIGNED_INT64_ARB
-  return unpackstrokeColor(uint(strokeColor));
-#else
-  return strokeColor;
-#endif
-}
-
-outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth) {
-#if inTstrokeWidthEnum == outTstrokeWidthEnum
-  return strokeWidth;
-#else
-  return outTstrokeWidthEnum(strokeWidth);
-#endif
-}
-
-outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
-#if inTstrokeOpacityEnum == outTstrokeOpacityEnum
-  return strokeOpacity;
-#else
-  return outTstrokeOpacity(strokeOpacity);
-#endif
-}
-
-#define computeX <computeX>
-#define computeY <computeY>
-#define computeWidth <computeWidth>
-#define computeHeight <computeHeight>
-
+// project* functions for coord inputs
 inTx projectx(in inTx x) {
   return x;
 }
@@ -190,6 +59,16 @@ inTy2 projecty2(in inTy2 y) {
 inTyc projectyc(in inTyc y) {
   return y;
 }
+
+// General #defines
+#define numid <numid>
+#define useKey <useKey>
+#define doHeatmapEdgePad <doHeatmapEdgePad>
+
+#define computeX <computeX>
+#define computeY <computeY>
+#define computeWidth <computeWidth>
+#define computeHeight <computeHeight>
 
 layout(location = 0) flat out uint64_t fRowId;
 // location 1 reserved for accumIdx injection

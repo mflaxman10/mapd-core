@@ -83,6 +83,8 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
 
   used_fill_props_const_.insert(used_fill_props_.begin(), used_fill_props_.end());
   used_stroke_props_const_.insert(used_stroke_props_.begin(), used_stroke_props_.end());
+  used_projection_props_const_ = {render_props_->x.get(), render_props_->y.get()};
+
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   json_path_ = obj_loc.getPathRef();
@@ -193,6 +195,10 @@ void PolyMark::updateShader() {
 
   bool do_fill = render_props_->isFillActive();
   auto& shader_mgr = ctx_.getShaderManager();
+
+  MarkProjectionShaderPolicy proj_policy(
+      {render_props_->x.get(), render_props_->y.get()});
+
   if (do_fill) {
     auto fragment_count_builders = shader_mgr.createBuilderVector(
         {{"Marks/ppllPolyTemplate_count.vert"}, {"PPLL/ppllCountFragments.frag"}});
@@ -212,6 +218,16 @@ void PolyMark::updateShader() {
     fragment_capture_builders[1]->replaceFirstTag("numSamples", num_samples_str);
     fragment_capture_builders[1]->replaceFirstTag("numTiles", num_tiles_str);
     fragment_capture_builders[1]->replaceFirstTag("tileIndexOffset", tile_offset_str);
+
+    {
+      // count and capture shaders only need x and y
+      std::stringstream get_prop_ss;
+      streamPropertyGetters(used_projection_props_const_, get_prop_ss, &proj_policy);
+      auto get_prop_string = get_prop_ss.str();
+      fragment_count_builders[0]->replaceFirstTag("PropertyGetters", get_prop_string);
+      fragment_capture_builders[0]->replaceFirstTag("PropertyGetters",
+                                                    std::move(get_prop_string));
+    }
 
     auto fragment_composite_builders =
         shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_composite.comp"}});
@@ -234,6 +250,14 @@ void PolyMark::updateShader() {
       comp_ubo_builder.addMember("ssboMaxIndex", gfx::BufferAttrType::kInt);
     }
     addCommonRenderPropUniforms(comp_ubo_builder);
+
+    std::stringstream get_prop_ss;
+    streamPropertyGetters(used_fill_props_const_, get_prop_ss, &proj_policy);
+    auto get_prop_string = get_prop_ss.str();
+
+    // TODO (scb): Move prop getter stuff to `buildShaders`?
+    fragment_composite_builders[0]->replaceFirstTag("PropertyGetters",
+                                                    std::move(get_prop_string));
 
     buildShaders(fragment_count_builders,
                  used_fill_props_const_,
@@ -277,6 +301,9 @@ void PolyMark::updateShader() {
     auto line_builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
                                                          {"Marks/lineTemplate.frag"},
                                                          {"Marks/lineTemplate.geom"}});
+    std::stringstream get_prop_ss;
+    streamPropertyGetters(used_stroke_props_const_, get_prop_ss, &proj_policy);
+    line_builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
 
     buildShaders(line_builders,
                  used_stroke_props_const_,

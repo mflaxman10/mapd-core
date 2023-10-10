@@ -117,8 +117,10 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
   // Build vertex shader uniform render props
   gfx::GlslStructBuilder ubo_struct_builder("LINE_VERT_UBO_TYPE");
   ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
+
   const bool use_ssbo = (!ssbo_name.empty() && !ssbo_instance_name.empty() &&
                          prop_buf_loc_state_.ssbo_props.size() > 0);
+
   if (use_ssbo) {
     ubo_struct_builder.addMember("uSSBOIndexBase", gfx::BufferAttrType::kInt);
   }
@@ -133,13 +135,15 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
   builders[2]->replaceFirstTag(
       "doStrokeAccum", std::to_string(render_props_->stroke_color->hasAccumulator()));
 
+  MarkProjectionShaderPolicy proj_policy(
+      {render_props_->x.get(), render_props_->y.get()});
+  std::stringstream get_prop_ss;
+  streamPropertyGetters(used_props_const_, get_prop_ss, &proj_policy);
+  builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
+
   // Inject all the remaining code
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders,
-      props,
-      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}),
-      &ssbo_name,
-      &ssbo_instance_name);
+      builders, props, proj_policy, &ssbo_name, &ssbo_instance_name);
 }
 
 void LineMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) {

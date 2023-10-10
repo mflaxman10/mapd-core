@@ -23,6 +23,7 @@ class PolyMark : public BaseMark {
   BaseRenderPropertySet used_stroke_props_;
   BaseRenderPropertyConstSet used_fill_props_const_;
   BaseRenderPropertyConstSet used_stroke_props_const_;
+  BaseRenderPropertyConstSet used_projection_props_const_;
 
   enum Materials {
     kCountFragmentsMaterial,
@@ -55,6 +56,9 @@ class PolyMark : public BaseMark {
 
   void initPPLLPerGpuData(PerGpuData& gpu_data) final;
 
+  CoordPackingTypeBits getSupportedCoordPackingTypes() const final {
+    return CoordPackingTypeBits::kCompressedGeo;
+  }
   void buildShaders(ShaderBuilderVector& builders,
                     const BaseRenderPropertyConstSet& props,
                     const std::string& ssbo_name,

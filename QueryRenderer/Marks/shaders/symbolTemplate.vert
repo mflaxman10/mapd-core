@@ -10,23 +10,24 @@
 // Vertex attribute inputs
 <VertexProperties>
 
-#define numid <numid>
-
-#define useKey <useKey>
-
 in float shapeposx;
 in float shapeposy;
 in float shapeu;
 in float shapev;
 
-#define isFillPass <isFillPass>
+// Uniform RenderProperties
+layout(std430) uniform <UniformProperties>;
 
+// viewport data
 struct Viewport {
   int x;
   int y;
   int width;
   int height;
 };
+
+// get* functions for properties
+<PropertyGetters>
 
 layout(push_constant) uniform PUSH_CONSTANTS {
   uint32_t currShapeType;
@@ -35,181 +36,6 @@ layout(push_constant) uniform PUSH_CONSTANTS {
 layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
-
-layout(std430) uniform <UniformProperties>;
-
-outTshape getshape(in inTshape shape) {
-#if inTshapeEnum == outTshapeEnum
-  return shape;
-#else
-  return outTshape(shape);
-#endif
-}
-
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
-  return x;
-#else
-  return outTx(x);
-#endif
-}
-
-outTx2 getx2(in inTx2 x2) {
-#if inTx2Enum == outTx2Enum
-  return x2;
-#else
-  return outTx2(x2);
-#endif
-}
-
-outTxc getxc(in inTxc xc) {
-#if inTxcEnum == outTxcEnum
-  return xc;
-#else
-  return outTxc(xc);
-#endif
-}
-
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
-  return y;
-#else
-  return outTy(y);
-#endif
-}
-
-outTy2 gety2(in inTy2 y2) {
-#if inTy2Enum == outTy2Enum
-  return y2;
-#else
-  return outTy2(y2);
-#endif
-}
-
-outTyc getyc(in inTyc yc) {
-#if inTycEnum == outTycEnum
-  return yc;
-#else
-  return outTyc(yc);
-#endif
-}
-
-outTwidth getwidth(in inTwidth width) {
-#if inTwidthEnum == outTwidthEnum
-  return width;
-#else
-  return outTwidth(width);
-#endif
-}
-
-outTheight getheight(in inTheight height) {
-#if inTheightEnum == outTheightEnum
-  return height;
-#else
-  return outTheight(height);
-#endif
-}
-
-outTopacity getopacity(in inTopacity opacity) {
-#if inTopacityEnum == outTopacityEnum
-  return opacity;
-#else
-  return outTopacity(opacity);
-#endif
-}
-
-outTangle getangle(in inTangle angle) {
-#if inTangleEnum == outTangleEnum
-  return angle;
-#else
-  return outTangle(angle);
-#endif
-}
-
-outTangleUnit getangleUnit(in inTangleUnit angleUnit) {
-#if inTangleUnitEnum == outTangleUnitEnum
-  return angleUnit;
-#else
-  return outTangleUnit(angleUnit);
-#endif
-}
-
-// Color conversion stubs
-#if isFillPass == 1
-vec4 transformfillColorToRGB(in vec4 c) {
-  return c;
-}
-vec4 unpackfillColor(in uint c) {
-  return vec4(0);
-}
-#else
-vec4 transformstrokeColorToRGB(in vec4 c) {
-  return c;
-}
-vec4 unpackstrokeColor(in uint c) {
-  return vec4(0);
-}
-#endif
-
-#if isFillPass == 1
-outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
-    outTfillColorEnum == FLOAT_VEC4
-  return unpackfillColor(fillColor);
-#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
-  return unpackfillColor(uint(fillColor));
-#else
-  return fillColor;
-#endif
-}
-outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
-#if inTfillOpacityEnum == outTfillOpacityEnum
-  return fillOpacity;
-#else
-  return outTfillOpacity(fillOpacity);
-#endif
-}
-#else  // isFillPass
-outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
-#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \
-    outTstrokeColorEnum == FLOAT_VEC4
-  return unpackstrokeColor(strokeColor);
-#elif inTstrokeColorEnum == INT64_ARB || inTstrokeColorEnum == UNSIGNED_INT64_ARB
-  return unpackstrokeColor(uint(strokeColor));
-#else
-  return strokeColor;
-#endif
-}
-
-outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth) {
-#if inTstrokeWidthEnum == outTstrokeWidthEnum
-  return strokeWidth;
-#else
-  return outTstrokeWidthEnum(strokeWidth);
-#endif
-}
-
-outTmiterLimit getmiterLimit(in inTmiterLimit miterLimit) {
-#if inTmiterLimitEnum == outTmiterLimitEnum
-  return miterLimit;
-#else
-  return outTmiterLimitEnum(miterLimit)
-#endif
-}
-
-outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
-#if inTstrokeOpacityEnum == outTstrokeOpacityEnum
-  return strokeOpacity;
-#else
-  return outTstrokeOpacity(strokeOpacity);
-#endif
-}
-
-vec2 NDCtoScreen(in vec2 p) {
-  return vec2((p.x + 1) * (float(viewport.width) * 0.5) + viewport.x,
-              (p.y + 1) * (float(viewport.height) * 0.5) + viewport.y);
-}
-#endif  // isFillPass
 
 inTx projectx(in inTx x) {
   return x;
@@ -235,7 +61,35 @@ inTyc projectyc(in inTyc y) {
   return y;
 }
 
+// General #defines
+#define numid <numid>
+#define useKey <useKey>
+#define isFillPass <isFillPass>
 #define isCircle <isCircle>
+
+// Color conversion stubs
+#if isFillPass == 1
+vec4 transformfillColorToRGB(in vec4 c) {
+  return c;
+}
+vec4 unpackfillColor(in uint c) {
+  return vec4(0);
+}
+#else
+vec4 transformstrokeColorToRGB(in vec4 c) {
+  return c;
+}
+vec4 unpackstrokeColor(in uint c) {
+  return vec4(0);
+}
+#endif
+
+#if isFillPass == 0
+vec2 NDCtoScreen(in vec2 p) {
+  return vec2((p.x + 1) * (float(viewport.width) * 0.5) + viewport.x,
+              (p.y + 1) * (float(viewport.height) * 0.5) + viewport.y);
+}
+#endif
 
 ////////////////////////////////////////////////////////////////
 /**

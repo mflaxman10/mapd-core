@@ -596,12 +596,14 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
 void SymbolMark::buildShaders(ShaderBuilderVector& builders,
                               const BaseRenderPropertyConstSet& props) {
+  MarkProjectionShaderPolicy proj_policy(
+      {render_props_->x.get(), &x2_, &xc_, render_props_->y.get(), &y2_, &yc_});
+  std::stringstream get_prop_ss;
+  streamPropertyGetters(props, get_prop_ss, &proj_policy);
+  builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
+
   // Inject additional code (prop types, scales, projection, casting, etc.)
-  BaseMark::insertPropertyCodeInShaderBuilders(
-      builders,
-      props,
-      MarkProjectionShaderPolicy(
-          {render_props_->x.get(), &x2_, &xc_, render_props_->y.get(), &y2_, &yc_}));
+  BaseMark::insertPropertyCodeInShaderBuilders(builders, props, proj_policy);
 }
 
 void SymbolMark::updateShader() {
@@ -634,6 +636,9 @@ void SymbolMark::updateShader() {
 
   addCommonRenderPropUniforms(ubo_struct_builder);
   auto ubo_props_str = ubo_struct_builder.createStructString();
+
+  MarkProjectionShaderPolicy proj_policy(
+      {render_props_->x.get(), render_props_->y.get()});
 
   if (do_fill) {
     circle_fill_builders = shader_mgr.createBuilderVector(

@@ -19,6 +19,7 @@
 #include "QueryRenderer/Marks/Enums.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Types.h"
+#include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {
 
@@ -127,6 +128,12 @@ class BaseMark {
   };
 
  protected:
+  enum class CoordPackingTypeBits {
+    kNone = 0,
+    kCompressedGeo = 1 << 0,
+    kPackedPixel = 1 << 1
+  };
+
   using ValidateFunc = std::function<void(const std::string&, const JSONLocation&)>;
   using JSONParseCBFunc = std::function<void(const JSONLocation&)>;
   static JSONLocation initPropFromJSONObj(const QueryRendererContext* ctx,
@@ -266,8 +273,12 @@ class BaseMark {
                                   const BaseRenderProperty* color_prop);
   // Insert type decl defines and type enum defines for RenderProperty in/out types
   void streamPropertyTypeInfoDefines(const BaseRenderPropertyConstSet& props,
-                                     std::ostream& os);
-  void streamUseUniformDefines(std::ostream& os);
+                                     std::ostream& os) const;
+  void streamUseUniformDefines(std::ostream& os) const;
+  void streamPropertyGetters(
+      const BaseRenderPropertyConstSet& props,
+      std::ostream& os,
+      MarkProjectionShaderPolicy* projection_policy = nullptr) const;
 
   void setProjectionUniformAttributes(gfx::Material& active_material);
   void bindIDPropUniformAttributes(gfx::Material& active_material);
@@ -318,6 +329,10 @@ class BaseMark {
                                          const bool data_changed,
                                          const bool init) = 0;
 
+  virtual CoordPackingTypeBits getSupportedCoordPackingTypes() const {
+    return CoordPackingTypeBits::kNone;
+  }
+
   // Build GLSL shaders, generate ShaderCaches and Materials, and dirty props
   // so that dependent resources are built / updated
   virtual void updateShader() = 0;
@@ -365,3 +380,5 @@ class BaseMark {
 };
 
 }  // namespace QueryRenderer
+
+ENABLE_BITMASK_OPS(QueryRenderer::BaseMark::CoordPackingTypeBits);

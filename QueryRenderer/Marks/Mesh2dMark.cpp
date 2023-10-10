@@ -80,6 +80,10 @@ void Mesh2dMark::updateShader() {
   builders = shader_mgr.createBuilderVector(
       {{"Marks/mesh2dTemplate.vert"}, {"Marks/mesh2dTemplate.frag"}});
 
+  std::stringstream get_prop_ss;
+  streamPropertyGetters(prop_buf_loc_state_.vbo_props, get_prop_ss);
+  streamPropertyGetters(prop_buf_loc_state_.uniform_props, get_prop_ss);
+
   // Build vertex shader uniform render props
   gfx::GlslStructBuilder ubo_struct_builder("MESH2D_VERT_UBO_TYPE");
   ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
@@ -90,6 +94,7 @@ void Mesh2dMark::updateShader() {
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
+  builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
 
   // NOTE: there is no handling of invalid key here as all mesh queries should be run
   // non-insitu, hence no invalid key

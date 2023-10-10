@@ -34,55 +34,10 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
 // RenderProperty ubo
 layout(std430) uniform <UniformProperties>;
 
-// RenderProperty getter stubs.
-// If the property is able to be defined with a scale, then these stubs can be replaced by
-// the scale transform code
+// get* functions for properties
+<PropertyGetters>
 
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
-  return x;
-#else
-  return outTx(x);
-#endif
-}
-
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
-  return y;
-#else
-  return outTy(y);
-#endif
-}
-
-outTopacity getopacity(in inTopacity opacity) {
-#if inTopacityEnum == outTopacityEnum
-  return opacity;
-#else
-  return outTopacity(opacity);
-#endif
-}
-
-outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
-    outTfillColorEnum == FLOAT_VEC4
-  return unpackfillColor(fillColor);
-#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
-  return unpackfillColor(uint(fillColor));
-#else
-  return fillColor;
-#endif
-}
-
-outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
-#if inTfillOpacityEnum == outTfillOpacityEnum
-  return fillOpacity;
-#else
-  return outTfillOpacity(fillOpacity);
-#endif
-}
-
-// Projection stubs
-
+// project* functions for coord inputs
 inTx projectx(in inTx x) {
   return x;
 }
@@ -93,7 +48,6 @@ inTy projecty(in inTy y) {
 
 
 // Outputs
-
 layout(location = 0) flat out uint64_t fRowId;     // the row id in the table
 layout(location = 1) out vec4 fColor;         // the output color of the primitive
 

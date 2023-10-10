@@ -26,16 +26,14 @@ layout(std430) uniform POLY_COUNT_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 };
 
+// get* functions for properties
+<PropertyGetters>
+
+// project* functions for coord inputs
 double projectx(in double x) {
   return x;
 }
 double projecty(in double y) {
-  return y;
-}
-double getx(in double x) {
-  return x;
-}
-double gety(in double y) {
   return y;
 }
 

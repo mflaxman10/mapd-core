@@ -519,6 +519,10 @@ void SymbolMark_Proc::updateShader() {
         {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
   }
 
+  std::stringstream get_prop_ss;
+  streamPropertyGetters(prop_buf_loc_state_.vbo_props, get_prop_ss);
+  streamPropertyGetters(prop_buf_loc_state_.uniform_props, get_prop_ss);
+
   // Build vertex shader uniform render props
   gfx::GlslStructBuilder ubo_struct_builder("FAST_SYMBOL_VERT_UBO_TYPE");
   if (!do_angle) {
@@ -534,6 +538,7 @@ void SymbolMark_Proc::updateShader() {
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
+  builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
 
   builders[0]->replaceFirstTag("computeX",
                                std::to_string(static_cast<int>(pos_dim_types_.x_type)));

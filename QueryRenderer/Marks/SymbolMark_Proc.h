@@ -60,7 +60,9 @@ class SymbolMark_Proc : public BaseMark {
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,
                                  const bool init) final;
-
+  CoordPackingTypeBits getSupportedCoordPackingTypes() const final {
+    return CoordPackingTypeBits::kPackedPixel;
+  }
   bool doAngle();
 
   void updateIsBinnedHeatmap();

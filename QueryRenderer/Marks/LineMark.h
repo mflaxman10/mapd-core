@@ -31,6 +31,9 @@ class LineMark : public BaseMark {
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,
                                  const bool init) final;
+  CoordPackingTypeBits getSupportedCoordPackingTypes() const final {
+    return CoordPackingTypeBits::kCompressedGeo;
+  }
   void buildShaders(ShaderBuilderVector& builders,
                     const BaseRenderPropertyConstSet& props,
                     const std::string& ssbo_name,

@@ -113,6 +113,10 @@ void PointMark::updateShader() {
   auto builders = shader_mgr.createBuilderVector(
       {{"Marks/pointTemplate.vert"}, {"Marks/pointTemplate.frag"}});
 
+  std::stringstream get_prop_ss;
+  streamPropertyGetters(prop_buf_loc_state_.vbo_props, get_prop_ss);
+  streamPropertyGetters(prop_buf_loc_state_.uniform_props, get_prop_ss);
+
   // Build vertex shader uniform render props
   gfx::GlslStructBuilder ubo_struct_builder("POINT_VERT_UBO_TYPE");
   ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
@@ -140,6 +144,7 @@ void PointMark::updateShader() {
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
+  builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
 
   // Set multisampling flag
   // controls use of gl_SamplePosition
@@ -151,23 +156,19 @@ void PointMark::updateShader() {
   builders[1]->replaceFirstTag("doDeviceLostTestLoop",
                                std::to_string(DO_DEVICE_LOST_TEST));
 
-  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
-    auto const& scale_ref = prop->getScaleReference();
-    if (scale_ref != nullptr) {
-      for (auto& builder : builders) {
-        scale_ref->buildSubroutineBindings(*builder, "_" + prop->getName());
+  auto build_subroutine_bindings = [&](BaseRenderPropertyConstSet& props) {
+    for (auto const* prop : props) {
+      auto const& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        for (auto& builder : builders) {
+          scale_ref->buildSubroutineBindings(*builder, "_" + prop->getName());
+        }
       }
     }
-  }
+  };
 
-  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
-    auto const& scale_ref = prop->getScaleReference();
-    if (scale_ref != nullptr) {
-      for (auto& builder : builders) {
-        scale_ref->buildSubroutineBindings(*builder, "_" + prop->getName());
-      }
-    }
-  }
+  build_subroutine_bindings(prop_buf_loc_state_.vbo_props);
+  build_subroutine_bindings(prop_buf_loc_state_.uniform_props);
 
   // Inject scale code as needed and handle projections
   BaseMark::insertPropertyCodeInShaderBuilders(

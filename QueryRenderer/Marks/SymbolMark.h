@@ -63,6 +63,9 @@ class SymbolMark : public BaseMark {
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,
                                  const bool init) final;
+  CoordPackingTypeBits getSupportedCoordPackingTypes() const final {
+    return CoordPackingTypeBits::kPackedPixel;
+  }
 
   void buildShaders(ShaderBuilderVector& builders,
                     const BaseRenderPropertyConstSet& props);

@@ -408,7 +408,7 @@ void ResultSet::serializeProjection(TSerializedRows& serialized_rows) const {
     while (!done) {
       if (UNLIKELY((row_count & 0xFFFF) == 0 &&
                    executor->checkNonKernelTimeInterrupted())) {
-        throw QueryExecutionError(Executor::ERR_INTERRUPTED);
+        throw QueryExecutionError(ErrorCode::INTERRUPTED);
       }
       do_work();
     }

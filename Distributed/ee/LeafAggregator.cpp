@@ -699,7 +699,7 @@ AggregatedResult LeafAggregator::execute(
       try {
         executor->checkPendingQueryStatus(query_session);
       } catch (QueryExecutionError& e) {
-        if (e.getErrorCode() == Executor::ERR_INTERRUPTED) {
+        if (e.hasErrorCode(ErrorCode::INTERRUPTED)) {
           throw std::runtime_error(
               "Query execution has been interrupted (pending query)");
         }

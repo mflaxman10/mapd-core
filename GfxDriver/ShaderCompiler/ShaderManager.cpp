@@ -25,14 +25,25 @@
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/TypeGLSL.h"
 
+#define GENERATE_COMPILE_STATS false
 // WIP spirv-opt support
-#define USE_SPIRV_OPT 0
+#define USE_SPIRV_OPT false
+
+#if GENERATE_COMPILE_STATS
+#include <iostream>
+#include "GfxDriver/ShaderCompiler/ShaderCompilerStats.h"
+#include "Shared/measure.h"
+#endif
 
 #if USE_SPIRV_OPT
 #include <spirv-tools/optimizer.hpp>
 #endif
 
 namespace gfx {
+
+#if GENERATE_COMPILE_STATS
+static ShaderCompilerStatsReporter g_stats_reporter;
+#endif
 
 std::string stage_to_extension(ShaderStage stage) {
   switch (stage) {
@@ -712,6 +723,10 @@ ShaderManager::ShaderManager(LibraryUqPtr library)
 ShaderManager::~ShaderManager() {
   glslang_wrapper_ = nullptr;
   library_ = nullptr;
+#if GENERATE_COMPILE_STATS
+  g_stats_reporter.generateReport(std::cout);
+  std::cout << std::endl;
+#endif
 }
 
 void ShaderManager::replaceLibrary(LibraryUqPtr library) {
@@ -841,6 +856,9 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
     Builder& builder,
     ShaderRedecorator* shader_redecorator,
     bool save_artifacts) const {
+#if GENERATE_COMPILE_STATS
+  auto start_time = timer_start();
+#endif
   // Seed a unified function call replacement map to handle both subroutine
   // call rebinding and plain replacement operators. This can all be cleaned up once
   // we commit to Spirv exclusively and ditch the pure GLSL path.
@@ -851,6 +869,11 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
   // TODO(scb): multi-string support in glslangWrapper
   auto const [glsl, local_preamble] = processOperators(builder, &func_rebind_map);
 
+#if GENERATE_COMPILE_STATS
+  auto operator_time = timer_stop_microseconds(start_time);
+  start_time = timer_start();
+#endif
+
   // Generate spirv
   std::string pretty_name = library_item_to_filename(builder.library_item_);
   auto compile_result =
@@ -860,6 +883,10 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
                                     builder.entry_point_,
                                     builder.shader_stage_,
                                     func_rebind_map);
+
+#if GENERATE_COMPILE_STATS
+  auto glsl_time = timer_stop_microseconds(start_time);
+#endif
 
   // default reflection
   ShaderReflection reflection;
@@ -877,6 +904,11 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
           << "' does not contain specified external uniform buffer '" << name << "'";
     }
   }
+
+#if GENERATE_COMPILE_STATS
+  g_stats_reporter.addBuildSpirvStats(
+      builder.getShaderStage(), builder.getTemplateName(), operator_time, glsl_time);
+#endif
 
   spirv_t opt_spirv;
 
@@ -910,12 +942,21 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
     }
 
     if (artifacts_to_save) {
+#if GENERATE_COMPILE_STATS
+      static bool did_warn = false;
+      if (!did_warn) {
+        LOG(ERROR) << "Shader artifacts and GENERATE_COMPILE_STATS logging enabled. "
+                      "Skipping shader artifact save";
+        did_warn = true;
+      }
+#else
       auto basename = library_item_to_filename(builder.library_item_);
       if (ShaderArtifactTypeBits::kBuilder & artifacts_to_save) {
         serializeBuilder(builder, basename);
       }
 
       write_spirv_artifacts(glsl, spirv, opt_spirv, basename, artifacts_to_save);
+#endif
     }
   }
 
@@ -1018,7 +1059,9 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& bui
       ubo_duplicates_map, ssbo_duplicates_map;
 
   ShaderCacheShPtrVector caches;
-
+#if GENERATE_COMPILE_STATS
+  auto start_time = timer_start();
+#endif
   for (auto& builder : builders) {
     // now compile from a builder to a cache
     caches.push_back(buildSpirv(*builder, &shader_redecorator, save_artifacts));
@@ -1052,14 +1095,29 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& bui
       }
     }
   }
+#if GENERATE_COMPILE_STATS
+  auto cache_time = timer_stop_microseconds(start_time);
+  g_stats_reporter.addBuildCacheStats(shader_name, cache_time);
+#endif
 
   return caches;
 }
 
 ShaderCacheShPtr ShaderManager::createCache(BuilderUqPtr&& builder,
                                             bool save_artifacts) const {
+#if GENERATE_COMPILE_STATS
+  auto start_time = timer_start();
+  auto shader_name = builder->getTemplateName();
+#endif
+
   // now compile from a builder to a cache
-  return buildSpirv(*builder, nullptr, save_artifacts);
+  auto rtn = buildSpirv(*builder, nullptr, save_artifacts);
+
+#if GENERATE_COMPILE_STATS
+  auto cache_time = timer_stop_microseconds(start_time);
+  g_stats_reporter.addBuildCacheStats(shader_name, cache_time);
+#endif
+  return rtn;
 }
 
 ShaderCacheShPtrVector ShaderManager::createCacheVectorFromTemplate(

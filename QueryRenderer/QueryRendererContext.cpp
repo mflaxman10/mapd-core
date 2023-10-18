@@ -26,9 +26,17 @@
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"
 
-#define LOG_MEMORY_SUMMARY 0
-#if LOG_MEMORY_SUMMARY
+#define LOG_MEMORY_SUMMARY false
+#define LOG_MARK_MATERIAL_STATS false
+
+#if LOG_MEMORY_SUMMARY || LOG_MARK_MATERIAL_STATS
 #include <iostream>
+#endif
+#if LOG_MARK_MATERIAL_STATS
+#include "GfxDriver/Utils/StatsUtils.h"
+#include "Shared/measure.h"
+
+static gfx::StatsMap<uint64_t> g_mark_build_material_stats_map;
 #endif
 
 namespace QueryRenderer {
@@ -59,6 +67,12 @@ QueryRendererContext::QueryRendererContext(const RenderSessionKey& render_sessio
     , force_mark_uniform_update_{false} {}
 
 QueryRendererContext::~QueryRendererContext() {
+#if LOG_MARK_MATERIAL_STATS
+  if (!g_mark_build_material_stats_map.is_empty()) {
+    g_mark_build_material_stats_map.generateReport(std::cout, "Mark material build", 1);
+    std::cout << std::endl;
+  }
+#endif
   clear();
 }
 
@@ -337,7 +351,14 @@ void QueryRendererContext::buildMarkShaders(
   }
 
   auto caches = getShaderManager().createCacheVector(std::move(builders));
+#if LOG_MARK_MATERIAL_STATS
+  auto start_time = timer_start();
+#endif
   mark.buildMaterials(slot, resource_tracking_string, caches, mark.getUsedGpus());
+#if LOG_MARK_MATERIAL_STATS
+  g_mark_build_material_stats_map.accumulate(to_string(mark.getType()),
+                                             timer_stop_microseconds(start_time));
+#endif
 
   switch (slot) {
     case MarkGpuResourceSlot::kFill:

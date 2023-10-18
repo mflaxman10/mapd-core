@@ -75,7 +75,8 @@ list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/ShaderReflection.cpp
   ShaderCompiler/ShaderCache.cpp
   ShaderCompiler/Types.cpp
-  ShaderCompiler/GlslStructBuilder.cpp)
+  ShaderCompiler/GlslStructBuilder.cpp
+  ShaderCompiler/ShaderCompilerStats.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Render/PPLLResources.cpp

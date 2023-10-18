@@ -85,7 +85,8 @@ void ShaderCompilerStatsReporter::Impl::generateReport(std::ostream& os, uint32_
   os << "==============================\n";
   auto map_report = [&](auto const& stats_map, auto const& label) {
     if (!stats_map.is_empty()) {
-      stats_map.generateReport(os, "label", min_N);
+      stats_map.generateReport(os, label, min_N);
+      os << "\n";
     }
   };
   map_report(spirv_stage_map_, "Build spirv stage averages");

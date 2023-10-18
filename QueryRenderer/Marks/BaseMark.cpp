@@ -1350,7 +1350,7 @@ void BaseMark::streamUseUniformDefines(std::ostream& os) const {
 }
 
 // Write "get<propname>" function definitions to convert the value of a renderProperty
-// from inType to outType
+// from inType (the sql result type) to outType (the type the shaders need)
 //
 // The function takes the general form:
 //   outType getpropName(inType value) {
@@ -1374,11 +1374,15 @@ void BaseMark::streamPropertyGetters(
   for (auto const* prop : props) {
     auto const& name = prop->getName();
 
-    // Check if this property goes through a projection
+    // Check if this property goes through a projection and the property supports
+    // compressed geo coords
     if (projection_policy && projection_policy->isProjectionProp(prop) &&
         any_bits_set(getSupportedCoordPackingTypes() &
                      CoordPackingTypeBits::kCompressedGeo)) {
-      // for geo (line or poly) renders...
+      // Property is a packed geo coord which requires the exact form:
+      //  double getPropName(value) { return value; }
+      // There is no type substitution for inType since inType will be an
+      // integer, but project needs a double
       auto const attr_type = prop->getInTypeGLSL()->attrType();
       if (attr_type == gfx::BufferAttrType::kInt ||
           attr_type == gfx::BufferAttrType::kDouble) {
@@ -1551,30 +1555,6 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
     }
   }
 
-  // set the uniform flag for all vbo props to false
-  // i.e. #define useUx <useUx> is set to #define useUx 0
-  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
-    for (auto& builder : builders) {
-      builder->setAttributeType(prop->getName(), false);
-    }
-  }
-
-  // set the uniform flag for all ssbo props to false
-  // i.e. #define useUx <useUx> is set to #define useUx 0
-  for (auto const* prop : prop_buf_loc_state_.ssbo_props) {
-    for (auto& builder : builders) {
-      builder->setAttributeType(prop->getName(), false);
-    }
-  }
-
-  // set the uniform flag for all uniform props to true
-  // i.e. #define useUx <useUx> is set to #define useUx 1
-  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
-    for (auto& builder : builders) {
-      builder->setAttributeType(prop->getName(), true);
-    }
-  }
-
   // Now update id properties
   if (ctx_.doHitTest() && render_props_->ids.size()) {
     const bool has_vbo = render_props_->ids[0]->hasVboPtr();
@@ -1603,8 +1583,8 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
     builder->replaceFirstTag("numid", std::to_string(render_props_->ids.size()));
   }
 
-  // for symbol/legacysymbol marks only...
-  // check if the query generates a packed pixel coord data column
+  // Check if the query generates a packed pixel coord data column
+  // Used by rectbin and hexbin heatmapping
   bool has_packed_pixel_coord_data_column{false};
   std::string packed_pixel_coord_data_column_name;
   if (any_bits_set(getSupportedCoordPackingTypes() &

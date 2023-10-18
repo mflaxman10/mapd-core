@@ -57,8 +57,6 @@ double projecty(in double y) {
 
 // General #defines
 #define numid <numid>
-#define useUlineJoin <useUlineJoin>
-#define useUmiterLimit <useUmiterLimit>
 
 vec2 NDCtoScreen(in float x, in float y) {
   return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x,

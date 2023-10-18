@@ -577,6 +577,10 @@ void SymbolMark_Proc::updateShader() {
     builders[2]->replaceFirstTag("doAccumIndex", std::to_string(has_accumulator));
     // Heatmap pad
     builders[2]->replaceFirstTag("doHeatmapEdgePad", std::to_string(is_binned_heatmap_));
+    // The geometry shader needs the useUangle flag, but no other defines, so use tag
+    // replacement rather than injecting the whole property typeinfo string
+    builders[2]->replaceFirstTag(
+        "useUangle", prop_buf_loc_state_.uniform_props.count(&angle_) == 0 ? "0" : "1");
   }
 
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {

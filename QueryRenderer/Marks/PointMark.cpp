@@ -121,6 +121,7 @@ void PointMark::updateShader() {
   gfx::GlslStructBuilder ubo_struct_builder("POINT_VERT_UBO_TYPE");
   ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
   ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
+  ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
 
   addCommonRenderPropUniforms(ubo_struct_builder);
 
@@ -137,6 +138,8 @@ void PointMark::updateShader() {
   // vertex -> fragment interface block
   builders[0]->replaceFirstTag("VertexOutputs", block_str);
   builders[1]->replaceFirstTag("VertexInputs", block_str);
+
+  builders[0]->setExternalUniformBuffers({"SLAB_ADDRESS_TABLE_UBO"});
 
   BaseMark::setKeyInShaderBuilder(*builders[0]);
 
@@ -287,6 +290,11 @@ void PointMark::setUniformAttributes(PerGpuData& gpu_data) {
   if (hasProjection()) {
     material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
   }
+
+  updateSlabAddressTableAndPropCompressionBitsUniforms(
+      gpu_data,
+      {render_props_->x->getDataColumnNameRef(),
+       render_props_->y->getDataColumnNameRef()});
 
 #if DO_DEVICE_LOST_TEST
   static bool do_device_lost_loop = true;

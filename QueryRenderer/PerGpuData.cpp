@@ -463,7 +463,7 @@ void RootPerGpuData::clearQueryOutputBuffer() {
 #endif
 }
 
-const gfx::BufferWrapper* RootPerGpuData::getSlabAddressTableBuffer() const {
+const gfx::BufferWrapper& RootPerGpuData::getSlabAddressTableBuffer() const {
   CHECK(query_buffer_mgr_);
   return query_buffer_mgr_->getSlabAddressTableBuffer();
 }

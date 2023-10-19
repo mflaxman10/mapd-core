@@ -138,7 +138,7 @@ class RootPerGpuData : private boost::noncopyable {
   void destroyAccumTextureArray();
   void updateAccumIDPassResources();
 
-  QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }
+  QueryVertexBuffer* getQueryResultBuffer() const { return query_result_buffer_.get(); }
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
   QueryFramebuffer* getRenderFramebuffer() { return ms_framebuffer_.get(); }
   QueryFramebuffer* getAntiAliasingFramebuffer() const { return aa_framebuffer_.get(); }
@@ -224,7 +224,7 @@ class RootPerGpuData : private boost::noncopyable {
 
   void clearQueryOutputBuffer();
 
-  const gfx::BufferWrapper* getSlabAddressTableBuffer() const;
+  const gfx::BufferWrapper& getSlabAddressTableBuffer() const;
 
   gfx::BufferAllocatorShPtr getBufferAllocator() const;
 

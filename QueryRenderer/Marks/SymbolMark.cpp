@@ -633,6 +633,7 @@ void SymbolMark::updateShader() {
   ubo_struct_builder.addMember("uSinAngle", gfx::BufferAttrType::kFloat);
   ubo_struct_builder.addMember("uCosAngle", gfx::BufferAttrType::kFloat);
   ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
+  ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
 
   addCommonRenderPropUniforms(ubo_struct_builder);
   auto ubo_props_str = ubo_struct_builder.createStructString();
@@ -660,6 +661,8 @@ void SymbolMark::updateShader() {
     BaseMark::setKeyInShaderBuilder(*circle_fill_builders[0]);
     BaseMark::setColorConvertSubroutines(*circle_fill_builders[0],
                                          render_props_->fill_color.get());
+
+    circle_fill_builders[0]->setExternalUniformBuffers({"SLAB_ADDRESS_TABLE_UBO"});
 
     // fragment shader
     circle_fill_builders[1]->replaceFirstTag("isFillPass", "1");
@@ -706,6 +709,8 @@ void SymbolMark::updateShader() {
     BaseMark::setColorConvertSubroutines(*stroke_vert_builder,
                                          render_props_->stroke_color.get());
     buildSubroutineBindings(*stroke_vert_builder, used_stroke_props_const_);
+
+    stroke_vert_builder->setExternalUniformBuffers({"SLAB_ADDRESS_TABLE_UBO"});
 
     if (requires_circle_shaders) {
       auto circle_stroke_vert_builder = shader_mgr.cloneBuilder(*stroke_vert_builder);
@@ -1227,6 +1232,15 @@ void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
       mat1->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
     }
   }
+
+  updateSlabAddressTableAndPropCompressionBitsUniforms(
+      gpu_data,
+      {render_props_->x->getDataColumnNameRef(),
+       render_props_->y->getDataColumnNameRef(),
+       x2_.getDataColumnNameRef(),
+       y2_.getDataColumnNameRef(),
+       xc_.getDataColumnNameRef(),
+       yc_.getDataColumnNameRef()});
 }
 
 bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,

@@ -134,6 +134,13 @@
       "class": "glsl"
     },
     {
+      "filename": "slabAddressTable.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
       "filename": "sdfUtils.glsl",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

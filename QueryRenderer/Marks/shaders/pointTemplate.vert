@@ -1,7 +1,10 @@
+#extension GL_EXT_buffer_reference2 : require
+
 // VERTEX SHADER
 #include <Marks/typeDefines.glsl>
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
+#include <Marks/slabAddressTable.glsl>
 
 // Color conversion declaration stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
@@ -65,9 +68,19 @@ void main() {
   } else
 #endif // useKey == 1
   {
+#if inTxEnum == UNSIGNED_INT64_ARB
+    float px = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X)));
+#else
+    float px = float(getx(projectx(x)));
+#endif
+#if inTyEnum == UNSIGNED_INT64_ARB
+    float py = float(projecty(gety_ptr(y, propCompressionBits, PROP_COMPRESSION_BIT_Y)));
+#else
+    float py = float(gety(projecty(y)));
+#endif
     gl_Position =
-        vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
-             float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
+        vec4(px * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
+             py * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
              0.5,
              1.0);
 #if IS_MULTISAMPLING == 1

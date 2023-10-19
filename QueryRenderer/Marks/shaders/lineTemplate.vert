@@ -1,9 +1,12 @@
+#extension GL_EXT_buffer_reference2 : require
+
 // VERTEX SHADER
 #extension GL_ARB_shader_draw_parameters : require
 
 #include <Marks/typeDefines.glsl>
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
+#include <Marks/slabAddressTable.glsl>
 
 // Color conversion stubs
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
@@ -75,19 +78,29 @@ layout(location = 6) out int gLineJoin;
 layout(location = 7) out float gMiterLimit;
 
 void main() {
+#if inTxEnum == UNSIGNED_INT64_ARB
+  float px = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X)));
+#else
+  float px = float(getx(projectx(x)));
+#endif
+#if inTyEnum == UNSIGNED_INT64_ARB
+  float py = float(projecty(gety_ptr(y, propCompressionBits, PROP_COMPRESSION_BIT_Y)));
+#else
+  float py = float(gety(projecty(y)));
+#endif
 #if useSSBO == 1
   int iSSBOIndex = gl_DrawIDARB + uSSBOIndexBase;
   gl_Position =
       vec4(NDCtoScreen(
-               float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
-               float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]),
+               px * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
+               py * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]),
            clamp(float(iSSBOIndex + 1) / float(pushConstants.totalNumItems), 0.0, 1.0),
            1.0);
 #else
   gl_Position =
       vec4(NDCtoScreen(
-               float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
-               float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]),
+               px * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
+               py * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]),
            0.5,
            1.0);
 #endif

@@ -1843,4 +1843,64 @@ void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
   cmd_list.popLabel();
 }
 
+void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
+    const PerGpuData& mark_gpu_data,
+    const std::vector<std::string_view>& prop_names) const {
+  //
+  // computes a bit pattern for the provided properties
+  // each bit will be 1 if the property is a compressed geo
+  // bit positions are in order of the provided prop names
+  // must match #defines in shader
+  //
+  uint32_t prop_compression_bits = 0u;
+  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
+  auto const* qrb = root_gpu_data.getQueryResultBuffer();
+  CHECK(qrb) << "QueryResultBuffer not found!";
+  auto const qdl = qrb->getQueryDataLayout();
+  if (qdl) {
+    auto const aai = qdl->getAllAttrInfo();
+    CHECK(aai.size()) << "No Attributes found!";
+    uint32_t bit{1u};
+    for (auto const& prop_name : prop_names) {
+      if (prop_name.length()) {
+        for (auto const& ai : aai) {
+          if (ai.attrAlias == prop_name) {
+            auto const& ti = ai.typeInfo;
+            if (IS_GEO(ti.get_type())) {
+              if (ti.get_compression() == kENCODING_GEOINT) {
+                CHECK_EQ(ti.get_comp_param(), 32)
+                    << "Unsupported geo compression param value!";
+                prop_compression_bits |= bit;
+              }
+            }
+            break;
+          }
+        }
+      }
+      bit <<= 1;
+    }
+  }
+
+  //
+  // set attributes on all active materials
+  //
+
+  for (auto& material : mark_gpu_data.fill_materials) {
+    CHECK(material);
+    material->bindExternalUniformBufferToBlock("SLAB_ADDRESS_TABLE_UBO",
+                                               root_gpu_data.getSlabAddressTableBuffer());
+    if (material->hasUniformAttribute("propCompressionBits")) {
+      material->setUniformAttribute("propCompressionBits", prop_compression_bits);
+    }
+  }
+  for (auto& material : mark_gpu_data.stroke_materials) {
+    CHECK(material);
+    material->bindExternalUniformBufferToBlock("SLAB_ADDRESS_TABLE_UBO",
+                                               root_gpu_data.getSlabAddressTableBuffer());
+    if (material->hasUniformAttribute("propCompressionBits")) {
+      material->setUniformAttribute("propCompressionBits", prop_compression_bits);
+    }
+  }
+}
+
 }  // namespace QueryRenderer

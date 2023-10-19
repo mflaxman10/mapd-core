@@ -265,10 +265,11 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
                   buffer_attr_type == BufferAttrType::kDouble);
             layout->addAttribute(attrinfo.attrAlias + "_ptr", BufferAttrType::kUint64);
             layout->addAttribute(attrinfo.attrAlias + "_idx", BufferAttrType::kUint64);
-          } else if (buffer_attr_type == BufferAttrType::kInt64) {
-            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
-          } else if (buffer_attr_type == BufferAttrType::kUint64) {
-            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
+          } else if (buffer_attr_type == BufferAttrType::kInt64 &&
+                     IS_GEO(attrinfo.typeInfo.get_type())) {
+            // geo pointer and count
+            layout->addAttribute(attrinfo.attrAlias, BufferAttrType::kUint64);
+            layout->addAttribute(attrinfo.attrAlias + "_num", BufferAttrType::kUint64);
           } else {
             layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
           }
@@ -286,10 +287,11 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
                   buffer_attr_type == BufferAttrType::kDouble);
             layout->addAttribute(attrinfo.attrAlias + "_ptr", BufferAttrType::kUint64);
             layout->addAttribute(attrinfo.attrAlias + "_idx", BufferAttrType::kUint64);
-          } else if (buffer_attr_type == BufferAttrType::kInt64) {
-            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
-          } else if (buffer_attr_type == BufferAttrType::kUint64) {
-            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
+          } else if (buffer_attr_type == BufferAttrType::kInt64 &&
+                     IS_GEO(attrinfo.typeInfo.get_type())) {
+            // geo pointer and count
+            layout->addAttribute(attrinfo.attrAlias, BufferAttrType::kUint64);
+            layout->addAttribute(attrinfo.attrAlias + "_num", BufferAttrType::kUint64);
           } else {
             layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
           }

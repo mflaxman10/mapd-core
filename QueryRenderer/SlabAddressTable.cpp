@@ -35,10 +35,10 @@ SlabAddressTable::~SlabAddressTable() {
   destroyResources();
 }
 
-const gfx::BufferWrapper* SlabAddressTable::getTableBuffer() const {
+const gfx::BufferWrapper& SlabAddressTable::getTableBuffer() const {
   // return the buffer wrapper for binding to a material
   CHECK(table_buffer_);
-  return table_buffer_.get();
+  return *table_buffer_;
 }
 
 void SlabAddressTable::reset() {
@@ -70,7 +70,7 @@ void SlabAddressTable::finalizeAndUpdateBuffer() {
   // update uniform buffer
   CHECK(table_buffer_);
   auto const num_entries = std::min(kMaxSlabs, table_.size());
-  table_buffer_->updateSubData(&table_, num_entries * sizeof(Entry), 0);
+  table_buffer_->updateSubData(table_.data(), num_entries * sizeof(Entry), 0);
 }
 
 void SlabAddressTable::destroyResources() {

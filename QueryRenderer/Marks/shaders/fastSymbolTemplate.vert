@@ -1,7 +1,10 @@
+#extension GL_EXT_buffer_reference2 : require
+
 // VERTEX SHADER
 #include <Marks/typeDefines.glsl>
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
+#include <Marks/slabAddressTable.glsl>
 
 #include <Marks/fastSymbolDefines.glsl>
 
@@ -92,30 +95,62 @@ void processVertex() {
   fShapeType = uint(getshape(shape));
 
 #if computeX == 0
+#if inTxEnum == UNSIGNED_INT64_ARB
+  float finalxPos = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X)));
+#else
   float finalxPos = float(getx(projectx(x)));
+#endif
 #elif computeX == 1
+#if inTx2Enum == UNSIGNED_INT64_ARB
+  float finalxPos = float(projectx2(getx_ptr(x2, propCompressionBits, PROP_COMPRESSION_BIT_X2)));
+#else
   float finalxPos = float(getx2(projectx2(x2)));
+#endif
+#else
+#if inTxcEnum == UNSIGNED_INT64_ARB
+  float finalxPos = float(projectxc(getx_ptr(xc, propCompressionBits, PROP_COMPRESSION_BIT_XC)));
 #else
   float finalxPos = float(getxc(projectxc(xc)));
+#endif
 #endif  // computeX
 #if computeY == 0
+#if inTyEnum == UNSIGNED_INT64_ARB
+  float finalyPos = float(projecty(gety_ptr(y, propCompressionBits, PROP_COMPRESSION_BIT_Y)));
+#else
   float finalyPos = float(gety(projecty(y)));
+#endif
 #elif computeY == 1
+#if inTy2Enum == UNSIGNED_INT64_ARB
+  float finalyPos = float(projecty2(gety_ptr(y2, propCompressionBits, PROP_COMPRESSION_BIT_Y2)));
+#else
   float finalyPos = float(gety2(projecty2(y2)));
+#endif
+#else
+#if inTycEnum == UNSIGNED_INT64_ARB
+  float finalyPos = float(projectyc(gety_ptr(yc, propCompressionBits, PROP_COMPRESSION_BIT_YC)));
 #else
   float finalyPos = float(getyc(projectyc(yc)));
+#endif
 #endif  // computeY
 
   vec2 size;
 #if computeWidth == 0
   size.x = float(getwidth(width));
 #else
+#if inTx2Enum == UNSIGNED_INT64_ARB
+  size.x = float(projectx2(getx_ptr(x2, propCompressionBits, PROP_COMPRESSION_BIT_X2))) - finalxPos;
+#else
   size.x = float(getx2(projectx2(x2))) - finalxPos;
+#endif
 #endif  // computeWidth
 #if computeHeight == 0
   size.y = float(getheight(height));
 #else
+#if inTy2Enum == UNSIGNED_INT64_ARB
+  size.y = float(projecty2(gety_ptr(y2, propCompressionBits, PROP_COMPRESSION_BIT_Y2))) - finalyPos;
+#else
   size.y = float(gety2(projecty2(y2))) - finalyPos;
+#endif
 #endif  // computeHeight
 
   // Cull if too small. This will catch NULLS

@@ -34,7 +34,7 @@ class QueryBufferManager : boost::noncopyable {
 
   void destroyResources();
 
-  const gfx::BufferWrapper* getSlabAddressTableBuffer() const;
+  const gfx::BufferWrapper& getSlabAddressTableBuffer() const;
   void updateSlabAddressTableAndBuffers();
 
   void slabsChangedCB(const heavyai::UUID gpu_uuid, const bool is_slab);

@@ -124,6 +124,7 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
   if (use_ssbo) {
     ubo_struct_builder.addMember("uSSBOIndexBase", gfx::BufferAttrType::kInt);
   }
+  ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
 
   addCommonRenderPropUniforms(ubo_struct_builder);
 
@@ -170,6 +171,9 @@ void LineMark::updateShader() {
        {"Marks/lineTemplate.frag"},
        {use_fill_below_geom_template ? "Marks/lineTemplate_FillBelow.geom"
                                      : "Marks/lineTemplate.geom"}});
+
+  builders[0]->setExternalUniformBuffers({"SLAB_ADDRESS_TABLE_UBO"});
+
   buildShaders(builders, used_props_const_, getLineBlockName(), "lineData");
 
   // Line only has subroutines in the vertex and fragment shaders
@@ -358,6 +362,11 @@ void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
   // set the viewport in the shader, the viewport is
   // needed to do screen-space line widths
   active_material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
+
+  updateSlabAddressTableAndPropCompressionBitsUniforms(
+      gpu_data,
+      {render_props_->x->getDataColumnNameRef(),
+       render_props_->y->getDataColumnNameRef()});
 }
 
 void LineMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,

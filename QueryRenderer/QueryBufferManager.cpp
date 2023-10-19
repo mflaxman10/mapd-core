@@ -208,7 +208,7 @@ void QueryBufferManager::destroyResources() {
   destroyWrapperBuffers();
 }
 
-const gfx::BufferWrapper* QueryBufferManager::getSlabAddressTableBuffer() const {
+const gfx::BufferWrapper& QueryBufferManager::getSlabAddressTableBuffer() const {
   CHECK(slab_address_table_);
   return slab_address_table_->getTableBuffer();
 }

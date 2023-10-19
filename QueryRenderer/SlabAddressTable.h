@@ -53,7 +53,7 @@ class SlabAddressTable {
   ~SlabAddressTable();
 
   // for binding to the materials
-  const gfx::BufferWrapper* getTableBuffer() const;
+  const gfx::BufferWrapper& getTableBuffer() const;
 
   // for building/rebuilding the table
   void reset();

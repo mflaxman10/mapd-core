@@ -531,6 +531,7 @@ void SymbolMark_Proc::updateShader() {
     ubo_struct_builder.addMember("uPivoty", gfx::BufferAttrType::kFloat);
   }
   ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
+  ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
 
   addCommonRenderPropUniforms(ubo_struct_builder);
 
@@ -539,6 +540,8 @@ void SymbolMark_Proc::updateShader() {
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
   builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
+
+  builders[0]->setExternalUniformBuffers({"SLAB_ADDRESS_TABLE_UBO"});
 
   builders[0]->replaceFirstTag("computeX",
                                std::to_string(static_cast<int>(pos_dim_types_.x_type)));
@@ -799,6 +802,15 @@ void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {
       active_material.setUniformAttribute("uCosAngle", std::cos(angle));
     }
   }
+
+  updateSlabAddressTableAndPropCompressionBitsUniforms(
+      mark_gpu_data,
+      {render_props_->x->getDataColumnNameRef(),
+       render_props_->y->getDataColumnNameRef(),
+       x2_.getDataColumnNameRef(),
+       y2_.getDataColumnNameRef(),
+       xc_.getDataColumnNameRef(),
+       yc_.getDataColumnNameRef()});
 }
 
 void SymbolMark_Proc::updateRenderPropertyGpuResources(

@@ -310,6 +310,10 @@ class BaseMark {
                      const int accumulator_index,
                      gfx::Framebuffer& framebuffer) const;
 
+  void updateSlabAddressTableAndPropCompressionBitsUniforms(
+      const PerGpuData& mark_gpu_data,
+      const std::vector<std::string_view>& prop_names) const;
+
  private:
   // Create new PerGpuData struct for gpus in pending_gpu_data_additions_
   void createPendingGpuData();

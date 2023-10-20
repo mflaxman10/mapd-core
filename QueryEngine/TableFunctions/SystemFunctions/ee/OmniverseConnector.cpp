@@ -112,14 +112,14 @@ int32_t* export_grid_mesh(const MeshType mesh_type,
   if (!is_grid_size_valid(grid_size_x, grid_size_y, num_rows)) {
     LOG(ERROR) << "export_grid_mesh: invalid grid size";
     mesh_data_size = 0;
-    return nullptr;
+    throw std::runtime_error("Invalid grid sizes");
   }
 
   // any points?
   if (num_rows == 0) {
-    LOG(ERROR) << "export_grid_mesh: invalid num_rows";
+    LOG(ERROR) << "export_grid_mesh: No grid mesh data (num rows = 0)";
     mesh_data_size = 0;
-    return nullptr;
+    throw std::runtime_error("No grid mesh data (num rows = 0)");
   }
 
   // start timer

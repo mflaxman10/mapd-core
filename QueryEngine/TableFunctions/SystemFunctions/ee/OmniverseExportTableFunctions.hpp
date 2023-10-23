@@ -289,15 +289,17 @@ tf_export_ov_buildings_polygons__cpu_template(TableFunctionManager& mgr,
     std::vector<std::vector<int32_t>> raw_poly_rings(num_rows);
     std::vector<std::vector<float>> raw_heights(num_rows);
     for (int64_t row = 0; row < num_rows; row++) {
+      auto rowid = rowids[row];
       if (polys.isNull(row)) {
-        auto const err_msg = "Null Poly at row " + std::to_string(row);
+        auto const err_msg = "Null Poly at rowid " + std::to_string(rowid);
         return mgr.ERROR_MESSAGE(err_msg);
       }
       auto const num_heights = heights[row].getSize();
       if constexpr (std::is_same_v<G, GeoMultiPolygon>) {
         auto const num_polys = polys[row].size();
         if (static_cast<int64_t>(num_polys) != num_heights) {
-          auto const err_msg = "Poly/Height count mismatch at row " + std::to_string(row);
+          auto const err_msg =
+              "Poly/Height count mismatch at rowid " + std::to_string(rowid);
           return mgr.ERROR_MESSAGE(err_msg);
         }
         for (size_t i = 0; i < num_polys; i++) {
@@ -314,7 +316,7 @@ tf_export_ov_buildings_polygons__cpu_template(TableFunctionManager& mgr,
       } else {
         if (num_heights != 1) {
           auto const err_msg =
-              "Heights array must only have 1 element at row " + std::to_string(row);
+              "Heights array must only have 1 element at rowid " + std::to_string(rowid);
           return mgr.ERROR_MESSAGE(err_msg);
         }
         auto const poly = polys[row];

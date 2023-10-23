@@ -35,7 +35,7 @@
 #endif
 #include <ThirdParty/stb/stb_image_write.h>
 
-#include <ThirdParty/poly2tri/poly2tri/poly2tri.h>
+#include <ThirdParty/earcut/include/earcut.hpp>
 
 //
 // namespace
@@ -758,23 +758,17 @@ template int8_t* export_buildings_texture(const int64_t* rowid,
 
 class Polygon {
  public:
-  using Points = std::vector<p2t::Point>;
-  using TriangleIndices = std::vector<std::array<int32_t, 3>>;
+  using Point = std::array<double, 2>;
+  using Ring = std::vector<Point>;
+  using Poly = std::vector<Ring>;
+  using Index = int32_t;
+  using Indices = std::vector<Index>;
 
   Polygon() = delete;
   explicit Polygon(const double* coords,
                    const int32_t* ring_sizes,
                    const int32_t first_ring,
                    const int32_t num_rings) {
-    // find max total points for this polygon
-    int32_t max_points = 0;
-    for (int32_t ring = first_ring; ring < first_ring + num_rings; ring++) {
-      max_points += ring_sizes[ring];
-    }
-
-    // reserve points
-    points_.reserve(max_points);
-
     // find ring_start for this polygon
     int32_t ring_start = 0;
     for (int32_t ring = 0; ring < first_ring; ring++) {
@@ -782,101 +776,47 @@ class Polygon {
       ring_start += ring_size;
     }
 
-    // build polygon
-    // first ring is exterior
-    // second and subsequent rings are holes
-#if EXPORT_HOLES
+    // can't enable holes here without supporting them in the triangle
+    // indices pass later, otherwise there will be vertical quads
+    // between the ends of each ring, which may well be visible
+    // @TODO handle holes!
+#if HANDLE_HOLES
+    // add rings
     for (int32_t ring = first_ring; ring < first_ring + num_rings; ring++) {
       auto const& ring_size = ring_sizes[ring];
-      addRing(coords, ring_start, ring_size);
+      Ring r;
+      for (int32_t point = 0; point < ring_size; point++) {
+        auto const x_index = (ring_start + point) * 2;
+        r.push_back({coords[x_index], coords[x_index + 1]});
+      }
+      poly_.emplace_back(std::move(r));
       ring_start += ring_size;
     }
 #else
-    addRing(coords, ring_start, ring_sizes[first_ring]);
+    Ring r;
+    for (int32_t point = 0; point < ring_sizes[first_ring]; point++) {
+      auto const x_index = (ring_start + point) * 2;
+      r.push_back({coords[x_index], coords[x_index + 1]});
+    }
+    poly_.emplace_back(std::move(r));
 #endif
   }
 
-  const Points& getPoints() const {
-    return points_;
+  const Ring& getPoints() const {
+    CHECK_EQ(poly_.size(), 1u);
+    return poly_[0];
   }
 
-  const TriangleIndices& getTriangleIndices() {
-    if (triangle_indices_.size() == 0) {
-      triangulate();
+  const Indices& triangulate() {
+    if (indices_.size() == 0) {
+      indices_ = mapbox::earcut<Index>(poly_);
     }
-    return triangle_indices_;
+    return indices_;
   }
 
  private:
-  struct point_comparator {
-    bool operator()(const p2t::Point& a, const p2t::Point& b) const {
-      return (a.x == b.x && a.y < b.y) || (a.x < b.x);
-    }
-  };
-
-  std::vector<p2t::Point> points_;
-  std::map<p2t::Point, int32_t, point_comparator> point_indices_;
-
-  std::unique_ptr<p2t::CDT> triangulator_;
-  TriangleIndices triangle_indices_;
-
-  void addRing(const double* coords, const int32_t ring_start, const int32_t ring_size) {
-    // temporary storage
-    std::map<p2t::Point, int32_t, point_comparator> ring_point_indices;
-    std::vector<p2t::Point*> ring_point_ptrs;
-
-    // coords for this ring
-    const double* ring_coords = coords + (ring_start * 2);
-
-    // build ring, skipping duplicate points
-    int32_t index = points_.size();
-    for (int32_t i = 0; i < ring_size; i++) {
-      auto const x = *ring_coords++;
-      auto const y = *ring_coords++;
-      auto const [itr, emplaced] =
-          ring_point_indices.try_emplace(p2t::Point(x, y), index);
-      if (!emplaced) {
-        LOG(WARNING) << "export_polygons: skipping duplicate point in ring";
-        continue;
-      }
-      CHECK_EQ(static_cast<size_t>(index), points_.size());
-      points_.emplace_back(x, y);
-      ring_point_ptrs.push_back(&points_[index]);
-      index++;
-    }
-
-    // add to triangulator
-    if (!triangulator_) {
-      triangulator_ = std::make_unique<p2t::CDT>(ring_point_ptrs);
-    } else {
-      triangulator_->AddHole(ring_point_ptrs);
-    }
-
-    // add to overall indices
-    for (auto const& rpi : ring_point_indices) {
-      auto const [itr, emplaced] = point_indices_.try_emplace(rpi.first, rpi.second);
-      if (!emplaced) {
-        LOG(WARNING) << "export_polygons: found duplicate point in hole";
-      }
-    }
-  }
-
-  void triangulate() {
-    // triangulate and build triangle indices list
-    triangulator_->Triangulate();
-    for (auto const& triangle : triangulator_->GetTriangles()) {
-      auto i0 = point_indices_.find(*triangle->GetPoint(0))->second;
-      auto i1 = point_indices_.find(*triangle->GetPoint(1))->second;
-      auto i2 = point_indices_.find(*triangle->GetPoint(2))->second;
-      if (static_cast<size_t>(i0) >= points_.size() ||
-          static_cast<size_t>(i1) >= points_.size() ||
-          static_cast<size_t>(i2) >= points_.size()) {
-        LOG(WARNING) << "export_polygons: skipping bad triangle";
-        i0 = i1 = i2 = 0;
-      }
-      triangle_indices_.emplace_back(std::array<int32_t, 3>{i0, i1, i2});
-    }
-  }
+  Poly poly_;
+  Indices indices_;
 };
 
 void export_polygons(const int64_t num_rows,
@@ -953,8 +893,8 @@ void export_polygons(const int64_t num_rows,
         // three per triangle
         // triangles of top and bottom faces
         // two triangles per side quad face
-        auto const& triangle_indices = polygons[poly].getTriangleIndices();
-        auto const num_triangles = triangle_indices.size();
+        auto const& indices = polygons[poly].triangulate();
+        auto const num_triangles = indices.size() / 3;
         auto const num_indices = (num_triangles * 3 * 2) + (num_points * 3 * 2);
         CHECK_EQ(num_indices % 3, 0);
         total_num_indices += num_indices;
@@ -1050,9 +990,9 @@ void export_polygons(const int64_t num_rows,
         auto const& polygon_points = polygons[poly].getPoints();
         auto const num_points = polygon_points.size();
         for (size_t i = 0; i < num_points; i++) {
-          float x = float(polygon_points[i].x - centroid_x);
+          float x = float(polygon_points[i][0] - centroid_x);
           float y = 0.0f;
-          float z = float(centroid_y - polygon_points[i].y);
+          float z = float(centroid_y - polygon_points[i][1]);
           p_points[points_index++] = x;
           p_points[points_index++] = y;
           p_points[points_index++] = z;
@@ -1064,9 +1004,9 @@ void export_polygons(const int64_t num_rows,
           max_z = std::max(max_z, z);
         }
         for (size_t i = 0; i < num_points; i++) {
-          float x = float(polygon_points[i].x - centroid_x);
+          float x = float(polygon_points[i][0] - centroid_x);
           float y = heights[poly];
-          float z = float(centroid_y - polygon_points[i].y);
+          float z = float(centroid_y - polygon_points[i][1]);
           p_points[points_index++] = x;
           p_points[points_index++] = y;
           p_points[points_index++] = z;
@@ -1075,19 +1015,19 @@ void export_polygons(const int64_t num_rows,
         }
 
         // Calculate indices for each triangle
-        auto const& triangle_indices = polygons[poly].getTriangleIndices();
-        auto const num_triangles = triangle_indices.size();
+        auto const& indices = polygons[poly].triangulate();
+        auto const num_indices = indices.size();
         // bottom
-        for (size_t i = 0; i < num_triangles; i++) {
-          p_indices[indices_index++] = indices_base + triangle_indices[i][0];
-          p_indices[indices_index++] = indices_base + triangle_indices[i][1];
-          p_indices[indices_index++] = indices_base + triangle_indices[i][2];
+        for (size_t i = 0; i < num_indices; i += 3) {
+          p_indices[indices_index++] = indices_base + indices[i];
+          p_indices[indices_index++] = indices_base + indices[i + 1];
+          p_indices[indices_index++] = indices_base + indices[i + 2];
         }
         // top
-        for (size_t i = 0; i < num_triangles; i++) {
-          p_indices[indices_index++] = indices_base + triangle_indices[i][0] + num_points;
-          p_indices[indices_index++] = indices_base + triangle_indices[i][1] + num_points;
-          p_indices[indices_index++] = indices_base + triangle_indices[i][2] + num_points;
+        for (size_t i = 0; i < num_indices; i += 3) {
+          p_indices[indices_index++] = indices_base + indices[i] + num_points;
+          p_indices[indices_index++] = indices_base + indices[i + 1] + num_points;
+          p_indices[indices_index++] = indices_base + indices[i + 2] + num_points;
         }
         // sides
         for (size_t i = 0; i < num_points; i++) {

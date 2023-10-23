@@ -133,14 +133,29 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
   // Single / grid material
   {
     auto builders = create_builders();
-    auto [type_info_ss, vertex_attr_ss, ubo_struct_builder] =
+    auto [type_info_ss, vertex_attr_ss, prop_getter_ss, ubo_struct_builder] =
         create_render_prop_injectors(single_grid_properties, "WIND_BARB_VERT_UBO_TYPE");
     builders[0]->replaceFirstTag("RenderPropertyTypeInfos", type_info_ss.str());
     builders[0]->replaceFirstTag("VertexProperties", vertex_attr_ss.str());
     builders[0]->replaceFirstTag("UniformProperties",
                                  ubo_struct_builder.createStructString());
-
+    builders[0]->replaceFirstTag("PropertyGetters", prop_getter_ss.str());
     builders[2]->replaceFirstTag("useUdirection", "1");
+
+    // interface blocks
+    gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
+    gfx::GlslStructBuilder geometry_inputs("GeometryShaderInputs");
+    generate_wind_barb_interface_blocks(geometry_inputs, fragment_inputs, true);
+
+    builders[0]->replaceFirstTag("GeometryShaderInputs",
+                                 geometry_inputs.createInterfaceBlockString(true));
+    builders[2]->replaceFirstTag(
+        "GeometryShaderInputs",
+        geometry_inputs.createInterfaceBlockString(true, std::nullopt, true));
+
+    auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
+    builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+    builders[2]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
 
     auto spirv_caches = shader_mgr.createCacheVector(std::move(builders), true);
 
@@ -151,14 +166,29 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
   // Field material
   {
     auto builders = create_builders();
-    auto [type_info_ss, vertex_attr_ss, ubo_struct_builder] =
+    auto [type_info_ss, vertex_attr_ss, prop_getter_ss, ubo_struct_builder] =
         create_render_prop_injectors(field_properties, "WIND_BARB_VERT_UBO_TYPE");
     builders[0]->replaceFirstTag("RenderPropertyTypeInfos", type_info_ss.str());
     builders[0]->replaceFirstTag("VertexProperties", vertex_attr_ss.str());
     builders[0]->replaceFirstTag("UniformProperties",
                                  ubo_struct_builder.createStructString());
+    builders[0]->replaceFirstTag("PropertyGetters", prop_getter_ss.str());
 
     builders[2]->replaceFirstTag("useUdirection", "0");
+
+    gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
+    gfx::GlslStructBuilder geometry_inputs("GeometryShaderInputs");
+    generate_wind_barb_interface_blocks(geometry_inputs, fragment_inputs, false);
+
+    builders[0]->replaceFirstTag("GeometryShaderInputs",
+                                 geometry_inputs.createInterfaceBlockString(true));
+    builders[2]->replaceFirstTag(
+        "GeometryShaderInputs",
+        geometry_inputs.createInterfaceBlockString(true, std::nullopt, true));
+
+    auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
+    builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+    builders[2]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
 
     auto spirv_caches = shader_mgr.createCacheVector(std::move(builders), true);
 

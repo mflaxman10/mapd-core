@@ -23,21 +23,29 @@ void stream_vertex_attr_decl(std::ostream& os,
   location++;
 };
 
+void stream_property_getter(std::ostream& os, const PropertyInfo& info) {
+  auto type_str =
+      info.type == gfx::BufferAttrType::kBool ? "int" : to_string_glsl_decl(info.type);
+  os << type_str << " get" << info.name << "(" << type_str << " " << info.name
+     << ") {\n  return " << info.name << ";\n}\n";
+}
+
 // Create the 3 required injectors and populate them with the contents of 'props'
 RenderPropInjectors create_render_prop_injectors(const std::vector<PropertyInfo>& props,
                                                  const std::string& ubo_name) {
-  std::stringstream type_info_ss;
-  std::stringstream vertex_attr_ss;
-  gfx::GlslStructBuilder ubo_struct_builder(ubo_name);
+  RenderPropInjectors rtn{ubo_name};
   int location = 0;
   for (auto const& prop : props) {
-    stream_property_type_info(type_info_ss, prop);
+    stream_property_type_info(rtn.type_info_stream, prop);
     if (prop.is_uniform) {
-      ubo_struct_builder.addMember(prop.name, prop.type);
+      rtn.ubo_struct_builder.addMember(prop.name,
+                                       prop.type == gfx::BufferAttrType::kBool
+                                           ? gfx::BufferAttrType::kInt
+                                           : prop.type);
     } else {
-      stream_vertex_attr_decl(vertex_attr_ss, prop.name, prop.type, location);
+      stream_vertex_attr_decl(rtn.vertex_attr_stream, prop.name, prop.type, location);
     }
+    stream_property_getter(rtn.getter_stream, prop);
   }
-  return {
-      std::move(type_info_ss), std::move(vertex_attr_ss), std::move(ubo_struct_builder)};
+  return rtn;
 };

@@ -27,6 +27,8 @@
 // flat float fStrokeWidth
 out <FragmentShaderInputs>;
 
+#define useUdirection <useUdirection>
+
 layout(std430) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
   mat3x2 uVPmatrix;
   float uInvViewportWidth;
@@ -42,8 +44,6 @@ layout(std430) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
 
 layout(points) in;
 layout(triangle_strip, max_vertices = 4) out;
-
-#define useUdirection <useUdirection>
 
 void processVertex() {
   float point_size = gPointSize[0];

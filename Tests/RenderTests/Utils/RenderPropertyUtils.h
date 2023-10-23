@@ -39,10 +39,23 @@ void stream_vertex_attr_decl(std::ostream& os,
                              gfx::BufferAttrType type,
                              int& location);
 
+// Write a get* function for the property to the stream
+// Output is in the form
+//   <glsldecl> get<name>(<glsldecl> <name>) {
+//     return <name>;
+//   }
+// Example
+//   float getsize(float size) {
+//     return size;
+//   }
+void stream_property_getter(std::ostream& os, const PropertyInfo& info);
+
 // Struct containing the various injection builders required to build a functional shader
 struct RenderPropInjectors {
+  RenderPropInjectors(const std::string& ubo_name) : ubo_struct_builder{ubo_name} {}
   std::stringstream type_info_stream;
   std::stringstream vertex_attr_stream;
+  std::stringstream getter_stream;
   gfx::GlslStructBuilder ubo_struct_builder;
 };
 

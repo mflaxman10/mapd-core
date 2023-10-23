@@ -99,28 +99,23 @@ vec2 NDCtoScreen(in vec2 p) {
  * Non-interpolated shader outputs.
  */
 #if isFillPass == 1 || isCircle == 1
-layout(location = 0) flat out uint64_t fRowId;  // the id of the primitive
-// location 1 reserved for accumIdx injection
-layout(location = 2) flat out vec4 fColor;   // the output color of the primitive
-#if isCircle == 1
-layout(location = 3) flat out float fWidth;
-layout(location = 4) flat out float fHeight;
-layout(location = 5) out vec2 fouterUVCoord;
-#if isFillPass == 0
-layout(location = 6) out vec2 finnerUVCoord;
-layout(location = 7) flat out float fStrokeWidth;
-#endif  // isFillPass == 0
-#endif  // isCircle == 1
-#else
-layout(location = 0) out uint64_t gRowId;
-// location 1 reserved for accumIdx injection
-layout(location = 2) out float gOpacity;
-layout(location = 3) out vec4 gColor;
-layout(location = 4) out float gStrokeWidth;
-layout(location = 5) out float gStrokeOpacity;
-layout(location = 6) out int gLineJoin;
-layout(location = 7) out float gMiterLimit;
-#endif  // isFillPass
+// flat uint64_t fRowId
+// flat int accumIdx (accumulation renders only)
+// flat vec4 fColor
+// if isCircle
+//   flat float fWidth
+//   flat float fHeight
+//   vec2 fouterUVCoord
+//   if !isFillPass
+//     vec2 finnerUVCoord
+//     flat float fStrokeWidth
+out <FragmentShaderInputs>;
+
+#else // isFillPass || isCircle
+
+// outputs for lineTemplate.geom
+out <GeometryShaderInputs>;
+#endif  // isFillPass || isCircle
 
 #define computeX <computeX>
 #define computeY <computeY>

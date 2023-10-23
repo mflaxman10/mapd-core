@@ -2,6 +2,28 @@
 
 #extension GL_ARB_shader_draw_parameters : require
 
+// Inputs
+
+// uint64_t gRowId[]
+// int gAccumIdx[] (accumulation renders only)
+// float gOpacity[]
+// vec4 gColor[]
+// float gStrokeWidth[]
+// float gStrokeOpacity[]
+// int gLineJoin[]
+// float gMiterLimit[]
+<GeometryShaderInputs>
+
+// Outputs
+
+// flat uint64_t fRowId
+// flat int accumIdx (accumulation renders only)
+// vec2 fNormDistCoords
+// flat vec4 fColor
+// flat float fOpacity
+// flat float fStrokeOpacity
+out <FragmentShaderInputs>;
+
 layout(lines_adjacency) in;
 layout(triangle_strip, max_vertices = 8) out;
 
@@ -24,30 +46,6 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
 #define LINE_JOIN_MITER 2
 
 #define NO_DIST_COORDS vec2(0.0)
-
-// start input data
-layout(location = 0) in uint64_t gRowId[];
-#if doStrokeAccum == 1
-layout(location = 1) in int gAccumIdx[];
-#endif
-layout(location = 2) in float gOpacity[];
-layout(location = 3) in vec4 gColor[];
-layout(location = 4) in float gStrokeWidth[];
-layout(location = 5) in float gStrokeOpacity[];
-layout(location = 6) in int gLineJoin[];
-layout(location = 7) in float gMiterLimit[];
-// end input data
-
-// start output data
-layout(location = 0) flat out uint64_t fRowId;
-#if doStrokeAccum == 1
-layout(location = 1) flat out int accumIdx;
-#endif
-layout(location = 2) out vec2 fNormDistCoords;
-layout(location = 3) flat out vec4 fColor;
-layout(location = 4) flat out float fOpacity;
-layout(location = 5) flat out float fStrokeOpacity;
-// end output data
 
 vec2 ScreentoNDC(in vec2 v) {
   float nx = ((2.0 / float(viewport.width)) * (v.x - viewport.x)) - 1.0;

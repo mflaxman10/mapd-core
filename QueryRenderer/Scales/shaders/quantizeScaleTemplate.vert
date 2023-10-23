@@ -33,14 +33,6 @@ bool isNullVal_<name>(in domainType_<name> val) {
 
 #define doAccum_QuantizeScale_<name> <doAccum>
 
-#if doAccum_QuantizeScale_<name> == 1
-#if supportsGeoAccum == 1
-layout(location = 1) out int gAccumIdx;
-#else
-layout(location = 1) flat out int accumIdx;   // the ordinal domain index for accumulations
-#endif
-#endif
-
 // TODO(croot): right now, if the quantize scale is a density
 // accumulation, we still find the index via the following math
 // unnecessarily. The better approach is to make a subroutine

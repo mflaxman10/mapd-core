@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include <glm/vec2.hpp>
+
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 
 namespace QueryRenderer {
 
@@ -33,5 +36,11 @@ struct SymbolDefinitions {
 };
 
 void init_symbol_defs(SymbolDefinitions& symbol_defs);
+
+void generate_fast_symbol_interface_blocks(
+    gfx::GlslStructBuilder& fragment_inputs,
+    std::optional<gfx::GlslStructBuilder>& geometry_inputs,
+    bool is_angle_uniform,
+    bool has_accumulator);
 
 }  // namespace QueryRenderer

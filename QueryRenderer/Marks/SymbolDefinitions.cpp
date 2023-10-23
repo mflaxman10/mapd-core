@@ -126,4 +126,61 @@ void init_symbol_defs(SymbolDefinitions& symbol_defs) {
   }
 }
 
+void generate_fast_symbol_interface_blocks(
+    gfx::GlslStructBuilder& fragment_inputs,
+    std::optional<gfx::GlslStructBuilder>& geometry_inputs,
+    bool is_angle_uniform,
+    bool has_accumulator) {
+  std::vector<gfx::GlslStructBuilder::Qualifier> quals = {
+      gfx::GlslStructBuilder::Qualifier::kFlat};
+
+  // flat uint64_t fRowId;
+  // flat uint fShapeType;
+  // flat vec4 fSymbolScale;
+  // flat float fPointSize;
+  // flat vec4 fFillColor;
+  // flat vec4 fStrokeColor;
+  // flat float fStrokeWidth;
+  // flat float fApproxMaxCoverage;
+  // flat float accumIdx (accumulation renders only)
+  // vec2 UV (angle and geometry shader only)
+  fragment_inputs.addMember("fRowId", gfx::BufferAttrType::kUint64, quals);
+  fragment_inputs.addMember("fShapeType", gfx::BufferAttrType::kUint, quals);
+  fragment_inputs.addMember("fSymbolScale", gfx::BufferAttrType::kVec4f, quals);
+  fragment_inputs.addMember("fPointSize", gfx::BufferAttrType::kFloat, quals);
+  fragment_inputs.addMember("fFillColor", gfx::BufferAttrType::kVec4f, quals);
+  fragment_inputs.addMember("fStrokeColor", gfx::BufferAttrType::kVec4f, quals);
+  fragment_inputs.addMember("fStrokeWidth", gfx::BufferAttrType::kFloat, quals);
+  fragment_inputs.addMember("fApproxMaxCoverage", gfx::BufferAttrType::kFloat, quals);
+  if (geometry_inputs) {
+    fragment_inputs.addMember("fUV", gfx::BufferAttrType::kVec2f);
+  }
+  if (has_accumulator) {
+    fragment_inputs.addMember("accumIdx", gfx::BufferAttrType::kInt, quals);
+  }
+
+  // flat uint64_t gRowId
+  // flat vec4 gFillColor
+  // flat vec4 gStrokeColor
+  // flat float gStrokeWidth
+  // flat uint gShapeType
+  // flat vec2 gPointSize
+  // float float gAngle (only when not uniform)
+  // flat int gAccumIdx (accumulation render only)
+  if (geometry_inputs) {
+    geometry_inputs->addMember("gRowId", gfx::BufferAttrType::kUint64, quals);
+    geometry_inputs->addMember("gFillColor", gfx::BufferAttrType::kVec4f, quals);
+    geometry_inputs->addMember("gStrokeColor", gfx::BufferAttrType::kVec4f, quals);
+    geometry_inputs->addMember("gStrokeWidth", gfx::BufferAttrType::kFloat, quals);
+    geometry_inputs->addMember("gShapeType", gfx::BufferAttrType::kUint, quals);
+    geometry_inputs->addMember("gPointSize", gfx::BufferAttrType::kVec2f, quals);
+    if (!is_angle_uniform) {
+      geometry_inputs->addMember("gAngle", gfx::BufferAttrType::kFloat, quals);
+    }
+    if (has_accumulator) {
+      geometry_inputs->addMember("gAccumIdx", gfx::BufferAttrType::kInt, quals);
+    }
+  }
+}
+
 }  // namespace QueryRenderer

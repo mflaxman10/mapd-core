@@ -95,4 +95,53 @@ void init_wind_barb_defs(WindBarbDefinitions& barb_defs) {
   }
 }
 
+void generate_wind_barb_interface_blocks(gfx::GlslStructBuilder& geometry_inputs,
+                                         gfx::GlslStructBuilder& fragment_inputs,
+                                         bool is_direction_uniform) {
+  // Build fragment shader input interface block
+  // Also used for vertex output in point mode
+  std::vector<gfx::GlslStructBuilder::Qualifier> quals = {
+      gfx::GlslStructBuilder::Qualifier::kFlat};
+
+  // flat uint64_t gRowId
+  // flat float gPointSize
+  // flat vec4 gFillColor
+  // flat vec4 gStrokeColor
+  // flat float gStrokeWidth
+  // flat uint gBarbId (mapped from speed)
+  // flat float gDirection (only when non-uniform)
+  // flat float gAnchorScale
+  geometry_inputs.addMember("gRowId", gfx::BufferAttrType::kUint64, quals);
+  geometry_inputs.addMember("gPointSize", gfx::BufferAttrType::kFloat, quals);
+  geometry_inputs.addMember("gFillColor", gfx::BufferAttrType::kVec4f, quals);
+  geometry_inputs.addMember("gStrokeColor", gfx::BufferAttrType::kVec4f, quals);
+  geometry_inputs.addMember("gStrokeWidth", gfx::BufferAttrType::kFloat, quals);
+  geometry_inputs.addMember("gBarbId", gfx::BufferAttrType::kUint, quals);
+  geometry_inputs.addMember("gAnchorScale", gfx::BufferAttrType::kFloat, quals);
+  if (!is_direction_uniform) {
+    geometry_inputs.addMember("gDirection", gfx::BufferAttrType::kFloat, quals);
+  }
+
+  // flat uint64_t fRowId
+  // vec2 fUV
+  // flat uint fBarbId
+  // flat float fPointScale
+  // flat float fPointSize
+  // flat float fApproxMaxCoverage
+  // flat float fAnchorScale
+  // flat vec4 fFillColor
+  // flat vec4 fStrokeColor
+  // flat float fStrokeWidth
+  fragment_inputs.addMember("fRowId", gfx::BufferAttrType::kUint64, quals);
+  fragment_inputs.addMember("fUV", gfx::BufferAttrType::kVec2f);
+  fragment_inputs.addMember("fBarbId", gfx::BufferAttrType::kUint, quals);
+  fragment_inputs.addMember("fPointScale", gfx::BufferAttrType::kFloat, quals);
+  fragment_inputs.addMember("fPointSize", gfx::BufferAttrType::kFloat, quals);
+  fragment_inputs.addMember("fApproxMaxCoverage", gfx::BufferAttrType::kFloat, quals);
+  fragment_inputs.addMember("fAnchorScale", gfx::BufferAttrType::kFloat, quals);
+  fragment_inputs.addMember("fFillColor", gfx::BufferAttrType::kVec4f, quals);
+  fragment_inputs.addMember("fStrokeColor", gfx::BufferAttrType::kVec4f, quals);
+  fragment_inputs.addMember("fStrokeWidth", gfx::BufferAttrType::kFloat, quals);
+}
+
 }  // namespace QueryRenderer

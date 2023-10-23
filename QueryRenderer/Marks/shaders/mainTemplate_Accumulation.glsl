@@ -3,7 +3,6 @@
 //
 #define numAccumTextures_<name> <numAccumTextures>
 layout(r32ui) uniform coherent restrict uimage2DArray inTxArrayPixelCounter;
-layout(location = 1) flat in int accumIdx;
 
 // stub
 void accumulate() {}

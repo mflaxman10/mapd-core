@@ -38,14 +38,11 @@ bool isNullVal_<name>(in domainType_<name> val) {
 
 #define doAccum_QuantitativeScale_<name> <doAccum>
 
-#if doAccum_QuantitativeScale_<name> == 1
-#if supportsGeoAccum == 1
-layout(location = 1) out int gAccumIdx;
-#else
-layout(location = 1) flat out int accumIdx;   // the ordinal domain index for accumulations
-#endif
-#else
+//
+// Not accumulating
+//
 
+#if doAccum_QuantitativeScale_<name> == 0
 //
 // Quantitative transform prototype
 //
@@ -156,7 +153,7 @@ rangeType_<name> colorInterpHslHclLong_<name>(
   return defaultInterp_<name>(v1, v2, t);
 }
 
-#endif // doAccum_QuantitativeScale_<name>
+#endif // doAccum_QuantitativeScale_<name> (not accumulating)
 
 rangeType_<name> evalQuantitativeScale_<name>(in domainType_<name> domainVal) {
   domainType_<name> val1;

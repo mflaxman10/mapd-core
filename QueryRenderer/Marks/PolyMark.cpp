@@ -17,6 +17,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Marks/LineUtils.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
@@ -304,6 +305,22 @@ void PolyMark::updateShader() {
     std::stringstream get_prop_ss;
     streamPropertyGetters(used_stroke_props_const_, get_prop_ss, &proj_policy);
     line_builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
+
+    gfx::GlslStructBuilder geometry_inputs("GeometryShaderInputs");
+    gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
+    generate_line_interface_blocks(geometry_inputs, fragment_inputs, hasAccumulator());
+
+    // Write geometry shader inputs to vertex and geometry shaders
+    line_builders[0]->replaceFirstTag("GeometryShaderInputs",
+                                      geometry_inputs.createInterfaceBlockString(true));
+    line_builders[2]->replaceFirstTag(
+        "GeometryShaderInputs",
+        geometry_inputs.createInterfaceBlockString(true, std::nullopt, true));
+
+    // Write fragment shader inputs to geometry and fragment shaders
+    auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
+    line_builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+    line_builders[2]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
 
     buildShaders(line_builders,
                  used_stroke_props_const_,

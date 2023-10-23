@@ -1,6 +1,7 @@
 #pragma once
 
-#include <map>
+#include <functional>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -27,6 +28,9 @@ class GlslStructBuilder {
                  bool is_array = false,
                  int array_size = 1);
 
+  // Create a copy of this builder with a unique name
+  GlslStructBuilder clone(const std::string& new_name);
+
   // Create a struct string that is legal in GLSL and C++ (when using glm)
   // Ignores qualifiers
   std::string createStructString() const;
@@ -36,11 +40,15 @@ class GlslStructBuilder {
   // do_auto_locations will add the `layout (location=N)` declaration to each member
   // and is useful for shader interface blocks (e.g. vertex to fragment)
   // reserved_locations will be skipped when do_auto_locations is enabled
-  std::string createInterfaceBlockString(bool do_auto_locations,
-                                         const std::set<int>& reserved_locations) const;
+  using locations_ref_type = std::reference_wrapper<const std::set<int>>;
+  std::string createInterfaceBlockString(
+      bool do_auto_locations,
+      std::optional<locations_ref_type> reserved_locations = std::nullopt,
+      bool is_geometry_shader = false) const;
 
  private:
   struct MemberInfo {
+    std::string name;
     BufferAttrType type = BufferAttrType::kCOUNT;
     std::vector<Qualifier> qualifiers;
     bool is_array = false;
@@ -48,7 +56,8 @@ class GlslStructBuilder {
   };
 
   std::string name_;
-  std::map<std::string, MemberInfo> member_map_;
+  std::vector<MemberInfo> member_vector_;  // maintains ordering
+  std::set<std::string> member_set_;       // enforces uniqueness
 };
 
 }  // namespace gfx

@@ -3,17 +3,23 @@
 #include <Utils/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
-// Color conversion stubs
-vec4 transformfillColorToRGB(in vec4 c) { return c; }
-vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in uint c) { return vec4(0); }
-vec4 unpackstrokeColor(in uint c) { return vec4(0); }
-
 // Input RenderProperties
 <RenderPropertyTypeInfos>
 
 // Vertex attribute inputs
 <VertexProperties>
+
+// Outputs
+
+// flat uint64_t gRowId
+// flat float gPointSize
+// flat vec4 gFillColor
+// flat vec4 gStrokeColor
+// flat float gStrokeWidth
+// flat uint gBarbId
+// flat float gDirection // only if not uniform
+// flat float gAnchorScale
+out <GeometryShaderInputs>;
 
 // Uniform RenderProperties
 layout(std430) uniform <UniformProperties>;
@@ -31,6 +37,12 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
+// Color conversion stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
+
 // get* functions for properties
 <PropertyGetters>
 
@@ -46,17 +58,6 @@ inTy projecty(in inTy y) {
 #define NUM_BARB_TYPES <numBarbTypes>
 #define numid <numid>
 #define useKey <useKey>
-
-layout(location = 0) flat out uint64_t gRowId;
-layout(location = 1) flat out float gPointSize;
-layout(location = 2) flat out vec4 gFillColor;
-layout(location = 3) flat out vec4 gStrokeColor;
-layout(location = 4) flat out float gStrokeWidth;
-layout(location = 5) flat out uint gBarbId; // mapped from speed
-#if useUdirection == 0
-layout(location = 6) flat out float gDirection;
-#endif
-layout(location = 7) flat out float gAnchorScale;
 
 void processEmptyVertex() {
   gl_Position = vec4(-10, -10, -10, 0);

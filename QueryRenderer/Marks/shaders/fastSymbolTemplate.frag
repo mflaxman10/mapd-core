@@ -2,6 +2,20 @@
 #include <Marks/fastSymbolDefines.glsl>
 #include <Marks/sdfUtils.glsl>
 
+// Inputs
+
+// flat uint64_t fRowId
+// flat uint fShapeType
+// flat vec4 fSymbolScale
+// flat in float fPointSize
+// flat vec4 fFillColor
+// flat vec4 fStrokeColor
+// flat float fStrokeWidth
+// flat float fApproxMaxCoverage
+// vec2 fUV (geometry shader mode only)
+// flat int accumIdx (accumulation render only)
+in <FragmentShaderInputs>;
+
 #define USING_GEOM_SHADER <usingGeomShader>
 #define IS_MULTISAMPLING <isMultiSampling>
 
@@ -20,21 +34,6 @@ layout(std430) uniform SYMBOL_DEF_UBO_TYPE {
   uint uVertOffsets[NUM_SYMBOL_TYPES];
   vec2 uSymbolVerts[<numSymbolVerts>];
 };
-
-layout(location = 0) flat in uint64_t fRowId;
-// location 1 reserved for accumIdx injection
-// symbol inputs
-#if USING_GEOM_SHADER == 1
-layout(location = 2) in vec2 fUV;
-#endif
-layout(location = 3) flat in uint fShapeType;
-layout(location = 4) flat in vec4 fSymbolScale;
-layout(location = 5) flat in float fPointSize;
-
-layout(location = 6) flat in vec4 fFillColor;
-layout(location = 7) flat in vec4 fStrokeColor;
-layout(location = 8) flat in float fStrokeWidth;
-layout(location = 9) flat in float fApproxMaxCoverage;
 
 // Stub for color mapping function (dynamically bound)
 vec4 mapDistanceToColor(in float, in bool) {return vec4(0);}

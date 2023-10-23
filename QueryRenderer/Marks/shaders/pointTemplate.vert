@@ -6,15 +6,18 @@
 #include <Marks/coordConvertSubroutines.glsl>
 #include <Marks/slabAddressTable.glsl>
 
-// Color conversion declaration stubs
-vec4 transformfillColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in uint c) { return vec4(0); }
-
 // RenderProperty type info defines
 <RenderPropertyTypeInfos>
 
 // Vertex attribute inputs
 <VertexProperties>
+
+// Outputs
+
+// flat uint64_t fRowId
+// flat float fPointSize
+// flat vec4 fColor
+out <FragmentShaderInputs>;
 
 // Uniform RenderProperties
 layout(std430) uniform <UniformProperties>;
@@ -31,6 +34,10 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
+// Color conversion declaration stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
+
 // get* functions for properties
 <PropertyGetters>
 
@@ -42,9 +49,6 @@ inTx projectx(in inTx x) {
 inTy projecty(in inTy y) {
   return y;
 }
-
-// Outputs to fragment shader
-out <VertexOutputs>;
 
 // General #defines
 #define numid <numid>

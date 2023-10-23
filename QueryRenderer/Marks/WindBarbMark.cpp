@@ -216,6 +216,27 @@ void WindBarbMark::updateShader() {
 
   addCommonRenderPropUniforms(ubo_struct_builder);
 
+  bool is_direction_uniform = prop_buf_loc_state_.uniform_props.count(&direction_);
+
+  // Build fragment shader input interface block
+  // Also used for vertex output in point mode
+
+  gfx::GlslStructBuilder geometry_inputs("GeometryShaderInputs");
+  gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
+  generate_wind_barb_interface_blocks(
+      geometry_inputs, fragment_inputs, is_direction_uniform);
+
+  builders[0]->replaceFirstTag("GeometryShaderInputs",
+                               geometry_inputs.createInterfaceBlockString(true));
+  builders[2]->replaceFirstTag(
+      "GeometryShaderInputs",
+      geometry_inputs.createInterfaceBlockString(true, std::nullopt, true));
+  builders[2]->replaceFirstTag("useUdirection", is_direction_uniform ? "1" : "0");
+
+  auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
+  builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+  builders[2]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());

@@ -1,9 +1,14 @@
 // FRAGMENT SHADER
 
+// Inputs
+
+// flat uint64_t fRowId
+// flat float fPointSize
+// flat vec4 fColor
+in <FragmentShaderInputs>;
+
 #define IS_MULTISAMPLING <isMultiSampling>
 #define DO_DEVICE_LOST_TEST_LOOP <doDeviceLostTestLoop>
-
-in <VertexInputs>;
 
 #if DO_DEVICE_LOST_TEST_LOOP
 layout(std430) uniform POINT_FRAG_UBO_TYPE {

@@ -6,6 +6,7 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/Marks/LineUtils.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
@@ -127,6 +128,23 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
   ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
 
   addCommonRenderPropUniforms(ubo_struct_builder);
+
+  // Build stage interface blocks
+  gfx::GlslStructBuilder geometry_inputs("GeometryShaderInputs");
+  gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
+  generate_line_interface_blocks(geometry_inputs, fragment_inputs, hasAccumulator());
+
+  // Write geometry shader inputs to vertex and geometry shaders
+  builders[0]->replaceFirstTag("GeometryShaderInputs",
+                               geometry_inputs.createInterfaceBlockString(true));
+  builders[2]->replaceFirstTag(
+      "GeometryShaderInputs",
+      geometry_inputs.createInterfaceBlockString(true, std::nullopt, true));
+
+  // Write geometry shader inputs to vertex and geometry shaders
+  auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
+  builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+  builders[2]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
 
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",

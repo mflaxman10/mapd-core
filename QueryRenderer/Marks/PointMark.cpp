@@ -126,18 +126,21 @@ void PointMark::updateShader() {
   addCommonRenderPropUniforms(ubo_struct_builder);
 
   // Build vertex->fragment interface block
-  gfx::GlslStructBuilder block_builder("FragShaderInputs");
+  gfx::GlslStructBuilder block_builder("FragmentShaderInputs");
   std::vector<gfx::GlslStructBuilder::Qualifier> quals = {
       gfx::GlslStructBuilder::Qualifier::kFlat};
   block_builder.addMember("fRowId", gfx::BufferAttrType::kUint64, quals);
   block_builder.addMember("fColor", gfx::BufferAttrType::kVec4f, quals);
   block_builder.addMember("fPointSize", gfx::BufferAttrType::kFloat, quals);
-  // Generate string, reserving location=1 for accumIdx;
-  auto block_str = block_builder.createInterfaceBlockString(true, {1});
+  if (hasAccumulator()) {
+    block_builder.addMember("accumIdx", gfx::BufferAttrType::kInt, quals);
+  }
+
+  auto block_str = block_builder.createInterfaceBlockString(true);
 
   // vertex -> fragment interface block
-  builders[0]->replaceFirstTag("VertexOutputs", block_str);
-  builders[1]->replaceFirstTag("VertexInputs", block_str);
+  builders[0]->replaceFirstTag("FragmentShaderInputs", block_str);
+  builders[1]->replaceFirstTag("FragmentShaderInputs", block_str);
 
   builders[0]->setExternalUniformBuffers({"SLAB_ADDRESS_TABLE_UBO"});
 

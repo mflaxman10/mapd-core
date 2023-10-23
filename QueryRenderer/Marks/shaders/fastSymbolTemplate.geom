@@ -1,25 +1,38 @@
 // GEOMETRY SHADER
 #include <Marks/fastSymbolDefines.glsl>
 
+// Inputs
+
+// flat uint64_t gRowId[]
+// flat vec4 gFillColor[]
+// flat vec4 gStrokeColor[]
+// flat float gStrokeWidth[]
+// flat uint gShapeType[]
+// flat vec2 gPointSize[]
+// flat float gAngle (only when not uniform)
+// flat int gAccumIdx[] (accumulation render only)
+<GeometryShaderInputs>
+
+// Outputs
+
+// flat uint64_t fRowId
+// flat uint fShapeType
+// flat vec4 fSymbolScale
+// flat float fPointSize
+// flat vec4 fFillColor
+// flat vec4 fStrokeColor
+// flat float fStrokeWidth
+// flat float fApproxMaxCoverage
+// vec2 fUV
+// flat int accumIdx (accumulation render only)
+out <FragmentShaderInputs>;
+
 layout(points) in;
 layout(triangle_strip, max_vertices = 4) out;
 
 #define doAccumIndex <doAccumIndex>
 #define useUangle <useUangle>
 #define doHeatmapEdgePad <doHeatmapEdgePad>
-
-layout(location = 0) flat in uint64_t gRowId[];
-#if doAccumIndex == 1
-layout(location = 1) in int gAccumIdx[];
-#endif
-layout(location = 2) flat in vec4 gFillColor[];
-layout(location = 3) flat in vec4 gStrokeColor[];
-layout(location = 4) flat in float gStrokeWidth[];
-layout(location = 5) flat in uint gShapeType[];
-layout(location = 6) flat in vec2 gPointSize[];
-#if useUangle == 0
-layout(location = 7) flat in float gAngle[];
-#endif // useUangle
 
 layout(std430) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
   float uPivotx;
@@ -32,20 +45,6 @@ layout(std430) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
   float uCosAngle;
 #endif // useUangle
 };
-
-layout(location = 0) flat out uint64_t fRowId;
-#if doAccumIndex == 1
-layout(location = 1) flat out int accumIdx;
-#endif
-layout(location = 2) out vec2 fUV;
-
-layout(location = 3) flat out uint fShapeType;
-layout(location = 4) flat out vec4 fSymbolScale;
-layout(location = 5) flat out float fPointSize;
-layout(location = 6) flat out vec4 fFillColor;
-layout(location = 7) flat out vec4 fStrokeColor;
-layout(location = 8) flat out float fStrokeWidth;
-layout(location = 9) flat out float fApproxMaxCoverage;
 
 void processVertex() {
   vec2 point_size = gPointSize[0];

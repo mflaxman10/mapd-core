@@ -507,6 +507,7 @@ void SymbolMark_Proc::updateShader() {
 
   auto& shader_mgr = ctx_.getShaderManager();
   auto do_angle = doAngle();
+  auto has_accumulator = hasAccumulator();
 
   // Create builders and replace tags
   ShaderManager::BuilderUqPtrVector builders;
@@ -534,6 +535,33 @@ void SymbolMark_Proc::updateShader() {
   ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
 
   addCommonRenderPropUniforms(ubo_struct_builder);
+
+  // Build fragment shader input interface block
+  // Also used for vertex output in point mode
+  gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
+  std::optional<gfx::GlslStructBuilder> geometry_inputs =
+      do_angle ? std::optional<gfx::GlslStructBuilder>{"GeometryShaderInputs"}
+               : std::nullopt;
+
+  generate_fast_symbol_interface_blocks(fragment_inputs,
+                                        geometry_inputs,
+                                        prop_buf_loc_state_.uniform_props.count(&angle_),
+                                        has_accumulator);
+
+  auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
+  builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+
+  if (do_angle) {
+    builders[0]->replaceFirstTag("GeometryShaderInputs",
+                                 geometry_inputs->createInterfaceBlockString(true));
+    builders[2]->replaceFirstTag(
+        "GeometryShaderInputs",
+        geometry_inputs->createInterfaceBlockString(true, std::nullopt, true));
+    builders[2]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+  } else {
+    builders[0]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+    builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+  }
 
   // Vertex shader render prop inputs
   builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
@@ -574,10 +602,10 @@ void SymbolMark_Proc::updateShader() {
   builders[0]->replaceFirstTag("doHeatmapEdgePad", std::to_string(is_binned_heatmap_));
 
   // Insert geometry shader defines
-  auto has_accumulator = render_props_->fill_color->hasAccumulator();
+  auto has_fill_accumulator = render_props_->fill_color->hasAccumulator();
   if (do_angle) {
     // Insert accumIdx passthrough in the geometry shader for accumulation support
-    builders[2]->replaceFirstTag("doAccumIndex", std::to_string(has_accumulator));
+    builders[2]->replaceFirstTag("doAccumIndex", std::to_string(has_fill_accumulator));
     // Heatmap pad
     builders[2]->replaceFirstTag("doHeatmapEdgePad", std::to_string(is_binned_heatmap_));
     // The geometry shader needs the useUangle flag, but no other defines, so use tag

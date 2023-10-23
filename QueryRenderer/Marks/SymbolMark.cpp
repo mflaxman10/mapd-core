@@ -7,6 +7,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Marks/LineUtils.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
@@ -641,6 +642,32 @@ void SymbolMark::updateShader() {
   MarkProjectionShaderPolicy proj_policy(
       {render_props_->x.get(), render_props_->y.get()});
 
+  auto has_accumulator = hasAccumulator();
+
+  // Fragment shader inputs
+
+  // if isFillPass || isCircle
+  //   flat uint64_t fRowId
+  //   flat vec4 fColor
+  //   flat int accumIdx (accumulation renders only)
+  //   if isCircle
+  //     flat out float fWidth
+  //     flat out float fHeight
+  //     vec2 fouterUVCoord
+  //     if !isFillPass
+  //       vec2 finnerUVCoord
+  //       flat float fStrokeWidth
+  std::vector<gfx::GlslStructBuilder::Qualifier> quals = {
+      gfx::GlslStructBuilder::Qualifier::kFlat};
+
+  gfx::GlslStructBuilder base_fragment_inputs("BaseFragmentInputs");
+  base_fragment_inputs.addMember("fRowId", gfx::BufferAttrType::kUint64, quals);
+  base_fragment_inputs.addMember("fColor", gfx::BufferAttrType::kVec4f);
+  if (has_accumulator) {
+    base_fragment_inputs.addMember("accumIdx", gfx::BufferAttrType::kInt, quals);
+  }
+  auto base_fragment_inputs_str = base_fragment_inputs.createInterfaceBlockString(true);
+
   if (do_fill) {
     circle_fill_builders = shader_mgr.createBuilderVector(
         {{"Marks/symbolTemplate.vert"}, {"Marks/symbolTemplate.frag"}});
@@ -677,10 +704,26 @@ void SymbolMark::updateShader() {
       geom_fill_builders = shader_mgr.cloneBuilderVector(circle_fill_builders);
       geom_fill_builders[0]->replaceFirstTag("isCircle", "0");
       geom_fill_builders[1]->replaceFirstTag("isCircle", "0");
+      geom_fill_builders[0]->replaceFirstTag("FragmentShaderInputs",
+                                             base_fragment_inputs_str);
+      geom_fill_builders[1]->replaceFirstTag("FragmentShaderInputs",
+                                             base_fragment_inputs_str);
       buildShaders(geom_fill_builders, used_fill_props_const_);
     }
 
     if (requires_circle_shaders) {
+      auto circle_fragment_inputs =
+          base_fragment_inputs.clone("CircleFillFragmentInputs");
+      circle_fragment_inputs.addMember("fWidth", gfx::BufferAttrType::kFloat, quals);
+      circle_fragment_inputs.addMember("fHeight", gfx::BufferAttrType::kFloat, quals);
+      circle_fragment_inputs.addMember("fouterUVCoord", gfx::BufferAttrType::kVec2f);
+      auto circle_fragment_shader_inputs_str =
+          circle_fragment_inputs.createInterfaceBlockString(true);
+      circle_fill_builders[0]->replaceFirstTag("FragmentShaderInputs",
+                                               circle_fragment_shader_inputs_str);
+      circle_fill_builders[1]->replaceFirstTag("FragmentShaderInputs",
+                                               circle_fragment_shader_inputs_str);
+
       circle_fill_builders[0]->replaceFirstTag("isCircle", "1");
       circle_fill_builders[1]->replaceFirstTag("isCircle", "1");
       buildShaders(circle_fill_builders, used_fill_props_const_);
@@ -717,6 +760,22 @@ void SymbolMark::updateShader() {
       auto circle_stroke_frag_builder =
           shader_mgr.createBuilder("Marks/symbolTemplate.frag");
 
+      auto circle_fragment_inputs =
+          base_fragment_inputs.clone("CircleStrokeFragmentInputs");
+      circle_fragment_inputs.addMember("fWidth", gfx::BufferAttrType::kFloat, quals);
+      circle_fragment_inputs.addMember("fHeight", gfx::BufferAttrType::kFloat, quals);
+      circle_fragment_inputs.addMember("fouterUVCoord", gfx::BufferAttrType::kVec2f);
+      circle_fragment_inputs.addMember("finnerUVCoord", gfx::BufferAttrType::kVec2f);
+      circle_fragment_inputs.addMember(
+          "fStrokeWidth", gfx::BufferAttrType::kFloat, quals);
+
+      auto circle_fragment_inputs_str =
+          circle_fragment_inputs.createInterfaceBlockString("CircleStrokeFragmentInputs");
+      circle_stroke_vert_builder->replaceFirstTag("FragmentShaderInputs",
+                                                  circle_fragment_inputs_str);
+      circle_stroke_frag_builder->replaceFirstTag("FragmentShaderInputs",
+                                                  circle_fragment_inputs_str);
+
       circle_stroke_vert_builder->replaceFirstTag("isCircle", "1");
       circle_stroke_frag_builder->replaceFirstTag("isCircle", "1");
       circle_stroke_frag_builder->replaceFirstTag("isFillPass", "0");
@@ -733,6 +792,21 @@ void SymbolMark::updateShader() {
       auto stroke_geom_builder = shader_mgr.createBuilder("Marks/lineTemplate.geom");
       stroke_vert_builder->replaceFirstTag("isCircle", "0");
       stroke_geom_builder->replaceFirstTag("doStrokeAccum", "0");
+
+      gfx::GlslStructBuilder geometry_inputs("GeometryShaderInputs");
+      gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
+      generate_line_interface_blocks(geometry_inputs, fragment_inputs, has_accumulator);
+
+      stroke_vert_builder->replaceFirstTag(
+          "GeometryShaderInputs", geometry_inputs.createInterfaceBlockString(true, {}));
+      stroke_geom_builder->replaceFirstTag(
+          "GeometryShaderInputs",
+          geometry_inputs.createInterfaceBlockString(true, std::nullopt, true));
+
+      auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
+      stroke_geom_builder->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+      stroke_frag_builder->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
+
       geom_stroke_builders.push_back(std::move(stroke_vert_builder));
       geom_stroke_builders.push_back(std::move(stroke_frag_builder));
       geom_stroke_builders.push_back(std::move(stroke_geom_builder));

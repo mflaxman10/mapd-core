@@ -1,24 +1,31 @@
 // GEOMETRY SHADER
 #include <Marks/fastSymbolDefines.glsl>
 
-#define NUM_BARB_TYPES <numBarbTypes>
-#define DO_MIRROR_Y <doMirrorY>
+// Inputs
 
-layout(points) in;
-layout(triangle_strip, max_vertices = 4) out;
+// flat uint64_t gRowId[]
+// flat float gPointSize[]
+// flat vec4 gFillColor[]
+// flat vec4 gStrokeColor[]
+// flat float gStrokeWidth[]
+// flat uint gBarbId[]
+// flat float gDirection[] // only if not uniform
+// flat float gAnchorScale[]
+<GeometryShaderInputs>
 
-#define useUdirection <useUdirection>
+// Outputs
 
-layout(location = 0) flat in uint64_t gRowId[];
-layout(location = 1) flat in float gPointSize[];
-layout(location = 2) flat in vec4 gFillColor[];
-layout(location = 3) flat in vec4 gStrokeColor[];
-layout(location = 4) flat in float gStrokeWidth[];
-layout(location = 5) flat in uint gBarbId[]; // mapped from speed
-#if useUdirection == 0
-layout(location = 6) flat in float gDirection[];
-#endif
-layout(location = 7) flat in float gAnchorScale[];
+// flat uint64_t fRowId
+// vec2 fUV
+// flat uint fBarbId
+// flat float fPointScale
+// flat float fPointSize
+// flat float fApproxMaxCoverage
+// flat float fAnchorScale
+// flat vec4 fFillColor
+// flat vec4 fStrokeColor
+// flat float fStrokeWidth
+out <FragmentShaderInputs>;
 
 layout(std430) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
   mat3x2 uVPmatrix;
@@ -30,16 +37,13 @@ layout(std430) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
 #endif // useUdirection
 };
 
-layout(location = 0) flat out uint64_t fRowId;
-layout(location = 1) out vec2 fUV;
-layout(location = 2) flat out uint fBarbId;
-layout(location = 3) flat out float fPointScale;
-layout(location = 4) flat out float fPointSize;
-layout(location = 5) flat out float fApproxMaxCoverage;
-layout(location = 6) flat out float fAnchorScale;
-layout(location = 7) flat out vec4 fFillColor;
-layout(location = 8) flat out vec4 fStrokeColor;
-layout(location = 9) flat out float fStrokeWidth;
+#define NUM_BARB_TYPES <numBarbTypes>
+#define DO_MIRROR_Y <doMirrorY>
+
+layout(points) in;
+layout(triangle_strip, max_vertices = 4) out;
+
+#define useUdirection <useUdirection>
 
 void processVertex() {
   float point_size = gPointSize[0];

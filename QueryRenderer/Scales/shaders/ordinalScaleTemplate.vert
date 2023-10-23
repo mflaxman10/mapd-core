@@ -31,14 +31,6 @@ bool isNullVal_<name>(in domainType_<name> val) {
 
 #define doAccum_OrdinalScale_<name> <doAccum>
 
-#if doAccum_OrdinalScale_<name> == 1
-#if supportsGeoAccum == 1
-layout(location = 1) out int gAccumIdx;
-#else
-layout(location = 1) flat out int accumIdx;   // the ordinal domain index for accumulations
-#endif
-#endif
-
 rangeType_<name> evalOrdinalScale_<name>(in domainType_<name> category) {
   int idx = -1;
   rangeType_<name> val = uDefault_<name>;

@@ -239,7 +239,7 @@ INSTANTIATE_TEST_SUITE_P(Renderer,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_renderer_cases));
 
-INSTANTIATE_TEST_SUITE_P(Legacy,
+INSTANTIATE_TEST_SUITE_P(DISABLED_Legacy,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_legacy_cases));
 

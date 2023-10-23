@@ -1,6 +1,20 @@
 // FRAGMENT SHADER
 #include <Marks/sdfUtils.glsl>
 
+// Inputs
+
+// flat uint64_t fRowId
+// vec2 fUV (geometry shader variant)
+// flat uint fBarbId
+// flat float fPointScale
+// flat float fPointSize
+// flat float fApproxMaxCoverage
+// flat float fAnchorScale
+// flat vec4 fFillColor
+// flat vec4 fStrokeColor
+// flat float fStrokeWidth
+in <FragmentShaderInputs>;
+
 #define NUM_BARB_TYPES <numBarbTypes>
 #define IS_MULTISAMPLING <isMultiSampling>
 #define SHOW_BILLBOARD <showBillboard>
@@ -20,17 +34,6 @@ layout(std430) uniform BARB_DEF_UBO_TYPE {
   uint uPennantOffsets[NUM_BARB_TYPES];
   vec2 uBarbVerts[<numBarbVerts>];
 };
-
-layout(location = 0) flat in uint64_t fRowId;
-layout(location = 1) in vec2 fUV;
-layout(location = 2) flat in uint fBarbId;
-layout(location = 3) flat in float fPointScale;
-layout(location = 4) flat in float fPointSize;
-layout(location = 5) flat in float fApproxMaxCoverage;
-layout(location = 6) flat in float fAnchorScale;
-layout(location = 7) flat in vec4 fFillColor;
-layout(location = 8) flat in vec4 fStrokeColor;
-layout(location = 9) flat in float fStrokeWidth;
 
 float pdot(in vec2 a, in vec2 b, in vec2 c) {
   return (a.x - c.x) * (b.y - c.y) - (b.x - c.x) * (a.y - c.y);

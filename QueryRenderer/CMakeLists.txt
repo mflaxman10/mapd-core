@@ -150,6 +150,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/PointMark.cpp
   Marks/PolyMark.cpp
   Marks/LineMark.cpp
+  Marks/LineUtils.cpp
   Marks/SymbolMark.cpp
   Marks/SymbolMark_Proc.cpp
   Marks/SymbolDefinitions.cpp

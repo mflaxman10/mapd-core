@@ -8,15 +8,23 @@
 #include <Marks/coordConvertSubroutines.glsl>
 #include <Marks/slabAddressTable.glsl>
 
-// Color conversion stubs
-vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-vec4 unpackstrokeColor(in uint c) { return vec4(0); }
-
 // Input RenderProperties
 <RenderPropertyTypeInfos>
 
 // Vertex attribute inputs
 <VertexProperties>
+
+// Outputs
+
+// uint64_t gRowId
+// int accumIdx (accumulation renders only)
+// float gOpacity
+// vec4 gColor
+// float gStrokeWidth
+// float gStrokeOpacity
+// int gLineJoin
+// float gMiterLimit
+out <GeometryShaderInputs>;
 
 // Uniform RenderProperties
 layout(std430) uniform <UniformProperties>;
@@ -47,6 +55,10 @@ layout(push_constant) uniform LINE_VERT_PUSH_CONSTANTS {
   uint totalNumItems;
 } pushConstants;
 
+// Color conversion stubs
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
+
 // get* functions for properties
 <PropertyGetters>
 
@@ -65,18 +77,6 @@ vec2 NDCtoScreen(in float x, in float y) {
   return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x,
               (y + 1) * (float(viewport.height) / 2.0) + viewport.y);
 }
-
-// TODO(scb): can I merge opacity and stroke opacity?
-
-layout(location = 0) out uint64_t gRowId;
-// location 1 reserved for accumIdx injection
-layout(location = 2) out float gOpacity;
-layout(location = 3) out vec4 gColor;
-layout(location = 4) out float gStrokeWidth;
-layout(location = 5) out float gStrokeOpacity;
-layout(location = 6) out int gLineJoin;
-layout(location = 7) out float gMiterLimit;
-
 void main() {
 #if inTxEnum == UNSIGNED_INT64_ARB
   float px = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X)));

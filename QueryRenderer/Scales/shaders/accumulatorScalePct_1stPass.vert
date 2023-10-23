@@ -10,12 +10,6 @@ layout(std430) uniform ACCUMULATOR_SCALE_PCT_1ST_PASS_UBO_TYPE_<name> {
   domainType_<name> uPctMargin_<name>;
 };
 
-#if supportsGeoAccum == 1
-layout(location = 1) out int gAccumIdx;
-#else
-layout(location = 1) flat out int accumIdx;
-#endif
-
 rangeType_<name> evalPctScale_<name>(in domainType_<name> inval) {
   int idx = -1;
   if (inval >= uPctVal_<name> - uPctMargin_<name> && inval <= uPctVal_<name> + uPctMargin_<name>) {

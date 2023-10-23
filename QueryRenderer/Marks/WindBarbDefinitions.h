@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
+
 #include <glm/vec2.hpp>
 
 namespace QueryRenderer {
@@ -28,5 +30,8 @@ struct WindBarbDefinitions {
 };
 
 void init_wind_barb_defs(WindBarbDefinitions& wind_barb_defs);
+void generate_wind_barb_interface_blocks(gfx::GlslStructBuilder& geometry_inputs,
+                                         gfx::GlslStructBuilder& fragment_inputs,
+                                         bool is_direction_uniform);
 
 }  // namespace QueryRenderer

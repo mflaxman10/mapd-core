@@ -8,17 +8,24 @@
 
 #include <Marks/fastSymbolDefines.glsl>
 
-// Color conversion stubs
-vec4 transformfillColorToRGB(in vec4 c) { return c; }
-vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in uint c) { return vec4(0); }
-vec4 unpackstrokeColor(in uint c) { return vec4(0); }
-
 // RenderProperty type info defines
 <RenderPropertyTypeInfos>
 
 // Vertex attribute inputs
 <VertexProperties>
+
+// Outputs
+
+// flat uint64_t fRowId
+// flat uint fShapeType
+// flat vec4 fSymbolScale
+// flat float fPointSize
+// flat vec4 fFillColor
+// flat vec4 fStrokeColor
+// flat float fStrokeWidth
+// flat float fApproxMaxCoverage
+// flat int accumIdx (accumulation render only)
+out <FragmentShaderInputs>;
 
 // Uniform RenderProperties
 layout(std430) uniform <UniformProperties>;
@@ -34,6 +41,12 @@ struct Viewport {
 layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
+
+// Color conversion stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
 // get* functions for properties
 <PropertyGetters>
@@ -72,18 +85,6 @@ inTyc projectyc(in inTyc y) {
 #define computeY <computeY>
 #define computeWidth <computeWidth>
 #define computeHeight <computeHeight>
-
-layout(location = 0) flat out uint64_t fRowId;
-// location 1 reserved for accumIdx injection
-// location 2 reserved for UV when using angle and geometry shader
-layout(location = 3) flat out uint fShapeType;
-layout(location = 4) flat out vec4 fSymbolScale;
-layout(location = 5) flat out float fPointSize;
-
-layout(location = 6) flat out vec4 fFillColor;
-layout(location = 7) flat out vec4 fStrokeColor;
-layout(location = 8) flat out float fStrokeWidth;
-layout(location = 9) flat out float fApproxMaxCoverage;
 
 void processEmptyVertex() {
   gl_Position = vec4(-10, -10, -10, 0);

@@ -302,6 +302,8 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::REGEXP_REPLACE;
     case SqlStringOpKind::REGEXP_SUBSTR:
       return TStringOpKind::REGEXP_SUBSTR;
+    case SqlStringOpKind::REGEXP_COUNT:
+      return TStringOpKind::REGEXP_COUNT;
     case SqlStringOpKind::SPLIT_PART:
       return TStringOpKind::SPLIT_PART;
     case SqlStringOpKind::OVERLAY:

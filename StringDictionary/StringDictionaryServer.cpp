@@ -202,6 +202,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         return SqlStringOpKind::REGEXP_REPLACE;
       case TStringOpKind::REGEXP_SUBSTR:
         return SqlStringOpKind::REGEXP_SUBSTR;
+      case TStringOpKind::REGEXP_COUNT:
+        return SqlStringOpKind::REGEXP_COUNT;
       case TStringOpKind::SPLIT_PART:
         return SqlStringOpKind::SPLIT_PART;
       case TStringOpKind::OVERLAY:

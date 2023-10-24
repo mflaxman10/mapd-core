@@ -6,6 +6,7 @@
 
 #include "GfxDriver/RenderError.h"
 #include "LockMgr/LockMgr.h"
+#include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/QueryDispatchQueue.h"
 #include "QueryEngine/Rendering/RenderInfo.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"

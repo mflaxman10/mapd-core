@@ -1,4 +1,6 @@
+//<includes>
 #include "Shading/shading.glsl"
+//</includes>
 
 // Minimal fragment shader supporting shading functions
 // Outputs color directly to Framebuffer

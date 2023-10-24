@@ -1,7 +1,9 @@
+//<includes>
 #include "Shading/shadingCommon.glsl"
 #include "Shading/projection.glsl"
 #include "Shading/lighting.glsl"
 #include "Shading/toneOperators.glsl"
+//</includes>
 
 layout(std430, binding = kMaterialPropsBinding) buffer MATERIAL_PROPS_SSBO {
   MaterialProperties materials[];

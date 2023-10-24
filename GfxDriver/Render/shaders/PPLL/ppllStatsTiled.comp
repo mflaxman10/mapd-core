@@ -1,7 +1,11 @@
+//<extensions>
 #extension GL_KHR_shader_subgroup_vote: enable
 #extension GL_KHR_shader_subgroup_arithmetic: enable
+//</extensions>
 
-#include <PPLL/ppllCommon.h>
+//<includes>
+#include "PPLL/ppllCommon.h"
+//</includes>
 
 #define numTiles <numTiles>
 

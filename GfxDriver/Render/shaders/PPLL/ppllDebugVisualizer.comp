@@ -1,5 +1,7 @@
-#include <Utils/colorConvertSubroutines.glsl>
-#include <PPLL/ppllCommon.h>
+//<includes>
+#include "Utils/colorConvertSubroutines.glsl"
+#include "PPLL/ppllCommon.h"
+//</includes>
 
 #define numSamples <numSamples>
 #define workgroupSize <workgroupSize>

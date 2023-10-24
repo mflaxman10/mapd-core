@@ -1,10 +1,12 @@
+//<extensions>
 #extension GL_EXT_ray_tracing : enable
 #extension GL_EXT_scalar_block_layout : enable
+//</extensions>
 
-// Define USE_RAYTRACED_SHADOWS before including shading.glsl
-// This will propagate to lighting.glsl, inserting the rtShadowsSimple.glsl template
-#define USE_RAYTRACED_SHADOWS 1
+//<includes>
+#include "Shading/rtShadowsSimple.glsl"
 #include "Shading/shading.glsl"
+//</includes>
 
 struct RayPayload {
 	vec3 color;

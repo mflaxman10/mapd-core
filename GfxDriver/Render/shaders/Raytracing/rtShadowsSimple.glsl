@@ -1,3 +1,9 @@
+//<extensions>
+#extension GL_EXT_ray_tracing : require
+//</extensions>
+
+#define USE_RAYTRACED_SHADOWS 1
+
 layout(location = 1) rayPayloadEXT bool is_shadowed;
 uniform accelerationStructureEXT topLevelAS;
 

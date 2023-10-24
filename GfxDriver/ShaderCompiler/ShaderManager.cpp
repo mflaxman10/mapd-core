@@ -6,6 +6,7 @@
 
 #include <fstream>
 #include <functional>
+#include <sstream>
 #include <utility>
 
 // string manipulation
@@ -212,7 +213,7 @@ struct ShaderManager::Serializer {
                                         rapidjson::Value& builder_json,
                                         rapidjson::Document::AllocatorType& allocator) {
     // Shader template
-    std::string name = std::get<Library::ItemPos::kName>(builder.library_item_);
+    std::string name = builder.root_item_.internal_name;
     builder_json.AddMember("baseTemplate", name, allocator);
 
     // Entrypoint
@@ -405,14 +406,16 @@ ShaderManager::BuilderUqPtr ShaderManager::deserializeBuilder(
   return builder;
 }
 
-ShaderManager::Builder::Builder(const Library::Item& lib_item,
+ShaderManager::Builder::Builder(const Library& library,
+                                const Library::Item& lib_item,
                                 Requirements requirements,
                                 const std::string& entry_point)
-    : library_item_(lib_item)
-    , shader_stage_(
-          template_type_to_shader_stage(std::get<Library::ItemPos::kType>(lib_item)))
-    , requirements_(requirements)
-    , entry_point_(entry_point)
+    : library_{library}
+    , root_item_{lib_item}
+    , item_indices_{lib_item.index}
+    , shader_stage_{template_type_to_shader_stage(lib_item.template_type)}
+    , requirements_{requirements}
+    , entry_point_{entry_point}
     , raytracing_hit_group_index_{0} {}
 
 ShaderManager::Builder::~Builder() {}
@@ -429,7 +432,7 @@ void ShaderManager::Builder::addOperator(OpType type,
 }
 
 const std::string& ShaderManager::Builder::getTemplateName() const {
-  return std::get<Library::ItemPos::kName>(library_item_);
+  return root_item_.internal_name;
 }
 
 ShaderStage ShaderManager::Builder::getShaderStage() const {
@@ -461,15 +464,24 @@ void ShaderManager::Builder::replaceAllTags(std::string tag_str, std::string new
 }
 
 void ShaderManager::Builder::prependTemplate(std::string name_str) {
+  auto const& item = library_.get(name_str);
+  item_indices_.emplace_back(item.index);
+  // TODO(scb) Store Item index instead of string in operator
   addOperator(OpType::kPrependTemplate, std::move(name_str));
 }
 
 void ShaderManager::Builder::appendTemplate(std::string name_str) {
+  auto const& item = library_.get(name_str);
+  item_indices_.emplace_back(item.index);
+  // TODO(scb) Store Item index instead of string in operator
   addOperator(OpType::kAppendTemplate, std::move(name_str));
 }
 
 void ShaderManager::Builder::replaceTagWithTemplate(std::string tag_str,
                                                     std::string template_name) {
+  auto const& item = library_.get(template_name);
+  item_indices_.emplace_back(item.index);
+  // TODO(scb) Store Item index instead of string in operator
   addOperator(OpType::kReplaceTemplate, std::move(tag_str), std::move(template_name));
 }
 
@@ -559,7 +571,6 @@ void ShaderManager::Builder::setRaytracingHitGroupIndex(uint32_t index) {
 }
 
 namespace {
-
 using str_itr = std::string::iterator;
 using str_itr_range = boost::iterator_range<str_itr>;
 
@@ -641,8 +652,8 @@ constexpr char type_defines_string[] = R"(
 )";
 
 std::string library_item_to_filename(const Library::Item& item) {
-  std::string template_name(std::get<Library::ItemPos::kName>(item));
-  auto stage = template_type_to_shader_stage(std::get<Library::ItemPos::kType>(item));
+  std::string template_name(item.internal_name);
+  auto stage = template_type_to_shader_stage(item.template_type);
   // strip internal path from base template name
   std::size_t pos = template_name.find_last_of("/");
   std::string basename =
@@ -701,6 +712,7 @@ ShaderManager::ShaderManager(LibraryUqPtr library)
   CHECK(library_);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
   library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
+  library_->freeze();
 
   if ((can_save_artifacts_ = shader_artifacts_enabled_in_build()) == true) {
     artifact_path_ = get_artifact_pathname();
@@ -733,31 +745,79 @@ void ShaderManager::replaceLibrary(LibraryUqPtr library) {
   library_ = std::move(library);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
   library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
+  library_->freeze();
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internal_path) const {
   CHECK(library_);
-  return std::get<Library::ItemPos::kCode>(library_->get(internal_path));
+  return library_->get(internal_path).code;
 }
 
-ShaderManager::ProcessResult ShaderManager::processOperators(
-    Builder& builder,
-    SubroutineMap* rebind_map) const {
+void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map) const {
   if (builder.is_processed_) {
-    return builder.processed_code_;
+    return;
   }
 
-  std::string output = std::get<Library::ItemPos::kCode>(builder.library_item_);
+  // Copy the root template
+  std::string output = builder.root_item_.code;
   CHECK(!output.empty());
 
-  std::string local_preamble;
+  // Build sets of unique extensions and includes used by all templates in Builder
+  std::set<uint32_t> extensions_set;      // unique extensions (order irrelevant)
+  std::set<uint32_t> includes_set;        // used to maintain uniqueness
+  std::vector<uint32_t> includes_vector;  // includes in depth first order
+
+  // Get the unique extensions and includes for all Library::Items referenced
+  // by the builder
+
+  // Recursive function to process a Library::Item
+  std::function<void(uint32_t)> process_item = [&](uint32_t item_index) {
+    auto const& item = library_->get(item_index);
+    extensions_set.insert(item.extension_indices.begin(), item.extension_indices.end());
+
+    for (auto include_index : item.include_indices) {
+      auto result = includes_set.insert(include_index);
+      if (result.second) {
+        // Get include name from dictionary
+        auto const& dict_entry = library_->getInclude(include_index);
+        // Call self on new Item
+        process_item(dict_entry.item->index);
+        // Now add this index to vector
+        includes_vector.push_back(include_index);
+      }
+    }
+  };
+
+  // Process all Library templates referenced by this Builder
+  for (auto index : builder.item_indices_) {
+    process_item(index);
+  }
+
+  std::string local_preamble_str;
+  std::string includes_str;
+
+  if (!extensions_set.empty()) {
+    for (auto index : extensions_set) {
+      local_preamble_str.append("#extension ");
+      local_preamble_str.append(library_->getExtension(index).str);
+      local_preamble_str.append(" : require\n");
+    }
+  }
+
+  if (!includes_vector.empty()) {
+    for (auto index : includes_vector) {
+      includes_str.append("#include \"");
+      includes_str.append(library_->getInclude(index).str);
+      includes_str.append("\"\n");
+    }
+  }
+
   using Pos = Builder::OpPos;
 
   for (const auto& op : builder.op_list_) {
     switch (std::get<Pos::kType>(op)) {
       case OpType::kAddPreamble:
-        // assume these are rare
-        local_preamble.append(std::get<Pos::kStr1>(op));
+        local_preamble_str.append(std::get<Pos::kStr1>(op));
         break;
       case OpType::kReplaceFirstTag:
         boost::replace_first(
@@ -827,9 +887,9 @@ ShaderManager::ProcessResult ShaderManager::processOperators(
         auto const& name = std::get<Pos::kStr1>(op);
         auto range = get_function_bounds(output, name);
         if (!range.empty()) {
-          auto const sub_builder_code =
-              processOperators(*(std::get<Pos::kSubBuilder>(op)), nullptr).first;
-          boost::replace_range(output, range, sub_builder_code);
+          auto& sub_builder = *std::get<Pos::kSubBuilder>(op);
+          processOperators(sub_builder, nullptr);
+          boost::replace_range(output, range, sub_builder.processed_code_.first);
         } else if (std::get<Pos::kRequired>(op)) {
           RUNTIME_EX_ASSERT(
               false,
@@ -837,15 +897,19 @@ ShaderManager::ProcessResult ShaderManager::processOperators(
         }
       } break;
       case OpType::kAppendSubBuilder: {
-        output.append(processOperators(*(std::get<Pos::kSubBuilder>(op)), nullptr).first);
+        auto& sub_builder = *std::get<Pos::kSubBuilder>(op);
+        processOperators(sub_builder, nullptr);
+        output.append(sub_builder.processed_code_.first);
       } break;
     }
   }
 
-  builder.processed_code_ = {output, local_preamble};
-  builder.is_processed_ = true;
+  // Append output code to includes string
+  auto& final_str = includes_str;
+  final_str.append(output);
 
-  return {output, local_preamble};
+  builder.processed_code_ = {final_str, local_preamble_str};
+  builder.is_processed_ = true;
 }
 
 // For Spirv, we generate a Glsl string and a function call replace map. This
@@ -867,7 +931,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 
   // Build GLSL string and function bindings
   // TODO(scb): multi-string support in glslangWrapper
-  auto const [glsl, local_preamble] = processOperators(builder, &func_rebind_map);
+  processOperators(builder, &func_rebind_map);
 
 #if GENERATE_COMPILE_STATS
   auto operator_time = timer_stop_microseconds(start_time);
@@ -875,11 +939,11 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 #endif
 
   // Generate spirv
-  std::string pretty_name = library_item_to_filename(builder.library_item_);
+  std::string pretty_name = library_item_to_filename(builder.root_item_);
   auto compile_result =
       glslang_wrapper_->glslToSpirv(pretty_name,
-                                    glsl,
-                                    spirv_shader_header + local_preamble,
+                                    builder.processed_code_.first,
+                                    spirv_shader_header + builder.processed_code_.second,
                                     builder.entry_point_,
                                     builder.shader_stage_,
                                     func_rebind_map);
@@ -950,12 +1014,13 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
         did_warn = true;
       }
 #else
-      auto basename = library_item_to_filename(builder.library_item_);
+      auto basename = library_item_to_filename(builder.root_item_);
       if (ShaderArtifactTypeBits::kBuilder & artifacts_to_save) {
         serializeBuilder(builder, basename);
       }
 
-      write_spirv_artifacts(glsl, spirv, opt_spirv, basename, artifacts_to_save);
+      write_spirv_artifacts(
+          builder.processed_code_.first, spirv, opt_spirv, basename, artifacts_to_save);
 #endif
     }
   }
@@ -977,18 +1042,18 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 
   return std::make_unique<ShaderCache>(
       std::move(spirv),
-      std::move(glsl),
+      std::move(builder.processed_code_.first),
       std::move(reflection),
       builder.shader_stage_,
       builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_),
-      library_item_to_filename(builder.library_item_),
+      library_item_to_filename(builder.root_item_),
       std::move(builder.external_uniform_buffer_names_),
       builder.raytracing_hit_group_index_);
 }
 
 namespace {
-// Creates any sub-directories for saving artifacts to, and returns the full path. Returns
-// an empty string if there is a problem creating the path.
+// Creates any sub-directories for saving artifacts to, and returns the full path.
+// Returns an empty string if there is a problem creating the path.
 std::string create_artifact_basename_from_cache(const ShaderCache& artifact_shader_cache,
                                                 const std::string& sub_directory) {
   auto basename = artifact_shader_cache.getLibraryItemFilename();
@@ -1131,7 +1196,7 @@ ShaderManager::BuilderUqPtr ShaderManager::createBuilder(
     const Builder::Requirements requirements,
     const std::string& entry_point) const {
   return std::make_unique<Builder>(
-      library_->get(template_name), requirements, entry_point);
+      *library_, library_->get(template_name), requirements, entry_point);
 }
 
 ShaderManager::BuilderUqPtrVector ShaderManager::createBuilderVector(
@@ -1144,8 +1209,11 @@ ShaderManager::BuilderUqPtrVector ShaderManager::createBuilderVector(
 }
 
 ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) const {
-  auto clone =
-      std::make_unique<Builder>(src.library_item_, src.requirements_, src.entry_point_);
+  auto clone = std::make_unique<Builder>(*library_,
+                                         library_->get(src.item_indices_[0]),
+                                         src.requirements_,
+                                         src.entry_point_);
+  clone->item_indices_ = src.item_indices_;
   clone->op_list_ = src.op_list_;
   clone->subroutine_map_ = src.subroutine_map_;
   // Save two string copies if they'd just be ignored anyway

@@ -1,4 +1,6 @@
+//<includes>
 #include "Shading/projection.glsl"
+//</includes>
 
 // Vertex attributes
 in vec3 in_position; // position (local object space)

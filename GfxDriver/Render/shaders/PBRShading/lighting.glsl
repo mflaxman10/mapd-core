@@ -4,9 +4,6 @@
 // Functions:
 // get_num_lights() to retrieve # of lights in the buffer
 // eval_light() to get the light vector and rgb light energy for a specific light
-#if USE_RAYTRACED_SHADOWS == 1
-#include "Shading/rtShadowsSimple.glsl"
-#endif
 
 #define POINT_LIGHT_TYPE      0
 #define PARALLEL_LIGHT_TYPE   1

@@ -5,6 +5,10 @@
 // WARNING: These function can be costly, they are intended for experimental purposes
 // For anything performance sensitive sequences should be precomputed on the host
 
+//<includes>
+#include "Shading/rtUtils.glsl"
+//</includes>
+
 #ifndef F_PI_4
 #define F_PI_4 0.7853981634
 #endif

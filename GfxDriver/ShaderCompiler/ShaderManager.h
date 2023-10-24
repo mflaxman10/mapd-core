@@ -80,7 +80,8 @@ class ShaderManager : boost::noncopyable {
       kAppendSubBuilder
     };
 
-    explicit Builder(const Library::Item& library_item,
+    explicit Builder(const Library& library,
+                     const Library::Item& library_item,
                      Requirements req,
                      const std::string& entry_point);
 
@@ -206,8 +207,10 @@ class ShaderManager : boost::noncopyable {
     void setRaytracingHitGroupIndex(uint32_t index);
 
    private:
+    const Library& library_;
     // Be sure to update ShaderManager::clone() when adding stashes here
-    const Library::Item library_item_;
+    const Library::Item& root_item_;
+    std::vector<uint32_t> item_indices_;
     ShaderStage shader_stage_;
     Requirements requirements_;
     std::string entry_point_;
@@ -289,7 +292,7 @@ class ShaderManager : boost::noncopyable {
 
   GlslangWrapperUqPtr glslang_wrapper_;
 
-  ProcessResult processOperators(Builder& builder, SubroutineMap* rebind_map) const;
+  void processOperators(Builder& builder, SubroutineMap* rebind_map) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization

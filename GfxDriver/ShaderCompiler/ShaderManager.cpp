@@ -223,21 +223,19 @@ struct ShaderManager::Serializer {
 
     // Operators
     if (!builder.op_list_.empty()) {
-      using Pos = ShaderManager::Builder::OpPos;
       rapidjson::Value op_array(rapidjson::kArrayType);
       for (const auto& op : builder.op_list_) {
         rapidjson::Value op_json(rapidjson::kObjectType);
-        op_json.AddMember("name", to_string(std::get<Pos::kType>(op)), allocator);
-        op_json.AddMember("string1", std::get<Pos::kStr1>(op), allocator);
-        op_json.AddMember("string2", std::get<Pos::kStr2>(op), allocator);
+        op_json.AddMember("name", to_string(op.type), allocator);
+        op_json.AddMember("string1", op.str1, allocator);
+        op_json.AddMember("string2", op.str2, allocator);
         // Recursively encode and add sub-builder object
-        if (std::get<Pos::kSubBuilder>(op).get()) {
+        if (op.sub_builder) {
           rapidjson::Value sub_builder_json(rapidjson::kObjectType);
-          serialize_builder_to_json(
-              *std::get<Pos::kSubBuilder>(op), sub_builder_json, allocator);
+          serialize_builder_to_json(*op.sub_builder, sub_builder_json, allocator);
           op_json.AddMember("sub_builder", sub_builder_json, allocator);
         }
-        op_json.AddMember("required", std::get<Pos::kRequired>(op), allocator);
+        op_json.AddMember("required", op.is_required, allocator);
         op_array.PushBack(op_json, allocator);
       }
       builder_json.AddMember("operators", op_array, allocator);
@@ -405,6 +403,17 @@ ShaderManager::BuilderUqPtr ShaderManager::deserializeBuilder(
 
   return builder;
 }
+
+ShaderManager::Builder::Operator::Operator(ShaderManager::Builder::OpType type,
+                                           std::string str1,
+                                           std::string str2,
+                                           BuilderShPtr sub_builder,
+                                           bool is_required)
+    : type{type}
+    , str1{str1}
+    , str2{str2}
+    , sub_builder{std::move(sub_builder)}
+    , is_required{is_required} {}
 
 ShaderManager::Builder::Builder(const Library& library,
                                 const Library::Item& lib_item,
@@ -812,51 +821,44 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
     }
   }
 
-  using Pos = Builder::OpPos;
-
   for (const auto& op : builder.op_list_) {
-    switch (std::get<Pos::kType>(op)) {
+    switch (op.type) {
       case OpType::kAddPreamble:
-        local_preamble_str.append(std::get<Pos::kStr1>(op));
+        local_preamble_str.append(op.str1);
         break;
       case OpType::kReplaceFirstTag:
-        boost::replace_first(
-            output, make_tag_string(std::get<Pos::kStr1>(op)), std::get<Pos::kStr2>(op));
+        boost::replace_first(output, make_tag_string(op.str1), op.str2);
         break;
       case OpType::kReplaceAllTags:
-        boost::replace_all(
-            output, make_tag_string(std::get<Pos::kStr1>(op)), std::get<Pos::kStr2>(op));
+        boost::replace_all(output, make_tag_string(op.str1), op.str2);
         break;
       case OpType::kReplaceAll:
-        boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
+        boost::replace_all(output, op.str1, op.str2);
         break;
       case OpType::kPrependTemplate:
-        output.insert(0, getTemplate(std::get<Pos::kStr1>(op)));
+        output.insert(0, getTemplate(op.str1));
         break;
       case OpType::kAppendTemplate:
-        output.append(getTemplate(std::get<Pos::kStr1>(op)));
+        output.append(getTemplate(op.str1));
         break;
       case OpType::kReplaceTemplate:
-        boost::replace_first(output,
-                             make_tag_string(std::get<Pos::kStr1>(op)),
-                             getTemplate(std::get<Pos::kStr2>(op)));
+        boost::replace_first(output, make_tag_string(op.str1), getTemplate(op.str2));
         break;
       case OpType::kInsertBeforeFunc: {
-        const std::string& func_name = std::get<Pos::kStr1>(op);
+        const std::string& func_name = op.str1;
         auto range = get_function_bounds(output, func_name);
         if (!range.empty()) {
           const auto pos = range.begin() - output.begin();
-          output.insert(pos, std::get<Pos::kStr2>(op));
+          output.insert(pos, op.str2);
         }
         break;
       }
       case OpType::kReplaceFuncCall: {
         if (rebind_map) {  // generating spir-v
           // push onto the call rebind map for IR fixup
-          rebind_map->insert({std::get<Pos::kStr1>(op),
-                              {std::get<Pos::kStr2>(op), std::get<Pos::kRequired>(op)}});
+          rebind_map->insert({op.str1, {op.str2, op.is_required}});
         } else {  // building substring
-          boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
+          boost::replace_all(output, op.str1, op.str2);
         }
         break;
       }
@@ -870,11 +872,11 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
         // The tricky part will be dealing with decimal or project wrapped parameters.
         // We'll need to either restructure the shaders slightly, or explore more advanced
         // IR merging.
-        const std::string& name = std::get<Pos::kStr1>(op);
+        const std::string& name = op.str1;
         auto range = get_function_bounds(output, name);
         if (!range.empty()) {
-          boost::replace_range(output, range, std::get<Pos::kStr2>(op));
-        } else if (std::get<Pos::kRequired>(op)) {
+          boost::replace_range(output, range, op.str2);
+        } else if (op.is_required) {
           // TODO(scb): Originally this was prefixed by the Mark's string operator output.
           // We need to add some debug information to the builder for these cases.
           RUNTIME_EX_ASSERT(
@@ -884,20 +886,20 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
         break;
       }
       case OpType::kReplaceWithSubBuilder: {
-        auto const& name = std::get<Pos::kStr1>(op);
+        auto const& name = op.str1;
         auto range = get_function_bounds(output, name);
         if (!range.empty()) {
-          auto& sub_builder = *std::get<Pos::kSubBuilder>(op);
+          auto& sub_builder = *op.sub_builder;
           processOperators(sub_builder, nullptr);
           boost::replace_range(output, range, sub_builder.processed_code_.first);
-        } else if (std::get<Pos::kRequired>(op)) {
+        } else if (op.is_required) {
           RUNTIME_EX_ASSERT(
               false,
               "Cannot find a properly defined \"" + name + "\" function in the shader.");
         }
       } break;
       case OpType::kAppendSubBuilder: {
-        auto& sub_builder = *std::get<Pos::kSubBuilder>(op);
+        auto& sub_builder = *op.sub_builder;
         processOperators(sub_builder, nullptr);
         output.append(sub_builder.processed_code_.first);
       } break;

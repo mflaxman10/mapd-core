@@ -221,10 +221,18 @@ class ShaderManager : boost::noncopyable {
     // Is processed_code_ valid?
     bool is_processed_ = false;
 
-    enum OpPos { kType, kStr1, kStr2, kSubBuilder, kRequired };
-
-    using Operator =
-        std::tuple<OpType, std::string, std::string, std::shared_ptr<Builder>, bool>;
+    struct Operator {
+      OpType type;
+      std::string str1;
+      std::string str2;
+      std::shared_ptr<Builder> sub_builder;
+      bool is_required;
+      explicit Operator(OpType type,
+                        std::string str1,
+                        std::string str2,
+                        std::shared_ptr<Builder> sub_builder,
+                        bool is_required);
+    };
 
     void addOperator(OpType type,
                      std::string str1 = std::string(),

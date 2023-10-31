@@ -1,7 +1,7 @@
-// GEOMETRY SHADER
-
+//<extensions>
 #extension GL_ARB_shader_draw_parameters : require
-
+//</extensions>
+// GEOMETRY SHADER
 // Inputs
 
 // uint64_t gRowId[]

@@ -55,12 +55,14 @@ class ShaderCompilerStatsReporter::Impl {
                           const std::string& template_name,
                           uint64_t operator_time,
                           uint64_t glsl_to_spirv_time);
+  void addSubBuilderStats(const std::string& template_name, uint64_t operator_time);
   void addBuildCacheStats(const std::string& name, uint64_t create_cache_time);
   void generateReport(std::ostream& os, uint32_t min_N);
 
  private:
   StatsMap<BuildSpirvStats> spirv_stage_map_;     // Averages accumulated by shader stage
   StatsMap<BuildSpirvStats> spirv_template_map_;  // Averages
+  StatsMap<uint64_t> sub_builder_map_;
   StatsMap<uint64_t> cache_map_;
 };
 
@@ -72,6 +74,12 @@ void ShaderCompilerStatsReporter::Impl::addBuildSpirvStats(
   BuildSpirvStats new_stat{operator_time, glsl_time};
   spirv_stage_map_.accumulate(to_string(stage), new_stat);
   spirv_template_map_.accumulate(template_name, new_stat);
+}
+
+void ShaderCompilerStatsReporter::Impl::addSubBuilderStats(
+    const std::string& template_name,
+    uint64_t operator_time) {
+  sub_builder_map_.accumulate(template_name, operator_time);
 }
 
 void ShaderCompilerStatsReporter::Impl::addBuildCacheStats(const std::string& name,
@@ -91,6 +99,7 @@ void ShaderCompilerStatsReporter::Impl::generateReport(std::ostream& os, uint32_
   };
   map_report(spirv_stage_map_, "Build spirv stage averages");
   map_report(spirv_template_map_, "Build spirv template averages");
+  map_report(sub_builder_map_, "Process sub-builder averages");
   map_report(cache_map_, "Cache build averages");
 }
 
@@ -107,6 +116,10 @@ void ShaderCompilerStatsReporter::addBuildSpirvStats(ShaderStage stage,
                                                      uint64_t operator_time,
                                                      uint64_t glsl_to_spirv_time) {
   impl_->addBuildSpirvStats(stage, template_name, operator_time, glsl_to_spirv_time);
+}
+void ShaderCompilerStatsReporter::addSubBuilderStats(const std::string& template_name,
+                                                     uint64_t operator_time) {
+  impl_->addSubBuilderStats(template_name, operator_time);
 }
 void ShaderCompilerStatsReporter::addBuildCacheStats(const std::string& name,
                                                      uint64_t create_cache_time) {

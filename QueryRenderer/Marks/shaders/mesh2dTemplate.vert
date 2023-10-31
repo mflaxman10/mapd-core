@@ -1,8 +1,9 @@
+//<includes>
+#include "Marks/typeDefines.glsl"
+#include "Utils/colorConvertSubroutines.glsl"
+#include "Marks/coordConvertSubroutines.glsl"
+//</includes>
 // VERTEX SHADER
-#include <Marks/typeDefines.glsl>
-#include <Utils/colorConvertSubroutines.glsl>
-#include <Marks/coordConvertSubroutines.glsl>
-
 // Input RenderProperties
 <RenderPropertyTypeInfos>
 

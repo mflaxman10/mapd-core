@@ -1,11 +1,13 @@
+//<extensions>
 #extension GL_EXT_buffer_reference2 : require
-
+//</extensions>
+//<includes>
+#include "Utils/colorConvertSubroutines.glsl"
+#include "Marks/coordConvertSubroutines.glsl"
+#include "Marks/typeDefines.glsl"
+#include "Marks/slabAddressTable.glsl"
+//</includes>
 // VERTEX SHADER
-
-#include <Utils/colorConvertSubroutines.glsl>
-#include <Marks/coordConvertSubroutines.glsl>
-#include <Marks/typeDefines.glsl>
-#include <Marks/slabAddressTable.glsl>
 
 // Input RenderProperties
 <RenderPropertyTypeInfos>

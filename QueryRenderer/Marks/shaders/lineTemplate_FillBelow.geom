@@ -1,11 +1,11 @@
+//<extensions>
+#extension GL_ARB_shader_draw_parameters : require
+//</extensions>
 // GEOMETRY SHADER
 
 // Alternative version of lineTemplate.geom for 1D cross-section terrain renders
 // Drop-in replacement but ignores most line attributes and renders a solid quad
 // for each line segment, with the bottom at the bottom of the image
-
-#extension GL_ARB_shader_draw_parameters : require
-
 
 // Inputs
 

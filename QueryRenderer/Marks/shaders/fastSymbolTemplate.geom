@@ -1,6 +1,7 @@
+//<includes>
+#include "Marks/fastSymbolDefines.glsl"
+//</includes>
 // GEOMETRY SHADER
-#include <Marks/fastSymbolDefines.glsl>
-
 // Inputs
 
 // flat uint64_t gRowId[]

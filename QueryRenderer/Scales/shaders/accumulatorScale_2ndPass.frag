@@ -1,7 +1,7 @@
+//<includes>
+#include "Marks/typeDefines.glsl"
+//</includes>
 // FRAGMENT SHADER
-
-#include <Marks/typeDefines.glsl>
-
 #define numAccumColors_<name> <numAccumColors>
 #define numAccumTextures_<name> <numAccumTextures>
 

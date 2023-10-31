@@ -21,6 +21,8 @@ class ShaderCompilerStatsReporter {
                           uint64_t operator_time,
                           uint64_t glsl_time);
 
+  void addSubBuilderStats(const std::string& template_name, uint64_t operator_time);
+
   // ShaderCache creation time
   // Accumulates the time required to build spirv for all shaders in a Material
   void addBuildCacheStats(const std::string& name, uint64_t create_cache_time);

@@ -889,8 +889,15 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
         auto const& name = op.str1;
         auto range = get_function_bounds(output, name);
         if (!range.empty()) {
+#if GENERATE_COMPILE_STATS
+          auto start_time = timer_start();
+#endif
           auto& sub_builder = *op.sub_builder;
           processOperators(sub_builder, nullptr);
+#if GENERATE_COMPILE_STATS
+          g_stats_reporter.addSubBuilderStats(sub_builder.getTemplateName(),
+                                              timer_stop_microseconds(start_time));
+#endif
           boost::replace_range(output, range, sub_builder.processed_code_.first);
         } else if (op.is_required) {
           RUNTIME_EX_ASSERT(
@@ -900,7 +907,14 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
       } break;
       case OpType::kAppendSubBuilder: {
         auto& sub_builder = *op.sub_builder;
+#if GENERATE_COMPILE_STATS
+        auto start_time = timer_start();
+#endif
         processOperators(sub_builder, nullptr);
+#if GENERATE_COMPILE_STATS
+        g_stats_reporter.addSubBuilderStats(sub_builder.getTemplateName(),
+                                            timer_stop_microseconds(start_time));
+#endif
         output.append(sub_builder.processed_code_.first);
       } break;
     }

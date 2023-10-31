@@ -1,9 +1,11 @@
-// VERTEX SHADER
+//<extensions>
 #extension GL_ARB_shader_draw_parameters : require
-
-#include <Marks/typeDefines.glsl>
-#include <Marks/coordConvertSubroutines.glsl>
-
+//</extensions>
+//<includes>
+#include "Marks/typeDefines.glsl"
+#include "Marks/coordConvertSubroutines.glsl"
+//</includes>
+// VERTEX SHADER
 // Input RenderProperties
 <RenderPropertyTypeInfos>
 

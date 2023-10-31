@@ -1,7 +1,8 @@
+//<includes>
+#include "Marks/fastSymbolDefines.glsl"
+#include "Marks/sdfUtils.glsl"
+//</includes>
 // FRAGMENT SHADER
-#include <Marks/fastSymbolDefines.glsl>
-#include <Marks/sdfUtils.glsl>
-
 // Inputs
 
 // flat uint64_t fRowId

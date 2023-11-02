@@ -342,6 +342,14 @@ const gfx::TypeGLSLShPtr& BaseRenderProperty::getOutTypeGLSL() const {
   return out_type_;
 }
 
+bool BaseRenderProperty::isCoord() const {
+  return any_bits_set(RenderPropertyFlagBits::kIsCoord & flag_bits_);
+}
+
+bool BaseRenderProperty::usesBDA() const {
+  return any_bits_set(RenderPropertyFlagBits::kUseBDA & flag_bits_);
+}
+
 void BaseRenderProperty::addToPrimitiveAssemblyAttrInfo(
     const GpuId& gpu_id,
     gfx::PrimitiveAssemblyAttrInfo& attr_info) const {

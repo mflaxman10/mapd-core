@@ -19,15 +19,16 @@ Mesh2dMark::Mesh2dMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
-  used_props_ = {render_props_->x.get(),
-                 render_props_->y.get(),
-                 render_props_->opacity.get(),
-                 render_props_->fill_color.get(),
-                 render_props_->fill_opacity.get()};
+  auto const& props = render_props_->getProperties();
+  used_props_.insert(props.begin(), props.end());
   used_props_const_.insert(used_props_.begin(), used_props_.end());
 
+  auto const& coord_props = render_props_->getCoordProperties();
+  projection_policy_ = std::make_unique<MarkProjectionShaderPolicy>(
+      MarkProjectionShaderPolicy::PropMap{coord_props.begin(), coord_props.end()});
+
   initPropertiesFromJSONObj(obj_loc, true, true);
-  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initTransformsFromJSONObj(obj_loc, getCoordPropAttrInfos());
 
   json_path_ = obj_loc.getPathRef();
 }
@@ -118,12 +119,12 @@ void Mesh2dMark::updateShader() {
   }
 
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders,
-      used_props_const_,
-      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}));
+      builders, used_props_const_, *projection_policy_);
 
   // color props in vertex shader
-  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
+  BaseMark::setColorConvertSubroutines(
+      *builders[0],
+      render_props_->getProperty(RenderPropertyContainer::PropId::kFillColor));
 
   ctx_.clearMarkShaders(*this);
   ctx_.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, "Mesh2d", std::move(builders));

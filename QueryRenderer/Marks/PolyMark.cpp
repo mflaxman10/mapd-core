@@ -68,26 +68,32 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
-  used_fill_props_ = {render_props_->x.get(),
-                      render_props_->y.get(),
-                      render_props_->opacity.get(),
-                      render_props_->fill_color.get(),
-                      render_props_->fill_opacity.get()},
-  used_stroke_props_ = {render_props_->x.get(),
-                        render_props_->y.get(),
-                        render_props_->opacity.get(),
-                        render_props_->stroke_color.get(),
-                        render_props_->stroke_opacity.get(),
-                        render_props_->stroke_width.get(),
-                        render_props_->line_join_type.get(),
-                        render_props_->miter_limit.get()};
+  using PropId = RenderPropertyContainer::PropId;
+  used_fill_props_ = {render_props_->getProperty(PropId::kX),
+                      render_props_->getProperty(PropId::kY),
+                      render_props_->getProperty(PropId::kOpacity),
+                      render_props_->getProperty(PropId::kFillColor),
+                      render_props_->getProperty(PropId::kFillOpacity)};
+
+  used_stroke_props_ = {render_props_->getProperty(PropId::kX),
+                        render_props_->getProperty(PropId::kY),
+                        render_props_->getProperty(PropId::kOpacity),
+                        render_props_->getProperty(PropId::kStrokeColor),
+                        render_props_->getProperty(PropId::kStrokeOpacity),
+                        render_props_->getProperty(PropId::kStrokeWidth),
+                        render_props_->getProperty(PropId::kLineJoinType),
+                        render_props_->getProperty(PropId::kMiterLimit)};
 
   used_fill_props_const_.insert(used_fill_props_.begin(), used_fill_props_.end());
   used_stroke_props_const_.insert(used_stroke_props_.begin(), used_stroke_props_.end());
-  used_projection_props_const_ = {render_props_->x.get(), render_props_->y.get()};
+
+  auto const& coord_props = render_props_->getCoordProperties();
+  used_projection_props_const_ = {coord_props.begin(), coord_props.end()};
+  projection_policy_ = std::make_unique<MarkProjectionShaderPolicy>(
+      MarkProjectionShaderPolicy::PropMap{coord_props.begin(), coord_props.end()});
 
   initPropertiesFromJSONObj(obj_loc, true, true);
-  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initTransformsFromJSONObj(obj_loc, getCoordPropAttrInfos());
   json_path_ = obj_loc.getPathRef();
 }
 
@@ -152,13 +158,12 @@ void PolyMark::buildShaders(ShaderBuilderVector& builders,
   // Inject remaining code (prop types, scales, projections, casting, etc.)
   auto* ssbo_name_p = ssbo_name.size() ? &ssbo_name : nullptr;
   auto* ssbo_instance_name_p = ssbo_instance_name.size() ? &ssbo_instance_name : nullptr;
-  BaseMark::insertPropertyCodeInShaderBuilders(
-      builders,
-      props,
-      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}),
-      ssbo_name_p,
-      ssbo_instance_name_p,
-      auto_inject_main);
+  BaseMark::insertPropertyCodeInShaderBuilders(builders,
+                                               props,
+                                               *projection_policy_,
+                                               ssbo_name_p,
+                                               ssbo_instance_name_p,
+                                               auto_inject_main);
 }
 
 void PolyMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
@@ -197,9 +202,6 @@ void PolyMark::updateShader() {
   bool do_fill = render_props_->isFillActive();
   auto& shader_mgr = ctx_.getShaderManager();
 
-  MarkProjectionShaderPolicy proj_policy(
-      {render_props_->x.get(), render_props_->y.get()});
-
   if (do_fill) {
     auto fragment_count_builders = shader_mgr.createBuilderVector(
         {{"Marks/ppllPolyTemplate_count.vert"}, {"PPLL/ppllCountFragments.frag"}});
@@ -223,7 +225,8 @@ void PolyMark::updateShader() {
     {
       // count and capture shaders only need x and y
       std::stringstream get_prop_ss;
-      streamPropertyGetters(used_projection_props_const_, get_prop_ss, &proj_policy);
+      streamPropertyGetters(
+          used_projection_props_const_, get_prop_ss, projection_policy_.get());
       auto get_prop_string = get_prop_ss.str();
       fragment_count_builders[0]->replaceFirstTag("PropertyGetters", get_prop_string);
       fragment_capture_builders[0]->replaceFirstTag("PropertyGetters",
@@ -253,7 +256,7 @@ void PolyMark::updateShader() {
     addCommonRenderPropUniforms(comp_ubo_builder);
 
     std::stringstream get_prop_ss;
-    streamPropertyGetters(used_fill_props_const_, get_prop_ss, &proj_policy);
+    streamPropertyGetters(used_fill_props_const_, get_prop_ss, projection_policy_.get());
     auto get_prop_string = get_prop_ss.str();
 
     // TODO (scb): Move prop getter stuff to `buildShaders`?
@@ -281,8 +284,9 @@ void PolyMark::updateShader() {
 
     buildSubroutineBindings(*fragment_capture_builders[0], used_fill_props_const_);
     buildSubroutineBindings(*fragment_composite_builders[0], used_fill_props_const_);
-    BaseMark::setColorConvertSubroutines(*fragment_composite_builders[0],
-                                         render_props_->fill_color.get());
+    BaseMark::setColorConvertSubroutines(
+        *fragment_composite_builders[0],
+        render_props_->getProperty(RenderPropertyContainer::PropId::kFillColor));
 
     ctx_.buildMarkShaders(*this,
                           MarkGpuResourceSlot::kFill,
@@ -303,7 +307,8 @@ void PolyMark::updateShader() {
                                                          {"Marks/lineTemplate.frag"},
                                                          {"Marks/lineTemplate.geom"}});
     std::stringstream get_prop_ss;
-    streamPropertyGetters(used_stroke_props_const_, get_prop_ss, &proj_policy);
+    streamPropertyGetters(
+        used_stroke_props_const_, get_prop_ss, projection_policy_.get());
     line_builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
 
     gfx::GlslStructBuilder geometry_inputs("GeometryShaderInputs");
@@ -332,8 +337,9 @@ void PolyMark::updateShader() {
 
     buildSubroutineBindings(*line_builders[0], used_stroke_props_const_);
     buildSubroutineBindings(*line_builders[1], used_stroke_props_const_);
-    BaseMark::setColorConvertSubroutines(*line_builders[0],
-                                         render_props_->stroke_color.get());
+    BaseMark::setColorConvertSubroutines(
+        *line_builders[0],
+        render_props_->getProperty(RenderPropertyContainer::PropId::kStrokeColor));
 
     ctx_.buildMarkShaders(
         *this, MarkGpuResourceSlot::kStroke, "PolyMark Stroke", std::move(line_builders));

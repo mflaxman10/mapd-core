@@ -10,7 +10,6 @@
 #include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
-#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
@@ -37,16 +36,17 @@ PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
-  used_props_ = {render_props_->x.get(),
-                 render_props_->y.get(),
-                 &size_,
-                 render_props_->opacity.get(),
-                 render_props_->fill_color.get(),
-                 render_props_->fill_opacity.get()};
-
+  auto const& props = render_props_->getProperties();
+  used_props_.insert(props.begin(), props.end());
+  used_props_.insert(&size_);
   used_props_const_.insert(used_props_.begin(), used_props_.end());
+
+  auto const& coord_props = render_props_->getCoordProperties();
+  projection_policy_ = std::make_unique<MarkProjectionShaderPolicy>(
+      MarkProjectionShaderPolicy::PropMap{coord_props.begin(), coord_props.end()});
+
   initPropertiesFromJSONObj(obj_loc, true, true);
-  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initTransformsFromJSONObj(obj_loc, getCoordPropAttrInfos());
   json_path_ = obj_loc.getPathRef();
 }
 
@@ -178,11 +178,11 @@ void PointMark::updateShader() {
 
   // Inject scale code as needed and handle projections
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders,
-      used_props_const_,
-      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}));
+      builders, used_props_const_, *projection_policy_);
 
-  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
+  BaseMark::setColorConvertSubroutines(
+      *builders[0],
+      render_props_->getProperty(RenderPropertyContainer::PropId::kFillColor));
 
   ctx_.clearMarkShaders(*this);
   ctx_.buildMarkShaders(
@@ -294,10 +294,7 @@ void PointMark::setUniformAttributes(PerGpuData& gpu_data) {
     material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
   }
 
-  updateSlabAddressTableAndPropCompressionBitsUniforms(
-      gpu_data,
-      {render_props_->x->getDataColumnNameRef(),
-       render_props_->y->getDataColumnNameRef()});
+  updateSlabAddressTableAndPropCompressionBitsUniforms(gpu_data);
 
 #if DO_DEVICE_LOST_TEST
   static bool do_device_lost_loop = true;

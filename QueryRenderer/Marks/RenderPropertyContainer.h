@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -36,9 +37,32 @@ struct RenderPropertyCreateInfo {
 
 class RenderPropertyContainer {
  public:
+  enum class PropId {
+    // Base (all Marks)
+    kX,
+    kY,
+    kOpacity,
+    // Extended coords
+    kX2,
+    kXC,
+    kY2,
+    kYC,
+    // Fill
+    kFillColor,
+    kFillOpacity,
+    // Stroke
+    kStrokeColor,
+    kStrokeOpacity,
+    kStrokeWidth,
+    kLineJoinType,
+    kMiterLimit,
+    kCOUNT
+  };
+
   explicit RenderPropertyContainer(QueryRendererContext& ctx,
                                    BaseRenderProperty::BaseMarkFacade& mark_facade,
-                                   std::vector<RenderPropertyCreateInfo>&& create_infos);
+                                   std::vector<RenderPropertyCreateInfo>&& create_infos,
+                                   bool use_bda_for_coords = false);
 
   void initFromJSONObj(const JSONLocation& obj_loc, bool data_changed);
 
@@ -48,25 +72,14 @@ class RenderPropertyContainer {
   bool isFillActive() const;
   bool isStrokeActive() const;
 
+  // may return null
+  BaseRenderProperty* getProperty(PropId id) const;
+  const std::vector<BaseRenderProperty*>& getProperties() const;
+  const std::vector<BaseRenderProperty*>& getCoordProperties() const;
+
   // all query-based shaders should have a "key"
-  std::unique_ptr<BaseRenderProperty> key;
-  std::vector<std::unique_ptr<BaseRenderProperty>> ids;
-
-  // Base properties (all Marks support)
-  std::unique_ptr<BaseRenderProperty> x;
-  std::unique_ptr<BaseRenderProperty> y;
-  std::unique_ptr<BaseRenderProperty> opacity;
-
-  // Fill properties
-  std::unique_ptr<BaseRenderProperty> fill_color;
-  std::unique_ptr<BaseRenderProperty> fill_opacity;
-
-  // Stroke properties
-  std::unique_ptr<BaseRenderProperty> stroke_color;
-  std::unique_ptr<BaseRenderProperty> stroke_opacity;
-  std::unique_ptr<BaseRenderProperty> stroke_width;
-  std::unique_ptr<BaseRenderProperty> line_join_type;
-  std::unique_ptr<BaseRenderProperty> miter_limit;
+  BaseRenderPropertyUqPtr key;
+  std::vector<BaseRenderPropertyUqPtr> ids;
 
   using ValidateFunc = std::function<void(const std::string&, const JSONLocation&)>;
   using JSONParseCBFunc = std::function<void(BaseRenderProperty*, const JSONLocation&)>;
@@ -82,14 +95,19 @@ class RenderPropertyContainer {
   const std::vector<RenderPropertyCreateInfo> create_infos_;
   RenderPropertyCreateInfo::Type prop_types_;
 
+  // properties
+  std::map<PropId, BaseRenderPropertyUqPtr> properties_map_;
+  std::vector<BaseRenderProperty*> properties_;
+  std::vector<BaseRenderProperty*> coord_properties_;
+
   // Visibility flags (checks if feature may not be fully transparent)
   bool is_fill_active_;
   bool is_stroke_active_;
 
   enum class CreateType { kFloat, kColor, kEnum, kCOUNT };
-  std::unique_ptr<BaseRenderProperty> createProperty(const CreateType type,
-                                                     const std::string& name,
-                                                     const RenderPropertyCreateInfo& ci);
+  BaseRenderPropertyUqPtr createProperty(const CreateType type,
+                                         const std::string& name,
+                                         const RenderPropertyCreateInfo& ci);
 
   JSONLocation initPropFromJSONObj(const bool data_changed,
                                    const JSONLocation& prop_loc,
@@ -103,6 +121,7 @@ class RenderPropertyContainer {
 };
 
 std::ostream& operator<<(std::ostream& os, RenderPropertyCreateInfo::Type type);
+std::ostream& operator<<(std::ostream& os, RenderPropertyContainer::PropId prop_id);
 
 }  // namespace QueryRenderer
 

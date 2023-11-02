@@ -99,10 +99,6 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
              static_cast<RenderPropertyFlagBits>(RenderPropertyFlagBits::kUseScale |
                                                  RenderPropertyFlagBits::kFlexibleType),
              convertStringToSymbolShapeEnum)
-    , x2_("x2", ctx, *prop_mark_facade_)
-    , xc_("xc", ctx, *prop_mark_facade_)
-    , y2_("y2", ctx, *prop_mark_facade_)
-    , yc_("yc", ctx, *prop_mark_facade_)
     , width_("width", ctx, *prop_mark_facade_)
     , height_("height", ctx, *prop_mark_facade_)
     , angle_("angle", ctx, *prop_mark_facade_)
@@ -130,8 +126,12 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
+  auto const& coord_props = render_props_->getCoordProperties();
+  projection_policy_ = std::make_unique<MarkProjectionShaderPolicy>(
+      MarkProjectionShaderPolicy::PropMap{coord_props.begin(), coord_props.end()});
+
   initPropertiesFromJSONObj(obj_loc, true, true);
-  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initTransformsFromJSONObj(obj_loc, getCoordPropAttrInfos());
   json_path_ = obj_loc.getPathRef();
   init_symbol_defs(g_symbol_defs);
 }
@@ -165,11 +165,7 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     auto const init_prop_func = [&](const JSONLocation& prop_loc,
                                     BaseRenderProperty* prop,
                                     ValidateFunc validate_type_func = nullptr,
-                                    JSONParseCBFunc post_update_func = nullptr,
-                                    JSONParseCBFunc post_data_update_func = nullptr,
-                                    JSONParseCBFunc post_up_to_date_func = nullptr,
-                                    JSONParseCBFunc post_empty_func =
-                                        nullptr) -> JSONLocation {
+                                    JSONParseCBFunc post_empty_func = nullptr) {
       return BaseMark::initPropFromJSONObj(&ctx_,
                                            data_,
                                            data_changed,
@@ -177,9 +173,9 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                            prop,
                                            properties_json_path_,
                                            validate_type_func,
-                                           post_update_func,
-                                           post_data_update_func,
-                                           post_up_to_date_func,
+                                           nullptr,
+                                           nullptr,
+                                           nullptr,
                                            post_empty_func);
     };
 
@@ -192,6 +188,7 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     init_prop_func(
         prop_loc,
         &shape_,
+        // ValidateFunc validate_type_func
         [](const std::string& prop_name, const JSONLocation& shape_loc) {
           RUNTIME_EX_ASSERT(shape_loc.isObject() || shape_loc.isInt() ||
                                 shape_loc.isUint64() || shape_loc.isString(),
@@ -202,9 +199,6 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                     "scale/data references or an enum "
                                     "value (i.e. an int or a string)"));
         },
-        nullptr,
-        nullptr,
-        nullptr,
         [this](const JSONLocation&) {
           // set default shape to "square"
           shape_.initializeValue(static_cast<int>(SymbolShapeType::kSquare));
@@ -221,131 +215,46 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         setShaderDirty();
       }
     }
+    using PropId = RenderPropertyContainer::PropId;
+    auto* x_prop = render_props_->getProperty(PropId::kX);
+    auto* x2_prop = render_props_->getProperty(PropId::kX2);
+    auto* xc_prop = render_props_->getProperty(PropId::kXC);
+    auto* y_prop = render_props_->getProperty(PropId::kY);
+    auto* y2_prop = render_props_->getProperty(PropId::kY2);
+    auto* yc_prop = render_props_->getProperty(PropId::kYC);
 
-    init_prop_func(
-        prop_loc,
-        render_props_->x.get(),
-        obj_num_check,
-        [&](const JSONLocation&) {
-          init_prop_func(
-              prop_loc, &x2_, obj_num_check, nullptr, nullptr, nullptr, nullptr);
-          xc_.clear();
-        },
-        nullptr,
-        nullptr,
-        [&](const JSONLocation&) {
-          init_prop_func(
-              prop_loc,
-              &x2_,
-              obj_num_check,
-              [&](const JSONLocation&) { xc_.clear(); },
-              nullptr,
-              nullptr,
-              [&](const JSONLocation&) {
-                init_prop_func(
-                    prop_loc,
-                    &xc_,
-                    obj_num_check,
-                    nullptr,
-                    nullptr,
-                    nullptr,
-                    [this, &prop_loc](const JSONLocation&) {
-                      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                          prop_loc,
-                          "An \"" + render_props_->x->getName() + "\", \"" +
-                              x2_.getName() + "\", or \"" + xc_.getName() +
-                              "\" mark property must exist for symbol marks."));
-                    });
-              });
-        });
-
-    init_prop_func(
-        prop_loc,
-        render_props_->y.get(),
-        obj_num_check,
-        [&](const JSONLocation&) {
-          init_prop_func(
-              prop_loc, &y2_, obj_num_check, nullptr, nullptr, nullptr, nullptr);
-          yc_.clear();
-        },
-        nullptr,
-        nullptr,
-        [&](const JSONLocation&) {
-          init_prop_func(
-              prop_loc,
-              &y2_,
-              obj_num_check,
-              [&](const JSONLocation&) { yc_.clear(); },
-              nullptr,
-              nullptr,
-              [&](const JSONLocation&) {
-                init_prop_func(
-                    prop_loc,
-                    &yc_,
-                    obj_num_check,
-                    nullptr,
-                    nullptr,
-                    nullptr,
-                    [this, &prop_loc](const JSONLocation&) {
-                      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                          prop_loc,
-                          "An \"" + render_props_->y->getName() + "\", \"" +
-                              y2_.getName() + "\", or \"" + yc_.getName() +
-                              "\" mark property must exist for symbol marks."));
-                    });
-              });
-        });
-
-    if (!RapidJSONUtils::isValidPath(render_props_->x->getJsonPath()) ||
-        !RapidJSONUtils::isValidPath(x2_.getJsonPath())) {
-      init_prop_func(
-          prop_loc,
-          &width_,
-          obj_num_check,
-          nullptr,
-          nullptr,
-          nullptr,
-          [this, &prop_loc](const JSONLocation&) {
-            THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                prop_loc,
-                "A \"" + width_.getName() +
-                    "\" mark property must exist for symbol marks if either the \"" +
-                    render_props_->x->getName() + "\" or \"" + x2_.getName() +
-                    "\" aren't defined."));
-          });
+    if (!RapidJSONUtils::isValidPath(x_prop->getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(x2_prop->getJsonPath())) {
+      init_prop_func(prop_loc, &width_, obj_num_check, [&, this](const JSONLocation&) {
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+            prop_loc,
+            "A \"" + width_.getName() +
+                "\" mark property must exist for symbol marks if either the \"" +
+                x_prop->getName() + "\" or \"" + x2_prop->getName() +
+                "\" aren't defined."));
+      });
     } else {
       width_.clear();
     }
 
-    if (!RapidJSONUtils::isValidPath(render_props_->y->getJsonPath()) ||
-        !RapidJSONUtils::isValidPath(y2_.getJsonPath())) {
-      init_prop_func(
-          prop_loc,
-          &height_,
-          obj_num_check,
-          nullptr,
-          nullptr,
-          nullptr,
-          [this, &prop_loc](const JSONLocation&) {
-            THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                prop_loc,
-                "A \"" + height_.getName() +
-                    "\" mark property must exist for symbol marks if either the \"" +
-                    render_props_->y->getName() + "\" or \"" + y2_.getName() +
-                    "\" aren't defined."));
-          });
+    if (!RapidJSONUtils::isValidPath(y_prop->getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(y2_prop->getJsonPath())) {
+      init_prop_func(prop_loc, &height_, obj_num_check, [&, this](const JSONLocation&) {
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+            prop_loc,
+            "A \"" + height_.getName() +
+                "\" mark property must exist for symbol marks if either the \"" +
+                y_prop->getName() + "\" or \"" + y2_prop->getName() +
+                "\" aren't defined."));
+      });
     } else {
       height_.clear();
     }
 
     bool prev_is_angle_enabled = doAngle();
-    init_prop_func(prop_loc,
-                   &angle_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { angle_.initializeValue(0.0f); });
+    init_prop_func(prop_loc, &angle_, obj_num_check, [this](const JSONLocation&) {
+      angle_.initializeValue(0.0f);
+    });
 
     bool do_angle = doAngle();
     if (do_angle != prev_is_angle_enabled) {
@@ -353,22 +262,16 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     }
 
     if (do_angle) {
-      init_prop_func(prop_loc,
-                     &angle_unit_,
-                     obj_enum_check,
-                     nullptr,
-                     nullptr,
-                     nullptr,
-                     [this](const JSONLocation&) {
-                       angle_unit_.initializeValue(static_cast<int>(AngleUnit::kDegrees));
-                     });
+      init_prop_func(prop_loc, &angle_unit_, obj_enum_check, [this](const JSONLocation&) {
+        angle_unit_.initializeValue(static_cast<int>(AngleUnit::kDegrees));
+      });
     }
-    auto pos_dim_types = getPosAndDimensionTypes(render_props_->x->getJsonPath(),
-                                                 x2_.getJsonPath(),
-                                                 xc_.getJsonPath(),
-                                                 render_props_->y->getJsonPath(),
-                                                 y2_.getJsonPath(),
-                                                 yc_.getJsonPath());
+    auto pos_dim_types = getPosAndDimensionTypes(x_prop->getJsonPath(),
+                                                 x2_prop->getJsonPath(),
+                                                 xc_prop->getJsonPath(),
+                                                 y_prop->getJsonPath(),
+                                                 y2_prop->getJsonPath(),
+                                                 yc_prop->getJsonPath());
 
     if (pos_dim_types != pos_dim_types_) {
       pos_dim_types_ = pos_dim_types;
@@ -377,21 +280,12 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     initIds(data_changed);
 
-    BaseRenderPropertySet used_props = {&shape_,
-                                        render_props_->x.get(),
-                                        &x2_,
-                                        &xc_,
-                                        render_props_->y.get(),
-                                        &y2_,
-                                        &yc_,
-                                        &width_,
-                                        &height_,
-                                        render_props_->opacity.get(),
-                                        render_props_->fill_color.get(),
-                                        render_props_->fill_opacity.get(),
-                                        render_props_->stroke_color.get(),
-                                        render_props_->stroke_width.get(),
-                                        render_props_->stroke_opacity.get()};
+    auto const& props = render_props_->getProperties();
+    BaseRenderPropertySet used_props{props.begin(), props.end()};
+    used_props.insert(&shape_);
+    used_props.insert(&width_);
+    used_props.insert(&height_);
+
     if (do_angle) {
       used_props.insert(&angle_);
       used_props.insert(&angle_unit_);
@@ -602,7 +496,9 @@ void SymbolMark_Proc::updateShader() {
   builders[0]->replaceFirstTag("doHeatmapEdgePad", std::to_string(is_binned_heatmap_));
 
   // Insert geometry shader defines
-  auto has_fill_accumulator = render_props_->fill_color->hasAccumulator();
+  auto has_fill_accumulator =
+      render_props_->getProperty(RenderPropertyContainer::PropId::kFillColor)
+          ->hasAccumulator();
   if (do_angle) {
     // Insert accumIdx passthrough in the geometry shader for accumulation support
     builders[2]->replaceFirstTag("doAccumIndex", std::to_string(has_fill_accumulator));
@@ -637,14 +533,15 @@ void SymbolMark_Proc::updateShader() {
   }
 
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders,
-      used_props_const_,
-      MarkProjectionShaderPolicy(
-          {render_props_->x.get(), &x2_, &xc_, render_props_->y.get(), &y2_, &yc_}));
+      builders, used_props_const_, *projection_policy_);
 
   // color props in either vertex or geometry shader
-  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
-  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->stroke_color.get());
+  BaseMark::setColorConvertSubroutines(
+      *builders[0],
+      render_props_->getProperty(RenderPropertyContainer::PropId::kFillColor));
+  BaseMark::setColorConvertSubroutines(
+      *builders[0],
+      render_props_->getProperty(RenderPropertyContainer::PropId::kStrokeColor));
 
   // TODO(scb): add special handlers for stroke width < 1.0 which needs slightly
   // different antialiasing (stroke never fully covers pixel)
@@ -831,14 +728,7 @@ void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {
     }
   }
 
-  updateSlabAddressTableAndPropCompressionBitsUniforms(
-      mark_gpu_data,
-      {render_props_->x->getDataColumnNameRef(),
-       render_props_->y->getDataColumnNameRef(),
-       x2_.getDataColumnNameRef(),
-       y2_.getDataColumnNameRef(),
-       xc_.getDataColumnNameRef(),
-       yc_.getDataColumnNameRef()});
+  updateSlabAddressTableAndPropCompressionBitsUniforms(mark_gpu_data);
 }
 
 void SymbolMark_Proc::updateRenderPropertyGpuResources(
@@ -876,15 +766,22 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
   return true;
 }
 
-std::vector<BaseMark::CoordAttrInfo2d> SymbolMark_Proc::getCoordProps() const {
+std::vector<BaseMark::CoordAttrInfo2d> SymbolMark_Proc::getCoordPropAttrInfos() const {
   std::vector<CoordAttrInfo2d> rtn;
-  rtn.emplace_back(
-      getPropFromCoordType(pos_dim_types_.x_type, *render_props_->x, x2_, xc_),
-      getPropFromCoordType(pos_dim_types_.y_type, *render_props_->y, y2_, yc_));
+  using PropId = RenderPropertyContainer::PropId;
+  rtn.emplace_back(getPropFromCoordType(pos_dim_types_.x_type,
+                                        *render_props_->getProperty(PropId::kX),
+                                        *render_props_->getProperty(PropId::kX2),
+                                        *render_props_->getProperty(PropId::kXC)),
+                   getPropFromCoordType(pos_dim_types_.y_type,
+                                        *render_props_->getProperty(PropId::kY),
+                                        *render_props_->getProperty(PropId::kY2),
+                                        *render_props_->getProperty(PropId::kYC)));
 
   if (pos_dim_types_.width_type == DimensionType::kCoords ||
       pos_dim_types_.height_type == DimensionType::kCoords) {
-    rtn.emplace_back(&x2_, &y2_);
+    rtn.emplace_back(render_props_->getProperty(PropId::kX2),
+                     render_props_->getProperty(PropId::kY2));
   }
 
   return rtn;

@@ -56,11 +56,9 @@ RenderPropertyContainer::ValidateFunc validateEnumPropFunc() {
 RenderPropertyContainer::RenderPropertyContainer(
     QueryRendererContext& ctx,
     BaseRenderProperty::BaseMarkFacade& mark_facade,
-    std::vector<RenderPropertyCreateInfo>&& create_infos)
+    std::vector<RenderPropertyCreateInfo>&& create_infos,
+    bool use_bda_for_coords)
     : key{std::make_unique<KeyRenderProperty>("key", ctx, mark_facade)}
-    , x{std::make_unique<RenderProperty<float>>("x", ctx, mark_facade)}
-    , y{std::make_unique<RenderProperty<float>>("y", ctx, mark_facade)}
-    , opacity{std::make_unique<RenderProperty<float>>("opacity", ctx, mark_facade)}
     , ctx_{ctx}
     , mark_facade_{mark_facade}
     , create_infos_{std::move(create_infos)}
@@ -70,6 +68,21 @@ RenderPropertyContainer::RenderPropertyContainer(
   //
   // Create props
   //
+  static constexpr auto default_coord_flag_bits =
+      RenderProperty<float>::kDefaultFlagBits | RenderPropertyFlagBits::kIsCoord;
+  auto coord_flag_bits = use_bda_for_coords
+                             ? default_coord_flag_bits | RenderPropertyFlagBits::kUseBDA
+                             : default_coord_flag_bits;
+
+  // Common properties supported by all Marks
+  properties_map_[PropId::kX] =
+      std::make_unique<RenderProperty<float>>("x", ctx, mark_facade, coord_flag_bits);
+  properties_map_[PropId::kY] =
+      std::make_unique<RenderProperty<float>>("y", ctx, mark_facade, coord_flag_bits);
+
+  properties_map_[PropId::kOpacity] =
+      std::make_unique<RenderProperty<float>>("opacity", ctx, mark_facade);
+
   using type = RenderPropertyCreateInfo::Type;
   for (auto const& ci : create_infos_) {
     // Check for duplicates
@@ -79,28 +92,42 @@ RenderPropertyContainer::RenderPropertyContainer(
 
     switch (ci.type) {
       case type::kExtendedCoords:
-        // Do nothing for now
+        properties_map_[PropId::kX2] = std::make_unique<RenderProperty<float>>(
+            "x2", ctx, mark_facade, coord_flag_bits);
+        properties_map_[PropId::kXC] = std::make_unique<RenderProperty<float>>(
+            "xc", ctx, mark_facade, coord_flag_bits);
+        properties_map_[PropId::kY2] = std::make_unique<RenderProperty<float>>(
+            "y2", ctx, mark_facade, coord_flag_bits);
+        properties_map_[PropId::kYC] = std::make_unique<RenderProperty<float>>(
+            "yc", ctx, mark_facade, coord_flag_bits);
         break;
       case type::kFillColor:
-        fill_color = createProperty(CreateType::kColor, "fillColor", ci);
+        properties_map_[PropId::kFillColor] =
+            createProperty(CreateType::kColor, "fillColor", ci);
         break;
       case type::kFillOpacity:
-        fill_opacity = createProperty(CreateType::kFloat, "fillOpacity", ci);
+        properties_map_[PropId::kFillOpacity] =
+            createProperty(CreateType::kFloat, "fillOpacity", ci);
         break;
       case type::kStrokeColor:
-        stroke_color = createProperty(CreateType::kColor, "strokeColor", ci);
+        properties_map_[PropId::kStrokeColor] =
+            createProperty(CreateType::kColor, "strokeColor", ci);
         break;
       case type::kStrokeOpacity:
-        stroke_opacity = createProperty(CreateType::kFloat, "strokeOpacity", ci);
+        properties_map_[PropId::kStrokeOpacity] =
+            createProperty(CreateType::kFloat, "strokeOpacity", ci);
         break;
       case type::kStrokeWidth:
-        stroke_width = createProperty(CreateType::kFloat, "strokeWidth", ci);
+        properties_map_[PropId::kStrokeWidth] =
+            createProperty(CreateType::kFloat, "strokeWidth", ci);
         break;
       case type::kLineJoinType:
-        line_join_type = createProperty(CreateType::kEnum, "lineJoin", ci);
+        properties_map_[PropId::kLineJoinType] =
+            createProperty(CreateType::kEnum, "lineJoin", ci);
         break;
       case type::kMiterLimit:
-        miter_limit = createProperty(CreateType::kFloat, "miterLimit", ci);
+        properties_map_[PropId::kMiterLimit] =
+            createProperty(CreateType::kFloat, "miterLimit", ci);
         break;
       default:
         UNREACHABLE() << "Unknown RenderPropertyType";
@@ -116,6 +143,16 @@ RenderPropertyContainer::RenderPropertyContainer(
   if (any_bits_set(prop_types_ & type::kStrokeOpacity)) {
     CHECK(any_bits_set(prop_types_ & type::kStrokeColor))
         << "StrokeColor must accompany StrokeOpacity";
+  }
+
+  // Build secondary lookups
+  properties_.reserve(properties_map_.size());
+  for (auto const& itr : properties_map_) {
+    auto* prop = itr.second.get();
+    properties_.emplace_back(prop);
+    if (prop->isCoord()) {
+      coord_properties_.emplace_back(itr.second.get());
+    }
   }
 }
 
@@ -230,16 +267,17 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
   // pass correct empty callback to either error or use default value
   //
   // TODO(scb): Consolidate these methods once bespoke RenderProperties are in place
-  auto init_float_prop = [&](auto* prop, auto is_required, auto const& default_value) {
+  auto init_float_prop = [&](auto prop_id, auto is_required, auto const& default_value) {
     initPropFromJSONObj(data_changed,
                         prop_loc,
-                        prop,
+                        getProperty(prop_id),
                         default_value,
                         obj_num_check,
                         is_required ? required_prop_initializer : default_initializer);
   };
 
-  auto init_color_prop = [&](auto* prop, auto is_required, auto const& default_value) {
+  auto init_color_prop = [&](auto prop_id, auto is_required, auto const& default_value) {
+    auto* prop = getProperty(prop_id);
     auto* color_prop = static_cast<ColorRenderProperty*>(prop);
     auto prev_color_type = color_prop->getColorType();
     initPropFromJSONObj(data_changed,
@@ -251,13 +289,55 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
     return color_prop->getColorType() != prev_color_type;
   };
 
-  auto init_enum_prop = [&](auto* prop, auto is_required, auto const& default_value) {
+  auto init_enum_prop = [&](auto prop_id, auto is_required, auto const& default_value) {
     initPropFromJSONObj(data_changed,
                         prop_loc,
-                        prop,
+                        getProperty(prop_id),
                         default_value,
                         obj_enum_check,
                         is_required ? required_prop_initializer : default_initializer);
+  };
+
+  // p1 = (e.g. x)
+  // p2 = (e.g. x2)
+  // pc = (e.g. xc)
+  auto init_extended_coord_props = [&, this](auto p1_id, auto p2_id, auto pc_id) {
+    auto* p1 = getProperty(p1_id);
+    auto* p2 = getProperty(p2_id);
+    auto* pc = getProperty(pc_id);
+
+    auto p1_valid = prop_loc.getMember(p1->getName()).isValid();
+    auto p2_valid = prop_loc.getMember(p2->getName()).isValid();
+    auto pc_valid = prop_loc.getMember(pc->getName()).isValid();
+
+    // Clear properties that have been removed from the JSON
+    if (!p1_valid) {
+      p1->clear();
+    }
+    if (!p2_valid) {
+      p2->clear();
+    }
+    if (!pc_valid) {
+      pc->clear();
+    }
+
+    // Check if p1 or p2 are valid first before checking pc
+    if (p1_valid || p2_valid) {
+      if (p1_valid) {
+        initPropFromJSONObj(data_changed, prop_loc, p1, 0.0f, obj_num_check, nullptr);
+      }
+      if (p2_valid) {
+        initPropFromJSONObj(data_changed, prop_loc, p2, 0.0f, obj_num_check, nullptr);
+      }
+    } else if (pc_valid) {
+      initPropFromJSONObj(
+          data_changed, prop_loc, pc, 0.0f, obj_num_check, required_prop_initializer);
+    } else {
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          prop_loc,
+          "An \"" + p1->getName() + "\", \"" + p2->getName() + "\", or \"" +
+              pc->getName() + "\" mark property must exist"));
+    }
   };
 
   //
@@ -266,12 +346,16 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
 
   // Common properties (TODO: use RenderPropertyCreateInfos)
   using type = RenderPropertyCreateInfo::Type;
-  if (!any_bits_set(prop_types_ & type::kExtendedCoords)) {
-    // Skip x and y if Mark is using extended coords until the container supports them
-    init_float_prop(x.get(), true, RenderPropertyValue());
-    init_float_prop(y.get(), true, RenderPropertyValue());
+  // Init coord props
+  if (any_bits_set(prop_types_ & type::kExtendedCoords)) {
+    init_extended_coord_props(PropId::kX, PropId::kX2, PropId::kXC);
+    init_extended_coord_props(PropId::kY, PropId::kY2, PropId::kYC);
+  } else {
+    init_float_prop(PropId::kX, true, RenderPropertyValue());
+    init_float_prop(PropId::kY, true, RenderPropertyValue());
   }
-  init_float_prop(opacity.get(), false, RenderPropertyValue(1.0f));
+
+  init_float_prop(PropId::kOpacity, false, RenderPropertyValue(1.0f));
 
   // Loop over props and update
   for (auto const& ci : create_infos_) {
@@ -284,28 +368,28 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
         break;
       case type::kFillColor:
         did_structure_change =
-            init_color_prop(fill_color.get(), ci.is_required, ci.default_value) ||
+            init_color_prop(PropId::kFillColor, ci.is_required, ci.default_value) ||
             did_structure_change;
         break;
       case type::kFillOpacity:
-        init_float_prop(fill_opacity.get(), ci.is_required, ci.default_value);
+        init_float_prop(PropId::kFillOpacity, ci.is_required, ci.default_value);
         break;
       case type::kStrokeColor:
         did_structure_change =
-            init_color_prop(stroke_color.get(), ci.is_required, ci.default_value) ||
+            init_color_prop(PropId::kStrokeColor, ci.is_required, ci.default_value) ||
             did_structure_change;
         break;
       case type::kStrokeOpacity:
-        init_float_prop(stroke_opacity.get(), ci.is_required, ci.default_value);
+        init_float_prop(PropId::kStrokeOpacity, ci.is_required, ci.default_value);
         break;
       case type::kStrokeWidth:
-        init_float_prop(stroke_width.get(), ci.is_required, ci.default_value);
+        init_float_prop(PropId::kStrokeWidth, ci.is_required, ci.default_value);
         break;
       case type::kLineJoinType:
-        init_enum_prop(line_join_type.get(), ci.is_required, ci.default_value);
+        init_enum_prop(PropId::kLineJoinType, ci.is_required, ci.default_value);
         break;
       case type::kMiterLimit:
-        init_float_prop(miter_limit.get(), ci.is_required, ci.default_value);
+        init_float_prop(PropId::kMiterLimit, ci.is_required, ci.default_value);
         break;
     }
   }
@@ -320,6 +404,7 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
     // opacities must be a uniform set to 1.0 if accumulating
     // TODO(croot): use opacity as a weight when accumulating
 
+    auto const* opacity = getProperty(PropId::kOpacity);
     if (color_prop->hasAccumulator()) {
       bool color_opacity_is_one =
           color_opacity_prop ? (!color_opacity_prop->isDataDriven() &&
@@ -360,16 +445,18 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
   // Check fill color active
   if (any_bits_set(prop_types_ & type::kFillColor)) {
     auto prev_is_active = is_fill_active_;
-    is_fill_active_ = validate_color_opacities(fill_color.get(), fill_opacity.get());
+    is_fill_active_ = validate_color_opacities(getProperty(PropId::kFillColor),
+                                               getProperty(PropId::kFillOpacity));
     did_structure_change = did_structure_change || (prev_is_active != is_fill_active_);
   }
 
   // Check stroke color active
   if (any_bits_set(prop_types_ & type::kStrokeColor)) {
     auto prev_is_active = is_stroke_active_;
-    is_stroke_active_ =
-        validate_color_opacities(stroke_color.get(), stroke_opacity.get());
+    is_stroke_active_ = validate_color_opacities(getProperty(PropId::kStrokeColor),
+                                                 getProperty(PropId::kStrokeOpacity));
     // if color is visible, check if stroke width is > 0
+    auto const* stroke_width = getProperty(PropId::kStrokeWidth);
     if (is_stroke_active_ && stroke_width) {
       is_stroke_active_ =
           (stroke_width->isDataDriven() || stroke_width->getUniformValue<float>() > 0);
@@ -389,6 +476,21 @@ bool RenderPropertyContainer::isFillActive() const {
 
 bool RenderPropertyContainer::isStrokeActive() const {
   return is_stroke_active_;
+}
+
+BaseRenderProperty* RenderPropertyContainer::getProperty(PropId id) const {
+  CHECK(properties_map_.count(id))
+      << "RenderPropertyContainer does not contain property \'" << id << "\'";
+  return properties_map_.at(id).get();
+}
+
+const std::vector<BaseRenderProperty*>& RenderPropertyContainer::getProperties() const {
+  return properties_;
+}
+
+const std::vector<BaseRenderProperty*>& RenderPropertyContainer::getCoordProperties()
+    const {
+  return coord_properties_;
 }
 
 std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
@@ -550,6 +652,58 @@ std::ostream& operator<<(std::ostream& os, RenderPropertyCreateInfo::Type proper
     case type::kMiterLimit:
       os << "kMiterLimit";
       break;
+  }
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, RenderPropertyContainer::PropId prop_id) {
+  using PropId = RenderPropertyContainer::PropId;
+  switch (prop_id) {
+    case PropId::kX:
+      os << "kX";
+      break;
+    case PropId::kY:
+      os << "kY";
+      break;
+    case PropId::kX2:
+      os << "kX2";
+      break;
+    case PropId::kXC:
+      os << "kXC";
+      break;
+    case PropId::kY2:
+      os << "kY2";
+      break;
+    case PropId::kYC:
+      os << "kYC";
+      break;
+    case PropId::kOpacity:
+      os << "kOpacity";
+      break;
+    case PropId::kFillColor:
+      os << "kFillColor";
+      break;
+    case PropId::kFillOpacity:
+      os << "kFillOpacity";
+      break;
+    case PropId::kStrokeColor:
+      os << "kFillColor";
+      break;
+    case PropId::kStrokeOpacity:
+      os << "kFillOpacity";
+      break;
+    case PropId::kStrokeWidth:
+      os << "kStrokeWidth";
+      break;
+    case PropId::kLineJoinType:
+      os << "kLineJoinType";
+      break;
+    case PropId::kMiterLimit:
+      os << "kMiterLimit";
+      break;
+
+    default:
+      UNREACHABLE();
   }
   return os;
 }

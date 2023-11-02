@@ -46,8 +46,12 @@ WindBarbMark::WindBarbMark(const JSONLocation& obj_loc, QueryRendererContext& ct
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
+  auto const& coord_props = render_props_->getCoordProperties();
+  projection_policy_ = std::make_unique<MarkProjectionShaderPolicy>(
+      MarkProjectionShaderPolicy::PropMap{coord_props.begin(), coord_props.end()});
+
   initPropertiesFromJSONObj(obj_loc, true, true);
-  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initTransformsFromJSONObj(obj_loc, getCoordPropAttrInfos());
   json_path_ = obj_loc.getPathRef();
   init_wind_barb_defs(g_wind_barb_defs);
 }
@@ -158,17 +162,18 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     initIds(data_changed);
 
-    BaseRenderPropertySet used_props = {render_props_->x.get(),
-                                        render_props_->y.get(),
-                                        &size_,
-                                        &speed_,
-                                        &direction_,
-                                        &anchor_scale_,
-                                        &do_quantize_direction_,
-                                        render_props_->opacity.get(),
-                                        render_props_->fill_color.get(),
-                                        render_props_->stroke_color.get(),
-                                        render_props_->stroke_width.get()};
+    using PropId = RenderPropertyContainer::PropId;
+    auto* opacity = render_props_->getProperty(PropId::kOpacity);
+    auto* stroke_color = render_props_->getProperty(PropId::kStrokeColor);
+    auto* stroke_width = render_props_->getProperty(PropId::kStrokeWidth);
+
+    auto const& props = render_props_->getProperties();
+    BaseRenderPropertySet used_props{props.begin(), props.end()};
+    used_props.insert(&size_);
+    used_props.insert(&speed_);
+    used_props.insert(&direction_);
+    used_props.insert(&anchor_scale_);
+    used_props.insert(&do_quantize_direction_);
 
     bool used_props_changed = used_props_ != used_props;
     if (used_props_changed) {
@@ -183,13 +188,11 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     }
 
     bool do_stroke =
-        ((render_props_->stroke_width->isDataDriven() ||
-          render_props_->stroke_width->getUniformValue<float>() > 0) ||
+        ((stroke_width->isDataDriven() || stroke_width->getUniformValue<float>() > 0) ||
          (anchor_scale_.isDataDriven() || anchor_scale_.getUniformValue<float>() > 0)) &&
-        (render_props_->stroke_color->isDataDriven() ||
-         render_props_->stroke_color->getUniformValue<gfx::ColorUnion>().opacity() > 0) &&
-        (render_props_->opacity->isDataDriven() ||
-         render_props_->opacity->getUniformValue<float>() > 0);
+        (stroke_color->isDataDriven() ||
+         stroke_color->getUniformValue<gfx::ColorUnion>().opacity() > 0) &&
+        (opacity->isDataDriven() || opacity->getUniformValue<float>() > 0);
 
     updateVisibility(render_props_->isFillActive() || do_stroke);
   }
@@ -278,12 +281,12 @@ void WindBarbMark::updateShader() {
   }
 
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders,
-      used_props_const_,
-      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}));
+      builders, used_props_const_, *projection_policy_);
 
   // color props in either vertex or geometry shader
-  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
+  BaseMark::setColorConvertSubroutines(
+      *builders[0],
+      render_props_->getProperty(RenderPropertyContainer::PropId::kFillColor));
 
   ctx_.clearMarkShaders(*this);
   ctx_.buildMarkShaders(

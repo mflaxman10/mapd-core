@@ -25,6 +25,8 @@ enum class RenderPropertyFlagBits : uint32_t {
   kAllowAccumulator = 1 << 2,
   kAllowNonColorStrings = 1 << 3,
   kResetOnEmptyDataUpdate = 1 << 4,
+  kIsCoord = 1 << 5,
+  kUseBDA = 1 << 6,
   kUnspecified = 0xffffffff
 };
 
@@ -93,6 +95,8 @@ class BaseRenderProperty {
   bool hasSsboPtr(const GpuId& gpu_id) const;
 
   bool isDecimal() const { return decimal_exp_scale_ != 0; }
+  bool isCoord() const;
+  bool usesBDA() const;
 
   gfx::TypeGLSLShPtr getDecimalTypeGLSL() const {
     return std::make_shared<gfx::TypeGLSL<double, 1>>();

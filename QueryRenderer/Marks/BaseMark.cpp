@@ -710,7 +710,7 @@ bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
   if (!ctx_.isJSONCacheUpToDate(json_path_, obj_loc)) {
     auto const data_changed = BaseMark::initFromJSONObj(obj_loc, false);
     initPropertiesFromJSONObj(obj_loc, data_changed, false);
-    initTransformsFromJSONObj(obj_loc, getCoordProps());
+    initTransformsFromJSONObj(obj_loc, getCoordPropAttrInfos());
     rtn = true;
   } else if (json_path_ != obj_loc.getPathRef()) {
     // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed --
@@ -843,8 +843,9 @@ void BaseMark::createPendingGpuData() {
   }
 }
 
-std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
-  return {{render_props_->x.get(), render_props_->y.get()}};
+std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordPropAttrInfos() const {
+  return {{render_props_->getProperty(RenderPropertyContainer::PropId::kX),
+           render_props_->getProperty(RenderPropertyContainer::PropId::kY)}};
 }
 
 void BaseMark::insertFragShaderMain(ShaderBuilder& frag_builder) {
@@ -1901,6 +1902,16 @@ void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
       material->setUniformAttribute("propCompressionBits", prop_compression_bits);
     }
   }
+}
+
+void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
+    const PerGpuData& mark_gpu_data) const {
+  std::vector<std::string_view> coord_prop_names;
+  auto const& coord_props = render_props_->getCoordProperties();
+  for (auto const* prop : coord_props) {
+    coord_prop_names.emplace_back(prop->getDataColumnNameRef());
+  }
+  updateSlabAddressTableAndPropCompressionBitsUniforms(mark_gpu_data, coord_prop_names);
 }
 
 }  // namespace QueryRenderer

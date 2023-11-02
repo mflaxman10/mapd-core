@@ -2,6 +2,7 @@
 
 #include "QueryRenderer/Marks/BaseMark.h"
 
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderProperty.h"
 
 namespace QueryRenderer {
@@ -23,6 +24,8 @@ class LineMark : public BaseMark {
 
   BaseRenderPropertySet used_props_;
   BaseRenderPropertyConstSet used_props_const_;
+
+  std::unique_ptr<MarkProjectionShaderPolicy> projection_policy_;
 
   gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 

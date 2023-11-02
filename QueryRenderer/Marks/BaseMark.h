@@ -108,7 +108,7 @@ class BaseMark {
     OptionalStr getXAttr() const;
     OptionalStr getYAttr() const;
   };
-  virtual std::vector<CoordAttrInfo2d> getCoordProps() const;
+  virtual std::vector<CoordAttrInfo2d> getCoordPropAttrInfos() const;
 
   virtual operator std::string() const = 0;
 
@@ -313,6 +313,10 @@ class BaseMark {
   void updateSlabAddressTableAndPropCompressionBitsUniforms(
       const PerGpuData& mark_gpu_data,
       const std::vector<std::string_view>& prop_names) const;
+
+  // Wraps above automatically pulling all coord props from RenderPropertyContainer
+  void updateSlabAddressTableAndPropCompressionBitsUniforms(
+      const PerGpuData& mark_gpu_data) const;
 
  private:
   // Create new PerGpuData struct for gpus in pending_gpu_data_additions_

@@ -2,6 +2,8 @@
 
 #include "QueryRenderer/Marks/BaseMark.h"
 
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+
 namespace QueryRenderer {
 
 class PolyMark : public BaseMark {
@@ -24,6 +26,8 @@ class PolyMark : public BaseMark {
   BaseRenderPropertyConstSet used_fill_props_const_;
   BaseRenderPropertyConstSet used_stroke_props_const_;
   BaseRenderPropertyConstSet used_projection_props_const_;
+
+  std::unique_ptr<MarkProjectionShaderPolicy> projection_policy_;
 
   enum Materials {
     kCountFragmentsMaterial,

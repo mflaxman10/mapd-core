@@ -2,6 +2,7 @@
 
 #include "QueryRenderer/Marks/BaseMark.h"
 
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderProperty.h"
 
 namespace QueryRenderer {
@@ -16,7 +17,7 @@ class SymbolMark_Proc : public BaseMark {
             gfx::Framebuffer& framebuffer,
             const int accumulator_index) final;
 
-  std::vector<CoordAttrInfo2d> getCoordProps() const final;
+  std::vector<CoordAttrInfo2d> getCoordPropAttrInfos() const final;
 
   operator std::string() const final;
 
@@ -38,10 +39,6 @@ class SymbolMark_Proc : public BaseMark {
 
  private:
   EnumRenderProperty shape_;
-  RenderProperty<float> x2_;
-  RenderProperty<float> xc_;
-  RenderProperty<float> y2_;
-  RenderProperty<float> yc_;
   RenderProperty<float> width_;
   RenderProperty<float> height_;
   RenderProperty<float> angle_;
@@ -51,6 +48,8 @@ class SymbolMark_Proc : public BaseMark {
 
   BaseRenderPropertySet used_props_;
   BaseRenderPropertyConstSet used_props_const_;
+
+  std::unique_ptr<MarkProjectionShaderPolicy> projection_policy_;
 
   gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 

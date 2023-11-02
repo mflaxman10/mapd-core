@@ -50,19 +50,16 @@ LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
-  used_props_ = {render_props_->x.get(),
-                 render_props_->y.get(),
-                 render_props_->opacity.get(),
-                 render_props_->stroke_color.get(),
-                 render_props_->stroke_width.get(),
-                 render_props_->stroke_opacity.get(),
-                 render_props_->line_join_type.get(),
-                 render_props_->miter_limit.get()};
-
-  // TODO(scb): move to id management to BaseMark
+  auto const& props = render_props_->getProperties();
+  used_props_.insert(props.begin(), props.end());
   used_props_const_.insert(used_props_.begin(), used_props_.end());
+
+  auto const& coord_props = render_props_->getCoordProperties();
+  projection_policy_ = std::make_unique<MarkProjectionShaderPolicy>(
+      MarkProjectionShaderPolicy::PropMap{coord_props.begin(), coord_props.end()});
+
   initPropertiesFromJSONObj(obj_loc, true, true);
-  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initTransformsFromJSONObj(obj_loc, getCoordPropAttrInfos());
   json_path_ = obj_loc.getPathRef();
 }
 
@@ -152,17 +149,18 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
 
   // setup the geom shader for potential accumulation rendering
   builders[2]->replaceFirstTag(
-      "doStrokeAccum", std::to_string(render_props_->stroke_color->hasAccumulator()));
+      "doStrokeAccum",
+      std::to_string(
+          render_props_->getProperty(RenderPropertyContainer::PropId::kStrokeColor)
+              ->hasAccumulator()));
 
-  MarkProjectionShaderPolicy proj_policy(
-      {render_props_->x.get(), render_props_->y.get()});
   std::stringstream get_prop_ss;
-  streamPropertyGetters(used_props_const_, get_prop_ss, &proj_policy);
+  streamPropertyGetters(used_props_const_, get_prop_ss, projection_policy_.get());
   builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
 
   // Inject all the remaining code
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders, props, proj_policy, &ssbo_name, &ssbo_instance_name);
+      builders, props, *projection_policy_, &ssbo_name, &ssbo_instance_name);
 }
 
 void LineMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
@@ -318,7 +316,8 @@ void LineMark::buildSubroutineBindings(ShaderBuilder& builder) {
       scale_ref->buildSubroutineBindings(builder, "_" + prop->getName());
     }
   }
-  BaseMark::setColorConvertSubroutines(builder, render_props_->stroke_color.get());
+  BaseMark::setColorConvertSubroutines(
+      builder, render_props_->getProperty(RenderPropertyContainer::PropId::kStrokeColor));
 }
 
 void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
@@ -381,10 +380,7 @@ void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
   // needed to do screen-space line widths
   active_material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
 
-  updateSlabAddressTableAndPropCompressionBitsUniforms(
-      gpu_data,
-      {render_props_->x->getDataColumnNameRef(),
-       render_props_->y->getDataColumnNameRef()});
+  updateSlabAddressTableAndPropCompressionBitsUniforms(gpu_data);
 }
 
 void LineMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,

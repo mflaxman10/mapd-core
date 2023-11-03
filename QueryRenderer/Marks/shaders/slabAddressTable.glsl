@@ -66,11 +66,13 @@ uint32_t slab_read_uint32(in uint64_t cuda_ptr, in uint offset) {
   return BufferUint32(vulkan_base).u[buffer_index + offset];
 }
 
+// @TODO(se)
+// ensure this stays in sync with getCoordProperties()
 #define PROP_COMPRESSION_BIT_X  (1 << 0)
 #define PROP_COMPRESSION_BIT_Y  (1 << 1)
 #define PROP_COMPRESSION_BIT_X2 (1 << 2)
-#define PROP_COMPRESSION_BIT_Y2 (1 << 3)
-#define PROP_COMPRESSION_BIT_XC (1 << 4)
+#define PROP_COMPRESSION_BIT_XC (1 << 3)
+#define PROP_COMPRESSION_BIT_Y2 (1 << 4)
 #define PROP_COMPRESSION_BIT_YC (1 << 5)
 
 double getx_ptr(in uint64_t cuda_ptr, in uint prop_compression_bits, in uint prop_compression_bit) {

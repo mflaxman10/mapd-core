@@ -479,9 +479,10 @@ bool RenderPropertyContainer::isStrokeActive() const {
 }
 
 BaseRenderProperty* RenderPropertyContainer::getProperty(PropId id) const {
-  CHECK(properties_map_.count(id))
-      << "RenderPropertyContainer does not contain property \'" << id << "\'";
-  return properties_map_.at(id).get();
+  if (properties_map_.count(id)) {
+    return properties_map_.at(id).get();
+  }
+  return nullptr;
 }
 
 const std::vector<BaseRenderProperty*>& RenderPropertyContainer::getProperties() const {

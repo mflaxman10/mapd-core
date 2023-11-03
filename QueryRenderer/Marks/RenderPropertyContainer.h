@@ -72,8 +72,9 @@ class RenderPropertyContainer {
   bool isFillActive() const;
   bool isStrokeActive() const;
 
-  // may return null
+  // Return property or nullptr
   BaseRenderProperty* getProperty(PropId id) const;
+
   const std::vector<BaseRenderProperty*>& getProperties() const;
   const std::vector<BaseRenderProperty*>& getCoordProperties() const;
 

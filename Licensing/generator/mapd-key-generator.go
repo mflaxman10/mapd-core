@@ -42,27 +42,30 @@ var (
 )
 
 type MapDClaims struct {
-	Edition          string `json:"edition"`
-	Issuer           string `json:"iss"`
-	IsTrial          bool   `json:"is_trial"`
-	NumSessions      int32  `json:"num_sessions"`
-	NumGPUs          int32  `json:"num_gpus"`
-	NumNodes         int32  `json:"num_nodes"`
-	NotBefore        int64  `json:"nbf"`
-	RemindStart      int64  `json:"remind_start"`
-	SoftExpiration   int64  `json:"soft_exp"`
-	ExpiresAt        int64  `json:"exp"`
-	Email            string `json:"email"`
-	Company          string `json:"company"`
-	Name             string `json:"name"`
-	AllowLDAP        bool   `json:"allow_ldap"`
-	AllowDistributed bool   `json:"allow_distributed"`
-	AllowHA          bool   `json:"allow_ha"`
-	AllowRendering   bool   `json:"allow_rendering"`
-	AllowRfProp      bool   `json:"allow_rf_prop"`
-	ImmerseEdition   string `json:"immerse_edition"`
-	Nonce            string `json:"nonce"`
-	UserID           string `json:"uid"`
+	Edition           string `json:"edition"`
+	Issuer            string `json:"iss"`
+	IsTrial           bool   `json:"is_trial"`
+	NumSessions       int32  `json:"num_sessions"`
+	NumGPUs           int32  `json:"num_gpus"`
+	NumNodes          int32  `json:"num_nodes"`
+	NotBefore         int64  `json:"nbf"`
+	RemindStart       int64  `json:"remind_start"`
+	SoftExpiration    int64  `json:"soft_exp"`
+	ExpiresAt         int64  `json:"exp"`
+	Email             string `json:"email"`
+	Company           string `json:"company"`
+	Name              string `json:"name"`
+	AllowLDAP         bool   `json:"allow_ldap"`
+	AllowDistributed  bool   `json:"allow_distributed"`
+	AllowHA           bool   `json:"allow_ha"`
+	AllowRendering    bool   `json:"allow_rendering"`
+	AllowRfProp       bool   `json:"allow_rf_prop"`
+	ImmerseEdition    string `json:"immerse_edition"`
+	Nonce             string `json:"nonce"`
+	UserID            string `json:"uid"`
+	ValidationType    string `json:"validation_type"`
+	HostID            string `json:"host_id"`
+	MaxReleaseVersion string `json:"max_release_version"`
 	jwt.StandardClaims
 }
 
@@ -278,6 +281,9 @@ func signToken(tokIn string) (string, error) {
 	fmt.Fprintln(os.Stderr, "ImmerseEdition: ", claims.ImmerseEdition)
 	fmt.Fprintln(os.Stderr, "Nonce: ", claims.Nonce)
 	fmt.Fprintln(os.Stderr, "UserID: ", claims.UserID)
+	fmt.Fprintln(os.Stderr, "ValidationType: ", claims.ValidationType)
+	fmt.Fprintln(os.Stderr, "HostID: ", claims.HostID)
+	fmt.Fprintln(os.Stderr, "MaxReleaseVersion: ", claims.MaxReleaseVersion)
 
 	// create a new token
 	token := jwt.NewWithClaims(alg, claims)

@@ -1,9 +1,13 @@
 #ifndef LICENSING_H
 #define LICENSING_H
 
-#include <boost/filesystem.hpp>
+#include <array>
 #include <cstdint>
 #include <string>
+
+#include <boost/filesystem.hpp>
+
+#include "MapDRelease.h"
 
 namespace Licensing {
 
@@ -32,6 +36,7 @@ struct Claims {
   std::string user_id;
   std::string validation_type;
   std::string host_id;
+  std::string max_release_version;
 
   Claims()
       : edition("ce")
@@ -53,7 +58,8 @@ struct Claims {
       , nonce("")
       , user_id("")
       , validation_type("")
-      , host_id("") {}
+      , host_id("")
+      , max_release_version("") {}
 };
 
 class License {
@@ -74,6 +80,11 @@ class License {
   void updateClaims(const std::string& token, bool ignore_expiration = false);
   Claims getClaims() const;
   virtual std::string getSignedClaims(const std::string& nonce);
+
+ private:
+  static constexpr std::array<int32_t, 3> current_product_version_{MAPD_VERSION_MAJOR,
+                                                                   MAPD_VERSION_MINOR,
+                                                                   MAPD_VERSION_PATCH};
 };
 
 std::string get_host_id();

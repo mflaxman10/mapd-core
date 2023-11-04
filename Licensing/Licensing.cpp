@@ -296,6 +296,31 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
     validate_host_id(host_id);
   }
 
+  if (document.HasMember("max_release_version")) {
+    std::string max_release_version = document["max_release_version"].GetString();
+    if (!max_release_version.empty()) {
+      std::array<int32_t, 3> max_release_version_arr;
+      boost::smatch match;
+      const static boost::regex version_regex{"^(\\d+)\\.(\\d+)\\.(\\d+)$"};
+      if (boost::regex_match(max_release_version, match, version_regex)) {
+        CHECK_EQ(match.size(), size_t(4));
+        max_release_version_arr = {
+            std::stoi(match[1]), std::stoi(match[2]), std::stoi(match[3])};
+      } else {
+        throw std::runtime_error(
+            "Invalid license. License has an unexpected format for the "
+            "max_release_version claim \"" +
+            max_release_version + "\"");
+      }
+      if (current_product_version_ > max_release_version_arr) {
+        throw std::runtime_error(
+            "Unable to upgrade to " + join(current_product_version_, ".") +
+            ". The maximum release version allowed for this license is: " +
+            max_release_version + ". Contact customer success for more information.");
+      }
+    }
+  }
+
   claims_.json = claims_json.r0;
 #else
   auto claims = R"JSON(
@@ -356,6 +381,9 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   CLAIMS_HAS_MEMBER("validation_type",
                     claims_.validation_type = document["validation_type"].GetString());
   CLAIMS_HAS_MEMBER("host_id", claims_.host_id = document["host_id"].GetString());
+  CLAIMS_HAS_MEMBER(
+      "max_release_version",
+      claims_.max_release_version = document["max_release_version"].GetString());
 
   claims_.edition = to_lower(claims_.edition);
 
@@ -389,6 +417,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   VLOG(1) << "    UserID: " << claims_.user_id;
   VLOG(1) << "    ValidationType: " << claims_.validation_type;
   VLOG(1) << "    HostID: " << claims_.host_id;
+  VLOG(1) << "    MaxReleaseVersion: " << claims_.max_release_version;
 
   // 2021-03-01: Desktop licenses are only valid on macOS
 #ifndef __APPLE__

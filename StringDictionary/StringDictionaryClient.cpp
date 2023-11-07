@@ -346,6 +346,8 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::JAROWINKLER_SIMILARITY;
     case SqlStringOpKind::LEVENSHTEIN_DISTANCE:
       return TStringOpKind::LEVENSHTEIN_DISTANCE;
+    case SqlStringOpKind::HASH:
+      return TStringOpKind::HASH;
     default:
       UNREACHABLE();
   }

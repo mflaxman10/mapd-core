@@ -1096,6 +1096,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
 
   geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1);
 
+  if (check_interrupt()) {
+    return mgr.ERROR_MESSAGE("Interrupted after GeoRaster");
+  }
+
   Column<Z1> binned_ground_z(geo_raster.z_cols_[0].data(), geo_raster.num_bins_);
   Column<Z1> binned_terrain_attenuation_dbm_per_meter(geo_raster.z_cols_[2].data(),
                                                       geo_raster.num_bins_);
@@ -1222,6 +1226,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
     std::vector<std::mutex> spatial_output_mutexes(num_partitions);
     // constexpr int64_t num_vertical_angles{720};
 
+    if (check_interrupt()) {
+      throw std::runtime_error("Interrupted before main thread launch");
+    }
+
     tbb::parallel_for(
         tbb::blocked_range<int64_t>(
             partition_info.first_valid_element, num_rf_sources, tbb_loop_grain_size),
@@ -1258,6 +1266,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
                                     : source_z_input;
             if (geo_raster.is_null(source_z)) {
               continue;
+            }
+
+            if (check_interrupt()) {
+              throw std::runtime_error("Interrupted in source loop");
             }
 
             const int32_t x_centroid_partition = source_x_bin / partition_size;
@@ -1310,6 +1322,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
                 this_source_max_ray_travel_meters_calculated / ray_step_meters;
 
             for (int32_t r = 0; r < num_rays; ++r) {
+              if (check_interrupt()) {
+                throw std::runtime_error("Interrupted in ray loop");
+              }
+
               const T1 angle_radians = r * angle_step;
               AngleAttenuationsFlatMap<T1> vertical_angle_attenuations(
                   -M_PI * 0.5, M_PI * 0.5, num_vertical_attenuation_bins);
@@ -1620,6 +1636,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
 
   geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1 /* terrain_z index */);
 
+  if (check_interrupt()) {
+    return mgr.ERROR_MESSAGE("Interrupted after GeoRaster");
+  }
+
   // Pull these variables out of the geo_raster struct for convenience and perhaps
   // (slight) performance advantage
   const int64_t num_bins = geo_raster.num_bins_;
@@ -1741,6 +1761,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
 
     std::vector<std::mutex> spatial_output_mutexes(num_partitions);
 
+    if (check_interrupt()) {
+      throw std::runtime_error("Interrupted before main thread launch");
+    }
+
     tbb::parallel_for(
         tbb::blocked_range<int64_t>(
             partition_info.first_valid_element, num_rf_sources, tbb_loop_grain_size),
@@ -1777,6 +1801,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
                                     : source_z_input;
             if (geo_raster.is_null(source_z)) {
               continue;
+            }
+
+            if (check_interrupt()) {
+              throw std::runtime_error("Interrupted in source loop");
             }
 
             const int32_t x_centroid_partition = source_x_bin / partition_size;
@@ -1829,6 +1857,10 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
                 this_source_max_ray_travel_meters_calculated / ray_step_meters;
 
             for (int32_t r = 0; r < num_rays; ++r) {
+              if (check_interrupt()) {
+                throw std::runtime_error("Interrupted in ray loop");
+              }
+
               const T1 angle_radians = r * angle_step;
               propagate_ray(source_id,
                             start_x_bin,

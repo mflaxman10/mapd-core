@@ -316,7 +316,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
         throw std::runtime_error(
             "Unable to upgrade to " + join(current_product_version_, ".") +
             ". The maximum release version allowed for this license is: " +
-            max_release_version + ". Contact customer success for more information.");
+            max_release_version + ". Contact Customer Success for more information.");
       }
     }
   }

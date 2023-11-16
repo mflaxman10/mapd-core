@@ -75,6 +75,11 @@ const ResourceTrackingData& BufferWrapper::getTrackingData() {
   return buffer_tracking_data_;
 }
 
+const std::string& BufferWrapper::getTrackingDataNameOnly() const {
+  CHECK(buffer_allocation_);
+  return buffer_allocation_->buffer.getTrackingData().origin;
+}
+
 uint64_t BufferWrapper::getNumBytes() const {
   CHECK(buffer_allocation_);
   return buffer_allocation_->num_bytes;

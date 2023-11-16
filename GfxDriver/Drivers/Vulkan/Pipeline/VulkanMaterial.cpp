@@ -534,21 +534,35 @@ void VulkanMaterial::setBufferInfoForBuffer(const BufferWrapper& buffer,
                                             uint32_t binding) {
   auto& writer_info = getWriterInfoForBinding(binding);
   CHECK(writer_info.writer);
-  auto descriptor_type = writer_info.writer->descriptorType;
-  auto range = buffer.getNumBytes();
+  auto const descriptor_type = writer_info.writer->descriptorType;
+  auto const offset = buffer.getAllocationOffsetBytes();
+  auto const range = buffer.getNumBytes();
 
   if (descriptor_type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
-    RUNTIME_EX_ASSERT(range < device_ctx_.getLimits().max_uniform_buffer_size,
-                      "Bound buffer region must not exceed max uniform buffer size");
+    auto const max_size = device_ctx_.getLimits().max_uniform_buffer_size;
+    if (offset + range > max_size) {
+      auto const msg = "Attempt to bind UBO '" + buffer.getTrackingDataNameOnly() +
+                       "' to Material '" + resource_tracking_string_ +
+                       "' failed (offset = " + std::to_string(offset) +
+                       ", range = " + std::to_string(range) +
+                       ", max size = " + std::to_string(max_size) + ")";
+      THROW_RUNTIME_EX(msg);
+    }
   } else if (descriptor_type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
-    RUNTIME_EX_ASSERT(
-        range < device_ctx_.getLimits().max_shader_storage_buffer_size,
-        "Bound buffer region must not exceed max shader storage buffer size");
+    auto const max_size = device_ctx_.getLimits().max_shader_storage_buffer_size;
+    if (offset + range > max_size) {
+      auto const msg = "Attempt to bind SSBO '" + buffer.getTrackingDataNameOnly() +
+                       "' to Material '" + resource_tracking_string_ +
+                       "' failed (offset = " + std::to_string(offset) +
+                       ", range = " + std::to_string(range) +
+                       ", max size = " + std::to_string(max_size) + ")";
+      THROW_RUNTIME_EX(msg);
+    }
   }
 
   auto& buffer_info = writer_info.buffer_info;
   buffer_info.buffer = reinterpret_cast<VkBuffer>(buffer.getResourceHandle());
-  buffer_info.offset = buffer.getAllocationOffsetBytes();
+  buffer_info.offset = offset;
   buffer_info.range = range;
 
   descriptors_dirty_ = true;

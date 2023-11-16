@@ -26,6 +26,7 @@ class BufferWrapper {
   BufferUsageBits getUsageBits() const;
   bool isMappable() const;
   const ResourceTrackingData& getTrackingData();
+  const std::string& getTrackingDataNameOnly() const;
 
   uint64_t getNumBytes() const;
   uint64_t getAllocationBasePtr() const;

@@ -129,7 +129,9 @@ class MaterialMock : public Material {
       std::string_view attr_name,
       const std::vector<resource_ptr<Texture>>& textures) override {}
   void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                      const BufferWrapper& ssbo) override {}
+                                      const BufferWrapper& ssbo,
+                                      std::optional<uint64_t> offset,
+                                      std::optional<uint64_t> range) override {}
   void bindExternalUniformBufferToBlock(std::string_view block_name,
                                         const BufferWrapper& ubo) override {}
   void setAccelerationStructureAttribute(

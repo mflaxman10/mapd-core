@@ -395,13 +395,15 @@ void VulkanMaterial::setImageLoadStoreArrayAttribute(
 }
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
-                                                    const BufferWrapper& ssbo) {
+                                                    const BufferWrapper& ssbo,
+                                                    std::optional<uint64_t> offset,
+                                                    std::optional<uint64_t> range) {
   CHECK(any_bits_set(ssbo.getUsageBits() & BufferUsageBits::kStorageBufferBit));
   for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getShaderStorageBufferBinding(block_name);
     if (binding >= 0) {
-      setBufferInfoForBuffer(ssbo, binding);
+      setBufferInfoForBuffer(ssbo, binding, offset, range);
       return;
     }
   }
@@ -435,7 +437,7 @@ void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_nam
       auto const& reflection = cache->getReflection();
       auto binding = reflection.getUniformBufferBinding(block_name);
       if (binding >= 0) {
-        setBufferInfoForBuffer(ubo, binding);
+        setBufferInfoForBuffer(ubo, binding, std::nullopt, std::nullopt);
 #ifndef NDEBUG
         external_uniform_buffers_bound_.insert(block_name);
 #endif
@@ -517,7 +519,7 @@ VkDescriptorSet VulkanMaterial::getDescriptorSet() const {
 
 void VulkanMaterial::bindLocalUniformBuffers() {
   for (auto const& [binding, ubo] : local_uniform_buffers_) {
-    setBufferInfoForBuffer(*ubo, binding);
+    setBufferInfoForBuffer(*ubo, binding, std::nullopt, std::nullopt);
   }
 }
 
@@ -531,39 +533,50 @@ VulkanMaterial::DescriptorWriterInfo& VulkanMaterial::getWriterInfoForBinding(
 }
 
 void VulkanMaterial::setBufferInfoForBuffer(const BufferWrapper& buffer,
-                                            uint32_t binding) {
+                                            uint32_t binding,
+                                            std::optional<uint64_t> offset,
+                                            std::optional<uint64_t> range) {
   auto& writer_info = getWriterInfoForBinding(binding);
   CHECK(writer_info.writer);
   auto const descriptor_type = writer_info.writer->descriptorType;
-  auto const offset = buffer.getAllocationOffsetBytes();
-  auto const range = buffer.getNumBytes();
+  auto const additional_offset = offset ? *offset : 0ULL;
+  auto const offset_to_use = buffer.getAllocationOffsetBytes() + additional_offset;
+  auto const range_to_use = range ? *range : buffer.getNumBytes();
+
+  auto validate_offset_and_range = [&](const std::string& buffer_type,
+                                       uint64_t device_limit) {
+    auto const buffer_size = buffer.getNumBytes();
+    if (offset_to_use + range_to_use > buffer_size) {
+      auto const msg =
+          "Attempt to bind " + buffer_type + " '" + buffer.getTrackingDataNameOnly() +
+          "' to Material '" + resource_tracking_string_ +
+          "' failed, offset+range exceeds buffer size (offset = " +
+          std::to_string(offset_to_use) + ", range = " + std::to_string(range_to_use) +
+          ", buffer size = " + std::to_string(buffer_size) + ")";
+      THROW_RUNTIME_EX(msg);
+    }
+    if (range_to_use > device_limit) {
+      auto const msg = "Attempt to bind " + buffer_type + " '" +
+                       buffer.getTrackingDataNameOnly() + "' to Material '" +
+                       resource_tracking_string_ +
+                       "' failed, range exceeds device limit (range = " +
+                       std::to_string(range_to_use) +
+                       ", device limit = " + std::to_string(device_limit) + ")";
+      THROW_RUNTIME_EX(msg);
+    }
+  };
 
   if (descriptor_type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
-    auto const max_size = device_ctx_.getLimits().max_uniform_buffer_size;
-    if (offset + range > max_size) {
-      auto const msg = "Attempt to bind UBO '" + buffer.getTrackingDataNameOnly() +
-                       "' to Material '" + resource_tracking_string_ +
-                       "' failed (offset = " + std::to_string(offset) +
-                       ", range = " + std::to_string(range) +
-                       ", max size = " + std::to_string(max_size) + ")";
-      THROW_RUNTIME_EX(msg);
-    }
+    validate_offset_and_range("UBO", device_ctx_.getLimits().max_uniform_buffer_size);
   } else if (descriptor_type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
-    auto const max_size = device_ctx_.getLimits().max_shader_storage_buffer_size;
-    if (offset + range > max_size) {
-      auto const msg = "Attempt to bind SSBO '" + buffer.getTrackingDataNameOnly() +
-                       "' to Material '" + resource_tracking_string_ +
-                       "' failed (offset = " + std::to_string(offset) +
-                       ", range = " + std::to_string(range) +
-                       ", max size = " + std::to_string(max_size) + ")";
-      THROW_RUNTIME_EX(msg);
-    }
+    validate_offset_and_range("SSBO",
+                              device_ctx_.getLimits().max_shader_storage_buffer_size);
   }
 
   auto& buffer_info = writer_info.buffer_info;
   buffer_info.buffer = reinterpret_cast<VkBuffer>(buffer.getResourceHandle());
-  buffer_info.offset = offset;
-  buffer_info.range = range;
+  buffer_info.offset = offset_to_use;
+  buffer_info.range = range_to_use;
 
   descriptors_dirty_ = true;
 }

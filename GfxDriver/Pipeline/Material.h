@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "GfxDriver/Resources/ResourcePtr.h"
@@ -61,8 +62,11 @@ class Material {
   virtual void setImageLoadStoreArrayAttribute(
       std::string_view attr_name,
       const std::vector<resource_ptr<Texture>>& textures) = 0;
-  virtual void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                              const BufferWrapper& ssbo) = 0;
+  virtual void bindShaderStorageBufferToBlock(
+      std::string_view block_name,
+      const BufferWrapper& ssbo,
+      std::optional<uint64_t> offset = std::nullopt,
+      std::optional<uint64_t> range = std::nullopt) = 0;
   virtual void bindExternalUniformBufferToBlock(std::string_view block_name,
                                                 const BufferWrapper& ubo) = 0;
   virtual void setAccelerationStructureAttribute(

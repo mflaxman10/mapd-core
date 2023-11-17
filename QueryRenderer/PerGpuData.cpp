@@ -403,57 +403,80 @@ void RootPerGpuData::clearQueryOutputBuffer() {
   RENDER_LOG_SCOPE();
   CHECK(query_result_buffer_);
 
-  constexpr uint32_t kWorkgroupSize = 32u;
-  constexpr uint32_t kWorkgroupCountLimitX = 65535u;  // vulkan spec minimum required
+  auto clear_region = [&](const uint64_t offset_bytes, const uint64_t num_bytes) {
+#if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER
+    VLOG(1) << "GPU " << getGpuId() << ": Clearing QOB region, offset = " << offset_bytes
+            << ", range = " << num_bytes;
+#endif
 
-  // we need enough workgroups to cover the buffer size, even if not a multiple of 32
-  const uint64_t num_bytes = query_result_buffer_->getNumBytes();
-  const uint32_t num_values = num_bytes / sizeof(int64_t);
-  const uint32_t num_values_rounded_up =
-      (num_values + (kWorkgroupSize - 1)) & ~(kWorkgroupSize - 1);
+    constexpr uint32_t kWorkgroupSize = 32u;
+    constexpr uint32_t kWorkgroupCountLimitX = 65535u;  // vulkan spec minimum required
 
-  const uint32_t total_num_workgroups = num_values_rounded_up / kWorkgroupSize;
-  uint32_t num_workgroups[2];
-  if (total_num_workgroups > kWorkgroupCountLimitX) {
-    num_workgroups[0] = kWorkgroupCountLimitX;
-    num_workgroups[1] =
-        (total_num_workgroups + num_workgroups[0] - 1) / num_workgroups[0];  // round up
+    // we need enough workgroups to cover the buffer size, even if not a multiple of 32
+    const uint32_t num_values = num_bytes / sizeof(int64_t);
+    const uint32_t num_values_rounded_up =
+        (num_values + (kWorkgroupSize - 1)) & ~(kWorkgroupSize - 1);
 
-    // y is usually limited at 65535 (spec min), so this assert will only trigger if
-    // num_values > 137,434,759,200 (275 gb buffer)
-    auto y_limit = device_ctx_->getLimits().max_compute_workgroup_count[1];
-    RUNTIME_EX_ASSERT(num_workgroups[1] <= y_limit,
-                      "Unable to clear query output buffer. Y workgroup count " +
-                          std::to_string(num_workgroups[1]) +
-                          " exceeds device limit of " + std::to_string(y_limit));
-  } else {
-    num_workgroups[0] = total_num_workgroups;
-    num_workgroups[1] = 1u;
-  }
+    const uint32_t total_num_workgroups = num_values_rounded_up / kWorkgroupSize;
+    uint32_t num_workgroups[2];
+    if (total_num_workgroups > kWorkgroupCountLimitX) {
+      num_workgroups[0] = kWorkgroupCountLimitX;
+      num_workgroups[1] =
+          (total_num_workgroups + num_workgroups[0] - 1) / num_workgroups[0];  // round up
 
-  auto const* query_output_buffer =
-      static_cast<const gfx::VertexBuffer*>(query_result_buffer_->getBufferWrapper());
-  CHECK(query_output_buffer);
+      // y is usually limited at 65535 (spec min), so this assert will only trigger if
+      // num_values > 137,434,759,200 (275 gb buffer)
+      auto y_limit = device_ctx_->getLimits().max_compute_workgroup_count[1];
+      RUNTIME_EX_ASSERT(num_workgroups[1] <= y_limit,
+                        "Unable to clear query output buffer. Y workgroup count " +
+                            std::to_string(num_workgroups[1]) +
+                            " exceeds device limit of " + std::to_string(y_limit));
+    } else {
+      num_workgroups[0] = total_num_workgroups;
+      num_workgroups[1] = 1u;
+    }
 
-  clear_query_output_buffer_resources_->material->bindShaderStorageBufferToBlock(
-      "query_output_buffer", *query_output_buffer);
-  clear_query_output_buffer_resources_->material->setUniformAttribute("num_values",
-                                                                      num_values);
-  clear_query_output_buffer_resources_->material->updateDescriptorSets();
+    auto const* query_output_buffer =
+        static_cast<const gfx::VertexBuffer*>(query_result_buffer_->getBufferWrapper());
+    CHECK(query_output_buffer);
+
+    clear_query_output_buffer_resources_->material->bindShaderStorageBufferToBlock(
+        "query_output_buffer", *query_output_buffer, offset_bytes, num_bytes);
+    clear_query_output_buffer_resources_->material->setUniformAttribute("num_values",
+                                                                        num_values);
+    clear_query_output_buffer_resources_->material->updateDescriptorSets();
+
+    getDeviceContext()
+        .getCommandList()
+        .dispatchCompute(*clear_query_output_buffer_resources_->pipeline,
+                         0u,
+                         num_workgroups[0],
+                         num_workgroups[1],
+                         1u)
+        .flush("Clear query output buffer", gfx::CommandList::SubmitType::kWaitComplete);
+  };
 
 #if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER
   getDeviceContext().getCommandExecutor().waitForCompletion(true);
   auto timer = timer_start();
 #endif
 
-  getDeviceContext()
-      .getCommandList()
-      .dispatchCompute(*clear_query_output_buffer_resources_->pipeline,
-                       0u,
-                       num_workgroups[0],
-                       num_workgroups[1],
-                       1u)
-      .flush("Clear query output buffer", gfx::CommandList::SubmitType::kWaitComplete);
+  // find the largest binary power region size within the device limit (which may itself
+  // not be a binary power, e.g. nVidia returns 2^32 - 1) so that offset_bytes remains a
+  // multiple of the SSBO alignment
+  uint64_t max_num_bytes = device_ctx_->getLimits().shader_storage_buffer_alignment;
+  while (max_num_bytes * 2 < device_ctx_->getLimits().max_shader_storage_buffer_size) {
+    max_num_bytes *= 2;
+  }
+
+  // clear in regions of that size
+  const uint64_t num_bytes = query_result_buffer_->getNumBytes();
+  uint64_t offset_bytes = 0ULL;
+  while (offset_bytes < num_bytes) {
+    const uint64_t range_bytes = std::min(num_bytes - offset_bytes, max_num_bytes);
+    clear_region(offset_bytes, range_bytes);
+    offset_bytes += range_bytes;
+  }
 
 #if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER
   getDeviceContext().getCommandExecutor().waitForCompletion(true);

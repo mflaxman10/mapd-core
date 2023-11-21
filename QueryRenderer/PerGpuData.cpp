@@ -372,6 +372,11 @@ void RootPerGpuData::clearResources() {
     accum_id_pass_resources_->destroyResources(resource_mgr);
   }
 
+  if (geo_count_resources_) {
+    geo_count_resources_->destroyResources();
+    geo_count_resources_ = nullptr;
+  }
+
   if (ppll_resources_) {
     ppll_resources_->destroyResources();
   }

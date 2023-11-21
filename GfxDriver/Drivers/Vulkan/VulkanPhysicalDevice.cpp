@@ -172,9 +172,13 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
   }
 
   // Mesh and Task shaders
-  if (supportsExtension(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
+  if (supportsExtension(VK_EXT_MESH_SHADER_EXTENSION_NAME) &&
+      supportsExtension(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME)) {
     features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT,
                        &properties_.mesh_shader_features);
+    features_chain.add(
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR,
+        &properties_.fragment_shading_rate_features);
   }
 
   // Get features from device
@@ -212,7 +216,9 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
     capability_bits_ |= DeviceCapabilityBits::kRayQuery;
   }
 
-  if (properties_.mesh_shader_features.meshShader == VK_TRUE) {
+  if (properties_.mesh_shader_features.meshShader == VK_TRUE &&
+      properties_.fragment_shading_rate_features.primitiveFragmentShadingRate ==
+          VK_TRUE) {
     capability_bits_ |= DeviceCapabilityBits::kMeshShaders;
   }
   if (properties_.mesh_shader_features.taskShader == VK_TRUE) {

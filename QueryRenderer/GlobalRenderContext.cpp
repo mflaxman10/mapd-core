@@ -8,6 +8,7 @@
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Render/GeoCountResources.h"
 #include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/RenderPass.h"
@@ -316,6 +317,14 @@ void GlobalRenderContext::initCachesAndResources(
       pipelines.std_dev_pipeline =
           rsrc_mgr.createComputePipeline("Accum StdDev", *pipelines.std_dev_material);
       pipelines.std_dev_pipeline->create();
+    }
+
+    // geo count (only if mesh shaders are available)
+    if (getGfxContext().queryDeviceCapabilities(
+            gfx::DeviceCapabilityBits::kMeshShaders |
+            gfx::DeviceCapabilityBits::kTaskShaders)) {
+      gpu_data->geo_count_resources_ =
+          std::make_unique<gfx::GeoCountResources>(gfx_context_, rsrc_mgr);
     }
 
     // create accum extents buffer

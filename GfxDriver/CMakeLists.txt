@@ -84,7 +84,8 @@ list(APPEND GFXDRIVER_SOURCES
   Render/Camera.cpp
   Render/LightManager.cpp
   Render/PBRMaterialManager.cpp
-  Render/PBRScene.cpp)
+  Render/PBRScene.cpp
+  Render/GeoCountResources.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   RenderDoc/RenderDoc.cpp)

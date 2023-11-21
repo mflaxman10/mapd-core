@@ -854,6 +854,12 @@ void VulkanCommandExecutor::bufferMemoryBarrier(const Buffer& buffer,
       src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
       dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
       break;
+    case BufferMemoryBarrierType::kComputeToMeshShader:
+      vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+      vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+      src_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_MESH_SHADER_BIT_NV;  // EXT?
+      break;
   }
 
   vkCmdPipelineBarrier(active_buffer_->getHandle(),

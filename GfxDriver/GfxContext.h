@@ -34,6 +34,7 @@ class GfxContext : boost::noncopyable {
   uint32_t getCommandTimeout() const;
 
   const DeviceLimits& getDeviceLimits() const;
+  bool queryDeviceCapabilities(DeviceCapabilityBits capabilities) const;
 
  private:
   ShaderManagerUqPtr shader_mgr_;

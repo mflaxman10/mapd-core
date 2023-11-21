@@ -10,6 +10,7 @@
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Render/GeoCountResources.h"
 #include "GfxDriver/Render/PPLLResources.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
@@ -196,6 +197,11 @@ class RootPerGpuData : private boost::noncopyable {
     return *accum_id_pass_resources_;
   }
 
+  gfx::GeoCountResources& getGeoCountResources() const {
+    CHECK(geo_count_resources_);
+    return *geo_count_resources_;
+  }
+
   gfx::PPLLResources& getPPLLResources() const {
     CHECK(ppll_resources_);
     return *ppll_resources_;
@@ -260,6 +266,7 @@ class RootPerGpuData : private boost::noncopyable {
   std::unique_ptr<AccumIdPassResources> accum_id_pass_resources_;
 
   std::unique_ptr<gfx::PPLLResources> ppll_resources_;
+  std::unique_ptr<gfx::GeoCountResources> geo_count_resources_;
 
   // Support multi-layer rendering using buffer pool allocations by mapping the
   // data table name to the temporary buffer pointers and other data

@@ -62,6 +62,10 @@ const DeviceLimits& GfxContext::getDeviceLimits() const {
   return getPrimaryDriver().getLimits();
 }
 
+bool GfxContext::queryDeviceCapabilities(DeviceCapabilityBits capabilities) const {
+  return getPrimaryDriver().queryCapabilities(capabilities);
+}
+
 const ShaderManager& GfxContext::getShaderManager() const {
   return *shader_mgr_;
 }

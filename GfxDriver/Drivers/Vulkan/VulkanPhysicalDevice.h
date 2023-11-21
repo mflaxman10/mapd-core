@@ -142,6 +142,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
     VkPhysicalDeviceRayQueryFeaturesKHR ray_query_features;
     VkPhysicalDeviceMeshShaderPropertiesEXT mesh_shader_props;
     VkPhysicalDeviceMeshShaderFeaturesEXT mesh_shader_features;
+    VkPhysicalDeviceFragmentShadingRateFeaturesKHR fragment_shading_rate_features;
 
     // External API support
     VkExternalBufferProperties external_vertex_or_storage_buffer_props;

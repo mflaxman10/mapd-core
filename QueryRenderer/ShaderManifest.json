@@ -342,6 +342,20 @@
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "compute"
+    },
+    {
+      "filename": "geoCount_count.comp",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
+      "filename": "geoCount_build.comp",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "compute"
     }
   ]
 }

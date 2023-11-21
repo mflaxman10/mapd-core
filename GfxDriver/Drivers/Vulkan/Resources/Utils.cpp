@@ -188,10 +188,6 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
       return VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
     case ShaderStage::kTessEval:
       return VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
-    case ShaderStage::kMesh:
-      return VK_SHADER_STAGE_MESH_BIT_EXT;
-    case ShaderStage::kTask:
-      return VK_SHADER_STAGE_TASK_BIT_EXT;
     case ShaderStage::kCompute:
       return VK_SHADER_STAGE_COMPUTE_BIT;
     case ShaderStage::kRayGen:
@@ -206,6 +202,10 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
       return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
     case ShaderStage::kCallable:
       return VK_SHADER_STAGE_CALLABLE_BIT_KHR;
+    case ShaderStage::kMesh:
+      return VK_SHADER_STAGE_MESH_BIT_EXT;
+    case ShaderStage::kTask:
+      return VK_SHADER_STAGE_TASK_BIT_EXT;
     default:
       CHECK(false) << "Unsupported Shader Stage!";
   }
@@ -244,6 +244,12 @@ VkShaderStageFlagBits shader_stage_bits_to_vk_shader_stage_flag(ShaderStageBits 
   }
   if (ShaderStageBits::kCallable == (bits & ShaderStageBits::kCallable)) {
     vk_bits |= VK_SHADER_STAGE_CALLABLE_BIT_KHR;
+  }
+  if (ShaderStageBits::kMesh == (bits & ShaderStageBits::kMesh)) {
+    vk_bits |= VK_SHADER_STAGE_MESH_BIT_EXT;
+  }
+  if (ShaderStageBits::kTask == (bits & ShaderStageBits::kTask)) {
+    vk_bits |= VK_SHADER_STAGE_TASK_BIT_EXT;
   }
   return static_cast<VkShaderStageFlagBits>(vk_bits);
 }

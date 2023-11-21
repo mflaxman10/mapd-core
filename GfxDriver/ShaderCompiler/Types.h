@@ -43,7 +43,9 @@ enum class ShaderStageBits {
   kClosestHit = 1 << 6,
   kMiss = 1 << 7,
   kIntersection = 1 << 8,
-  kCallable = 1 << 9
+  kCallable = 1 << 9,
+  kMesh = 1 << 10,
+  kTask = 1 << 11
 };
 
 enum ShaderArtifactTypeBits {

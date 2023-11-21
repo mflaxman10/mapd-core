@@ -30,8 +30,10 @@ void QueryBuffer::create(const uint64_t num_bytes) {
       ci.buffer_type = gfx::BufferType::kVertexBuffer;
       // cause QueryVertexBuffer (only) to be enabled for SSBO
       // binding to enable compute-shader QOB init
+      // also BDA
       ci.usage = gfx::BufferUsageBits::kStorageBufferBit |
-                 gfx::BufferUsageBits::kLayoutBufferBit;
+                 gfx::BufferUsageBits::kLayoutBufferBit |
+                 gfx::BufferUsageBits::kDeviceAddressBit;
       break;
     case QueryBufferType::kIndex:
       ci.buffer_type = gfx::BufferType::kIndexBuffer;

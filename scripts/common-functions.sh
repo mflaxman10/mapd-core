@@ -658,15 +658,16 @@ function install_abseil() {
   popd
 }
 
-GLSANG_VERSION=sdk-1.3.239.0 # 1/30/23
+# Vulkan version for the Vulkan SDK, glslang, and spirv-cross
+VULKAN_VERSION=1.3.268.0 # 10/16/23
 
 function install_glslang() {
   rm -rf glslang
   mkdir -p glslang
   pushd glslang
-  wget --continue https://github.com/KhronosGroup/glslang/archive/$GLSANG_VERSION.tar.gz
-  tar xvf $GLSANG_VERSION.tar.gz
-  pushd glslang-$GLSANG_VERSION
+  wget --continue https://github.com/KhronosGroup/glslang/archive/refs/tags/vulkan-sdk-$VULKAN_VERSION.tar.gz
+  tar xvf vulkan-sdk-$VULKAN_VERSION.tar.gz
+  pushd glslang-vulkan-sdk-$VULKAN_VERSION
   ./update_glslang_sources.py
   mkdir build
   pushd build
@@ -682,20 +683,18 @@ function install_glslang() {
   make -j $(nproc)
   make install
   popd # build
-  popd # glslang-$GLSANG_VERSION
-  check_artifact_cleanup $GLSANG_VERSION.tar.gz glslang-$GLSANG_VERSION
+  popd # glslang-vulkan-sdk-$VULKAN_VERSION
+  check_artifact_cleanup vulkan-sdk-$VULKAN_VERSION.tar.gz vulkan-sdk-$VULKAN_VERSION
   popd # glslang
 }
-
-SPIRV_CROSS_VERSION=sdk-1.3.239.0 # 1/30/23
 
 function install_spirv_cross() {
   rm -rf spirv-cross
   mkdir -p spirv-cross
   pushd spirv-cross
-  wget --continue https://github.com/KhronosGroup/SPIRV-Cross/archive/$SPIRV_CROSS_VERSION.tar.gz
-  tar xvf $SPIRV_CROSS_VERSION.tar.gz
-  pushd SPIRV-Cross-$SPIRV_CROSS_VERSION
+  wget --continue https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/vulkan-sdk-$VULKAN_VERSION.tar.gz
+  tar xvf vulkan-sdk-$VULKAN_VERSION.tar.gz
+  pushd SPIRV-Cross-vulkan-sdk-$VULKAN_VERSION
   mkdir build
   pushd build
   cmake \
@@ -707,12 +706,10 @@ function install_spirv_cross() {
   make -j $(nproc)
   make install
   popd # build
-  popd # SPIRV-Cross-$SPIRV_CROSS_VERSION
-  check_artifact_cleanup $SPIRV_CROSS_VERSION.tar.gz  SPIRV-Cross-$SPIRV_CROSS_VERSION
+  popd # SPIRV-Cross-vulkan-sdk-$VULKAN_VERSION
+  check_artifact_cleanup vulkan-sdk-$VULKAN_VERSION.tar.gz vulkan-sdk-$VULKAN_VERSION.tar.gz
   popd # spirv-cross
 }
-
-VULKAN_VERSION=1.3.239.0 # 1/30/23
 
 function install_vulkan() {
   rm -rf vulkan

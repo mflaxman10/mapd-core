@@ -51,6 +51,7 @@ void ImGuiBridge_DefaultBackend::init(const RenderPass& render_pass,
 
   VkDescriptorPoolCreateInfo pool_ci = {};
   pool_ci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+  pool_ci.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
   pool_ci.poolSizeCount = 1;
   pool_ci.pPoolSizes = &pool_size;
   pool_ci.maxSets = 1;
@@ -73,8 +74,11 @@ void ImGuiBridge_DefaultBackend::init(const RenderPass& render_pass,
   VulkanCommandExecutor& executor =
       static_cast<VulkanCommandExecutor&>(device_.getCommandExecutor());
   executor.beginCommandSequence();
-  auto vk_cmd_buffer = executor.getActiveCommandBuffer().getHandle();
-  ImGui_ImplVulkan_CreateFontsTexture(vk_cmd_buffer);
+#if IMGUI_VERSION_NUM < 19000
+  ImGui_ImplVulkan_CreateFontsTexture(executor.getActiveCommandBuffer().getHandle());
+#else
+  ImGui_ImplVulkan_CreateFontsTexture();
+#endif
   executor.submitCommandSequence(
       "ImGui fonts", CommandList::SubmitType::kWaitComplete, {}, {});
   is_initialized_ = true;

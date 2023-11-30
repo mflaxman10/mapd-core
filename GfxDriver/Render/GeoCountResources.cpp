@@ -38,10 +38,10 @@ void GeoCountResources::createResources() {
   build_builder[0]->replaceFirstTag("workgroupSize", std::to_string(subgroup_size_));
   build_builder[0]->replaceFirstTag("workgroupSizeBits",
                                     std::to_string(subgroup_size_bits));
-  static constexpr gfx::DeviceCapabilityBits requires =
+  static constexpr gfx::DeviceCapabilityBits subgroups_bits =
       gfx::DeviceCapabilityBits::kSubgroupVote |
       gfx::DeviceCapabilityBits::kSubgroupArithmetic;
-  const bool use_subgroups = driver.queryCapabilities(requires);
+  const bool use_subgroups = driver.queryCapabilities(subgroups_bits);
   count_builder[0]->replaceFirstTag("useSubgroups", std::to_string(use_subgroups));
   build_builder[0]->replaceFirstTag("useSubgroups", std::to_string(use_subgroups));
   auto count_cache = shader_mgr.createCacheVector(std::move(count_builder));

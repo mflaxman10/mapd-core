@@ -215,6 +215,9 @@ install_go
 # librdkafka
 install_rdkafka
 
+# abseil
+install_abseil
+
 # glslang (with spirv-tools)
 install_glslang
 

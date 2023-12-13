@@ -83,10 +83,20 @@ static CapabilityExtensionInfo g_raytracing_capability_extension_info = {
      VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
      VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME}};
 
+#if ENABLE_SHADER_DEBUG_PRINTF
+// Shader Debug Printf
+static CapabilityExtensionInfo g_shader_debug_printf_capability_extension_info = {
+    DeviceCapabilityBits::kShaderDebugPrintf,
+    {VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME, VK_EXT_MULTI_DRAW_EXTENSION_NAME}};
+#endif
+
 // All CapabilityExtensionInfos
 static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
     g_mesh_shader_capability_extension_info,
     g_fragment_shader_interlock_extension_info,
+#if ENABLE_SHADER_DEBUG_PRINTF
+    g_shader_debug_printf_capability_extension_info,
+#endif
     g_raytracing_capability_extension_info};
 
 //
@@ -270,8 +280,11 @@ void VulkanPlatform::createInstance() {
   // enable validation?
   VkValidationFeaturesEXT features = {};
   std::vector<VkValidationFeatureEnableEXT> validation_features = {
-      VK_VALIDATION_FEATURE_ENABLE_BEST_PRACTICES_EXT,
-      // VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
+    VK_VALIDATION_FEATURE_ENABLE_BEST_PRACTICES_EXT,
+  // VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT,
+#if ENABLE_SHADER_DEBUG_PRINTF
+    VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT
+#endif
   };
 
   if (validation_mode_ != ValidationMode::kDisable) {

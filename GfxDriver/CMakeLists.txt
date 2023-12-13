@@ -5,6 +5,10 @@ if(ENABLE_RENDER_LOGGER)
   message(STATUS "Render logging enabled for GfxDriver")
   add_compile_definitions("ENABLE_RENDER_LOGGER")
 endif()
+if(ENABLE_SHADER_DEBUG_PRINTF)
+  message(STATUS "Shader Debug printf extension enabled for GfxDriver")
+  add_compile_definitions("ENABLE_SHADER_DEBUG_PRINTF")
+endif()
 
 set(GFXDRIVER_SOURCES
   DeviceContext.cpp

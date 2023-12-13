@@ -225,6 +225,16 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
     capability_bits_ |= DeviceCapabilityBits::kTaskShaders;
   }
 
+#if ENABLE_SHADER_DEBUG_PRINTF
+  // Shader Debug Printf requires these two extensions
+  // if this is disabled at compile time, the capability bit will
+  // not be set, and the extensions will not be activated
+  if (supportsExtension(VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME) &&
+      supportsExtension(VK_EXT_MULTI_DRAW_EXTENSION_NAME)) {
+    capability_bits_ |= DeviceCapabilityBits::kShaderDebugPrintf;
+  }
+#endif
+
   queryExternalObjectSupport();
   findQueueFamilies(surface);
 

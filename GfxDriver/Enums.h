@@ -60,6 +60,7 @@ enum class DeviceCapabilityBits : uint32_t {
   kBufferMemoryImport = 1 << 16,
   kImageMemoryImport = 1 << 17,
   kSemaphoreImport = 1 << 18,
+  kShaderDebugPrintf = 1 << 19,
   kAll = 0xFFFFFFFF
 };
 

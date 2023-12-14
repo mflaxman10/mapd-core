@@ -393,16 +393,10 @@ TEST_F(RaytracingTest, InstancingTest) {
 #endif
 
   // Compare to golden image
-  // Golden image generated on 2080ti with 520 drivers
-  // Currently only RTX cards support ray query
-  if (any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kRayQuery)) {
-    EXPECT_TRUE(this->golden_image_->compare(*output_texture, "rt_instancing_test"));
-  } else {
-    // Compute ray tracing does not match
-    LOG(ERROR) << "compute raytracing detected, using tolerance";
-    EXPECT_TRUE(
-        this->golden_image_->compare(*output_texture, "rt_instancing_test", false, 3, 1));
-  }
+  // This test is sensitive to both driver version and RTX vs emulation so it needs
+  // tolerance
+  EXPECT_TRUE(
+      this->golden_image_->compare(*output_texture, "rt_instancing_test", false, 3, 1));
 
   // Cleanup resources
   resource_mgr.destroyPipeline(std::move(pipeline));

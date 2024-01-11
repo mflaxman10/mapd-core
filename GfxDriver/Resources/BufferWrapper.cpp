@@ -212,7 +212,7 @@ void BufferWrapper::allocate(const uint64_t num_bytes,
   buffer_allocation_ = buffer_allocator_->alloc(num_bytes);
 
   // report if failed
-  if (!buffer_allocation_ && oom_logging_cb) {
+  if (!buffer_allocation_) {
     auto const& device = getDeviceContext();
     std::stringstream log_ss;
     log_ss << "Failed to allocate buffer of " << num_bytes << " bytes on GPU "
@@ -223,15 +223,25 @@ void BufferWrapper::allocate(const uint64_t num_bytes,
     log_ss << "\n";
     device.getResourceManager().logMemorySummary(log_ss);
     log_ss << "\n";
-    (*oom_logging_cb)(log_ss);
+    if (oom_logging_cb) {
+      (*oom_logging_cb)(log_ss);
+    }
     LOG(ERROR) << log_ss.str();
   }
 }
 
 void BufferWrapper::free() {
-  // must be a current allocation
+  // should be a current allocation
+  // unless we're cleaning up after an allocation failure
   CHECK(buffer_allocator_);
-  CHECK(buffer_allocation_);
+
+  // report if there was no allocation
+  if (!buffer_allocation_) {
+    auto const& device = getDeviceContext();
+    LOG(ERROR) << "No buffer allocation to free for Resource \""
+               << getTrackingData().origin << "\" on GPU " << device.getGpuId();
+    return;
+  }
 
   // do the free
   buffer_allocator_->free(std::move(buffer_allocation_));

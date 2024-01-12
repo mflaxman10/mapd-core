@@ -102,8 +102,12 @@ std::pair<const RelScan*, uint32_t> RelScanTree::getScanNodeForOutputIndex(
             if (auto const* input_node = dynamic_cast<const RexInput*>(scalar_input);
                 input_node != nullptr) {
               if (current_tree_node->lhs) {
-                CHECK(input_node->getSourceNode() ==
-                      &current_tree_node->lhs->rel_alg_node);
+                if (input_node->getSourceNode() !=
+                    &current_tree_node->lhs->rel_alg_node) {
+                  throw std::runtime_error(
+                      "Error in RelAlgTree.cpp: input_node != "
+                      "current_tree_node->lhs->rel_alg_node");
+                }
                 current_index = input_node->getIndex();
               } else {
                 return nullptr;

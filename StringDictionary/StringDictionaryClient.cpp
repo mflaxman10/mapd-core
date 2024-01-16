@@ -338,6 +338,8 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::URL_ENCODE;
     case SqlStringOpKind::URL_DECODE:
       return TStringOpKind::URL_DECODE;
+    case SqlStringOpKind::LLM_TRANSFORM:
+      return TStringOpKind::LLM_TRANSFORM;
     case SqlStringOpKind::TRY_STRING_CAST:
       return TStringOpKind::TRY_STRING_CAST;
     case SqlStringOpKind::POSITION:

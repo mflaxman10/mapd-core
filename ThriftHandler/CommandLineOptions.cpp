@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 
@@ -86,6 +87,11 @@ extern bool g_uniform_request_ids_per_thrift_call;
 extern size_t g_gpu_code_cache_max_size_in_bytes;
 extern bool g_use_cpu_mem_pool_for_output_buffers;
 extern bool g_use_cpu_mem_pool_size_for_max_cpu_slab_size;
+#ifdef MAPD_EDITION_EE
+extern std::string g_heavyiq_url;
+extern size_t g_max_concurrent_llm_transform_call;
+extern int32_t g_llm_transform_call_timeout_ms;
+#endif
 
 #ifdef ENABLE_MEMKIND
 extern std::string g_pmem_path;
@@ -1552,6 +1558,19 @@ void CommandLineOptions::fillDeveloperOptions() {
                          ->default_value(g_allow_system_dashboard_update)
                          ->implicit_value(true),
                      "Allow updates to system dashboards. For internal use only.");
+  desc.add_options()(
+      "iq-url",
+      po::value<std::string>(&g_heavyiq_url)->default_value("http://localhost:6275"),
+      "The heavyiq endpoint url to call LLM_TRANSFORM function.");
+  desc.add_options()(
+      "max-concurrent-llm-transform-call",
+      po::value<size_t>(&g_max_concurrent_llm_transform_call)->default_value(16),
+      "The maximum number of concurrent threads calling LLM_TRANSFORM function.");
+  desc.add_options()(
+      "llm-transform-call-timeout-ms",
+      po::value<int32_t>(&g_llm_transform_call_timeout_ms)->default_value(60000),
+      "The maximum time in milliseconds that LLM_TRANSFORM function is marked as timed "
+      "out.");
 #endif
 
   desc.add_options()(
@@ -2465,6 +2484,14 @@ boost::optional<int> CommandLineOptions::parse_command_line(
       }
       string_leaves = only_string_leaves(all_nodes);
       g_cluster = true;
+    }
+    if (vm.count("iq-url")) {
+      g_heavyiq_url = vm["iq-url"].as<std::string>();
+      // remove unnecessary characters after parsing `iq-url`
+      g_heavyiq_url.erase(std::remove_if(g_heavyiq_url.begin(),
+                                         g_heavyiq_url.end(),
+                                         [](char c) { return c == '\\' || c == '\"'; }),
+                          g_heavyiq_url.end());
     }
 #endif  //  MAPD_EDITION_EE
     g_enable_watchdog = enable_watchdog;

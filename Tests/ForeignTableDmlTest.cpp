@@ -1656,7 +1656,7 @@ TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
             getOdbcTableName(table_name, "bigquery") + "]"},
        {"hive",
         "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
-        "SQLSTATE = [HY000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
+        "SQLSTATE = [42000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
         "Syntax or semantic analysis error thrown in server while executing query. Error "
         "message from server: Error while compiling statement: FAILED: SemanticException "
         "[Error 10004]: Line 1:7 Invalid table alias or column reference "
@@ -2456,7 +2456,7 @@ class OdbcThriftTest : public ThriftTest {
 
   std::string getHiveConnectionString() {
     return "Driver=ApacheHive;HiveServerType=2;ServiceDiscoveryMode=0;Host=hive;Port="
-           "10000";
+           "10000;UseNativeQuery=1";
   }
 
   void dropTableIfExists() { sql("DROP TABLE IF EXISTS " + default_table_name + ";"); }
@@ -10596,7 +10596,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
             getOdbcTableName(default_table_name, "bigquery") + "]"},
        {"hive",
         "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
-        "SQLSTATE = [HY000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
+        "SQLSTATE = [42000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
         "Syntax or semantic analysis error thrown in server while executing query. Error "
         "message from server: Error while compiling statement: FAILED: SemanticException "
         "[Error 10004]: Line 1:10 Invalid table alias or column reference 'i2': "
@@ -10662,7 +10662,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
             getOdbcTableName(default_table_name, "bigquery") + "]"},
        {"hive",
         "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
-        "SQLSTATE = [HY000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
+        "SQLSTATE = [42000]. Native Error Code = [80]. Details:\"[Cloudera][Hardy] (80) "
         "Syntax or semantic analysis error thrown in server while executing query. Error "
         "message from server: Error while compiling statement: FAILED: SemanticException "
         "[Error 10004]: Line 1:10 Invalid table alias or column reference 'i2': "

@@ -1,4 +1,7 @@
-FROM ubuntu:18.04
+FROM ubuntu:20.04
+
+# Prevent apt-get asking for input
+ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && \
     apt-get install -y \
@@ -7,7 +10,7 @@ RUN apt-get update && \
     openjdk-8-jdk \
     && rm -rf /var/lib/apt/lists/*
 
-ARG hadoop_version=3.3.4
+ARG hadoop_version=3.3.5
 ARG hive_version=3.1.3
 RUN wget -q https://dlcdn.apache.org/hadoop/common/hadoop-${hadoop_version}/hadoop-${hadoop_version}.tar.gz
 RUN wget -q https://dlcdn.apache.org/hive/hive-${hive_version}/apache-hive-${hive_version}-bin.tar.gz

@@ -16,6 +16,7 @@ RUN apt-get update && \
   unixodbc \
   libsasl2-2 \
   libsasl2-modules-gssapi-mit \
+  tcl-dev \
   && rm -rf /var/lib/apt/lists/*
 
 RUN wget https://s3.amazonaws.com/redshift-downloads/drivers/odbc/1.4.45.1000/AmazonRedshiftODBC-64-bit-1.4.45.1000-1.x86_64.deb
@@ -33,20 +34,11 @@ RUN tar -xzf ./SimbaODBCDriverforGoogleBigQuery_2.5.0.1001-Linux.tar.gz && \
   sudo cp -r /opt/simba/bigqueryodbc/ErrorMessages/en-US /opt/simba/bigqueryodbc/lib/
 ENV bigquery_project="mapd-engineering"
 
-RUN wget https://downloads.cloudera.com/connectors/hive-2.5.25.1020/Debian/clouderahiveodbc_2.5.25.1020-2_amd64.deb
-RUN sudo dpkg -i ./clouderahiveodbc_2.5.25.1020-2_amd64.deb
+RUN wget https://downloads.cloudera.com/connectors/ClouderaHive_ODBC-2.7.0.1002/Debian/clouderahiveodbc_2.7.0.1002-2_amd64.deb
+RUN sudo dpkg -i ./clouderahiveodbc_2.7.0.1002-2_amd64.deb
 
 RUN mkdir -p /usr/lib/odbc-drivers
 
-RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so /usr/lib/odbc-drivers/libsqliteodbc.so
-
-RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/psqlodbca.so /usr/lib/odbc-drivers/libpgodbc.so
-
-RUN ln -s /opt/amazon/redshiftodbc/lib/64/libamazonredshiftodbc64.so /usr/lib/odbc-drivers/libamazonredshiftodbc64.so
-
-RUN ln -s /usr/lib/snowflake/odbc/lib/libSnowflake.so /usr/lib/odbc-drivers/libSnowflake.so
-
-RUN ln -s /opt/simba/bigqueryodbc/lib/libgooglebigqueryodbc_sb64.so /usr/lib/odbc-drivers/libgooglebigqueryodbc_sb64.so
 
 # TODO: Uncomment below COPY and update setup documentation with instructions
 # on how to download OmniSci ODBC driver when the ODBC driver issue is fixed
@@ -55,6 +47,10 @@ RUN ln -s /opt/simba/bigqueryodbc/lib/libgooglebigqueryodbc_sb64.so /usr/lib/odb
 COPY ./odbc.ini /etc/odbc.ini
 COPY ./odbcinst.ini /etc/odbcinst.ini
 
+# Build sqlite driver from source
+COPY ./build_sqlite_odbc_driver.sh /build_sqlite_odbc_driver.sh
+RUN /bin/bash /build_sqlite_odbc_driver.sh
+
 RUN mkdir -p /var/lib/odbc-fsi-dev/
 
 RUN sqlite3 /var/lib/odbc-fsi-dev/test_db.sqlite
@@ -62,5 +58,14 @@ RUN sqlite3 /var/lib/odbc-fsi-dev/test_db.sqlite
 RUN echo "source /usr/local/mapd-deps/mapd-deps.sh" >> /root/.bashrc
 
 RUN echo "LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu:\${LD_LIBRARY_PATH}" >> /root/.bashrc
+
+# Fix redshift missing symbol error:
+# [Amazon][ODBC] (11560) Unable to locate SQLGetPrivateProfileString function
+RUN echo "" >> /opt/amazon/redshiftodbc/lib/64/amazon.redshiftodbc.ini
+RUN echo "ODBCInstLib=/usr/local/mapd-deps/lib/libiodbcinst.so.2" >> /opt/amazon/redshiftodbc/lib/64/amazon.redshiftodbc.ini
+
+# Fixup hive ODBC driver
+RUN sed -ie 's/ODBCInstLib=libiodbcinst.so/#ODBCInstLib=libiodbcinst.so/g' /opt/cloudera/hiveodbc/lib/64/cloudera.hiveodbc.ini
+RUN echo "ODBCInstLib=/usr/local/mapd-deps/lib/libiodbcinst.so.2" >> /opt/cloudera/hiveodbc/lib/64/cloudera.hiveodbc.ini
 
 WORKDIR /odbc-fsi-src

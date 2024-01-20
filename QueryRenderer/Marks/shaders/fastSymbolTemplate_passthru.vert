@@ -43,6 +43,11 @@ layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
+// Set to 1 to handle accumulation rendering in a geometry shader
+// The injected scale will add the necessary interface block output
+// as "out int gAccumIdx"
+#define supportsGeoAccum 1
+
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
@@ -76,11 +81,6 @@ inTy2 projecty2(in inTy2 y) {
 inTyc projectyc(in inTyc y) {
   return y;
 }
-
-// Set to 1 to handle accumulation rendering in a geometry shader
-// The injected scale will add the necessary interface block output
-// as "out int gAccumIdx"
-#define supportsGeoAccum 1
 
 #define numid <numid>
 #define useKey <useKey>

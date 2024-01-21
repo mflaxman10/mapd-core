@@ -683,9 +683,8 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
     RenderInfo& render_info) {
   const auto session_id = session.get_session_id();
 
-  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine
-  // which gpu to use
-  const int gpu_idx = 0;
+  const int gpu_idx = render_manager.getLeastSubscribedGpuId();
+  VLOG(1) << "Selected gpu " << gpu_idx << " for non-insitu lines render";
 
   const auto& rows = results.getRows();
   rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValue);
@@ -3031,6 +3030,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
 }
 
 uint64_t RenderResultProcessor::renderPointsNonInSitu(
+    QueryRenderManager& render_manager,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
@@ -3039,9 +3039,8 @@ uint64_t RenderResultProcessor::renderPointsNonInSitu(
 
   const auto session_id = session.get_session_id();
 
-  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which
-  // gpu to use
-  const int gpu_idx = 0;
+  const int gpu_idx = render_manager.getLeastSubscribedGpuId();
+  VLOG(1) << "Selected gpu " << gpu_idx << " for non-insitu point render";
   auto render_allocator =
       render_info.render_allocator_map_ptr->getRenderAllocator(gpu_idx);
 
@@ -3099,9 +3098,8 @@ uint64_t RenderResultProcessor::processRasterMeshNonInsitu(
     const RasterMeshMetadata& raster_mesh_metadata,
     const JSONLocation& data_loc,
     RenderInfo& render_info) {
-  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which
-  // gpu to use
-  const int gpu_idx = 0;
+  const int gpu_idx = render_manager.getLeastSubscribedGpuId();
+  VLOG(1) << "Selected gpu " << gpu_idx << " for non-insitu raster mesh render";
 
   const auto name_loc = data_loc.getMember(JSONSchema_v1::Data::kNameProp);
   CHECK(name_loc.isString());

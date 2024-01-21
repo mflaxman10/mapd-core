@@ -51,6 +51,7 @@ class GlobalRenderContext : private boost::noncopyable {
 
   GpuId getStartGpuId() const;  // TODO(scb): replace with DeviceGroup
   GpuId getLastGpuId() const;
+  GpuId getLeastSubscribedGpuId() const;
 
   inline RootPerGpuDataMap& getRootPerGpuData() { return gpu_data_map_; }
   inline const RootPerGpuDataMap& getRootPerGpuData() const { return gpu_data_map_; }

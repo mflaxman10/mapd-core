@@ -667,6 +667,19 @@ GpuId GlobalRenderContext::getLastGpuId() const {
   return in_order.back()->getGpuId();
 }
 
+GpuId GlobalRenderContext::getLeastSubscribedGpuId() const {
+  uint64_t max_free = 0;
+  GpuId best_gpu = 0;  // default return
+  for (auto const& gpu_data : gpu_data_map_) {
+    auto mem_info = gpu_data->getDeviceContext().getMemoryBudget();
+    if (mem_info.available > max_free) {
+      best_gpu = gpu_data->getGpuId();
+      max_free = mem_info.available;
+    }
+  }
+  return best_gpu;
+}
+
 RootPerGpuData& GlobalRenderContext::getGpuData(GpuId gpu_id) const {
   auto itr = gpu_data_map_.find(gpu_id);
   CHECK(itr != gpu_data_map_.end());

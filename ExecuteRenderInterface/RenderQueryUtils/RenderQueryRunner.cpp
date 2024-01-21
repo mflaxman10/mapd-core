@@ -868,7 +868,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       }
       case RenderQuerySpecialtyType::kNone: {
         num_rows = RenderResultProcessor::renderPointsNonInSitu(
-            exe_result, session_info, data_loc, render_info_);
+            render_manager_, exe_result, session_info, data_loc, render_info_);
         break;
       }
       case RenderQuerySpecialtyType::kMesh2d: {

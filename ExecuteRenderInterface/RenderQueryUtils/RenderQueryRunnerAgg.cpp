@@ -115,7 +115,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
       break;
     case RenderQuerySpecialtyType::kNone:
       num_rows = RenderResultProcessor::renderPointsNonInSitu(
-          exe_result, session_info, data_loc, render_info_);
+          render_manager_, exe_result, session_info, data_loc, render_info_);
       break;
     case RenderQuerySpecialtyType::kMesh2d:
       THROW_RUNTIME_EX("Mesh2d rendering is not supported in distributed.");

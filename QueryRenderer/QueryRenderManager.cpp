@@ -169,6 +169,10 @@ GpuId QueryRenderManager::getStartGpuId() const {
   return global_context_->getStartGpuId();
 }
 
+GpuId QueryRenderManager::getLeastSubscribedGpuId() const {
+  return global_context_->getLeastSubscribedGpuId();
+}
+
 // Removes all render sessions for a particular session id.
 void QueryRenderManager::removeSessionId(const SessionId& session_id) {
   std::lock_guard<std::mutex> render_lock(render_mutex_);

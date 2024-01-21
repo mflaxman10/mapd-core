@@ -78,6 +78,10 @@ class QueryRenderManager {
   std::vector<GpuId> getAllGpuIds() const;
   GpuId getStartGpuId() const;
 
+  // Get Id for gpu with the most free memory
+  // Used to select a gpu for non-insitu renders
+  GpuId getLeastSubscribedGpuId() const;
+
   //
   // QueryEngine interop
   //

@@ -13,7 +13,8 @@ class RenderInfo;
 namespace QueryRenderer {
 
 struct RenderResultProcessor {
-  static uint64_t renderPointsNonInSitu(const ExecutionResult& results,
+  static uint64_t renderPointsNonInSitu(QueryRenderManager& render_manager,
+                                        const ExecutionResult& results,
                                         const Catalog_Namespace::SessionInfo& session,
                                         const JSONLocation* data_loc,
                                         RenderInfo& render_info);

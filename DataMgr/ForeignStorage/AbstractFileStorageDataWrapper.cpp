@@ -312,7 +312,8 @@ const std::set<std::string_view> AbstractFileStorageDataWrapper::supported_table
     REGEX_PATH_FILTER_KEY,
     FILE_SORT_ORDER_BY_KEY,
     FILE_SORT_REGEX_KEY,
-    ALLOW_FILE_ROLL_OFF_KEY};
+    ALLOW_FILE_ROLL_OFF_KEY,
+    THREADS_KEY};
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 const std::set<std::string_view>

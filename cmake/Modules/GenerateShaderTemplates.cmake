@@ -1,14 +1,13 @@
 function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib)
-  find_package(PythonInterp REQUIRED)
+  find_package(Python REQUIRED)
 
   set(GEN_CPP_COMMAND
-    ${PYTHON_EXECUTABLE} ${scriptsDir}/generate_shader_templates.py -m "${shaderManifest}" -o ${outputDir}
+    ${Python_EXECUTABLE} ${scriptsDir}/generate_shader_templates.py -m "${shaderManifest}" -o ${outputDir}
     )
 
   # VERBOSE flag is only available in cmake 3.15, so just comment this out for now
   # until I have a better solution for the rerun cmake noise
   # message(VERBOSE "Configuring shader template generator")
-
   execute_process(
     COMMAND ${GEN_CPP_COMMAND} --print-dependencies
     OUTPUT_VARIABLE SHADER_CPP_DEPENDENCIES

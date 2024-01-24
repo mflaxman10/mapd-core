@@ -51,6 +51,15 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debug_utils_messenger_callback_fn(
     return VK_FALSE;
   }
 
+  // Suppress UNASSIGNED-BestPractices-PushConstants
+  // The 1.3.275 update started throwing these out in code that looks correct and has
+  // been working for years. This suppression is temporary to allow moving forward with
+  // the 275 SDK update while investigation continues
+  // See [GFX-357]
+  if (callback_data->messageIdNumber == (int)0xfd5d8e3f) {
+    return VK_FALSE;
+  }
+
   // evaluate severity
   auto const fail_always =
       VulkanPlatform::getValidationMode() == VulkanPlatform::ValidationMode::kFailAlways;

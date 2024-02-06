@@ -193,9 +193,8 @@ void QueryBufferManager::destroyQueryBuffer(
       data_mgr_->getCudaMgr()->freeDeviceMem(buffers_and_descriptor.descriptor.handle);
     }
 #endif
-  } else {
+  } else if (buffers_and_descriptor.host_visible_buffer) {
     // unmap and destroy host-visible buffer
-    CHECK(buffers_and_descriptor.host_visible_buffer);
     CHECK(buffers_and_descriptor.host_visible_buffer->isMapped());
     buffers_and_descriptor.host_visible_buffer->unmap();
     resource_mgr.destroyHostVisibleBuffer(

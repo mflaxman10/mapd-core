@@ -18,6 +18,7 @@
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
+#include "Shared/measure.h"  // for timing of RS scan in renderResultPolygonsNonInSitu
 #include "Shared/scope.h"
 #include "Shared/thread_count.h"
 #include "Utils/ChunkAccessorTable.h"
@@ -2165,39 +2166,135 @@ uint64_t renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   // TODO(croot): If the geo data sitting on gpu is large, we may want to consider
   // re-distributing that across all avalable gpus.
   auto is_geo_data_on_device = rows->isGeoColOnGpu(polygeo_idx);
-  const auto result_device_id = rows->getDeviceId();
+  auto result_device_id = rows->getDeviceId();
 
-  if (is_geo_data_on_device && result_device_id != 0) {
-    // this is a fail safe in the event that the device_id is not 0. If the device_id is >
-    // 0, illegal memory access crashes occur in stage2 of the thrust poly building code.
-    // Initial debugging seems to point to a GfxDriver->cuda device pairing issue or
-    // initialize steps that fail if not on the first device. Stage 1 works fine, which
-    // means the data in the QOB on the render allocator and the result-set data on the
-    // gpu is fine. It crashes in stage2 when writing to buffers allocated by
-    // GfxDriver. If the server is forced to be only single-gpu, or the device_id = 0,
-    // then this all works fine. Here's an example query using the default render test
-    // data that triggers a device_id > 0 with a multi-gpu-configured server:
-    //
-    // SELECT contributor_state  AS key0,
-    //        Sum(amount)        AS color,
-    //        Sample(geo_column) AS geo_column
-    // FROM   contributions,
-    //        us_states
-    // WHERE  ( contributions.contributor_state = us_states.stusps )
-    //        AND ( us_states.stusps = 'WY' )
-    // GROUP  BY key0;
-    //
-    // It's only when the device_id != 0 that this issue is hit.
-    // Until that is resolved, forcing the data off gpu by setting the geo return type to
-    // GeoTargetValuePtr.
-    //
-    // NOTE: forcing this can be a big bottleneck for large poly tables as the data is
-    // fetched off gpu row-by-row.
-    //
-    // TODO(croot): remove this when resolved.
-    is_geo_data_on_device = false;
-    rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValuePtr);
+#if HAVE_CUDA
+  //
+  // This is a workaround for the ongoing issue of ResultSets sometimes containing
+  // device address references (Geo*TargetValuePtr) that do not match the device
+  // ID that they report. This previously resulted in on-device (aka "hybrid") mode
+  // here invoking the Thrust passes on the wrong GPU, which in turn resulted in
+  // a fatal CUDA Error 700.
+  //
+  // If the ResultSet reports that the polygon data is on a GPU, we ignore the
+  // device ID reported by the ResultSet. Instead, we read the first row from the
+  // ResultSet and pull out the actual device address from the Geo*TargetValuePtr
+  // datum. Then we look for this address in the CudaMgr device memory allocation
+  // map in order to determine which GPU the polygon data is actually on. Then we
+  // override the device ID so that the subsequent Thrust operations, and indeed
+  // the polygon render itself, run on that GPU instead.
+  //
+  // simon.eves 2/6/24
+  //
+  // Original comment from Chris Root:
+  //
+  // this is a fail safe in the event that the device_id is not 0. If the device_id is >
+  // 0, illegal memory access crashes occur in stage2 of the thrust poly building code.
+  // Initial debugging seems to point to a GfxDriver->cuda device pairing issue or
+  // initialize steps that fail if not on the first device. Stage 1 works fine, which
+  // means the data in the QOB on the render allocator and the result-set data on the
+  // gpu is fine. It crashes in stage2 when writing to buffers allocated by
+  // GfxDriver. If the server is forced to be only single-gpu, or the device_id = 0,
+  // then this all works fine. Here's an example query using the default render test
+  // data that triggers a device_id > 0 with a multi-gpu-configured server:
+  //
+  // SELECT contributor_state  AS key0,
+  //        Sum(amount)        AS color,
+  //        Sample(geo_column) AS geo_column
+  // FROM   contributions,
+  //        us_states
+  // WHERE  ( contributions.contributor_state = us_states.stusps )
+  //        AND ( us_states.stusps = 'WY' )
+  // GROUP  BY key0;
+  //
+  // It's only when the device_id != 0 that this issue is hit.
+  // Until that is resolved, forcing the data off gpu by setting the geo return type to
+  // GeoTargetValuePtr.
+  //
+  // NOTE: forcing this can be a big bottleneck for large poly tables as the data is
+  // fetched off gpu row-by-row.
+  //
+
+  if (is_geo_data_on_device && rows->rowCount() > 0) {
+    // report original value
+    VLOG(1) << "Determining actual GPU residency for on-device geo data:";
+    VLOG(1) << "  ResultSet claims device_id = " << result_device_id;
+
+    // get allocation map
+    auto* data_mgr = render_manager.getDataMgr();
+    CHECK(data_mgr);
+    auto* cuda_mgr = data_mgr->getCudaMgr();
+
+    // prepare to capture superset of device IDs
+    std::set<int> device_ids;
+
+    auto const start_time = timer_start();
+
+    // iterate entire result set and check each row coords pointer
+    rows->moveToBegin();
+    while (true) {
+      auto row = rows->getNextRow(false, false);
+      if (row.empty()) {
+        break;
+      }
+      // get the datum and cast to geo
+      auto const tv = row[polygeo_idx];
+      auto const geo_tv = ::boost::get<GeoTargetValuePtr>(&tv);
+      if (geo_tv) {
+        // then attempt to cast to POLYGON or MULTIPOLYGON
+        auto const poly_tv = ::boost::get<GeoPolyTargetValuePtr>(geo_tv);
+        auto const multipoly_tv = ::boost::get<GeoMultiPolyTargetValuePtr>(geo_tv);
+        if (poly_tv || multipoly_tv) {
+          // get coords
+          auto const coords =
+              multipoly_tv ? multipoly_tv->coords_data : poly_tv->coords_data;
+          if (coords && !coords->is_null) {
+            // coord datum is valid, get device pointer and size
+            auto const coords_ptr = reinterpret_cast<CUdeviceptr>(coords->pointer);
+            auto const coords_len = coords->length;
+            // get device ID for this allocation
+            // THIS WILL CURRENTLY CHECK IF A MATCHING ALLOCATION IS NOT FOUND!
+            auto const device_id =
+                cuda_mgr->getDeviceNumFromDevicePtr(coords_ptr, coords_len);
+            // store in the set
+            device_ids.insert(device_id);
+          }
+        }
+      }
+    }
+
+    // how did we do?
+    if (device_ids.size() == 1) {
+      // we found everything all on one GPU
+      auto const single_device_id = *device_ids.begin();
+      if (result_device_id != single_device_id) {
+        result_device_id = single_device_id;
+        VLOG(1) << "  Overriding ResultSet device_id to " << result_device_id;
+      }
+    } else {
+      // we found a state we can't handle, and need to revert to slow mode
+      if (device_ids.size() > 1) {
+        std::stringstream ss;
+        for (auto const& id : device_ids) {
+          ss << " " << id;
+        }
+        VLOG(1) << "  Found coords device addresses on more than one device_id!"
+                << ss.str();
+      } else if (device_ids.size() == 0) {
+        VLOG(1) << "  Failed to find CUDA allocation for any coords device addresses!";
+      }
+      VLOG(1) << "  Reverting to slow mode!";
+      is_geo_data_on_device = false;
+      rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValuePtr);
+    }
+
+    // reset ResultSet
+    rows->moveToBegin();
+
+    auto const scan_ms = timer_stop(start_time);
+    VLOG(1) << "  Took " << scan_ms << "ms";
   }
+#endif  // HAVE_CUDA
 
 #ifdef HAVE_CUDA
   auto cuda_mgr = render_manager.getCudaMgr();

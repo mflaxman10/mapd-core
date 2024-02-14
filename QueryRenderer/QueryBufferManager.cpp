@@ -86,8 +86,21 @@ QueryBufferManager::BuffersAndDescriptor QueryBufferManager::createQueryBuffer(
       CHECK_LT(cuda_device_num, num_cuda_devices);
 
       // allocate memory
-      result.descriptor.handle =
-          data_mgr_->getCudaMgr()->allocateDeviceMem(create_info.size, cuda_device_num);
+      try {
+        result.descriptor.handle =
+            data_mgr_->getCudaMgr()->allocateDeviceMem(create_info.size, cuda_device_num);
+      } catch (CudaMgr_Namespace::CudaErrorException& e) {
+        if (e.getStatus() == CUDA_ERROR_OUT_OF_MEMORY) {
+          // details to error log
+          LOG(ERROR) << "Failed to allocate " << create_info.size << " bytes on GPU "
+                     << cuda_device_num << " for " << resource_tracking_string;
+          // throw Renderer exception to be caught by RenderHandler
+          throw gfx::OutOfGpuMemoryError("Failed to allocate GPU memory for " +
+                                         std::string(resource_tracking_string));
+        }
+        // otherwise re-throw CUDA exception
+        std::rethrow_exception(std::current_exception());
+      }
       CHECK(result.descriptor.handle);
 
       // get map and find the allocation we just made

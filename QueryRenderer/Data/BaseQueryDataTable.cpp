@@ -1,5 +1,6 @@
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 
+#include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
@@ -18,6 +19,7 @@ BaseQueryDataTableJSON::BaseQueryDataTableJSON(QueryRendererContext& ctx,
 
 bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
                                                const bool force_update) {
+  RENDER_LOG_SCOPE();
   bool cache_up_to_date = true;
   if (!force_update && ctx_.isJSONCacheUpToDate(json_path_, json_loc) &&
       (cache_up_to_date = isInternalCacheUpToDate())) {

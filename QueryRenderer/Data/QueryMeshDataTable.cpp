@@ -114,6 +114,7 @@ SqlQueryMeshDataTableJSON::SqlQueryMeshDataTableJSON(QueryRendererContext& ctx,
     : BaseQueryMeshDataTable()
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kMesh2d)
     , mesh_data_format_type_{DataFormatType::kUnknown} {
+  RENDER_LOG_SCOPE();
   updateFromJSONObjInternal(json_loc);
 }
 

@@ -99,6 +99,7 @@ SqlQueryDataTableJSON::SqlQueryDataTableJSON(QueryRendererContext& ctx,
     : BaseQueryDataTableVBO(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
     , just_initialized_(false) {
+  RENDER_LOG_SCOPE();
   updateFromJSONObjInternal(json_loc);
 }
 

@@ -216,6 +216,7 @@ SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
     : BaseQueryLineDataTable(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kLines)
     , just_initialized_{false} {
+  RENDER_LOG_SCOPE();
   updateFromJSONObjInternal(json_loc);
 }
 

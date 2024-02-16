@@ -287,7 +287,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::getCalcitePlan(
       });
   CHECK(dispatch_queue_);
   dispatch_queue_->submit(query_launch_task, /*is_update_delete=*/false);
-  auto result_future = query_launch_task->get_future();
+  auto result_future = query_launch_task->get_future().share();
   result_future.get();
   CHECK(result);
   return result;

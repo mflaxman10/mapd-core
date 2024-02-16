@@ -660,7 +660,7 @@ ExecutionResult RenderQueryRunner::validateQuery(
     parent_thread_local_ids = logger::thread_local_ids();
     auto validate_task = std::make_shared<QueryDispatchQueue::Task>(validate_func);
     render_handler.dispatch_query_task(validate_task);
-    auto result_future = validate_task->get_future();
+    auto result_future = validate_task->get_future().share();
     result_future.get();
   } else {
     validate_func(Executor::UNITARY_EXECUTOR_ID);
@@ -709,7 +709,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
         std::make_shared<QueryDispatchQueue::Task>(query_execute_func);
 
     render_handler.dispatch_query_task(query_execute_task);
-    auto future = query_execute_task->get_future();
+    auto future = query_execute_task->get_future().share();
     future.get();
   } else {
     query_execute_func(Executor::UNITARY_EXECUTOR_ID);

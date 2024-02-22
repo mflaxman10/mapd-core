@@ -430,9 +430,7 @@ void RenderHandler::Impl::shutdown() {
 }
 
 RenderHandler::Impl::QueryLockState::QueryLockState()
-    : execute_read_lock_(*legacylockmgr::LockMgr<std::shared_mutex, bool>::getMutex(
-          legacylockmgr::ExecutorOuterLock,
-          true)) {}
+    : execute_read_lock_(legacylockmgr::getExecuteReadLock()) {}
 
 void RenderHandler::Impl::QueryLockState::takeOwnershipOfTableLocks(
     lockmgr::LockedTableDescriptors&& table_descriptor_locks) {

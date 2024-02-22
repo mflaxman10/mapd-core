@@ -20,6 +20,21 @@
 #include "Shared/heavyai_shared_mutex.h"
 #include "SysCatalog.h"
 
+bool g_verbose_lock_logging{false};
+
+namespace {
+template <typename T>
+std::string get_cat_type() {
+  if (std::is_same_v<T, Catalog_Namespace::Catalog>) {
+    return "Catalog";
+  } else if (std::is_same_v<T, Catalog_Namespace::SysCatalog>) {
+    return "SysCatalog";
+  } else {
+    UNREACHABLE();
+  }
+}
+}  // namespace
+
 namespace Catalog_Namespace {
 
 template <typename T>
@@ -43,6 +58,9 @@ void read_lock<T>::lock() {
   std::thread::id tid = std::this_thread::get_id();
 
   if (this->cat_->mutex_desc_.thread_holding_lock != tid && !T::thread_holds_read_lock) {
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Attempting to acquire Read lock for " << get_cat_type<T>();
+
     if (g_multi_instance) {
       CHECK(this->cat_->mutex_desc_.dist_mutex) << "Distributed mutex not initialized";
       dlock_ = heavyai::shared_lock<heavyai::DistributedSharedMutex>(
@@ -53,6 +71,8 @@ void read_lock<T>::lock() {
     }
     T::thread_holds_read_lock = true;
     this->holds_lock_ = true;
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Acquired Read lock for " << get_cat_type<T>();
   }
 }
 
@@ -66,6 +86,8 @@ void read_lock<T>::unlock() {
       lock_.unlock();
     }
     this->holds_lock_ = false;
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Released Read lock for " << get_cat_type<T>();
   }
 }
 
@@ -84,6 +106,8 @@ void sqlite_lock<T>::lock() {
   std::thread::id tid = std::this_thread::get_id();
 
   if (this->cat_->sqlite_mutex_desc_.thread_holding_lock != tid) {
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Attempting to acquire SQLite lock for " << get_cat_type<T>();
     if (g_multi_instance) {
       CHECK(this->cat_->mutex_desc_.dist_mutex) << "Distributed mutex not initialized";
       dlock_ = heavyai::unique_lock<heavyai::DistributedSharedMutex>(
@@ -94,6 +118,8 @@ void sqlite_lock<T>::lock() {
     }
     this->cat_->sqlite_mutex_desc_.thread_holding_lock = tid;
     this->holds_lock_ = true;
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Acquired SQLite lock for " << get_cat_type<T>();
   }
 }
 
@@ -109,6 +135,8 @@ void sqlite_lock<T>::unlock() {
     }
     cat_read_lock_.unlock();
     this->holds_lock_ = false;
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Released SQLite lock for " << get_cat_type<T>();
   }
 }
 
@@ -127,6 +155,8 @@ void write_lock<T>::lock() {
   std::thread::id tid = std::this_thread::get_id();
 
   if (this->cat_->mutex_desc_.thread_holding_lock != tid) {
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Attempting to acquire Write lock for " << get_cat_type<T>();
     if (g_multi_instance) {
       CHECK(this->cat_->mutex_desc_.dist_mutex) << "Distributed mutex not initialized";
       dlock_ = heavyai::unique_lock<heavyai::DistributedSharedMutex>(
@@ -137,6 +167,8 @@ void write_lock<T>::lock() {
     }
     this->cat_->mutex_desc_.thread_holding_lock = tid;
     this->holds_lock_ = true;
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Acquired Write lock for " << get_cat_type<T>();
   }
 }
 
@@ -151,6 +183,8 @@ void write_lock<T>::unlock() {
       lock_.unlock();
     }
     this->holds_lock_ = false;
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Released Write lock for " << get_cat_type<T>();
   }
 }
 
@@ -165,10 +199,13 @@ cat_init_lock::~cat_init_lock() {
 void cat_init_lock::lock() {
   std::thread::id tid = std::this_thread::get_id();
   if (this->cat_->cat_init_mutex_desc_.thread_holding_lock != tid) {
+    LOG_IF(INFO, g_verbose_lock_logging)
+        << "Attempting to acquire Cat Init lock for SysCatalog";
     lock_ = heavyai::unique_lock<heavyai::shared_mutex>(
         this->cat_->cat_init_mutex_desc_.local_mutex);
     this->cat_->cat_init_mutex_desc_.thread_holding_lock = tid;
     this->holds_lock_ = true;
+    LOG_IF(INFO, g_verbose_lock_logging) << "Acquired Cat Init lock for SysCatalog";
   }
 }
 
@@ -178,6 +215,7 @@ void cat_init_lock::unlock() {
     this->cat_->cat_init_mutex_desc_.thread_holding_lock = no_thread;
     lock_.unlock();
     this->holds_lock_ = false;
+    LOG_IF(INFO, g_verbose_lock_logging) << "Released Cat Init lock for SysCatalog";
   }
 }
 

@@ -780,19 +780,39 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const TSerializedRows& seriali
   return result_set;
 }
 
-void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialized_rows) {
+namespace {
+size_t calculate_count_distinct_bitmap_size_sum(const TSerializedRows& serialized_rows) {
+  size_t sum = 0;
   for (const auto& count_distinct_set : serialized_rows.count_distinct_sets) {
     CHECK(count_distinct_set.remote_ptr);
+    if (count_distinct_set.type == TCountDistinctImplType::Bitmap) {
+      CHECK(!count_distinct_set.storage.bitmap.empty());
+      sum += count_distinct_set.storage.bitmap.size();
+    }
+  }
+  return sum;
+}
+}  // end namespace
+
+void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialized_rows) {
+  auto const count_distinct_bitmap_total_size =
+      calculate_count_distinct_bitmap_size_sum(serialized_rows);
+  // `allocator_idx` and `leaf_idx` may not match, but it's intended
+  // because it's better to avoid passing `leaf_idx` throughout its related functions
+  auto const allocator_idx = row_set_mem_owner_->AddCountDistinctBufferFastAllocator(
+      count_distinct_bitmap_total_size);
+  if (count_distinct_bitmap_total_size > 0) {
+    CHECK(allocator_idx);
+    CHECK_GT(*allocator_idx, 0);
+  }
+  for (const auto& count_distinct_set : serialized_rows.count_distinct_sets) {
     switch (count_distinct_set.type) {
       case TCountDistinctImplType::Bitmap: {
-        CHECK(!count_distinct_set.storage.bitmap.empty());
         const auto bitmap_byte_sz = count_distinct_set.storage.bitmap.size();
-        auto count_distinct_buffer =
-            row_set_mem_owner_->allocate(bitmap_byte_sz, /*thread_idx=*/0);
+        auto count_distinct_buffer = row_set_mem_owner_->fastAllocateCountDistinctBuffer(
+            bitmap_byte_sz, *allocator_idx);
         memcpy(
             count_distinct_buffer, &count_distinct_set.storage.bitmap[0], bitmap_byte_sz);
-        row_set_mem_owner_->addCountDistinctBuffer(
-            count_distinct_buffer, bitmap_byte_sz, /*physical_buffer=*/true);
         storage_->addCountDistinctSetPointerMapping(
             count_distinct_set.remote_ptr,
             reinterpret_cast<int64_t>(count_distinct_buffer));

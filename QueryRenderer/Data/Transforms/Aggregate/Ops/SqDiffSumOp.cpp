@@ -9,7 +9,7 @@
 namespace QueryRenderer {
 
 SQLTypeInfo SqDiffSumOp::getOutputType() const {
-  return getFloatEquivalentType(AggOp::getOutputType());
+  return get_float_equivalent_type(AggOp::getOutputType());
 }
 
 AggDataList SqDiffSumOp::executeThrustOp(
@@ -43,12 +43,12 @@ const XformOp::OpResult SqDiffSumOp::executeOp(
 
 AggDataList SqDiffSumOp::createEmptyData(const QueryDataType data_type) {
   return ThrustOpResultUtils::createSingularValueFromType(
-      getFloatEquivalentType(data_type));
+      get_float_equivalent_type(data_type));
 }
 
 AggDataList SqDiffSumOp::createNullData(const QueryDataType data_type) {
   return ThrustOpResultUtils::createSingularNullFromType(
-      getFloatEquivalentType(data_type));
+      get_float_equivalent_type(data_type));
 }
 
 void SqDiffSumOp::mergeResults(AggDataList& merged_results,

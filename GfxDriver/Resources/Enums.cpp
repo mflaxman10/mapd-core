@@ -481,7 +481,7 @@ bool is_blendable_pixel_format(PixelFormat pixel_format) {
   return false;
 }
 
-BufferAttrType getFloatEquivalentType(const BufferAttrType intype) {
+BufferAttrType get_float_equivalent_type(const BufferAttrType intype) {
   switch (intype) {
     case BufferAttrType::kInt:
     case BufferAttrType::kUint:

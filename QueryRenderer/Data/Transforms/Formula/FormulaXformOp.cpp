@@ -4,8 +4,8 @@
 
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 #include "QueryRenderer/Data/Utils.h"
-#include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/NumericUtils.h"
+#include "QueryRenderer/Utils/TypeUtils.h"
 
 using ::gfx::BufferAttrType;
 
@@ -172,7 +172,7 @@ void FormulaXformOp::setDependency(const XformOpShPtr& op) {
 }
 
 SQLTypeInfo FormulaXformOp::getOutputType() const {
-  return QueryDataLayout::render_type_to_sql_type(getOutputBufferAttrType());
+  return render_type_to_sql_type(getOutputBufferAttrType());
 }
 
 BufferAttrType FormulaXformOp::getOutputBufferAttrType() const {

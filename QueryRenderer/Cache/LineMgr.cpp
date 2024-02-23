@@ -141,7 +141,7 @@ void LineMgr::bufferLineData(
         cu_vertex_byte_offset +=
             line_draw_buffer_data.primary_vertices_ptr->size() * bytes_per_column_type;
       }
-      if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+      if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::kSequential) {
         for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
           internal_memcpy(verts_descriptor.handle + cu_vertex_byte_offset,
                           line_draw_buffer_data.secondary_vertices_ptr->data(),

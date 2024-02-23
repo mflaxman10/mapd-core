@@ -216,7 +216,7 @@ std::string to_string(const RasterSampleCount value);
 uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
 bool is_color_pixel_format(const PixelFormat pixel_format);
 bool is_blendable_pixel_format(PixelFormat pixel_format);
-BufferAttrType getFloatEquivalentType(const BufferAttrType intype);
+BufferAttrType get_float_equivalent_type(const BufferAttrType intype);
 // Convert raster sample count enum to the number of samples
 uint32_t raster_sample_count_enum_to_value(const RasterSampleCount enum_value);
 RasterSampleCount value_to_raster_sample_count(const uint32_t value);

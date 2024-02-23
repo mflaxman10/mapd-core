@@ -7,7 +7,7 @@
 #include <memory>
 
 namespace QueryRenderer {
-struct QueryDataLayout;
+class QueryDataLayout;
 }
 
 struct SimplePointRow {

@@ -17,6 +17,7 @@
 #include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/Utils/AnalyzerUtils.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
 #include "Shared/measure.h"  // for timing of RS scan in renderResultPolygonsNonInSitu
 #include "Shared/scope.h"
@@ -119,7 +120,7 @@ RenderDataQueryResult getRenderDataTemplate(
     align_bytes += DefaultNumBytesPerColumnType;
   }
 
-  std::vector<QueryDataLayout::AliasInfo> attr_info;
+  std::vector<QueryDataLayout::AttrAliasInfo> attr_info;
 
   std::function<std::pair<int, int>(const int)> getTableIdColIdFunc = [](const int idx) {
     return std::make_pair(-1, -1);
@@ -129,7 +130,7 @@ RenderDataQueryResult getRenderDataTemplate(
       const auto& te = targets[idx];
       const auto alias = te->get_resname();
       CHECK_EQ(alias, targets_meta[idx].get_resname());
-      return QueryDataLayout::get_tableid_colid_from_target_expr(te->get_expr());
+      return get_table_id_col_id_from_target_expr(te->get_expr());
     };
   }
 
@@ -192,14 +193,12 @@ RenderDataQueryResult getRenderDataTemplate(
     std::memset(raw_data.get(), 0, num_data_bytes);
   }
 
-  return {
-      std::make_shared<QueryDataLayout>(std::move(attr_info),
-                                        QueryDataLayout::LayoutType::INTERLEAVED,
-                                        QueryDataLayout::query_sql_type_to_render_type),
-      output_target_column_indices,
-      std::move(raw_data),
-      num_data_bytes,
-      align_bytes};
+  return {std::make_shared<QueryDataLayout>(std::move(attr_info),
+                                            QueryDataLayout::LayoutType::kInterleaved),
+          output_target_column_indices,
+          std::move(raw_data),
+          num_data_bytes,
+          align_bytes};
 }
 
 struct LineVertexBufferVisitor : public boost::static_visitor<double> {
@@ -447,18 +446,18 @@ void setNonInSituRenderDataEntry(RenderDataQueryResult& render_data,
 
 inline auto buildLinePolyVboLayout(EncodingType coords_encoding,
                                    const QueryDataLayout::LayoutType vertex_layout =
-                                       QueryDataLayout::LayoutType::INTERLEAVED) {
+                                       QueryDataLayout::LayoutType::kInterleaved) {
   // the actual data type for the coords in the VBO
   // uncompressed = double
   // compressed = int32_t
   auto const sql_type =
       (coords_encoding == kENCODING_GEOINT) ? SQLTypes::kINT : SQLTypes::kDOUBLE;
   return std::make_shared<QueryDataLayout>(
-      std::vector<QueryDataLayout::AliasInfo>(
-          {QueryDataLayout::AliasInfo("x", SQLTypeInfo(sql_type, true)),
-           QueryDataLayout::AliasInfo("y", SQLTypeInfo(sql_type, true))}),
+      std::vector<QueryDataLayout::AttrAliasInfo>(
+          {QueryDataLayout::AttrAliasInfo("x", SQLTypeInfo(sql_type, true)),
+           QueryDataLayout::AttrAliasInfo("y", SQLTypeInfo(sql_type, true))}),
       vertex_layout,
-      QueryDataLayout::sql_type_to_render_type);
+      sql_type_to_render_type);
 }
 
 template <SQLTypes geo_type, SQLTypes... geo_types>
@@ -502,23 +501,22 @@ uint64_t RenderResultProcessor::renderPointsInSitu(RenderInfo& render_info) {
   // we should only get here if we have in-situ data ready
   CHECK(render_info.isInSitu());
 
-  std::vector<QueryDataLayout::AliasInfo> attr_info;
+  std::vector<QueryDataLayout::AttrAliasInfo> attr_info;
   attr_info.emplace_back("key", SQLTypeInfo(kBIGINT, true), -1, -1);
   for (const auto& te : render_info.targets) {
     const auto alias = te->get_resname();
     int table_id = -1, col_id = -1;
     const auto target_expr = te->get_expr();
     const auto& type_info = target_expr->get_type_info();
-    std::tie(table_id, col_id) =
-        QueryDataLayout::get_tableid_colid_from_target_expr(target_expr);
+    std::tie(table_id, col_id) = get_table_id_col_id_from_target_expr(target_expr);
     attr_info.emplace_back(alias, type_info, table_id, col_id);
   }
 
   // TODO(alex): make it more general, only works for projection queries
   auto query_data_layout =
       std::make_shared<QueryDataLayout>(std::move(attr_info),
-                                        QueryDataLayout::LayoutType::INTERLEAVED,
-                                        QueryDataLayout::query_sql_type_to_render_type,
+                                        QueryDataLayout::LayoutType::kInterleaved,
+                                        query_sql_type_to_render_type,
                                         EMPTY_KEY_64);
 
   render_info.setQueryVboLayout(query_data_layout);
@@ -791,7 +789,7 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
                          const size_t resultrow_entry_idx,
                          size_t& vertex_ctr,
                          SqlQueryLineFormatJson::LineDrawBufferData& lineDrawBufferData) {
-        if (vertex_layout == QueryDataLayout::LayoutType::SEQUENTIAL) {
+        if (vertex_layout == QueryDataLayout::LayoutType::kSequential) {
           setLineVertexBufferDataEntry(lineDrawBufferData.primary_vertices_ptr,
                                        vertexDataTemplate.first,
                                        crt_row,

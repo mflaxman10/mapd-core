@@ -123,8 +123,7 @@ SQLTypeInfo AggOp::getOutputType() const {
   if (layout) {
     return layout->getAttrSQLTypeInfoRef(itr->attr_name);
   }
-  return QueryDataLayout::render_type_to_sql_type(
-      in_data->getAttributeBufferType(itr->attr_name));
+  return render_type_to_sql_type(in_data->getAttributeBufferType(itr->attr_name));
 }
 
 BufferAttrType AggOp::getOutputBufferAttrType() const {

@@ -770,8 +770,7 @@ RenderQueryRunner::getDataLayoutFromRelAlgDag(std::unique_ptr<RelAlgDag> rel_alg
       result,
       std::make_shared<QueryDataLayout>(&render_info_.getSessionInfo().getCatalog(),
                                         render_info_.targets,
-                                        QueryDataLayout::LayoutType::INTERLEAVED,
-                                        QueryDataLayout::query_sql_type_to_render_type));
+                                        QueryDataLayout::LayoutType::kInterleaved));
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(

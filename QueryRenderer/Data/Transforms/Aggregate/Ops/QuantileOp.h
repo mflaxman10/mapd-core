@@ -40,7 +40,7 @@ class QuantileOp : public AggDepOp {
   // where the quantile lands in-between two values.
   SQLTypeInfo getOutputType() const final;
   gfx::BufferAttrType getOutputBufferAttrType() const final {
-    return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
+    return gfx::get_float_equivalent_type(AggOp::getOutputBufferAttrType());
   }
 
   DependencyOpTypeMap getRequiredDependencyInfo() const final;

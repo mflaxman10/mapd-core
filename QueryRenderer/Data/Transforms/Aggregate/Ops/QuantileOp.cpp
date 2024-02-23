@@ -228,7 +228,7 @@ QuantileOp::QuantileOp(const XformShPtr& parent_xform,
 SQLTypeInfo QuantileOp::getOutputType() const {
   // NOTE: median is a floating-pt value to properly handle the case
   // where there is an even number of values to compute the median
-  return getFloatEquivalentType(AggOp::getOutputType());
+  return get_float_equivalent_type(AggOp::getOutputType());
 }
 
 const XformOp::OpResult QuantileOp::executeOp(

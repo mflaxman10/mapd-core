@@ -18,9 +18,9 @@
 #include "QueryRenderer/Data/PolyData2d.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
+#include "QueryRenderer/Utils/TypeUtils.h"
 #include "Shared/clean_boost_regex.hpp"
 
 namespace QueryRenderer {
@@ -1417,7 +1417,7 @@ std::map<GpuId, QueryLayoutBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
 }
 
 SQLTypeInfo PolyDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
-  return QueryDataLayout::render_type_to_sql_type(getAttributeBufferType(attr_name));
+  return render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
 QueryDataType PolyDataTable::getAttributeType(const std::string& attr_name) const {

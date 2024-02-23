@@ -81,7 +81,7 @@ QueryDataLayout::LayoutType SqlQueryLineFormatJson::SetVertexLayout(
   const auto format_loc = data_loc.getMember(JSONSchema_v1::Data::kFormatProp);
   if (!data_loc.isValid() || format_loc.isString()) {
     // no "format" or it's a string means in-situ
-    return ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED;
+    return ::QueryRenderer::QueryDataLayout::LayoutType::kInterleaved;
   }
 
   RUNTIME_EX_ASSERT(format_loc.isObject(),
@@ -93,16 +93,16 @@ QueryDataLayout::LayoutType SqlQueryLineFormatJson::SetVertexLayout(
   const auto layout_loc = format_loc.getMember(JSONSchema_v1::Data::kLayoutProp);
   if (layout_loc.isValid()) {
     if (layout_loc.getString() == "sequential") {
-      return ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL;
+      return ::QueryRenderer::QueryDataLayout::LayoutType::kSequential;
     } else if (layout_loc.getString() == "interleaved") {
-      return ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED;
+      return ::QueryRenderer::QueryDataLayout::LayoutType::kInterleaved;
     }
     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
         layout_loc,
         "\"" + std::string(JSONSchema_v1::Data::kLayoutProp) +
             "\" must be \"interleaved\" or \"sequential\""))
   }
-  return ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED;
+  return ::QueryRenderer::QueryDataLayout::LayoutType::kInterleaved;
 }
 
 SqlQueryLineFormatJson::LineVertexQueryTargetInfo
@@ -187,7 +187,7 @@ SqlQueryLineFormatJson::SetVertexQueryTargets(
       vertex_target_map.insert(std::make_pair(x_col_obj.target_column_index, x_col_obj));
       primary_vertex_query_indices.push_back(x_col_obj.target_column_index);
       vertex_target_map.insert(std::make_pair(y_col_obj.target_column_index, y_col_obj));
-      if (vertex_layout == QueryDataLayout::LayoutType::SEQUENTIAL) {
+      if (vertex_layout == QueryDataLayout::LayoutType::kSequential) {
         secondary_vertex_query_indices.push_back(y_col_obj.target_column_index);
       } else {
         primary_vertex_query_indices.push_back(y_col_obj.target_column_index);
@@ -217,7 +217,7 @@ SqlQueryLineFormatJson::SetVertexQueryTargets(
         // y must be the reference
         vertex_target_map.insert(
             std::make_pair(y_col_obj.target_column_index, y_col_obj));
-        if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+        if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::kSequential) {
           secondary_vertex_query_indices.push_back(y_col_obj.target_column_index);
         } else {
           primary_vertex_query_indices.push_back(y_col_obj.target_column_index);

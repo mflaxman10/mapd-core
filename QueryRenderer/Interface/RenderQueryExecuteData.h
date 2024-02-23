@@ -8,7 +8,7 @@
 
 namespace QueryRenderer {
 
-struct QueryDataLayout;
+class QueryDataLayout;
 using QueryDataLayoutShPtr = std::shared_ptr<QueryDataLayout>;
 
 /**

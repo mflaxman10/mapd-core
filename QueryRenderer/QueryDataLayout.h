@@ -1,17 +1,17 @@
-#ifndef QUERYRENDERER_QUERYDATALAYOUT_H_
-#define QUERYRENDERER_QUERYDATALAYOUT_H_
+#pragma once
 
-#include <GfxDriver/Resources/BufferLayout.h>
-#include <Shared/sqltypes.h>
+#include <map>
 #include <string>
 
-#include "Projections/Types.h"
+#include "GfxDriver/Resources/BufferLayout.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Projections/Types.h"
+#include "QueryRenderer/Utils/TypeUtils.h"
 
 class TargetMetaInfo;
 
 namespace Analyzer {
 class TargetEntry;
-class Expr;
 }  // namespace Analyzer
 
 namespace Catalog_Namespace {
@@ -20,94 +20,87 @@ class Catalog;
 
 namespace QueryRenderer {
 
-struct QueryDataLayout {
-  struct AliasInfo {
-    const std::string attrAlias;
-    const SQLTypeInfo typeInfo;
-    const int tableid;
-    const int colid;
+class QueryDataLayout {
+ public:
+  struct AttrAliasInfo {
+    const std::string attr_alias;
+    const SQLTypeInfo type_info;
+    const int table_id;
+    const int col_id;
     bool is_projected;
 
-    AliasInfo(const std::string& attrAlias,
-              const SQLTypeInfo& typeInfo,
-              const int tableid = -1,
-              const int colid = -1)
-        : attrAlias(attrAlias)
-        , typeInfo(typeInfo)
-        , tableid(tableid)
-        , colid(colid)
-        , is_projected(false) {}
+    explicit AttrAliasInfo(const std::string& attr_alias,
+                           const SQLTypeInfo& type_info,
+                           const int table_id = -1,
+                           const int col_id = -1)
+        : attr_alias{attr_alias}
+        , type_info{type_info}
+        , table_id{table_id}
+        , col_id{col_id}
+        , is_projected{false} {};
 
-    ~AliasInfo() {}
+    ~AttrAliasInfo() = default;
 
-    bool operator==(const AliasInfo& other) const {
-      // TODO(croot): should there be more checks to verify that types are the same?
-      // ultimately there should be an == operator on SQLTypeInfo, but I'm not familiar
-      // with that struct to add it there
-      return typeInfo.get_type() == other.typeInfo.get_type() &&
-             typeInfo.get_compression() == other.typeInfo.get_compression();
+    bool operator==(const AttrAliasInfo& other) const {
+      return type_info == other.type_info;
     }
-
-    struct AliasInfoByAliasTag {};
   };
   using TypeConversionFunc =
-      std::function<::gfx::BufferAttrType(const std::string&, const SQLTypeInfo&)>;
+      std::function<gfx::BufferAttrType(const std::string&, const SQLTypeInfo&)>;
 
-  enum class LayoutType { INTERLEAVED = 0, SEQUENTIAL };
+  enum class LayoutType { kInterleaved, kSequential };
 
-  QueryDataLayout(
-      const std::vector<AliasInfo>& attrInfo,
-      const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc =
-          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
+  // NOTE: conversion_func is lazily called
+  explicit QueryDataLayout(
+      const std::vector<AttrAliasInfo>& attr_infos,
+      const LayoutType layout_type = LayoutType::kInterleaved,
+      TypeConversionFunc conversion_func = query_sql_type_to_render_type,
+      const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
-  QueryDataLayout(
-      const std::vector<AliasInfo>&& attrInfo,
-      const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc =
-          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
+  explicit QueryDataLayout(
+      const std::vector<AttrAliasInfo>&& attr_infos,
+      const LayoutType layout_type = LayoutType::kInterleaved,
+      TypeConversionFunc conversion_func = query_sql_type_to_render_type,
+      const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
-  QueryDataLayout(
-      const std::vector<TargetMetaInfo>& targetsmeta,
-      const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc =
-          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
+  explicit QueryDataLayout(
+      const std::vector<TargetMetaInfo>& targets_meta,
+      const LayoutType layout_type = LayoutType::kInterleaved,
+      TypeConversionFunc conversion_func = query_sql_type_to_render_type,
+      const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
-  QueryDataLayout(
+  explicit QueryDataLayout(
       const Catalog_Namespace::Catalog* catalog,
       const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
-      const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc =
-          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
+      const LayoutType layout_type = LayoutType::kInterleaved,
+      TypeConversionFunc conversion_func = query_sql_type_to_render_type,
+      const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
-  ~QueryDataLayout() {}
+  ~QueryDataLayout();
 
-  const int64_t invalidKey;
+  int64_t getInvalidKey() const { return invalid_key_; }
 
-  inline size_t numAttributes() const { return _aliasInfoMap.size(); }
+  size_t numAttributes() const;
 
   gfx::BufferLayoutShPtr convertToBufferLayout();
   gfx::ShaderBlockLayoutShPtr convertToSSBOLayout();
 
-  bool hasBeenConverted() const { return _convertedLayout != nullptr; }
-  gfx::BufferLayoutShPtr getBufferLayout() const { return _convertedLayout; }
+  bool hasBeenConverted() const { return converted_layout_ != nullptr; }
+  gfx::BufferLayoutShPtr getBufferLayout() const { return converted_layout_; }
 
   bool hasAttribute(const std::string& attr) const;
 
   const SQLTypeInfo* getAttrSQLTypeInfoPtr(const std::string& attr) const;
   const SQLTypeInfo& getAttrSQLTypeInfoRef(const std::string& attr) const;
+
   bool isDecimalAttr(const std::string& attr) const;
   uint64_t getDecimalExp(const std::string& attr) const;
 
   bool isKnownAlias(const std::string& alias) const;
-  const AliasInfo& getAliasInfo(const std::string& alias) const;
+  const AttrAliasInfo& getAliasInfo(const std::string& alias) const;
 
   std::vector<std::string> getAllAttrNames() const;
-  std::vector<AliasInfo> getAllAttrInfo() const;
+  std::vector<AttrAliasInfo> getAllAttrInfo() const;
 
   bool operator==(const QueryDataLayout& layout) const;
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }
@@ -117,64 +110,17 @@ struct QueryDataLayout {
   bool hasSpatialProjectionForAttr(const std::string& attr) const;
   void setSpatialProjectionForAttr(const std::string& attr, const bool is_projected);
 
-  // query_sql_type_to_render_type is a utility function for
-  // converting SQLTypeInfo objects to BufferAttrTypes for rendering.
-  // This function should be specifically used by all data coming from via
-  // a query result set. Data in a result set (or data from in-situ data)
-  // is currently always placed into 64-bit chunks, so this function handles
-  // that conversion.
-  // So, bool -> int64, int -> int64, dict-encoded str -> int64, float->double, etc.
-  static ::gfx::BufferAttrType query_sql_type_to_render_type(const std::string& attr,
-                                                             const SQLTypeInfo& ti);
-
-  // this utility conversion function does a default 1-to-1 conversion from SQLTypeInfo
-  // to BufferAttrType
-  // So, bool->bool, int->int, bigint->int64, float->float, etc.
-  static ::gfx::BufferAttrType sql_type_to_render_type(const std::string& attr,
-                                                       const SQLTypeInfo& ti);
-  static SQLTypeInfo render_type_to_sql_type(
-      const ::gfx::BufferAttrType buffer_attr_type);
-
-  // utility function to get the table and column id from an analyzer expr. One way these
-  // ids are potentially used is for string id lookups if the column is a dict-encoded str
-  // column
-  static std::pair<int, int> get_tableid_colid_from_target_expr(
-      const Analyzer::Expr* expr);
-
  private:
-  using AliasInfoMap = boost::multi_index_container<
-      AliasInfo,
-      boost::multi_index::indexed_by<
-          boost::multi_index::random_access<>,
+  const int64_t invalid_key_;
+  static const std::string dummy_prefix_;
+  gfx::BufferLayoutShPtr converted_layout_;
+  ProjectionType projected_state_;
 
-          // hashed on alias
-          boost::multi_index::hashed_unique<
-              boost::multi_index::tag<AliasInfo::AliasInfoByAliasTag>,
-              boost::multi_index::
-                  member<AliasInfo, const std::string, &AliasInfo::attrAlias>>>>;
+  class AliasInfoMap;
+  std::unique_ptr<AliasInfoMap> alias_info_map_;
 
-  using AliasInfoMap_by_alias = AliasInfoMap::index<AliasInfo::AliasInfoByAliasTag>::type;
-
-  struct ChangeProjectedState {
-    ChangeProjectedState(const bool in_is_projected) : is_projected(in_is_projected) {}
-    inline void operator()(AliasInfo& alias_info) {
-      alias_info.is_projected = is_projected;
-    }
-
-   private:
-    const bool is_projected;
-  };
-
-  static const std::string dummyPrefix;
-  gfx::BufferLayoutShPtr _convertedLayout;
-  ProjectionType _projectedState = ProjectionType::kUndefined;
-
-  AliasInfoMap _aliasInfoMap;
-
-  LayoutType layoutType;
-  TypeConversionFunc convfunc;
+  LayoutType layout_type_;
+  TypeConversionFunc conversion_func_;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYDATALAYOUT_H_

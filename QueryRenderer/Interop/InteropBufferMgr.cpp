@@ -83,7 +83,7 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
             if (query_layout_buffer) {
               auto query_data_layout = query_layout_buffer->getQueryDataLayout();
               if (query_data_layout) {
-                invalid_key = query_data_layout->invalidKey;
+                invalid_key = query_data_layout->getInvalidKey();
               }
             }
 

@@ -137,7 +137,7 @@ void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_lo
   tmp_ops_.clear();
   outputs_.clear();
 
-  std::vector<QueryDataLayout::AliasInfo> attr_info;
+  std::vector<QueryDataLayout::AttrAliasInfo> attr_info;
   AggOp::VisitedInputsSetShPtr visited_inputs =
       std::make_shared<std::unordered_set<std::string>>();
   for (size_t i = 0; i < field_loc.size(); ++i) {

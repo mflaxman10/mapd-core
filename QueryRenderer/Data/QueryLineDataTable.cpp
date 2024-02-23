@@ -951,7 +951,7 @@ std::map<GpuId, QueryLayoutBufferWkPtr> LineDataTable::getAttributeDataBuffers(
 }
 
 SQLTypeInfo LineDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
-  return QueryDataLayout::render_type_to_sql_type(getAttributeBufferType(attr_name));
+  return render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
 QueryDataType LineDataTable::getAttributeType(const std::string& attr_name) const {

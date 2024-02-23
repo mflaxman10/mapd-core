@@ -11,6 +11,7 @@
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
+#include "QueryRenderer/Utils/TypeUtils.h"
 
 namespace QueryRenderer {
 
@@ -607,7 +608,7 @@ std::set<std::string> DataTable::getAllAttrNames() const {
 }
 
 SQLTypeInfo DataTable::getAttributeTypeInfo(const std::string& attr_name) const {
-  return QueryDataLayout::render_type_to_sql_type(getAttributeBufferType(attr_name));
+  return render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
 QueryDataType DataTable::getAttributeType(const std::string& attr_name) const {

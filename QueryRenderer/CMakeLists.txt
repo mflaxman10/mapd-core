@@ -204,7 +204,8 @@ list(APPEND QUERY_RENDERER_SOURCES
   Utils/StringUtils.cpp
   Utils/TimeUtils.cpp
   Utils/TypeUtils.cpp
-  Utils/NumericUtils.cpp)
+  Utils/NumericUtils.cpp
+  Utils/AnalyzerUtils.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES
   Interop/Enums.cpp

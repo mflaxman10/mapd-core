@@ -919,7 +919,7 @@ void BaseMark::bindKeyPropUniformAttributes(gfx::Material& active_material) {
         auto query_data_layout = query_result_buffer->getQueryDataLayout();
         CHECK(query_data_layout);
         active_material.setUniformAttribute<int64_t>(invalid_key_attr_name,
-                                                     query_data_layout->invalidKey);
+                                                     query_data_layout->getInvalidKey());
       }
     }
   }
@@ -1865,8 +1865,8 @@ void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
     for (auto const& prop_name : prop_names) {
       if (prop_name.length()) {
         for (auto const& ai : aai) {
-          if (ai.attrAlias == prop_name) {
-            auto const& ti = ai.typeInfo;
+          if (ai.attr_alias == prop_name) {
+            auto const& ti = ai.type_info;
             if (IS_GEO(ti.get_type())) {
               if (ti.get_compression() == kENCODING_GEOINT) {
                 CHECK_EQ(ti.get_comp_param(), 32)

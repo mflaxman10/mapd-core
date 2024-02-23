@@ -66,7 +66,7 @@ AggDataList execute_stddev_op(const StdDevOp& parent_xform_op,
 }  // namespace
 
 SQLTypeInfo StdDevOp::getOutputType() const {
-  return getFloatEquivalentType(AggOp::getOutputType());
+  return get_float_equivalent_type(AggOp::getOutputType());
 }
 
 const XformOp::OpResult StdDevOp::executeOp(

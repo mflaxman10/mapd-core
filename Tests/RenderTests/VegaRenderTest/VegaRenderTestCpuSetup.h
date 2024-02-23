@@ -9,7 +9,7 @@
 #include <random>
 
 namespace QueryRenderer {
-struct QueryDataLayout;
+class QueryDataLayout;
 }
 
 template <class T>

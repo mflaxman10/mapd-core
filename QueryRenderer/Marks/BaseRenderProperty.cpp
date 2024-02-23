@@ -203,8 +203,8 @@ bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
   auto layout = getDataLayoutForAttribute(data_, vbo_attr_name_);
   if (layout && layout->isKnownAlias(vbo_attr_name_)) {
     auto const& aliasinfo = layout->getAliasInfo(vbo_attr_name_);
-    real_table_id = aliasinfo.tableid;
-    real_col_id = aliasinfo.colid;
+    real_table_id = aliasinfo.table_id;
+    real_col_id = aliasinfo.col_id;
   }
   bool real_col_changed =
       (real_col_id != real_col_id_ || real_table_id != real_table_id_);

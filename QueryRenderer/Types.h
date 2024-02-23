@@ -21,7 +21,7 @@ using RootPerGpuDataUqPtr = std::unique_ptr<RootPerGpuData>;
 
 class QueryRenderManager;
 
-struct QueryDataLayout;
+class QueryDataLayout;
 using QueryDataLayoutShPtr = std::shared_ptr<QueryDataLayout>;
 
 class Renderer;

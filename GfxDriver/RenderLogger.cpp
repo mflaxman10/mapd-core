@@ -70,7 +70,7 @@ Closure::~Closure() {
     // add an extra newline when exiting root scope
     newline();
   }
-  nvtx_helpers::omnisci_range_pop();
+  nvtx_helpers::heavyai_range_pop();
 }
 
 Logger::Logger() : os_{std::make_unique<std::ostringstream>()} {
@@ -91,7 +91,7 @@ Logger::Logger(const char* file, int line, const char* name, ClosureUqPtr& closu
         std::make_unique<logger::DebugTimer>(logger::INFO, file, line, name);
   }
   g_scope_depth++;
-  nvtx_helpers::omnisci_range_push(nvtx_helpers::Category::kRenderLogger, name, file);
+  nvtx_helpers::heavyai_range_push(nvtx_helpers::Category::kRenderLogger, name, file);
 }
 
 Logger::Logger(const char* file,

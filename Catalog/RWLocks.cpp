@@ -24,14 +24,10 @@ bool g_verbose_lock_logging{false};
 
 namespace {
 template <typename T>
-std::string get_cat_type() {
-  if (std::is_same_v<T, Catalog_Namespace::Catalog>) {
-    return "Catalog";
-  } else if (std::is_same_v<T, Catalog_Namespace::SysCatalog>) {
-    return "SysCatalog";
-  } else {
-    UNREACHABLE();
-  }
+constexpr char const* get_cat_type() {
+  static_assert(std::is_same_v<T, Catalog_Namespace::Catalog> ||
+                std::is_same_v<T, Catalog_Namespace::SysCatalog>);
+  return std::is_same_v<T, Catalog_Namespace::Catalog> ? "Catalog" : "SysCatalog";
 }
 }  // namespace
 

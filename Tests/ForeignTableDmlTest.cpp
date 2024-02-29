@@ -23,7 +23,9 @@
 #include <regex>
 #include <string>
 
+#include <arrow/io/file.h>
 #include <gtest/gtest.h>
+#include <parquet/stream_writer.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/filesystem/fstream.hpp>
@@ -4946,15 +4948,21 @@ INSTANTIATE_TEST_SUITE_P(
 class ParquetDetectColumnTest : public ThriftTest,
                                 public testing::WithParamInterface<std::string> {
  protected:
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   static void SetUpTestSuite() {
+    ThriftTest::SetUpTestSuite();
+    generateLocalTestData();
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     heavydb_aws_sdk::init_sdk();
+#endif
   }
 
   static void TearDownTestSuite() {
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     heavydb_aws_sdk::shutdown_sdk();
-  }
 #endif
+    removeLocalGeneratedTestData();
+    ThriftTest::TearDownTestSuite();
+  }
 
   void SetUp() override {
     ThriftTest::SetUp();
@@ -4979,7 +4987,180 @@ class ParquetDetectColumnTest : public ThriftTest,
     }
     return detect(filename_to_load, copy_params);
   }
+
+  static std::string generateRandomString(const size_t len) {
+    static const char alphanum[] =
+        "0123456789"
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        "abcdefghijklmnopqrstuvwxyz";
+    std::string tmp_s;
+    tmp_s.reserve(len);
+
+    for (size_t i = 0; i < len; ++i) {
+      tmp_s += alphanum[rand() % (sizeof(alphanum) - 1)];
+    }
+
+    return tmp_s;
+  }
+
+  static void generateSampleRowsForNoValidData() {
+    const size_t num_rows = 10;
+    const size_t string_length = std::numeric_limits<int16_t>::max() + 1UL;
+    for (size_t i = 0; i < num_rows; ++i) {
+      auto& row = no_valid_data_sample_rows_.emplace_back();
+      row.emplace_back(std::to_string(i));
+      row.emplace_back(generateRandomString(string_length));
+    }
+  }
+
+  static void generateSampleRowsForUnevenBatchReadSizes() {
+    const size_t num_rows = 2096;
+    const size_t string_length = 551;
+    for (size_t i = 0; i < num_rows; ++i) {
+      auto& row = uneven_batch_read_sizes_sample_rows_.emplace_back();
+      row.emplace_back(std::to_string(i));
+      row.emplace_back(generateRandomString(string_length));
+    }
+  }
+
+  static void generateLocalTestFileForTestCast(
+      const std::string& filename,
+      const foreign_storage::SampleRows& sample_rows) {
+    parquet::WriterProperties::Builder builder;
+    std::vector<std::shared_ptr<parquet::schema::Node>> fields{
+        parquet::schema::PrimitiveNode::Make("index",
+                                             parquet::Repetition::OPTIONAL,
+                                             parquet::LogicalType::Int(64, true),
+                                             parquet::Type::INT64),
+        parquet::schema::PrimitiveNode::Make("string",
+                                             parquet::Repetition::OPTIONAL,
+                                             parquet::LogicalType::String(),
+                                             parquet::Type::BYTE_ARRAY)};
+    std::shared_ptr<parquet::schema::GroupNode> schema =
+        std::static_pointer_cast<parquet::schema::GroupNode>(
+            parquet::schema::GroupNode::Make(
+                "schema", parquet::Repetition::REQUIRED, fields));
+
+    std::shared_ptr<arrow::io::FileOutputStream> outfile;
+    PARQUET_ASSIGN_OR_THROW(
+        outfile, arrow::io::FileOutputStream::Open(getDataFilesPath() + "/" + filename));
+
+    {
+      parquet::StreamWriter os{
+          parquet::ParquetFileWriter::Open(outfile, schema, builder.build())};
+      for (const auto& row : sample_rows) {
+        CHECK_EQ(row.size(), 2UL);
+        os << std::stol(row.at(0)) << row.at(1) << parquet::EndRow;
+      }
+    }
+
+    PARQUET_THROW_NOT_OK(outfile->Close());
+  }
+
+  static void generateLocalTestFileForUnevenBatchReadSizes() {
+    generateLocalTestFileForTestCast("uneven_batch_read_sizes.parquet",
+                                     uneven_batch_read_sizes_sample_rows_);
+  }
+
+  static void generateLocalTestFileForNoValidData() {
+    generateLocalTestFileForTestCast("no_valid_data_for_detect.parquet",
+                                     no_valid_data_sample_rows_);
+  }
+
+  static void generateLocalTestData() {
+    generateSampleRowsForUnevenBatchReadSizes();
+    generateLocalTestFileForUnevenBatchReadSizes();
+
+    generateSampleRowsForNoValidData();
+    generateLocalTestFileForNoValidData();
+  }
+
+  static void removeLocalGeneratedTestData() {
+    if (std::filesystem::exists(getDataFilesPath() +
+                                "/uneven_batch_read_sizes.parquet")) {
+      std::filesystem::remove(getDataFilesPath() + "/uneven_batch_read_sizes.parquet");
+    }
+    if (std::filesystem::exists(getDataFilesPath() +
+                                "/no_valid_data_for_detect.parquet")) {
+      std::filesystem::remove(getDataFilesPath() + "/no_valid_data_for_detect.parquet");
+    }
+  }
+
+  static foreign_storage::SampleRows uneven_batch_read_sizes_sample_rows_;
+  static foreign_storage::SampleRows no_valid_data_sample_rows_;
 };
+
+foreign_storage::SampleRows
+    ParquetDetectColumnTest::uneven_batch_read_sizes_sample_rows_ = {};
+foreign_storage::SampleRows ParquetDetectColumnTest::no_valid_data_sample_rows_ = {};
+
+TEST_P(ParquetDetectColumnTest, UnevenBatchReadSizes) {
+  g_detect_test_sample_size = 5;
+
+  auto result = detectParquet("uneven_batch_read_sizes.parquet");
+
+  assertExpectedColumns(result,
+                        {"index", "string"},
+                        {{kBIGINT}, getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 0)});
+
+  // The S3 test case checks against a pre-existing file with known values,
+  // while the local use case builds the test case and writes out a local
+  // file.
+  if (GetParam() == "s3_public") {
+    // clang-format off
+    assertExpectedSampleRows(
+        result, {
+                    {"0", "f6731ce3ce5d143bbf1b2b0140fab245437d82da5f741f0fca47eb0cbc141b6ee9bc81e6fc6a911bad390e95b4d3bc45"
+                          "420a7809aed4f4a3716adc47f6e28644d3576cc3d7aebc397b3892aa6eaf87bca32e3e747665a254aeacf6336c58774f"
+                          "0e282d71ff40014996305af4ab4cf617da91719be5d00927ffa4cde8d9e2353ff69275335f3727d4ade772cd372101df"
+                          "3c5907866593ed6b5be242ebfd95408bd99f6381de7609f642d1d03d7aa0be5eb27557d31ab7c13d01e2cc24b329c59c"
+                          "e224b73563d0d7f35fd0b2c4cf5d8bbad0c4ada569edf4000792c0c769abdf84ba563cf3f023f2c9bef0bc9790ac660b"
+                          "4a40dd2587c0d413cdf48779dd2d2e64a19e66dc8d9c3255d7e61e394272608a06c38d"},
+                    {"1", "400395127e5bb386865ab02822c6b36eb6a9d482eb59b28dbc03b80b2f291a7c7ed8dd55d40ee6eaa05666ee62d66c81"
+                          "578bd3922c77da050c750523c12924d5496794062f2f2a555cbedc5af2d53c733532341bc12a2e12ff1fe270522decbe"
+                          "ab1138dc80c673f39d2682fe90c20709854f218e578a26cd726cb9bc2f3f00e6883ecde569414284b51aa94ab4dc3a6f"
+                          "3d73080bcaefaf21288b48ecbaa9f937343ac4193312d7289837179d370c91cbd74c5e41c18f8ad66135c7a8a712bd16"
+                          "3f81be4caa11aac71ee94d0d3907dfd128a5c9ebfd3c9554cb0263d5eb5f7fe4b783cba0282bce4b0f373ec74edd90b0"
+                          "c35b80d2306649c7ae5bc3bc0a503b7bafe2890206ebc87079633f50265e78515cd403"},
+                    {"2", "46b768324c372110620a0d97742fc08b05cbcca5caf2cef90694488f33d225f728bf39c49d8df5aacf5c559acd3710c1"
+                          "7521a597724e686f0a061bb3817f50baacebc9407399a87f164c01453dd171c7b959ea754583f9b6361943d3d28c0832"
+                          "c121ccf250b27772747177960a784541310a9af935d348c01a15031747d921a96d7ec3332b2478c251afb23e68977fa9"
+                          "d290a5ccb9586f017cb9fcbce7d033130eaba9ff291248a20dff5e36c512ed666c092e32ef3d558ddd182f8405369639"
+                          "9c44920ff221bcb07d9f3bd1f675cf2299b539d24cac167a80615a18d2b651f6bcdff7f532db3ce257f571afc81956a4"
+                          "f3a78f8b057bb025867f8ae4b405753b53c384c11159b7ee24c51fa3717473cb371ab1"},
+                    {"3", "a74f44c1cb0938b1efc0b71844d6d49a36b54af81cf7c5b7a6c466a69a8ba1e88613b5c2ec541d57bee5c718321d7973"
+                          "7a99b8b3dad612eba1bd8bb03030ba06392e8c146e7c37be9e5eeb4402d85ddc7707cc8221f935e3f63503a1d12a8003"
+                          "c0aed86c82b5bd0067bf7490a06d794bcf09a9cef9510b95e4263bbdef049edaa4e4711b561fd97727f7a76100f2079b"
+                          "67923e84ee1359643e9f889d39a40a6fd856106cbe0ace13d65a2e9ef43e46db20fd3210f76b1edcb296e079d2c7a7f2"
+                          "cbbc8b02b5f6a2bbfc4e4a601a77d718798ad739471f6574fe0f12741bbfbd3b748c7cce6d526a9aba2186a570a153d1"
+                          "85e66ddb842ae6f853b10b95bebd8d8bf0d63f07df253b97e57524f30c150c3b23539c"},
+                    {"4", "c02c5a00973d8ec7a5b65b2bada8de3583d42f7e1d3cdf041256cf11c57882c489f025d9836dfb1b2c50f6a577434c9a"
+                          "8ec178e6a928e9cea3a58b62dc161fbbf2512c6970ea770a4a6efab1142351317813cb9e978bd56f2ae5c51e83350eea"
+                          "93b059fe4c2343dbe635069e93a08e7f028fb5b26b5eeb7b677d15f8c05aa41bfca7b9f555721f6345fd96af8b3e49a7"
+                          "936984abd40e973989413ed04c161534855fc0d4781bdf121ead9d22ed708c77c102276c4a60ac82f706b008195afbaa"
+                          "a3ff9519d173f29f62218be4750dbcfc61b9099661e3fbb2daf64eca452c898698f79fd24fe046a6f669abe1efa3c3ff"
+                          "cb3ee13c49e60b183a008063c99a96fd60512df4eae437a7e104f0cc8cf75b63c4d35a"},
+                });
+    // clang-format on
+  } else {
+    foreign_storage::SampleRows sample_rows_to_check;
+    sample_rows_to_check.insert(
+        sample_rows_to_check.end(),
+        uneven_batch_read_sizes_sample_rows_.begin(),
+        uneven_batch_read_sizes_sample_rows_.begin() + g_detect_test_sample_size.value());
+    assertExpectedSampleRows(result, sample_rows_to_check);
+  }
+}
+
+TEST_P(ParquetDetectColumnTest, NoValidData) {
+  auto result = detectParquet("no_valid_data_for_detect.parquet");
+
+  assertExpectedColumns(result,
+                        {"index", "string"},
+                        {{kBIGINT}, getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 0)});
+
+  assertExpectedSampleRows(result, {});
+}
 
 TEST_P(ParquetDetectColumnTest, GeoTypes) {
   auto result = detectParquet(GetParam() == "local" ? "geo_types_valid.parquet"

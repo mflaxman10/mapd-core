@@ -556,6 +556,7 @@ void QueryRenderManager::clearGpuMemoryInternal() {
     logPeakMemoryUsage();
     render_session_mgr_->clear();
     global_context_->clearGpuMemory();
+    gfx_context_->recreateDevices();
   });
 }
 

@@ -40,6 +40,12 @@ class GfxContext : boost::noncopyable {
 
   void createDeviceContexts(const heavyai::DeviceGroup& device_group);
   bool destroyDeviceContexts();
+
+  // In the event of an OutOfGpuMemoryError or DeviceLostError, all VkDevices must
+  // be destroyed and recreated. This function should only be called as part of
+  // a full renderer teardown and reinit
+  void recreateDevices();  // OOM / device lost handling
+
   const DeviceContext& getDeviceContext(const heavyai::DeviceIdentifier& di) const;
   const heavyai::DeviceGroup& getDeviceGroup() const;
 

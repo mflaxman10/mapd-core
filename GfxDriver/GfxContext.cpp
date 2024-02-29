@@ -98,6 +98,12 @@ bool GfxContext::destroyDeviceContexts() {
   return did_leak_resources;
 }
 
+void GfxContext::recreateDevices() {
+  auto orig_device_group = device_group_;
+  destroyDeviceContexts();
+  createDeviceContexts(orig_device_group);
+}
+
 const DeviceContext& GfxContext::getDeviceContext(
     const heavyai::DeviceIdentifier& di) const {
   CHECK_GE(di.index, 0);

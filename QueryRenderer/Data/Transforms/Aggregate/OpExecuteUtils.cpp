@@ -1,6 +1,8 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 
+#ifdef HAVE_CUDA
 #include <cuda_runtime.h>
+#endif
 #include <thrust/system_error.h>
 
 #include "CudaMgr/CudaMgr.h"

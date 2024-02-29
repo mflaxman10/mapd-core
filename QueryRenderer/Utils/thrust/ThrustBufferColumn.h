@@ -1,6 +1,8 @@
 #pragma once
 
+#ifdef HAVE_CUDA
 #include <cuda_runtime.h>
+#endif
 #include <thrust/device_ptr.h>
 
 #include "GfxDriver/Resources/Enums.h"

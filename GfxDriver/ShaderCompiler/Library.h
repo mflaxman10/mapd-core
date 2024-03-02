@@ -39,12 +39,13 @@ class Library {
 
   struct Item {
     std::string internal_name;
-    TemplateType template_type;
+    TemplateType template_type{};
     LanguageType language_type;
     std::string code;
-    uint32_t index;
+    uint32_t index{0};
     DictionaryIndices extension_indices;
     DictionaryIndices include_indices;
+    bool is_initialized{false};
   };
 
   // Dictionary class
@@ -86,7 +87,7 @@ class Library {
   ~Library() = default;
 
   // Lock the library and generate include and extension maps
-  void freeze();
+  void updateDictionaries();
 
   // Clear the library
   void reset();
@@ -124,7 +125,7 @@ class Library {
   Dictionary extension_dict_;
   Dictionary include_dict_;
 
-  bool is_frozen_;
+  bool are_dictionaries_valid_;
 };
 
 }  // namespace gfx

@@ -721,7 +721,7 @@ ShaderManager::ShaderManager(LibraryUqPtr library)
   CHECK(library_);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
   library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
-  library_->freeze();
+  library_->updateDictionaries();
 
   if ((can_save_artifacts_ = shader_artifacts_enabled_in_build()) == true) {
     artifact_path_ = get_artifact_pathname();
@@ -754,7 +754,7 @@ void ShaderManager::replaceLibrary(LibraryUqPtr library) {
   library_ = std::move(library);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
   library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
-  library_->freeze();
+  library_->updateDictionaries();
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internal_path) const {

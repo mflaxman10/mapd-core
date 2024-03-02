@@ -4,7 +4,6 @@
 #include <array>
 #include <fstream>
 #include <iostream>
-#include <set>
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
@@ -51,14 +50,13 @@ static std::string read_file(const std::string& filename) {
 }
 }  // namespace
 
-Library::Library() : is_frozen_{false} {}
+Library::Library() : are_dictionaries_valid_{false} {}
 
 void Library::reset() {
   template_map_.clear();
 }
 
 void Library::addFromManifestFile(const std::string& filename, const std::string& path) {
-  CHECK(!is_frozen_);
   using namespace rapidjson;
 
   LOG(INFO) << "Initializing shader library using manifest: \'" << path + filename << ".";
@@ -177,30 +175,32 @@ void Library::Dictionary::build(const Library* library,
   // Map string to dictionary index
   std::unordered_map<std::string, uint32_t> dict_map;
   for (auto* item : items) {
-    // Extract the block substring containing the elements to scan
-    auto [block_string, delim_end] =
-        get_substring(item->code, block_begin_delim, block_end_delim);
-    if (!block_string.empty()) {
-      // Track the offset into the Item::code string to elide the extracted
-      // substring from the template
-      code_offsets[item->index] = std::max(delim_end, code_offsets[item->index]);
+    if (!item->is_initialized) {
+      // Extract the block substring containing the elements to scan
+      auto [block_string, delim_end] =
+          get_substring(item->code, block_begin_delim, block_end_delim);
+      if (!block_string.empty()) {
+        // Track the offset into the Item::code string to elide the extracted
+        // substring from the template
+        code_offsets[item->index] = std::max(delim_end, code_offsets[item->index]);
 
-      // Extract individual strings (single extension or include names in a vector)
-      auto dict_strings =
-          get_all_substrings(block_string, element_begin_delim, element_end_delim);
-      CHECK(!dict_strings.empty())
-          << "Empty block encountered building Library::Dictionary";
-      // Generate dictionary_, moving strings into Entry
-      for (auto& str : dict_strings) {
-        // Get an iterator to the entry in the temporary dict map
-        auto [itr, did_insert] = dict_map.try_emplace(str, dictionary_.size());
-        if (did_insert) {
-          // New string found, add it to the dictionary
-          dictionary_.emplace_back(std::move(str),
-                                   library ? &library->get(str) : nullptr);
+        // Extract individual strings (single extension or include names in a vector)
+        auto dict_strings =
+            get_all_substrings(block_string, element_begin_delim, element_end_delim);
+        CHECK(!dict_strings.empty())
+            << "Empty block encountered building Library::Dictionary";
+        // Generate dictionary_, moving strings into Entry
+        for (auto& str : dict_strings) {
+          // Get an iterator to the entry in the temporary dict map
+          auto [itr, did_insert] = dict_map.try_emplace(str, dictionary_.size());
+          if (did_insert) {
+            // New string found, add it to the dictionary
+            dictionary_.emplace_back(std::move(str),
+                                     library ? &library->get(str) : nullptr);
+          }
+          // Add the index for the Entry to the Library::Item
+          write_cb(item, itr->second);
         }
-        // Add the index for the Entry to the Library::Item
-        write_cb(item, itr->second);
       }
     }
   }
@@ -223,7 +223,7 @@ std::ostream& operator<<(std::ostream& os, const gfx::Library::Dictionary& d) {
   return os;
 }
 
-void Library::freeze() {
+void Library::updateDictionaries() {
   // Build extension and include dictionaries
   std::vector<string_size_t> offsets(item_vector_.size(), 0);
   extension_dict_.build(
@@ -248,12 +248,13 @@ void Library::freeze() {
 
   // Trim extensions and includes from the code string
   for (auto* item : item_vector_) {
-    if (offsets[item->index] > 0) {
+    if (!item->is_initialized && offsets[item->index] > 0) {
       item->code = item->code.substr(offsets[item->index]);
     }
+    item->is_initialized = true;
   }
 
-  is_frozen_ = true;
+  are_dictionaries_valid_ = true;
 
   if constexpr (KLogDictionaries) {
     if (!extension_dict_.isEmpty()) {
@@ -269,7 +270,6 @@ void Library::add(const std::string& internal_name,
                   const std::string& class_name,
                   const std::string& language,
                   const std::string& code) {
-  CHECK(!is_frozen_);
   RUNTIME_EX_ASSERT(!contains(internal_name),
                     "shader already exists in library: " + internal_name);
 
@@ -280,6 +280,7 @@ void Library::add(const std::string& internal_name,
   // Assign vector lookup index
   item.index = item_vector_.size();
   item_vector_.emplace_back(&item);
+  are_dictionaries_valid_ = false;
 }
 
 bool Library::contains(const std::string& filename) const {
@@ -299,10 +300,12 @@ const Library::Item& Library::get(uint32_t index) const {
 }
 
 const Library::Dictionary::Entry& Library::getExtension(uint32_t index) {
+  CHECK(are_dictionaries_valid_);
   return extension_dict_.get(index);
 }
 
 const Library::Dictionary::Entry& Library::getInclude(uint32_t index) {
+  CHECK(are_dictionaries_valid_);
   return include_dict_.get(index);
 }
 

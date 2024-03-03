@@ -1,6 +1,7 @@
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/QueryDataTableSQL.h"
 #include "QueryRenderer/Marks/BaseRenderProperty.h"  // for getPrimaryTableName
 #include "QueryRenderer/QueryRendererContext.h"      // for getRenderSessionKey
 #include "QueryRenderer/Scales/BaseScale.h"
@@ -126,12 +127,13 @@ void BaseScaleRef::initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
       // therefore this wouldn't be needed.
 
       auto data_table =
-          std::dynamic_pointer_cast<BaseQueryDataTableSQL>(getDataTablePtr());
+          std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(getDataTablePtr());
       CHECK(data_table);
+      auto const& data_table_sql = data_table->getQuerySQL();
 
       bool has_override = scale_->hasDomainOverride();
       RUNTIME_EX_ASSERT(!has_override || scale_->getDomainOverrideTableName() ==
-                                             data_table->getPrimaryTableName(),
+                                             data_table_sql.getPrimaryTableName(),
                         std::string(*this) +
                             "Error trying to initialize a scale reference object. The "
                             "accumulator scale \"" +
@@ -141,13 +143,13 @@ void BaseScaleRef::initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
                             "tied to table: " +
                             scale_->getDomainOverrideTableName() +
                             " whereas this reference is tied to table: " +
-                            data_table->getPrimaryTableName() +
+                            data_table_sql.getPrimaryTableName() +
                             ". Any references to accumulation scales that have a "
                             "dictionary-encoded string domain "
                             "must use the same data table.");
 
       if (!has_override) {
-        scale_->setDomainOverride(domainDataPtr, data_table);
+        scale_->setDomainOverride(domainDataPtr, data_table_sql);
       }
 
       scale_->setRangeOverride(rangeDataPtr);

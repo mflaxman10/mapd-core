@@ -42,6 +42,7 @@ set(QUERY_RENDERER_SOURCES
 
   Data/BaseQueryDataTable.cpp
   Data/QueryDataTable.cpp
+  Data/QueryDataTableSQL.cpp
   Data/QueryPolyDataTable.cpp
   Data/QueryLineDataTable.cpp
   Data/QueryMeshDataTable.cpp

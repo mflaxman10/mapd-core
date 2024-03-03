@@ -32,22 +32,12 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
   return true;
 }
 
-ResultCacheId BaseQueryDataTableSQL::getResultCacheId() const {
-  CHECK(all_table_info_);
-  return query_cache_ ? query_cache_->cache_id : QueryResultCache::kEmptyCacheId;
-}
-
-const RowIdHitTestOffsetData* BaseQueryDataTableSQL::getRowIdOffsetData() const {
-  return query_cache_ ? query_cache_->row_id_offset_data.get() : nullptr;
-}
-
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     QueryRendererContext& ctx,
     const std::string& name,
     const JSONLocation& json_loc,
     const RenderQuerySpecialtyType render_query_type)
     : BaseQueryDataTableJSON(ctx, name, json_loc)
-    , BaseQueryDataTableSQL()
     , render_query_type_(render_query_type)
     , layout_changed_flags_(QDTLayoutChangedFlags::kNone) {}
 
@@ -67,70 +57,7 @@ gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboBufferLayout() const {
 
 void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
                                                           const bool force) {
-  const auto sql_loc = json_loc.getMember(JSONSchema_v1::Data::kSqlProp);
-  RUNTIME_EX_ASSERT(sql_loc.isValid() && sql_loc.isString(),
-                    RapidJSONUtils::createJsonParseError(
-                        (sql_loc.isValid() ? sql_loc : json_loc),
-                        "SQL data object \"" + name_ + "\" must contain an \"" +
-                            std::string(JSONSchema_v1::Data::kSqlProp) +
-                            "\" property and it must be a string"));
-
-  sql_query_str_ = sql_loc.getString();
-
-  // TODO(croot) -- should we validate the sql?
-
-  // remove newlines, linefeeds, and tabs not inside quotes (BE-3857)
-  bool sql_string_has_consistent_quoting =
-      remove_unquoted_newlines_linefeeds_and_tabs_from_sql_string(sql_query_str_);
-  if (!sql_string_has_consistent_quoting) {
-    LOG(WARNING) << "Render Query SQL string has inconsistent quoting!";
-  }
-
-  bool is_hit_testing_enabled = false;
-  query_opts_.clearAllFlags();
-  if (ctx_.doHitTest()) {  // enabled in RenderSession
-    const auto hittest_loc = json_loc.getMember(
-        JSONSchema_v1::Data::kEnableHitTestingProp, JSONValueType::kBool, false);
-    // Check if "enableHitTesting" field is in the vega data block
-    if (hittest_loc.isValid()) {
-      is_hit_testing_enabled = hittest_loc.getBool();
-      if (is_hit_testing_enabled) {
-        // Inject rowid into RA if necessary
-        query_opts_.setFlags(RenderQueryOptions::FlagBits::kInjectRowIdForHitTesting);
-      }
-    } else {
-      // No "enableHitTesting" set in data block. Use legacy hit test logic
-      // This will automatically add rowid to non-insitu queries
-      query_opts_.setFlags(RenderQueryOptions::FlagBits::kLegacyHitTestLogic);
-      is_hit_testing_enabled = true;  // attempt it
-    }
-  }
-  if (is_hit_testing_enabled) {
-    // All hit-testing requires physical tables to be present
-    query_opts_.setFlags(RenderQueryOptions::FlagBits::kRequiresPhysicalTables);
-  }
-
-  // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
-  // but should it be required? Or can we somehow extract it from the sql?
-  all_table_info_ = std::make_shared<SQLSelectedTableContainer>();
-  const auto db_table_loc = json_loc.getMember(JSONSchema_v1::Data::kDbNameProp);
-  if (db_table_loc.isValid()) {
-    RUNTIME_EX_ASSERT(db_table_loc.isString(),
-                      RapidJSONUtils::createJsonParseError(
-                          db_table_loc,
-                          "\"" + std::string(JSONSchema_v1::Data::kDbNameProp) +
-                              "\" property must be a string"));
-
-    // TODO(croot): should we throw a deprecation warning? Also, remove support for this
-    // very old poly structure
-    all_table_info_->phys_tables.emplace_back(
-        shared::TableKey{},
-        shared::FullyQualifiedTableName{"", db_table_loc.getString()},
-        0);
-  }
-  // TODO(croot): call the query parse cb to get at all the tables used in the query here?
-
-  json_path_ = json_loc.getPathRef();
+  query_sql_.updateFromJSONObj(json_loc, ctx_.doHitTest(), name_);
 }
 
 void BaseQueryDataTableSQLJSON::postSceneGraphUpdate() {
@@ -138,21 +65,12 @@ void BaseQueryDataTableSQLJSON::postSceneGraphUpdate() {
   layout_changed_flags_ = QDTLayoutChangedFlags::kNone;
 }
 
-bool BaseQueryDataTableSQLJSON::hasExecutableSql() const {
-  return (sql_query_str_.length() && sql_query_str_ != "select x, y from tweets;");
-}
-
 void BaseQueryDataTableSQLJSON::clearQueryCache() {
-  if (query_cache_) {
-    ctx_.getGlobalContext().getRenderQueryCacheMap().removeQueryResultsFromCache(
-        query_cache_);
-  }
-  query_cache_ = nullptr;
+  query_sql_.clearCache(ctx_.getGlobalContext().getRenderQueryCacheMap());
 }
 
 void BaseQueryDataTableSQLJSON::clear() {
-  CHECK(all_table_info_);
-  all_table_info_->clear();
+  query_sql_.getAllTableInfoPtr()->clear();
   clearQueryCache();
   render_query_result_.clear();
 }
@@ -160,19 +78,8 @@ void BaseQueryDataTableSQLJSON::clear() {
 void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
     const std::string& sql_query,
     RenderQueryOutput render_query_output) {
-  auto& query_cache_map = ctx_.getGlobalContext().getRenderQueryCacheMap();
-
-  // caches non-insitu results for later hit-testing
-  if (!query_cache_map.hasQueryCache(sql_query)) {
-    if (query_cache_) {
-      query_cache_map.removeQueryResultsFromCache(query_cache_);
-    }
-    query_cache_ =
-        query_cache_map.addQueryResultToCache(sql_query, std::move(render_query_output));
-  } else {
-    query_cache_ = query_cache_map.updateQueryResultsInCache(
-        sql_query, std::move(render_query_output));
-  }
+  query_sql_.addQueryToCache(
+      sql_query, render_query_output, ctx_.getGlobalContext().getRenderQueryCacheMap());
 }
 
 void BaseQueryDataTableSQLJSON::compareLayoutsAndUpdateChangedFlags(
@@ -198,20 +105,21 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
 
   // NOTE: "select x, y from tweets;" was a placeholder sql in the vega
   // Need to check for that for backwards compatibility.
-  if (hasExecutableSql()) {
+  if (query_sql_.hasExecutableSql()) {
     auto render_query_runner = ctx_.getRenderQueryRunner();
     if (render_query_runner) {
-      const std::string& sql_query_to_use{sql_query_override ? *sql_query_override
-                                                             : sql_query_str_};
+      const std::string& sql_query_to_use{
+          sql_query_override ? *sql_query_override : query_sql_.getSqlQueryStr()};
       auto render_timer = ctx_.getRenderTimer();
       JSONLocation loc = (json_loc ? *json_loc : ctx_.getJSONObj(json_path_));
       CHECK(loc.isValid());
-      auto render_execute_info = render_query_runner->executeQuery(*render_timer,
-                                                                   sql_query_to_use,
-                                                                   &loc,
-                                                                   query_opts_,
-                                                                   render_query_type_,
-                                                                   insitu_flags);
+      auto render_execute_info =
+          render_query_runner->executeQuery(*render_timer,
+                                            sql_query_to_use,
+                                            &loc,
+                                            query_sql_.getRenderQueryOptions(),
+                                            render_query_type_,
+                                            insitu_flags);
 
       auto orig_buffer_layouts = buffer_layouts_;
       buffer_layouts_ = render_execute_info.render_buffer_layouts;
@@ -225,27 +133,10 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
                                           buffer_layouts_.ssbo_layout.get());
 
       CHECK(render_execute_info.getResultSetPtr());
-      auto const& sql_selected_tables = render_execute_info.getSqlSelectedTables();
-      if (query_opts_.requiresPhysicalTables()) {
-        RUNTIME_EX_ASSERT(!sql_selected_tables.phys_tables.empty(),
-                          "Physical table references are required by the renderer. "
-                          "Hit-testing must be disabled.");
-      }
-      CHECK(all_table_info_);
-      LOG_IF(WARNING,
-             !all_table_info_->phys_tables.empty() &&
-                 all_table_info_->phys_tables[0].table_name !=
-                     sql_selected_tables.phys_tables[0].table_name)
-          << "The primary table to render \""
-          << sql_selected_tables.phys_tables[0].table_name
-          << "\" does not match the dbTableName json attribute: "
-          << all_table_info_->phys_tables[0].table_name
-          << ". Using the table referenced in the query.";
-      all_table_info_ = std::make_shared<SQLSelectedTableContainer>(sql_selected_tables);
-
+      query_sql_.updateAllTableInfo(render_execute_info.getSqlSelectedTables());
       render_query_result_ = render_execute_info.render_query_output.render_query_result;
 
-      if (query_opts_.isHitTestingEnabled()) {
+      if (query_sql_.getRenderQueryOptions().isHitTestingEnabled()) {
         // always adding query execution info to hit-test cache as the
         // output_target_entries may be used when resolving a positive hit-test
         addNonInSituResultsToHitTestCache(

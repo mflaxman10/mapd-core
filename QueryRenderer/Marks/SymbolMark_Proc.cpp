@@ -320,9 +320,10 @@ void SymbolMark_Proc::updateIsBinnedHeatmap() {
   if (width_.isDataDriven() || height_.isDataDriven()) {
     return;
   }
-  auto sql_data = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
-  if (sql_data) {
-    std::string sql_str = sql_data->getSqlQueryStr();
+
+  auto sql_data_table = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+  if (sql_data_table) {
+    std::string sql_str = sql_data_table->getQuerySQL().getSqlQueryStr();
     // check if we're doing any type of pixel bin query
     std::regex pixel_bin_regex(
         "(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y|_packed)?");

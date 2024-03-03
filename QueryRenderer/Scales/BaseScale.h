@@ -177,7 +177,7 @@ class BaseScale : public JSONRefObject {
 
   struct OverrideData {
     ScaleDomainRangeDataShPtr data;
-    QueryDataTableSqlShPtr data_table;
+    const QueryDataTableSQL* data_table{nullptr};
 
     void reset() {
       data = nullptr;
@@ -202,7 +202,7 @@ class BaseScale : public JSONRefObject {
   // Domain / Range overrides
   // These are set by ScaleRef when coercing types
   void setDomainOverride(const ScaleDomainRangeDataShPtr& domain_override,
-                         const QueryDataTableSqlShPtr& domain_override_table);
+                         const QueryDataTableSQL& domain_override_table);
   void setRangeOverride(const ScaleDomainRangeDataShPtr& range_override);
   bool hasDomainOverride() const;
   bool hasRangeOverride() const;

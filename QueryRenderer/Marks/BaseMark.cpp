@@ -880,10 +880,11 @@ void BaseMark::setProjectionUniformAttributes(gfx::Material& active_material) {
 
 void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
   if (ctx_.doHitTest() && data_) {
-    auto sql_data = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
+    auto* sql_data_table = dynamic_cast<BaseQueryDataTableSQLJSON*>(data_.get());
     auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
-    if (sql_data && json_data) {
-      auto result_cache_id = sql_data->getResultCacheId();
+    if (sql_data_table && json_data) {
+      auto const& query_sql = sql_data_table->getQuerySQL();
+      auto result_cache_id = query_sql.getResultCacheId();
       // Offset +1 to handle case where data index not found (-1), which will CHECK
       auto vega_data_id = ctx_.getDataIndex(json_data->getNameRef());
       CHECK(vega_data_id >= 0 && vega_data_id < 32)
@@ -893,7 +894,7 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
           (result_cache_id << 17) | (static_cast<uint32_t>(vega_data_id) << 12) | node_id;
       active_material.setUniformAttribute("uResultCacheId", result_cache_id);
       if (render_props_->ids.size() > 1) {
-        auto* rowid_offsets = sql_data->getRowIdOffsetData();
+        auto* rowid_offsets = query_sql.getRowIdOffsetData();
         CHECK(rowid_offsets);
         CHECK_EQ(render_props_->ids.size(), rowid_offsets->rowid_offsets.size());
         // don't include the last bit-shift info. Only N-1 offset bits are required. See:
@@ -1777,9 +1778,9 @@ void BaseMark::subscribeToDataEvent() {
 }
 
 bool BaseMark::hasPackedPixelCoordDataColumn(std::string& data_column_name) const {
-  auto sql_data_ptr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
-  if (sql_data_ptr) {
-    auto const& sql_str = sql_data_ptr->getSqlQueryStr();
+  auto data_table_ptr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+  if (data_table_ptr) {
+    auto const& sql_str = data_table_ptr->getQuerySQL().getSqlQueryStr();
     // check for any pixel_bin_packed function and capture its "AS" name
     std::regex pixel_bin_packed_regex(
         "(?:rect_|reg_hex_(?:horiz_|vert_))pixel_bin_packed\\(.+?\\)\\s+AS\\s+(\\w+)",

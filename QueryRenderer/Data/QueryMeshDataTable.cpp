@@ -158,7 +158,7 @@ QueryLayoutBufferWkPtr SqlQueryMeshDataTableJSON::getAttributeDataBuffer(
   RUNTIME_EX_ASSERT(
       itr->second.vbo,
       createJSONRefError("Cannot get the mesh2d data buffer for " + attr_name +
-                         " in table " + getPrimaryTableName() +
+                         " in table " + query_sql_.getPrimaryTableName() +
                          ". The table's data has not been initialized yet."));
 
   auto layout = getVboQueryDataLayout();

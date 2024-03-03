@@ -141,7 +141,7 @@ QueryLayoutBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
   RUNTIME_EX_ASSERT(
       itr->second.vbo,
       createJSONRefError("Cannot get the data buffer for " + attr_name + " in table " +
-                         getPrimaryTableName() +
+                         query_sql_.getPrimaryTableName() +
                          ". The table's vbo has not been initialized yet."));
 
   auto layout = getVboQueryDataLayout();
@@ -260,11 +260,12 @@ bool SqlQueryDataTableJSON::isInternalCacheUpToDate() {
 void SqlQueryDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
                                                       const bool force) {
   RENDER_LOG_SCOPE();
-  auto curr_sql_query_str = sql_query_str_;
-  auto curr_query_opts = query_opts_;
+  auto curr_sql_query_str = query_sql_.getSqlQueryStr();
+  auto curr_query_opts = query_sql_.getRenderQueryOptions();
   BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(json_loc, force);
 
-  if (curr_sql_query_str != sql_query_str_ || curr_query_opts != query_opts_ || force ||
+  if (curr_sql_query_str != query_sql_.getSqlQueryStr() ||
+      curr_query_opts != query_sql_.getRenderQueryOptions() || force ||
       !isInternalCacheUpToDate()) {
     RENDER_LOG() << "** sql changed, rerunning query **";
     // sql changed, re-run the query

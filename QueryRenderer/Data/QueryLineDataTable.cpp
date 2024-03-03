@@ -469,8 +469,9 @@ bool SqlQueryLineDataTableJSON::isInternalCacheUpToDate() {
 void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
                                                           const bool force) {
   RENDER_LOG_SCOPE();
-  auto curr_sql_query_str = sql_query_str_;
-  auto curr_query_opts = query_opts_;
+  auto curr_sql_query_str = query_sql_.getSqlQueryStr();
+  auto curr_query_opts = query_sql_.getRenderQueryOptions();
+
   BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(json_loc, force);
 
   const auto format_loc = json_loc.getMember(JSONSchema_v1::Data::kFormatProp);
@@ -502,9 +503,9 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     }
   }
 
-  bool execute_query =
-      (curr_sql_query_str != sql_query_str_ || curr_query_opts != query_opts_ || force ||
-       !isInternalCacheUpToDate());
+  bool execute_query = (curr_sql_query_str != query_sql_.getSqlQueryStr() ||
+                        curr_query_opts != query_sql_.getRenderQueryOptions() || force ||
+                        !isInternalCacheUpToDate());
 
   if (execute_query) {
     runQueryAndInitResources(ctx_.getGlobalContext(), true, json_loc);

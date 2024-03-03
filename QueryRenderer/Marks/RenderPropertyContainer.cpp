@@ -504,7 +504,6 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
       RenderPropertyFlagBits::kResetOnEmptyDataUpdate};
 
   if (ctx_.doHitTest()) {
-    BaseQueryDataTableSQL* sql_data_table = nullptr;
     const RowIdHitTestOffsetData* rowid_offsets = nullptr;
     bool rowid_offsets_found = false;
     bool is_hittesting_enabled = true;
@@ -514,11 +513,13 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
         // This mark isn't referencing any data tables, so there's no rowids to be found.
         ids.clear();
       } else {
-        sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data.get());
-        is_hittesting_enabled =
-            sql_data_table ? sql_data_table->getRenderQueryOptions().isHitTestingEnabled()
-                           : true;
-        rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
+        auto sql_data_table = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data);
+        is_hittesting_enabled = sql_data_table ? sql_data_table->getQuerySQL()
+                                                     .getRenderQueryOptions()
+                                                     .isHitTestingEnabled()
+                                               : true;
+        rowid_offsets =
+            sql_data_table ? sql_data_table->getQuerySQL().getRowIdOffsetData() : nullptr;
         rowid_offsets_found = true;
 
         if (rowid_offsets && rowid_offsets->rowid_cols.size() != ids.size()) {
@@ -542,11 +543,13 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
       CHECK(data);
 
       if (!rowid_offsets_found) {
-        sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data.get());
-        is_hittesting_enabled =
-            sql_data_table ? sql_data_table->getRenderQueryOptions().isHitTestingEnabled()
-                           : true;
-        rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
+        auto sql_data_table = dynamic_cast<BaseQueryDataTableSQLJSON*>(data.get());
+        is_hittesting_enabled = sql_data_table ? sql_data_table->getQuerySQL()
+                                                     .getRenderQueryOptions()
+                                                     .isHitTestingEnabled()
+                                               : true;
+        rowid_offsets =
+            sql_data_table ? sql_data_table->getQuerySQL().getRowIdOffsetData() : nullptr;
       }
       if (rowid_offsets && rowid_offsets->rowid_cols.size()) {
         // NOTE: in the case that an aggregate query is performed, "rowid" is injected

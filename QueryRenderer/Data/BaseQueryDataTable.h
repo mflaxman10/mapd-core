@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -8,15 +9,14 @@
 #include <rapidjson/pointer.h>
 
 #include "GfxDriver/Resources/Types.h"
+#include "QueryRenderer/Data/QueryDataTableSQL.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"
-#include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
-#include "Shared/Rendering/RenderQueryOptions.h"
 
 namespace QueryRenderer {
 
@@ -24,7 +24,7 @@ class BaseQueryDataTable {
  public:
   BaseQueryDataTable(DataInputFormat input_format, DataOutputFormat output_format)
       : input_format_(input_format), output_format_(output_format) {}
-  virtual ~BaseQueryDataTable() {}
+  virtual ~BaseQueryDataTable() = default;
 
   virtual bool hasData() const = 0;
   virtual int numRows(const GpuId gpu_id) = 0;
@@ -87,39 +87,7 @@ class BaseQueryDataTableJSON : public JSONRefObject {
   friend class QueryRendererContext;
 };
 
-class BaseQueryDataTableSQL {
- public:
-  BaseQueryDataTableSQL()
-      : all_table_info_(std::make_shared<SQLSelectedTableContainer>()) {}
-
-  virtual ~BaseQueryDataTableSQL() {}
-
-  ResultCacheId getResultCacheId() const;
-
-  std::string getPrimaryTableName() const {
-    CHECK(all_table_info_);
-    return (all_table_info_->phys_tables.empty()
-                ? ""
-                : (*all_table_info_).phys_tables[0].table_name.getSqlReference());
-  }
-  const SQLSelectedTableContainer& getAllTableInfoRef() const {
-    CHECK(all_table_info_);
-    return *all_table_info_;
-  }
-  const std::string& getSqlQueryStr() const { return sql_query_str_; }
-
-  const RowIdHitTestOffsetData* getRowIdOffsetData() const;
-  const RenderQueryOptions& getRenderQueryOptions() const { return query_opts_; }
-
- protected:
-  QueryResultCacheItemShPtr query_cache_;
-  std::shared_ptr<SQLSelectedTableContainer> all_table_info_;
-  std::string sql_query_str_;
-  RenderQueryOptions query_opts_;
-};
-
-class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
-                                  public BaseQueryDataTableSQL {
+class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON {
  public:
   BaseQueryDataTableSQLJSON(QueryRendererContext& ctx,
                             const std::string& name,
@@ -127,6 +95,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                             const RenderQuerySpecialtyType render_query_type);
 
   ~BaseQueryDataTableSQLJSON() override;
+
+  QueryDataTableSQL& getQuerySQL() { return query_sql_; }
 
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const {
     return buffer_layouts_.vbo_layout;
@@ -145,7 +115,6 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   }
 
  protected:
-  bool hasExecutableSql() const;
   void addNonInSituResultsToHitTestCache(const std::string& sql_query,
                                          RenderQueryOutput render_query_output);
   bool executeQuery(
@@ -156,6 +125,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                                  const bool force_update = false) override;
   void postSceneGraphUpdate() override;
 
+  QueryDataTableSQL query_sql_;
   RenderQuerySpecialtyType render_query_type_;
   RenderQueryBufferLayouts buffer_layouts_;
   RenderQueryResult render_query_result_;

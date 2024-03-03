@@ -530,9 +530,9 @@ void BaseScale::toJSONInternal(rapidjson::Value& obj,
 }
 
 void BaseScale::setDomainOverride(const ScaleDomainRangeDataShPtr& domain_override,
-                                  const QueryDataTableSqlShPtr& domain_override_table) {
+                                  const QueryDataTableSQL& domain_override_table) {
   domain_override_data_.data = domain_override;
-  domain_override_data_.data_table = domain_override_table;
+  domain_override_data_.data_table = &domain_override_table;
 }
 
 void BaseScale::setRangeOverride(const ScaleDomainRangeDataShPtr& range_override) {
@@ -553,12 +553,9 @@ bool BaseScale::hasRangeOverride() const {
 }
 
 std::string BaseScale::getDomainOverrideTableName() const {
-  auto table =
-      std::dynamic_pointer_cast<BaseQueryDataTableSQL>(domain_override_data_.data_table);
-  if (table) {
-    return table->getPrimaryTableName();
-  }
-  return "";
+  return domain_override_data_.data_table
+             ? domain_override_data_.data_table->getPrimaryTableName()
+             : "";
 }
 
 bool BaseScale::isShaderDirty() const {

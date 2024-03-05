@@ -844,7 +844,10 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                                         db_handler_->system_parameters_);
 
   auto ra_executor = std::make_unique<RelAlgExecutor>(
-      executor.get(), Serializer::deserializeRelAlgDag(serialized_rel_alg_dag));
+      executor.get(),
+      Serializer::deserializeRelAlgDag(serialized_rel_alg_dag),
+      nullptr,
+      nullptr);
   auto is_in_memory_system_table_query =
       db_handler_->checkInMemorySystemTableQuery(ra_executor->getPhysicalTableIds());
 

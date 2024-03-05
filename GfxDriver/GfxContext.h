@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <memory>
 
 #include <boost/noncopyable.hpp>
@@ -8,6 +9,7 @@
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
+#include "Shared/DeviceGroup.h"
 
 namespace gfx {
 
@@ -36,11 +38,19 @@ class GfxContext : boost::noncopyable {
   const DeviceLimits& getDeviceLimits() const;
   bool queryDeviceCapabilities(DeviceCapabilityBits capabilities) const;
 
+  void createDeviceContexts(const heavyai::DeviceGroup& device_group);
+  bool destroyDeviceContexts();
+  const DeviceContext& getDeviceContext(const heavyai::DeviceIdentifier& di) const;
+  const heavyai::DeviceGroup& getDeviceGroup() const;
+
  private:
   ShaderManagerUqPtr shader_mgr_;
   DriverInstanceUqPtr drivers_[kNumDriverTypes];
   const DriverType primary_driver_;
   uint32_t command_timeout_ms_;
+
+  std::vector<DeviceContextUqPtr> device_contexts_;
+  heavyai::DeviceGroup device_group_;
 };
 
 }  // namespace gfx

@@ -36,7 +36,7 @@ class GlobalRenderContext : private boost::noncopyable {
   ~GlobalRenderContext();
 
   // Handle lazy initialization
-  void init(const gfx::DriverInstance& gfx_driver);
+  void init();
 
   // Clear memory resources
   void clearGpuMemory();

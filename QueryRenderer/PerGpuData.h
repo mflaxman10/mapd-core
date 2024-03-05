@@ -122,8 +122,7 @@ enum class CommonRenderPassTypeBits : uint32_t {
 
 class RootPerGpuData : private boost::noncopyable {
  public:
-  RootPerGpuData(const gfx::DriverInstance& driver,
-                 const heavyai::DeviceIdentifier& device_info,
+  RootPerGpuData(const gfx::DeviceContext& device_ctx,
                  Data_Namespace::DataMgr* data_mgr,
                  const bool renderer_enable_slab_allocation);
   ~RootPerGpuData();
@@ -235,8 +234,7 @@ class RootPerGpuData : private boost::noncopyable {
   gfx::BufferAllocatorShPtr getBufferAllocator() const;
 
  private:
-  const gfx::DriverInstance& driver_;
-  gfx::DeviceContextUqPtr device_ctx_;
+  const gfx::DeviceContext& device_ctx_;
   std::unique_ptr<QueryBufferManager> query_buffer_mgr_;
 
   QueryVertexBufferShPtr query_result_buffer_;

@@ -750,6 +750,11 @@ ShaderManager::~ShaderManager() {
 #endif
 }
 
+gfx::Library& ShaderManager::getLibrary() const {
+  CHECK(library_);
+  return *library_.get();
+}
+
 void ShaderManager::replaceLibrary(LibraryUqPtr library) {
   library_ = std::move(library);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);

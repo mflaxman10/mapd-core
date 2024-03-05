@@ -46,23 +46,20 @@ void ClearQueryOutputBufferResources::destroyResources(
   }
 }
 
-RootPerGpuData::RootPerGpuData(const gfx::DriverInstance& driver,
-                               const heavyai::DeviceIdentifier& device_info,
+RootPerGpuData::RootPerGpuData(const gfx::DeviceContext& device_ctx,
                                Data_Namespace::DataMgr* data_mgr,
                                const bool renderer_enable_slab_allocation)
-    : driver_{driver}
-    , device_ctx_(driver.createDeviceContext(device_info.uuid, device_info.gpu_id))
-    , query_buffer_mgr_(
-          std::make_unique<QueryBufferManager>(*device_ctx_,
+    : device_ctx_{device_ctx}
+    , query_buffer_mgr_{
+          std::make_unique<QueryBufferManager>(device_ctx_,
                                                data_mgr,
-                                               renderer_enable_slab_allocation)) {}
+                                               renderer_enable_slab_allocation)} {}
 
 RootPerGpuData::~RootPerGpuData() {
   // Explicitly delete PPLLResources and QueryBufferManager classes before destroying
   // device
   ppll_resources_ = nullptr;
   query_buffer_mgr_ = nullptr;
-  driver_.destroyDeviceContext(std::move(device_ctx_));
 }
 
 GpuId RootPerGpuData::getGpuId() const {
@@ -70,16 +67,15 @@ GpuId RootPerGpuData::getGpuId() const {
 }
 
 const gfx::DeviceContext& RootPerGpuData::getDeviceContext() const {
-  CHECK(device_ctx_);
-  return *device_ctx_;
+  return device_ctx_;
 }
 
 gfx::ResourceManager& RootPerGpuData::getResourceManager() const {
-  return device_ctx_->getResourceManager();
+  return device_ctx_.getResourceManager();
 }
 
 gfx::CommandList& RootPerGpuData::getCommandList() const {
-  return device_ctx_->getCommandList();
+  return device_ctx_.getCommandList();
 }
 
 void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
@@ -431,7 +427,7 @@ void RootPerGpuData::clearQueryOutputBuffer() {
 
       // y is usually limited at 65535 (spec min), so this assert will only trigger if
       // num_values > 137,434,759,200 (275 gb buffer)
-      auto y_limit = device_ctx_->getLimits().max_compute_workgroup_count[1];
+      auto y_limit = getDeviceContext().getLimits().max_compute_workgroup_count[1];
       RUNTIME_EX_ASSERT(num_workgroups[1] <= y_limit,
                         "Unable to clear query output buffer. Y workgroup count " +
                             std::to_string(num_workgroups[1]) +
@@ -469,8 +465,10 @@ void RootPerGpuData::clearQueryOutputBuffer() {
   // find the largest binary power region size within the device limit (which may itself
   // not be a binary power, e.g. nVidia returns 2^32 - 1) so that offset_bytes remains a
   // multiple of the SSBO alignment
-  uint64_t max_num_bytes = device_ctx_->getLimits().shader_storage_buffer_alignment;
-  while (max_num_bytes * 2 < device_ctx_->getLimits().max_shader_storage_buffer_size) {
+  uint64_t max_num_bytes = getDeviceContext().getLimits().shader_storage_buffer_alignment;
+  const uint64_t max_ssbo_size =
+      getDeviceContext().getLimits().max_shader_storage_buffer_size;
+  while (max_num_bytes * 2 < max_ssbo_size) {
     max_num_bytes *= 2;
   }
 

@@ -1,5 +1,6 @@
 #include "GfxDriver/GfxContext.h"
 
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
@@ -42,6 +43,8 @@ GfxContext::~GfxContext() {
   renderdoc::unload();
 #endif
 
+  destroyDeviceContexts();  // does this need to be done separately?
+
   drivers_[static_cast<int>(DriverType::kVulkan)] = nullptr;
   shader_mgr_ = nullptr;
 }
@@ -68,6 +71,42 @@ bool GfxContext::queryDeviceCapabilities(DeviceCapabilityBits capabilities) cons
 
 const ShaderManager& GfxContext::getShaderManager() const {
   return *shader_mgr_;
+}
+
+void GfxContext::createDeviceContexts(const heavyai::DeviceGroup& device_group) {
+  auto const& driver = getPrimaryDriver();
+  CHECK_EQ(device_contexts_.size(), 0ULL);
+  device_contexts_.resize(device_group.size());
+  for (auto const& di : device_group) {
+    CHECK_GE(di.index, 0);
+    CHECK_LT(di.index, static_cast<int32_t>(device_contexts_.size()));
+    auto dc = driver.createDeviceContext(di.uuid, di.gpu_id);
+    CHECK(dc);
+    device_contexts_[di.index] = std::move(dc);
+    device_group_.push_back(di);
+  }
+}
+
+bool GfxContext::destroyDeviceContexts() {
+  bool did_leak_resources{false};
+  auto const& driver = getPrimaryDriver();
+  for (auto& dc : device_contexts_) {
+    did_leak_resources |= driver.destroyDeviceContext(std::move(dc));
+  }
+  device_contexts_.clear();
+  device_group_.clear();
+  return did_leak_resources;
+}
+
+const DeviceContext& GfxContext::getDeviceContext(
+    const heavyai::DeviceIdentifier& di) const {
+  CHECK_GE(di.index, 0);
+  CHECK_LT(di.index, static_cast<int32_t>(device_contexts_.size()));
+  return *device_contexts_[di.index];
+}
+
+const heavyai::DeviceGroup& GfxContext::getDeviceGroup() const {
+  return device_group_;
 }
 
 }  // namespace gfx

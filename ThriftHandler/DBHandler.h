@@ -968,6 +968,9 @@ class DBHandler : public HeavyIf {
   const int idle_session_duration_;  // max duration of idle session
   const int max_session_duration_;   // max duration of session
 
+#ifdef HAVE_RENDERING
+  std::unique_ptr<gfx::GfxContext> gfx_context_;
+#endif
   const bool enable_rendering_;
   const bool renderer_prefer_igpu_;
   const unsigned renderer_vulkan_timeout_;

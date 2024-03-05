@@ -53,7 +53,7 @@ add_compile_definitions(GFX_DRIVER_PATH=\"${CMAKE_SOURCE_DIR}/GfxDriver/\")
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp/ShaderTemplates)
 target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp/ShaderTemplates)
 
-target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
+target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared QueryRendererShaderTemplates)
 target_link_libraries(GfxDriverTest gtest GfxDriver Shared ${TBB_LIBS} ${CMAKE_DL_LIBS})
 
 set(GFX_INTEROP_TEST_LIBS gtest GfxDriver GfxInterop Shared)
@@ -66,7 +66,7 @@ target_link_libraries(GfxExperimentalTest gtest GfxDriver Shared ${CMAKE_DL_LIBS
 target_link_libraries(PPLLTest gtest GfxDriver Shared ${TBB_LIBS} ${CMAKE_DL_LIBS})
 target_link_libraries(RaytracingTest gtest GfxDriver Shared ${TBB_LIBS} ${CMAKE_DL_LIBS})
 
-set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES} ${AwsS3_CURL_SUPPORT})
+set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer QueryRendererShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES} ${AwsS3_CURL_SUPPORT})
 target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
 
 set(TEST_ARGS "--gtest_output=xml:../../")

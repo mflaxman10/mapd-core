@@ -243,8 +243,9 @@ else()
     ${CMAKE_SOURCE_DIR}/scripts
     "${ShaderTemplateFiles}"
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/ShaderTemplates
-    ShaderTemplates)
+    QueryRendererShaderTemplates
+    QueryRendererShaders)
 
   target_include_directories(QueryRenderer PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/ShaderTemplates)
-  target_link_libraries(QueryRenderer ShaderTemplates)
+  target_link_libraries(QueryRenderer QueryRendererShaderTemplates)
 endif()

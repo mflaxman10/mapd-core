@@ -81,6 +81,13 @@
 #include "Shared/scope.h"
 #include "UdfCompiler/UdfCompiler.h"
 
+#ifdef HAVE_RENDERING
+#include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/GfxContext.h"
+#include "GfxDriver/ShaderCompiler/Library.h"
+#endif
+
 #ifdef HAVE_AWS_S3
 #include <aws/core/auth/AWSCredentialsProviderChain.h>
 #endif
@@ -653,16 +660,67 @@ void DBHandler::initialize(const bool is_new_db) {
   import_path_ = boost::filesystem::path(base_data_path_) / shared::kDefaultImportDirName;
   start_time_ = std::time(nullptr);
 
+#ifdef HAVE_RENDERING
   if (is_rendering_enabled) {
     try {
+      //
+      // all but the RenderHandler needs to be done even if NOT rendering enabled
+      // but leaving that for now while we prove the principles of everything else
+      //
+
+      // create a shader library
+      auto shader_library = std::make_unique<gfx::Library>();
+
+      // get CudaMgr
+      auto* cuda_mgr = data_mgr_ ? data_mgr_->getCudaMgr() : nullptr;
+      if (cuda_mgr && cuda_mgr->getDeviceCount() < 1) {
+        cuda_mgr = nullptr;
+      }
+
+      // get usage
+      gfx::GfxUsage gfx_usage{gfx::GfxUsage::kCudaInterop};
+      if (!cuda_mgr) {
+        gfx_usage = renderer_prefer_igpu_ ? gfx::GfxUsage::kSingleGpuPreferIntegrated
+                                          : gfx::GfxUsage::kSingleGpuPreferDiscreet;
+      }
+
+      // temporary env-var to control ray-tracing initialization
+      // here, the default must be false
+      // please forgive any and all double negatives
+      auto* heavyai_allow_raytracing_init = getenv("HEAVYAI_ALLOW_RAYTRACING_INIT");
+      if (heavyai_allow_raytracing_init) {
+        std::cout << "**** DEBUG **** GfxContextTest: HEAVYAI_ALLOW_RAYTRACING_INIT = "
+                  << heavyai_allow_raytracing_init << std::endl;
+      }
+      const bool allow_raytracing_init =
+          heavyai_allow_raytracing_init ? (std::stoi(heavyai_allow_raytracing_init) == 1)
+                                        : false;
+
+      // make GfxContext
+      gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kVulkan,
+                                                       gfx_usage,
+                                                       std::move(shader_library),
+                                                       renderer_vulkan_timeout_,
+                                                       nullptr,
+                                                       allow_raytracing_init);
+
+      // create device contexts
+      // they are then owned by GfxContext
+      // the DeviceGroup is also stored for reference
+      // this is now the only place which does this cuda_mgr logic
+      auto const device_group = cuda_mgr
+                                    ? cuda_mgr->getDeviceGroup()
+                                    : gfx_context_->getPrimaryDriver().getDeviceGroup();
+      gfx_context_->createDeviceContexts(device_group);
+
+      // now make RenderHandler
       render_handler_.reset(new RenderHandler(this,
+                                              gfx_context_.get(),
                                               render_mem_bytes_,
                                               max_concurrent_render_sessions_,
                                               render_compositor_use_last_gpu_,
                                               enable_auto_clear_render_mem_,
                                               render_oom_retry_threshold_,
-                                              renderer_prefer_igpu_,
-                                              renderer_vulkan_timeout_,
                                               renderer_use_parallel_executors_,
                                               system_parameters_,
                                               renderer_enable_slab_allocation_));
@@ -670,6 +728,7 @@ void DBHandler::initialize(const bool is_new_db) {
       LOG(ERROR) << "Backend rendering disabled: " << e.what();
     }
   }
+#endif
 
   query_engine_ = QueryEngine::createInstance(data_mgr_->getCudaMgr(), cpu_mode_only_);
 
@@ -6611,8 +6670,14 @@ std::vector<PushedDownFilterInfo> DBHandler::execute_rel_alg(
       jit_debug_ ? "/tmp" : "",
       jit_debug_ ? "mapdquery" : "",
       system_parameters_);
-  RelAlgExecutor ra_executor(
-      executor.get(), query_ra, query_state_proxy->shared_from_this());
+  RelAlgExecutor ra_executor(executor.get(),
+                             query_ra,
+                             query_state_proxy->shared_from_this(),
+#ifdef HAVE_RENDERING
+                             gfx_context_.get());
+#else
+                             nullptr);
+#endif
   CompilationOptions co = {executor_device_type,
                            /*hoist_literals=*/true,
                            ExecutorOptLevel::Default,
@@ -8081,6 +8146,10 @@ void DBHandler::shutdown() {
   if (render_handler_) {
     render_handler_->shutdown();
   }
+
+#ifdef HAVE_RENDERING
+  gfx_context_ = nullptr;
+#endif
 
   Catalog_Namespace::SysCatalog::destroy();
 }

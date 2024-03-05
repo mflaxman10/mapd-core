@@ -64,13 +64,12 @@ void throw_distributed_render_disabled() {
 }  // namespace
 
 RenderHandler::Impl::Impl(DBHandler* db_handler,
+                          gfx::GfxContext* gfx_context,
                           const size_t render_mem_bytes,
                           const size_t max_concurrent_render_sessions,
                           const bool compositor_use_last_gpu,
                           const bool enable_auto_clear_render_mem,
                           const int render_oom_retry_threshold,
-                          const bool renderer_prefer_igpu,
-                          const uint32_t renderer_vulkan_timeout_ms,
                           const bool renderer_use_parallel_executors,
                           const SystemParameters system_parameters,
                           const bool renderer_enable_slab_allocation)
@@ -86,12 +85,11 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
                          : (g_cluster ? QueryRenderer::ServerRole::kLeaf
                                       : QueryRenderer::ServerRole::kSingle);
   render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
+      gfx_context,
       db_handler_->data_mgr_.get(),
-      renderer_prefer_igpu,
       server_role,
       render_mem_bytes,
       max_concurrent_render_sessions,
-      renderer_vulkan_timeout_ms,
       compositor_use_last_gpu,
       gfx::RasterSampleCount::k4,
       renderer_enable_slab_allocation);

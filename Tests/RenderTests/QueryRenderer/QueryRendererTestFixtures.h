@@ -31,6 +31,11 @@ class QueryRendererTestBase : public GTEST_BASE {
         GfxDriverTests::GfxContextFactory<DRIVER_TYPE, SHADER_LIBRARY>::create();
     ASSERT_NE(nullptr, gfx_context_) << "Failed to create GfxContext";
 
+    auto const device_group = cuda_mgr_
+                                  ? cuda_mgr_->getDeviceGroup()
+                                  : gfx_context_->getPrimaryDriver().getDeviceGroup();
+    gfx_context_->createDeviceContexts(device_group);
+
     global_ctx_ =
         std::make_unique<GlobalRenderContext>(*gfx_context_,
                                               nullptr,
@@ -43,7 +48,7 @@ class QueryRendererTestBase : public GTEST_BASE {
     ASSERT_NE(nullptr, global_ctx_) << "Failed to create GlobalRenderContext";
 
     auto const& driver = gfx_context_->getPrimaryDriver();
-    ASSERT_NO_THROW(global_ctx_->init(driver));
+    ASSERT_NO_THROW(global_ctx_->init());
 
     golden_image_ = std::make_unique<GoldenImage>(
         std::string(RENDER_TESTS_PATH) + "QueryRenderer/golden_images/",

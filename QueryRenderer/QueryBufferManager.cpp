@@ -9,7 +9,7 @@
 
 namespace QueryRenderer {
 
-QueryBufferManager::QueryBufferManager(gfx::DeviceContext& device_ctx,
+QueryBufferManager::QueryBufferManager(const gfx::DeviceContext& device_ctx,
                                        Data_Namespace::DataMgr* data_mgr,
                                        const bool renderer_enable_slab_allocation)
     : device_ctx_(device_ctx)

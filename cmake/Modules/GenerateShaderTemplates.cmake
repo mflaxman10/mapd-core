@@ -1,8 +1,13 @@
-function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib)
+function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib namespace)
   find_package(Python REQUIRED)
 
+  message(STATUS "Generating Shader Templates...")
+  message(STATUS "  shaderManifest : " ${shaderManifest})
+  message(STATUS "  outputDir      : " ${outputDir})
+  message(STATUS "  namespace      : " ${namespace})
+
   set(GEN_CPP_COMMAND
-    ${Python_EXECUTABLE} ${scriptsDir}/generate_shader_templates.py -m "${shaderManifest}" -o ${outputDir}
+    ${Python_EXECUTABLE} ${scriptsDir}/generate_shader_templates.py -m "${shaderManifest}" -o ${outputDir} -n ${namespace}
     )
 
   # VERBOSE flag is only available in cmake 3.15, so just comment this out for now

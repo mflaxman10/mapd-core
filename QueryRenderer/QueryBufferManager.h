@@ -15,7 +15,7 @@ namespace QueryRenderer {
 
 class QueryBufferManager : boost::noncopyable {
  public:
-  explicit QueryBufferManager(gfx::DeviceContext& device_ctx,
+  explicit QueryBufferManager(const gfx::DeviceContext& device_ctx,
                               Data_Namespace::DataMgr* data_mgr,
                               const bool renderer_enable_slab_allocation);
   QueryBufferManager() = delete;
@@ -42,7 +42,7 @@ class QueryBufferManager : boost::noncopyable {
   gfx::BufferAllocatorShPtr getBufferAllocator() const;
 
  private:
-  gfx::DeviceContext& device_ctx_;
+  const gfx::DeviceContext& device_ctx_;
   Data_Namespace::DataMgr* data_mgr_;
   const bool renderer_enable_slab_allocation_;
 

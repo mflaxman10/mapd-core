@@ -40,12 +40,11 @@ class QueryRenderManager {
   static constexpr int16_t kAggregatorNodeIndex = 4094;
   static constexpr int64_t kNonDistributedNodeIndex = -1;
 
-  explicit QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
-                              const bool renderer_prefer_igpu,
+  explicit QueryRenderManager(gfx::GfxContext* gfx_context,
+                              Data_Namespace::DataMgr* data_mgr,
                               const ServerRole server_role,
                               const size_t render_mem_bytes,
                               const size_t render_cache_limit,
-                              const uint32_t renderer_vulkan_timeout_ms,
                               const bool compositor_use_last_gpu,
                               const gfx::RasterSampleCount raster_sample_count,
                               const bool renderer_enable_slab_allocation);
@@ -173,7 +172,7 @@ class QueryRenderManager {
 
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;
-  std::unique_ptr<gfx::GfxContext> gfx_context_;
+  gfx::GfxContext* gfx_context_;
 
   std::unique_ptr<GlobalRenderContext> global_context_;
   std::unique_ptr<RenderSessionMgr> render_session_mgr_;

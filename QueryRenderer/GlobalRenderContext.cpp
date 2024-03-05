@@ -66,26 +66,24 @@ GlobalRenderContext::~GlobalRenderContext() {
   clearGpuMemory();
 }
 
-void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
+void GlobalRenderContext::init() {
   if (areCachesAndResourcesComplete(false)) {
     return;
   }
 
 #ifdef HAVE_CUDA
-  auto const& device_group =
-      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
+  auto const& device_group = gfx_context_.getDeviceGroup();
   for (auto const& device_info : device_group) {
+    auto const& device_ctx = gfx_context_.getDeviceContext(device_info);
     gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfx_driver, device_info, data_mgr_, renderer_enable_slab_allocation_));
+        device_ctx, data_mgr_, renderer_enable_slab_allocation_));
   }
 #else
   // for non-cuda builds, only single gpu rendering is currently supported due to the
   // compositor requiring cuda. So, we'll just use the first available gpu.
-  // TODO(croot): extend this to use the start_gpu/num_gpus configuration parameters.
 
   // NOTE: device_group in this context is a vector copy because we're going to modify it.
-  auto const& global_device_group =
-      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
+  auto const& global_device_group = gfx_context_.getDeviceGroup();
   CHECK_GT(global_device_group.size(), size_t(0));
   heavyai::DeviceGroup device_group = {global_device_group[0]};
 
@@ -96,11 +94,10 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
 
   // scoping so the context guard is cleared after the device context is created
   {
-    const auto inserted = gpu_data_map_
-                              .insert(std::make_unique<RootPerGpuData>(
-                                  gfx_driver, primary_device_info, nullptr, false))
-                              .second;
-
+    auto const& device_ctx = gfx_context_.getDeviceContext(primary_device_info);
+    const auto inserted =
+        gpu_data_map_.insert(std::make_unique<RootPerGpuData>(device_ctx, nullptr, false))
+            .second;
     CHECK(inserted) << primary_device_info.uuid;
   }
 #endif  // HAVE_CUDA
@@ -757,7 +754,7 @@ void GlobalRenderContext::logMemorySummary(std::ostream& os) const {
     if (gpu_data.get() != gpu_data_map_.begin()->get()) {
       os << "\n------\n\n";
     }
-    gpu_data->device_ctx_->getResourceManager().logMemorySummary(os);
+    gpu_data->device_ctx_.getResourceManager().logMemorySummary(os);
   }
   os << "========================\n";
 }

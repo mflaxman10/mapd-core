@@ -27,6 +27,9 @@ class ShaderManager : boost::noncopyable {
   ShaderManager() = delete;
   ~ShaderManager();
 
+  //! Get the current library
+  gfx::Library& getLibrary() const;
+
   //! Destroy current library and replace with a new one (hot loading)
   void replaceLibrary(LibraryUqPtr library);
 

@@ -26,8 +26,11 @@ class BaseQueryDataTable {
       : input_format_(input_format), output_format_(output_format) {}
   virtual ~BaseQueryDataTable() = default;
 
+  // Data
   virtual bool hasData() const = 0;
   virtual int numRows(const GpuId gpu_id) = 0;
+
+  // Attributes
   virtual bool hasAttribute(const std::string& attr_name) const = 0;
   virtual std::set<std::string> getAllAttrNames() const = 0;
   virtual QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
@@ -41,6 +44,7 @@ class BaseQueryDataTable {
   virtual gfx::BufferLayoutShPtr getAttributeBufferLayout(
       const std::string& attr_name) = 0;
 
+  // Data format
   DataInputFormat getInputFormat() const { return input_format_; }
   DataOutputFormat getOutputFormat() const { return output_format_; }
 
@@ -58,36 +62,7 @@ class BaseQueryDataTable {
   friend class VegaParser;
 };
 
-class BaseQueryDataTableJSON : public JSONRefObject {
- public:
-  BaseQueryDataTableJSON(QueryRendererContext& ctx,
-                         const std::string& name,
-                         const JSONLocation& json_loc);
-  ~BaseQueryDataTableJSON() override {}
-
-  bool updateFromJSONObj(const JSONLocation& json_loc, const bool force_update = false);
-
-  virtual bool jsonNeedsUpdating() const { return false; }
-
- protected:
-  void toJSONInternal(rapidjson::Value& obj,
-                      rapidjson::Document::AllocatorType& allocator) const final {
-    THROW_RUNTIME_EX(
-        createJSONRefError("Evaluating data table to JSON is not currently supported."));
-  }
-
-  virtual void postJSONUpdate() {}
-  virtual void postSceneGraphUpdate() {}
-
- private:
-  virtual bool isInternalCacheUpToDate() { return true; }
-  virtual void updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                         const bool force_update = false) = 0;
-
-  friend class QueryRendererContext;
-};
-
-class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON {
+class BaseQueryDataTableSQLJSON : public JSONRefObject {
  public:
   BaseQueryDataTableSQLJSON(QueryRendererContext& ctx,
                             const std::string& name,
@@ -98,6 +73,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON {
 
   QueryDataTableSQL& getQuerySQL() { return query_sql_; }
 
+  // Layouts
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const {
     return buffer_layouts_.vbo_layout;
   }
@@ -106,13 +82,19 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON {
   }
   gfx::BufferLayoutShPtr getVboBufferLayout() const;
   gfx::BufferLayoutShPtr getSsboBufferLayout() const;
-  const ResultSet* getResultSet() const { return render_query_result_.result_set.get(); }
-
-  inline bool isNonInSitu() const { return render_query_result_.isNonInSitu(); }
 
   inline bool hasLayoutChanged(const QDTLayoutChangedFlags layout_change_type) const {
     return (layout_changed_flags_ & layout_change_type) != QDTLayoutChangedFlags::kNone;
   }
+
+  // Results
+  const ResultSet* getResultSet() const { return render_query_result_.result_set.get(); }
+
+  inline bool isNonInSitu() const { return render_query_result_.isNonInSitu(); }
+
+  // Json parsing
+  virtual bool jsonNeedsUpdating() const { return false; }
+  bool updateFromJSONObj(const JSONLocation& json_loc, const bool force_update = false);
 
  protected:
   void addNonInSituResultsToHitTestCache(const std::string& sql_query,
@@ -121,9 +103,19 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON {
       const JSONLocation* json_loc,
       const OptionalStr& sql_query_override = OptionalStr(),
       const heavyai::InSituFlags insitu_flags = heavyai::InSituFlags::kInSitu);
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                 const bool force_update = false) override;
-  void postSceneGraphUpdate() override;
+
+  // Json serialization
+  void toJSONInternal(rapidjson::Value& obj,
+                      rapidjson::Document::AllocatorType& allocator) const final {
+    THROW_RUNTIME_EX(
+        createJSONRefError("Evaluating data table to JSON is not currently supported."));
+  }
+
+  // Scene graph and Json parsing
+  virtual void updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                         const bool force_update = false);
+  virtual void postJSONUpdate() {}
+  virtual void postSceneGraphUpdate();
 
   QueryDataTableSQL query_sql_;
   RenderQuerySpecialtyType render_query_type_;
@@ -133,11 +125,15 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON {
   QDTLayoutChangedFlags layout_changed_flags_;
 
  private:
+  virtual bool isInternalCacheUpToDate() { return true; }
+
   void clear();
   void clearQueryCache();
   void compareLayoutsAndUpdateChangedFlags(const QDTLayoutChangedFlags layout_change_type,
                                            const QueryDataLayout* orig_layout,
                                            const QueryDataLayout* curr_layout);
+
+  friend class QueryRendererContext;
 };
 
 }  // namespace QueryRenderer

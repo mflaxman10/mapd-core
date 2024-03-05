@@ -836,7 +836,7 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
             array_loc, "x and y coordinates of the array are different types."));
 
     line_data_col_ptr.reset(new TDataColumn<ArrayData2d<double>>(
-        column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+        column_name, array_loc, DataColumn::InitType::kRowMajor));
     auto line_data_column =
         dynamic_cast<TDataColumn<ArrayData2d<double>>*>(line_data_col_ptr.get());
     CHECK(line_data_column != nullptr);
@@ -863,7 +863,7 @@ LineDataTable::LineDataTable(QueryRendererContext& ctx,
                              bool build_id_column,
                              DataTable::VboType vbo_type)
     : BaseQueryLineDataTable(input_format)
-    , BaseQueryDataTableJSON(ctx, name, json_loc)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kLines)
     , vbo_type_{vbo_type}
     , num_rows_{0}
     , num_verts_{0}

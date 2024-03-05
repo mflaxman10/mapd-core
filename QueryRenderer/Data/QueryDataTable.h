@@ -100,7 +100,7 @@ struct TypelessColumnData {
 
 class DataColumn {
  public:
-  enum class InitType { ROW_MAJOR = 0, COLUMN_MAJOR };
+  enum class InitType { kRowMajor, kColumnMajor };
 
   std::string column_name;
 
@@ -127,7 +127,7 @@ class TDataColumn : public DataColumn {
       : DataColumn(name), column_data_(new std::vector<T>(size)) {}
   TDataColumn(const std::string& name, const JSONLocation& json_loc, InitType init_type)
       : DataColumn(name), column_data_(new std::vector<T>()) {
-    if (init_type == DataColumn::InitType::ROW_MAJOR) {
+    if (init_type == DataColumn::InitType::kRowMajor) {
       initFromRowMajorJSONObj(json_loc);
     } else {
       initFromColMajorJSONObj(json_loc);
@@ -228,7 +228,7 @@ void TDataColumn<gfx::ColorHCL>::push_back(const std::string& val);
 template <>
 void TDataColumn<gfx::ColorHCL>::initFromRowMajorJSONObj(const JSONLocation& json_loc);
 
-class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
+class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableSQLJSON {
  public:
   enum class VboType { SEQUENTIAL = 0, INTERLEAVED, INDIVIDUAL };
   static const std::string kDefaultIdColumnName;

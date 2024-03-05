@@ -16,9 +16,6 @@ using ::gfx::ColorRGBA;
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContext& ctx,
                                               const QueryDataTableShPtr& table) {
-  auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(table);
-  CHECK(json_data);
-
   JSONLocation field_loc;
   RUNTIME_EX_ASSERT(
       ((field_loc = data_loc.getMember(JSONSchema_v1::Scales::kFieldProp)).isValid() &&
@@ -46,11 +43,13 @@ std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
               "All items in the \"" + std::string(JSONSchema_v1::Scales::kFieldsProp) +
                   "\" property must be strings."));
       const std::string col_name = field_item_loc.getString();
-      RUNTIME_EX_ASSERT(table->hasAttribute(col_name),
-                        RapidJSONUtils::createJsonParseError(
-                            field_item_loc,
-                            "\"" + col_name + "\" does not exist in the data table \"" +
-                                json_data->getName() + "\"."));
+      auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(table);
+      RUNTIME_EX_ASSERT(
+          table->hasAttribute(col_name),
+          RapidJSONUtils::createJsonParseError(
+              field_item_loc,
+              "\"" + col_name + "\" does not exist in the data table \"" +
+                  (json_data ? json_data->getName() : "(unknown)") + "\"."));
       column_names.emplace_back(field_item_loc.getString());
     }
   }

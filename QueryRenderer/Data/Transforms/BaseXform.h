@@ -60,7 +60,7 @@ class BaseXform : public BaseQueryDataTable {
 
   static void iterateThruXformHierarchy(
       const QueryDataTableShPtr& data,
-      std::function<void(const BaseQueryDataTableJSON*)> reached_head_node_cb,
+      std::function<void(const BaseQueryDataTableSQLJSON*)> reached_head_node_cb,
       std::function<void(BaseXform*)> reached_xform_node_cb);
   friend class QuerySourceDataTable;
   friend class XformOp;

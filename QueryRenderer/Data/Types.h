@@ -64,9 +64,9 @@ class BaseQueryDataTable;
 using QueryDataTableUqPtr = std::unique_ptr<BaseQueryDataTable>;
 using QueryDataTableShPtr = std::shared_ptr<BaseQueryDataTable>;
 
-class BaseQueryDataTableJSON;
-using QueryDataTableJSONUqPtr = std::unique_ptr<BaseQueryDataTableJSON>;
-using QueryDataTableJSONShPtr = std::shared_ptr<BaseQueryDataTableJSON>;
+class BaseQueryDataTableSQLJSON;
+using QueryDataTableSQLJSONUqPtr = std::unique_ptr<BaseQueryDataTableSQLJSON>;
+using QueryDataTableSQLJSONShPtr = std::shared_ptr<BaseQueryDataTableSQLJSON>;
 
 class QueryDataTableSQL;
 

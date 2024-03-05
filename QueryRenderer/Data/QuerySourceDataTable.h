@@ -8,7 +8,7 @@
 
 namespace QueryRenderer {
 
-class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTableJSON {
+class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON {
  public:
   QuerySourceDataTable(QueryRendererContext& ctx,
                        const std::string& name,

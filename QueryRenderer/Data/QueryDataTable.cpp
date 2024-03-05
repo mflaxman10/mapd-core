@@ -343,18 +343,18 @@ DataColumnUqPtr DataTable::createDataColumnFromRowMajorObj(
     const JSONLocation& array_loc) {
   if (row_item_loc.isInt()) {
     return DataColumnUqPtr(
-        new TDataColumn<int>(column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+        new TDataColumn<int>(column_name, array_loc, DataColumn::InitType::kRowMajor));
   } else if (row_item_loc.isUint()) {
     return DataColumnUqPtr(new TDataColumn<unsigned int>(
-        column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+        column_name, array_loc, DataColumn::InitType::kRowMajor));
   } else if (row_item_loc.isDouble()) {
     // TODO(croot): How do we properly handle floats?
     return DataColumnUqPtr(
-        new TDataColumn<double>(column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+        new TDataColumn<double>(column_name, array_loc, DataColumn::InitType::kRowMajor));
   } else if (row_item_loc.isBool()) {
     // TODO(croot): How do we properly handle bools?
     return DataColumnUqPtr(new TDataColumn<unsigned int>(
-        column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+        column_name, array_loc, DataColumn::InitType::kRowMajor));
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
         row_item_loc,
@@ -378,19 +378,19 @@ DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
   switch (colorType) {
     case gfx::ColorType::RGBA:
       return DataColumnUqPtr(new TDataColumn<ColorRGBA>(
-          column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+          column_name, array_loc, DataColumn::InitType::kRowMajor));
       break;
     case gfx::ColorType::HSL:
       return DataColumnUqPtr(new TDataColumn<ColorHSL>(
-          column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+          column_name, array_loc, DataColumn::InitType::kRowMajor));
       break;
     case gfx::ColorType::LAB:
       return DataColumnUqPtr(new TDataColumn<ColorLAB>(
-          column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+          column_name, array_loc, DataColumn::InitType::kRowMajor));
       break;
     case gfx::ColorType::HCL:
       return DataColumnUqPtr(new TDataColumn<ColorHCL>(
-          column_name, array_loc, DataColumn::InitType::ROW_MAJOR));
+          column_name, array_loc, DataColumn::InitType::kRowMajor));
       break;
     default:
       THROW_RUNTIME_EX("Color type " + std::to_string(static_cast<int>(colorType)) +
@@ -407,7 +407,7 @@ DataTable::DataTable(QueryRendererContext& ctx,
                      bool build_id_column,
                      VboType vbo_type)
     : BaseQueryDataTableVBO(input_format)
-    , BaseQueryDataTableJSON(ctx, name, json_loc)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
     , vbo_type_{vbo_type}
     , num_rows_{0} {
   initGpuResources(ctx.getGlobalContext());

@@ -74,13 +74,13 @@ bool BaseXform::initGpuResources(const GlobalRenderContext& global_context) {
 
 void BaseXform::iterateThruXformHierarchy(
     const QueryDataTableShPtr& data,
-    std::function<void(const BaseQueryDataTableJSON*)> reached_head_node_cb,
+    std::function<void(const BaseQueryDataTableSQLJSON*)> reached_head_node_cb,
     std::function<void(BaseXform*)> reached_xform_node_cb) {
   CHECK(data);
   auto curr_data = data.get();
 
   while (curr_data) {
-    auto data_json = dynamic_cast<const BaseQueryDataTableJSON*>(curr_data);
+    auto data_json = dynamic_cast<const BaseQueryDataTableSQLJSON*>(curr_data);
     if (data_json) {
       if (reached_head_node_cb) {
         reached_head_node_cb(data_json);

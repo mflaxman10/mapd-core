@@ -181,7 +181,7 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
       if (!data_table) {
         data_table = createDataTable(data_element.json_location, ctx_, data_element.name);
         auto data_table_json =
-            std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
+            std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
         CHECK(data_table_json);
         ctx_.data_table_map_.push_back(data_table_json);
       } else {
@@ -199,7 +199,7 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
           data_table =
               createDataTable(data_element.json_location, ctx_, data_element.name);
           auto data_table_json =
-              std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
+              std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
           CHECK(data_table_json);
           name_lookup.replace(itr, data_table_json);
 
@@ -207,7 +207,7 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
               data_table_json);
         } else {
           auto data_table_json =
-              std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
+              std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
           CHECK(data_table_json);
           RENDER_LOG() << "calling updateFromJSONObj()";
           if (data_table_json->updateFromJSONObj(data_element.json_location, force)) {
@@ -320,7 +320,7 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
       auto data_table = ctx_.getDataTable(itr);
       data_table->markForDeletion();
       auto data_table_json =
-          std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
+          std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);
       data_events[static_cast<size_t>(RefEventType::kRemove)].push_back(data_table_json);
       name_lookup.erase(itr);
@@ -330,7 +330,7 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
       auto data_table = ctx_.getDataTable(kv->getNameRef());
       data_table->markForDeletion();
       auto data_table_json =
-          std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
+          std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);
       data_events[static_cast<size_t>(RefEventType::kRemove)].push_back(data_table_json);
     }

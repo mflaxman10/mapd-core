@@ -15,7 +15,7 @@ QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const std::string& name,
                                            const JSONLocation& json_loc)
     : BaseQueryDataTable(DataInputFormat::kSourced, DataOutputFormat::kRows)
-    , BaseQueryDataTableJSON(ctx, name, json_loc) {
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone) {
   updateFromJSONObjInternal(json_loc);
 }
 
@@ -81,7 +81,7 @@ std::vector<GpuId> QuerySourceDataTable::getUsedGpuIds() const {
 }
 
 std::string QuerySourceDataTable::getSourceTableName() const {
-  auto json_data = dynamic_cast<const BaseQueryDataTableJSON*>(data_.get());
+  auto json_data = dynamic_cast<const BaseQueryDataTableSQLJSON*>(data_.get());
   CHECK(json_data);
   return json_data->getName();
 }
@@ -135,7 +135,7 @@ void QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_lo
   json_source_path_ = source_loc.getPathRef();
 
   CHECK(data_);
-  auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+  auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
   CHECK(json_data);
 
   const auto xform_loc = json_loc.getMember(JSONSchema_v1::Data::kTransformProp);

@@ -1256,7 +1256,7 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& column_na
             arr_loc, "x and y coordinates of the array are different types."));
     // TODO(croot): How do we properly handle floats?
     poly_data_column_ptr = std::make_unique<TDataColumn<PolyData2dDS>>(
-        column_name, arr_loc, DataColumn::InitType::ROW_MAJOR);
+        column_name, arr_loc, DataColumn::InitType::kRowMajor);
     auto poly_data_column =
         dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column_ptr.get());
     CHECK(poly_data_column != nullptr);
@@ -1342,7 +1342,7 @@ PolyDataTable::PolyDataTable(QueryRendererContext& ctx,
                              bool build_id_column,
                              DataTable::VboType vbo_type)
     : BaseQueryPolyDataTable(input_format)
-    , BaseQueryDataTableJSON(ctx, name, json_loc)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kPolys)
     , vbo_type_{vbo_type}
     , num_rows_{0} {
   buildPolyDataFromJSONObj(json_loc, build_id_column);

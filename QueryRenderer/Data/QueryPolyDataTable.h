@@ -130,7 +130,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 };
 
 // TODO(croot): create a base class for basic data tables (i.e. DataTable/PolyDataTable)
-class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJSON {
+class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQLJSON {
  public:
   static std::string kDefaultPolyDataColumnName;
 

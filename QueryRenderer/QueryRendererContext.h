@@ -120,7 +120,7 @@ class QueryRendererContext : boost::noncopyable {
 
   bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
                            const JSONLocation& obj_location) const;
-  JSONLocation getJSONObj(const rapidjson::Pointer& obj_path);
+  JSONLocation getJSONObj(const rapidjson::Pointer& obj_path) const;
   bool jsonNeedsUpdating(const JSONLocation& root_json) const;
 
   //
@@ -280,13 +280,13 @@ class QueryRendererContext : boost::noncopyable {
     // result_type typedef required by boost
     using result_type = int;
     result_type operator()(
-        const QueryDataTableJSONShPtr& table) const;  // operator() must be const
+        const QueryDataTableSQLJSONShPtr& table) const;  // operator() must be const
   };
 
   struct DataTableName {};
   struct DataTableType {};
   using DataTableMap = boost::multi_index_container<
-      QueryDataTableJSONShPtr,
+      QueryDataTableSQLJSONShPtr,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
 

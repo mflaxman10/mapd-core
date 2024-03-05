@@ -231,7 +231,7 @@ bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
   if (data_changed) {
     // setup callbacks for data updates
     CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));
-    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data);
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data);
     CHECK(data_json);
     data_ref_subscription_id_ =
         ctx_.subscribeToRefEvent(RefEventType::kAll, data_json, [this](auto&&... args) {
@@ -634,7 +634,7 @@ void BaseRenderProperty::unsubscribeFromScaleEvent(const ScaleShPtr& scale) {
 
 void BaseRenderProperty::unsubscribeFromDataEvent() {
   if (data_ && data_ref_subscription_id_) {
-    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
     CHECK(data_json);
     ctx_.unsubscribeFromRefEvent(
         RefEventType::kAll, data_json, data_ref_subscription_id_);

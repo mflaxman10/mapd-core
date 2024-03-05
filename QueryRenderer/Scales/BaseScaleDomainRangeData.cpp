@@ -34,7 +34,7 @@ void BaseScaleDomainRangeData::subscribeToDataEvent(const QueryDataTableShPtr& d
   // setup callbacks for data updates
   CHECK(prnt_scale_);
   CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));
-  auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref);
+  auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_ref);
   CHECK(data_json);
   auto cb = [this](RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
     dataRefUpdateCB(ref_event_type, ref_obj);
@@ -46,7 +46,7 @@ void BaseScaleDomainRangeData::subscribeToDataEvent(const QueryDataTableShPtr& d
 void BaseScaleDomainRangeData::unsubscribeFromDataEvent() {
   if (data_ref_ && data_ref_subscription_id_) {
     CHECK(prnt_scale_);
-    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref_);
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_ref_);
     CHECK(data_json);
     ctx_.unsubscribeFromRefEvent(
         RefEventType::kAll, data_json, data_ref_subscription_id_);

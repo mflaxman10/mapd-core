@@ -97,9 +97,6 @@ void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_lo
               getDataInputFormatsAsStr() + ". The input data table is of type " +
               to_string(data_->getInputFormat()) + "."));
 
-  auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
-  CHECK(json_data);
-
   auto const field_loc = obj_loc.getMember(JSONSchema_v1::Xform::kFieldProp);
   RUNTIME_EX_ASSERT(field_loc.isValid() && field_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(

@@ -881,12 +881,11 @@ void BaseMark::setProjectionUniformAttributes(gfx::Material& active_material) {
 void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
   if (ctx_.doHitTest() && data_) {
     auto* sql_data_table = dynamic_cast<BaseQueryDataTableSQLJSON*>(data_.get());
-    auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
-    if (sql_data_table && json_data) {
+    if (sql_data_table) {
       auto const& query_sql = sql_data_table->getQuerySQL();
       auto result_cache_id = query_sql.getResultCacheId();
       // Offset +1 to handle case where data index not found (-1), which will CHECK
-      auto vega_data_id = ctx_.getDataIndex(json_data->getNameRef());
+      auto vega_data_id = ctx_.getDataIndex(sql_data_table->getNameRef());
       CHECK(vega_data_id >= 0 && vega_data_id < 32)
           << "Invalid vega data index: " << vega_data_id;
       auto node_id = static_cast<uint32_t>(ctx_.getNodeIdx() + 1);
@@ -1758,7 +1757,7 @@ void BaseMark::updateDataPtr(QueryDataTableShPtr& data) {
 
 void BaseMark::unsubscribeFromDataEvent() {
   if (data_ && data_ref_subscription_id_) {
-    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
     CHECK(data_json);
     ctx_.unsubscribeFromRefEvent(
         RefEventType::kAll, data_json, data_ref_subscription_id_);
@@ -1769,7 +1768,7 @@ void BaseMark::unsubscribeFromDataEvent() {
 void BaseMark::subscribeToDataEvent() {
   // setup callbacks for data updates
   CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));
-  auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+  auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
   CHECK(data_json);
   data_ref_subscription_id_ =
       ctx_.subscribeToRefEvent(RefEventType::kAll, data_json, [this](auto&&... args) {

@@ -21,7 +21,7 @@ class VegaParser {
   void parse(const std::string& json_str);
 
  private:
-  using DataEvents = std::array<std::vector<QueryDataTableJSONShPtr>,
+  using DataEvents = std::array<std::vector<QueryDataTableSQLJSONShPtr>,
                                 static_cast<size_t>(RefEventType::kAll)>;
   using ProjectionEvents =
       std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::kAll)>;

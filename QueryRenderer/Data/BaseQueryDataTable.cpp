@@ -12,32 +12,12 @@
 
 namespace QueryRenderer {
 
-BaseQueryDataTableJSON::BaseQueryDataTableJSON(QueryRendererContext& ctx,
-                                               const std::string& name,
-                                               const JSONLocation& json_loc)
-    : JSONRefObject(ctx, RefType::kData, name, json_loc.getPathRef()) {}
-
-bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
-                                               const bool force_update) {
-  RENDER_LOG_SCOPE();
-  bool cache_up_to_date = true;
-  if (!force_update && ctx_.isJSONCacheUpToDate(json_path_, json_loc) &&
-      (cache_up_to_date = isInternalCacheUpToDate())) {
-    json_path_ = json_loc.getPathRef();
-    return false;
-  }
-  updateFromJSONObjInternal(json_loc, force_update || !cache_up_to_date);
-  json_path_ = json_loc.getPathRef();
-
-  return true;
-}
-
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     QueryRendererContext& ctx,
     const std::string& name,
     const JSONLocation& json_loc,
     const RenderQuerySpecialtyType render_query_type)
-    : BaseQueryDataTableJSON(ctx, name, json_loc)
+    : JSONRefObject(ctx, RefType::kData, name, json_loc.getPathRef())
     , render_query_type_(render_query_type)
     , layout_changed_flags_(QDTLayoutChangedFlags::kNone) {}
 
@@ -55,13 +35,26 @@ gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboBufferLayout() const {
   return layout ? layout->getBufferLayout() : nullptr;
 }
 
+bool BaseQueryDataTableSQLJSON::updateFromJSONObj(const JSONLocation& json_loc,
+                                                  const bool force_update) {
+  bool cache_up_to_date = true;
+  if (!force_update && ctx_.isJSONCacheUpToDate(json_path_, json_loc) &&
+      (cache_up_to_date = isInternalCacheUpToDate())) {
+    json_path_ = json_loc.getPathRef();
+    return false;
+  }
+  updateFromJSONObjInternal(json_loc, force_update || !cache_up_to_date);
+  json_path_ = json_loc.getPathRef();
+
+  return true;
+}
+
 void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
                                                           const bool force) {
   query_sql_.updateFromJSONObj(json_loc, ctx_.doHitTest(), name_);
 }
 
 void BaseQueryDataTableSQLJSON::postSceneGraphUpdate() {
-  BaseQueryDataTableJSON::postSceneGraphUpdate();
   layout_changed_flags_ = QDTLayoutChangedFlags::kNone;
 }
 
@@ -102,9 +95,6 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
   // be wasteful to do here is if this data is not referenced at all when
   // performing a render In that case, it's probably better to throw a warning
   // or something instead to notify the user that there is unused data.
-
-  // NOTE: "select x, y from tweets;" was a placeholder sql in the vega
-  // Need to check for that for backwards compatibility.
   if (query_sql_.hasExecutableSql()) {
     auto render_query_runner = ctx_.getRenderQueryRunner();
     if (render_query_runner) {

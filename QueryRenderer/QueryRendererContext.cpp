@@ -43,7 +43,7 @@ namespace QueryRenderer {
 
 QueryRendererContext::DataTableTypeKey::result_type
 QueryRendererContext::DataTableTypeKey::operator()(
-    const QueryDataTableJSONShPtr& table) const {
+    const QueryDataTableSQLJSONShPtr& table) const {
   auto const* data_table = dynamic_cast<const BaseQueryDataTable*>(table.get());
   return static_cast<result_type>(data_table == nullptr ? DataInputFormat::kUnsupported
                                                         : data_table->getInputFormat());
@@ -278,7 +278,7 @@ bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& prev_pa
   return (cached_val ? (*cached_val == obj_location.getValueRef()) : false);
 }
 
-JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& obj_path) {
+JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& obj_path) const {
   return JSONLocation(render_session_key_,
                       json_cache_ ? GetValueByPointer(*json_cache_, obj_path) : nullptr,
                       obj_path);
@@ -692,7 +692,7 @@ bool QueryRendererContext::isAggregatorRender() const {
 bool QueryRendererContext::isReadyForRenderInternal(const BaseScale& scale) const {
   auto data_refs = scale.getDataRefs();
   for (auto data_ref : data_refs) {
-    auto json_data_ref = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref);
+    auto json_data_ref = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_ref);
     if (json_data_ref) {
       if (pre_agg_data_.find(json_data_ref->getNameRef()) != pre_agg_data_.end()) {
         return false;
@@ -949,7 +949,7 @@ void QueryRendererContext::fireRefEvent(const RefEventType event_type,
     CHECK(scale_itr != scale_lookup.end());
     fireRefEvent(event_type, *scale_itr);
   } else {
-    auto const* data_table = dynamic_cast<const BaseQueryDataTableJSON*>(event_obj);
+    auto const* data_table = dynamic_cast<const BaseQueryDataTableSQLJSON*>(event_obj);
     RUNTIME_EX_ASSERT(data_table,
                       "Cannot find the JSON object \"" + event_obj->getName() +
                           "\" as either a valid scale or data json object. Cannot fire "

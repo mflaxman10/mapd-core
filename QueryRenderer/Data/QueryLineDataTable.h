@@ -108,7 +108,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };
 
-class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJSON {
+class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableSQLJSON {
  public:
   static std::string kDefaultLineDataColumnName;
 

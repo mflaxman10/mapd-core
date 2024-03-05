@@ -1,0 +1,1315 @@
+/*
+ * Copyright 2023 HEAVY.AI, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <gtest/gtest.h>
+#include <filesystem>
+#include "Catalog/Catalog.h"
+#include "Catalog/ForeignTable.h"
+#include "Catalog/SysCatalog.h"
+#include "Catalog/ee/UserMapping.h"
+#include "DataMgr/ChunkMetadata.h"
+#include "DataMgr/ForeignStorage/ee/RasterDataWrapper.h"
+#include "Logger/Logger.h"
+
+#include "Tests/DBHandlerTestHelpers.h"
+
+using namespace foreign_storage;
+
+// TODO(Misiu): Create a suite of raster files that have the same data buf use different
+// file types so that we can perform the same tests with different file types.
+// TODO(Misiu): Need some tests that contain nulls.
+
+const std::string db_name{"temp_raster_db"};
+const std::string raster_prefix{"../../Tests/Import/datafiles/raster/"};
+
+// These are set at runtime based on the executable's path.
+std::string raster_data_dir, small_tiff_file_name, png_file_name, geo_tiff_file_name,
+    hdf5_file_name, geo_tiff_dir, grip_file_name, zarr_archive, zarr_file_name,
+    simple_tiff_file_name;
+
+namespace {
+template <class T>
+ChunkMetadata create_meta(size_t, T, T, bool = false) {
+  UNREACHABLE();
+  return ChunkMetadata();
+}
+
+template <>
+ChunkMetadata create_meta(size_t num_elems, double min, double max, bool has_nulls) {
+  return ChunkMetadata(kDOUBLE,
+                       num_elems * 8,
+                       num_elems,
+                       ChunkStats{{.doubleval = min}, {.doubleval = max}, has_nulls});
+}
+
+template <>
+ChunkMetadata create_meta(size_t num_elems, float min, float max, bool has_nulls) {
+  return ChunkMetadata(kFLOAT,
+                       num_elems * 4,
+                       num_elems,
+                       ChunkStats{{.floatval = min}, {.floatval = max}, has_nulls});
+}
+
+template <>
+ChunkMetadata create_meta(size_t num_elems, int32_t min, int32_t max, bool has_nulls) {
+  return ChunkMetadata(kINT,
+                       num_elems * 4,
+                       num_elems,
+                       ChunkStats{{.intval = min}, {.intval = max}, has_nulls});
+}
+
+ChunkMetadata create_compressed_array_meta(size_t num_elems,
+                                           int8_t min,
+                                           int8_t max,
+                                           bool has_nulls) {
+  SQLTypeInfo coords_type = SQLTypeInfo(kARRAY, false);
+  coords_type.set_subtype(kTINYINT);
+  coords_type.set_size(8);  // compressed
+  return ChunkMetadata(coords_type,
+                       num_elems * 8,
+                       num_elems,
+                       ChunkStats{{.tinyintval = min}, {.tinyintval = max}, has_nulls});
+}
+
+template <class T>
+ChunkMetadata create_placeholder_meta(size_t) {
+  return ChunkMetadata();
+}
+
+template <>
+ChunkMetadata create_placeholder_meta<float_t>(size_t num_elems) {
+  return ChunkMetadata(kFLOAT,
+                       0,
+                       num_elems,
+                       ChunkStats{{.floatval = std::numeric_limits<float_t>::max()},
+                                  {.floatval = std::numeric_limits<float_t>::lowest()},
+                                  false});
+}
+
+template <>
+ChunkMetadata create_placeholder_meta<int32_t>(size_t num_elems) {
+  return ChunkMetadata(kINT,
+                       0,
+                       num_elems,
+                       ChunkStats{{.intval = std::numeric_limits<int32_t>::max()},
+                                  {.intval = std::numeric_limits<int32_t>::lowest()},
+                                  false});
+}
+
+ChunkMetadata create_placeholder_meta_point(size_t num_elems) {
+  return ChunkMetadata(SQLTypeInfo(kPOINT, 0, 0, false, kENCODING_GEOINT, 32, kNULLT),
+                       0,
+                       num_elems,
+                       ChunkStats{.has_nulls = true});
+}
+
+std::string json_from_map(const std::map<std::string, std::string>& map) {
+  std::stringstream ss;
+  ss << "{";
+  std::string separator;
+  for (const auto& [key, value] : map) {
+    ss << separator << "\"" << key << "\": \"" << value << "\"";
+    separator = ",";
+  }
+  ss << "}";
+  return ss.str();
+}
+
+struct FragmentBuffers {
+  std::map<ChunkKey, std::unique_ptr<ForeignStorageBuffer>> buffer_containers;
+  ChunkToBufferMap buffers;
+  std::unique_ptr<ForeignStorageBuffer> delete_buffer;
+
+  FragmentBuffers(const ChunkMetadataVector& meta_vec) {
+    for (const auto& [key, meta] : meta_vec) {
+      buffer_containers[key] = std::make_unique<ForeignStorageBuffer>();
+      buffers[key] = buffer_containers[key].get();
+      if (key.size() > 4 && key[4] == 1) {
+        ChunkKey index_key = key;
+        index_key[4] = 2;
+        buffer_containers[index_key] = std::make_unique<ForeignStorageBuffer>();
+        buffers[index_key] = buffer_containers[index_key].get();
+      }
+    }
+  }
+
+  FragmentBuffers(const std::vector<ChunkKey>& keys) {
+    for (const auto& key : keys) {
+      buffer_containers[key] = std::make_unique<ForeignStorageBuffer>();
+      buffers[key] = buffer_containers[key].get();
+    }
+  }
+
+  template <class T>
+  std::tuple<size_t, T, T> getSizeFirstLast(const ChunkKey& key) {
+    auto& buffer = at(key);
+    auto typed_buffer = reinterpret_cast<T*>(buffer.getMemoryPtr());
+    return {
+        buffer.size(), typed_buffer[0], typed_buffer[(buffer.size() / sizeof(T)) - 1]};
+  }
+
+  ForeignStorageBuffer& at(const ChunkKey& key) { return *(buffer_containers.at(key)); }
+
+  template <class T>
+  void printBuffer(const ChunkKey& key) {
+    auto& buffer = *(buffer_containers.at(key));
+    auto buffer_ptr = (T*)(buffer.getMemoryPtr());
+    for (size_t i = 0; i < buffer.size() / sizeof(T); ++i) {
+      std::cerr << buffer_ptr[i] << ", ";
+    }
+    std::cerr << "\n";
+  }
+
+  template <class T>
+  void printKey(const ChunkKey& key, size_t num_elems) {
+    T x_val;
+    const auto& buffer = buffers[key];
+    std::cerr << "buffer size = " << buffer->size() << "\n";
+    for (size_t offset = 0; offset < num_elems * sizeof(x_val); offset += sizeof(x_val)) {
+      buffer->read((int8_t*)&x_val, sizeof(x_val), offset);
+      std::cerr << x_val << ", ";
+    }
+    std::cerr << "\n";
+  }
+
+  void printAllKeys(size_t num_elems) {
+    for (const auto& [key, buffer] : buffers) {
+      const auto& type_info = buffer->getSqlType();
+      const auto type = type_info.get_type();
+      if (type == kINT) {
+        printKey<int32_t>(key, num_elems);
+      } else if (type == kDOUBLE) {
+        printKey<double>(key, num_elems);
+      } else {
+        UNREACHABLE() << "Unknown type: " << toString(type);
+      }
+    }
+  }
+};
+
+std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> create_meta_map(
+    const ChunkMetadataVector& meta_vec) {
+  std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> map;
+  for (const auto& [key, meta] : meta_vec) {
+    map[key] = meta;
+  }
+  return map;
+}
+
+std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> create_simple_placeholder_meta(
+    int32_t db_id,
+    int32_t tb_id) {
+  std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> simple_meta;
+  for (auto x = 0; x < 4; ++x) {
+    for (auto y = 0; y < 4; ++y) {
+      auto frag = x + (y * 4);
+      auto lat = x * 16, lon = y * 16;
+      simple_meta.emplace(
+          ChunkKey{db_id, tb_id, 1, frag},
+          std::make_shared<ChunkMetadata>(create_meta<double_t>(256, lat, lat + 15)));
+      simple_meta.emplace(
+          ChunkKey{db_id, tb_id, 2, frag},
+          std::make_shared<ChunkMetadata>(create_meta<double_t>(256, lon, lon + 15)));
+      simple_meta.emplace(
+          ChunkKey{db_id, tb_id, 3, frag},
+          std::make_shared<ChunkMetadata>(create_placeholder_meta<int32_t>(256)));
+    }
+  }
+  return simple_meta;
+}
+
+std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> create_simple_meta(int32_t db_id,
+                                                                      int32_t tb_id) {
+  std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> simple_meta;
+  for (auto x = 0; x < 4; ++x) {
+    for (auto y = 0; y < 4; ++y) {
+      auto frag = x + (y * 4);
+      auto lat = x * 16, lon = y * 16;
+      simple_meta.emplace(
+          ChunkKey{db_id, tb_id, 1, frag},
+          std::make_shared<ChunkMetadata>(create_meta<double_t>(256, lat, lat + 15)));
+      simple_meta.emplace(
+          ChunkKey{db_id, tb_id, 2, frag},
+          std::make_shared<ChunkMetadata>(create_meta<double_t>(256, lon, lon + 15)));
+      simple_meta.emplace(
+          ChunkKey{db_id, tb_id, 3, frag},
+          std::make_shared<ChunkMetadata>(create_meta<int32_t>(256, frag, frag)));
+    }
+  }
+  return simple_meta;
+}
+
+// TODO(Misiu): All of this initialization should be moved to
+// TableDescriptor.h, because right now it is mostly uninitialized.
+std::unique_ptr<ForeignTable> create_foreign_table() {
+  auto ft = std::make_unique<ForeignTable>();
+  ft->tableId = -1;
+  ft->shard = -1;
+  ft->tableName = "raster_test";
+  ft->userId = -1;
+  ft->nColumns = -1;
+  ft->isView = false;
+  ft->viewSQL = "";
+  ft->fragments = "";
+  ft->fragType = Fragmenter_Namespace::FragmenterType::INSERT_ORDER;
+  ft->maxFragRows = -1;
+  ft->maxChunkSize = -1;
+  ft->fragPageSize = -1;
+  ft->maxRows = -1;
+  ft->partitions = "";
+  ft->keyMetainfo = "";
+  ft->fragmenter = nullptr;
+  ft->nShards = -1;
+  ft->shardedColumnId = -1;
+  ft->sortedColumnId = -1;
+  ft->persistenceLevel = Data_Namespace::MemoryLevel::CPU_LEVEL;
+  ft->hasDeletedCol = true;
+  ft->columnIdBySpi_ = {};
+  ft->storageType = StorageType::FOREIGN_TABLE;
+  ft->maxRollbackEpochs = DEFAULT_MAX_ROLLBACK_EPOCHS;
+  ft->is_system_table = false;
+  ft->is_in_memory_system_table = false;
+  ft->mutex_ = std::make_shared<std::mutex>();
+  return ft;
+}
+}  // namespace
+
+class RasterTableUnitTest : public ::testing::Test {
+ public:
+  using OptionsMap = std::map<std::string, std::string>;
+
+  inline static int32_t db_id_;
+  inline static std::shared_ptr<Catalog_Namespace::Catalog> cat_ptr_;
+  inline static Catalog_Namespace::SysCatalog* sys_cat_ptr_;
+
+  inline static const SQLTypeInfo encoded_point_type =
+      SQLTypeInfo(kPOINT, 0, 0, false, kENCODING_GEOINT, 32, kNULLT);
+
+  static void SetUpTestSuite() {
+    sys_cat_ptr_ = &Catalog_Namespace::SysCatalog::instance();
+    TearDownTestSuite();
+    sys_cat_ptr_->createDatabase(db_name, shared::kRootUserId);
+    cat_ptr_ = sys_cat_ptr_->getCatalog(db_name);
+    db_id_ = cat_ptr_->getDatabaseId();
+  }
+
+  static void TearDownTestSuite() {
+    Catalog_Namespace::DBMetadata db;
+    if (sys_cat_ptr_->getMetadataForDB(db_name, db)) {
+      sys_cat_ptr_->dropDatabase(db);
+    }
+  }
+
+  void TearDown() override {
+    if (foreign_table_) {
+      cat_ptr_->dropTable(foreign_table_.get());
+    }
+    wrapper_ = nullptr;
+    foreign_table_ = nullptr;
+    user_mapping_ = nullptr;
+  }
+
+  static std::list<ColumnDescriptor> createIntSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kINT, db_id_));
+    return columns;
+  }
+
+  static std::list<ColumnDescriptor> createFloatSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    return columns;
+  }
+
+  static std::list<ColumnDescriptor> createPointSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(
+        ColumnDescriptor(0,
+                         0,
+                         "p",
+                         SQLTypeInfo(kPOINT, 0, 0, false, kENCODING_GEOINT, 32, kNULLT),
+                         db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    return columns;
+  }
+
+  static std::list<ColumnDescriptor> createUncompressedPointSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "p", SQLTypeInfo(kPOINT), db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    return columns;
+  }
+
+  static std::list<ColumnDescriptor> createPointAngleSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(
+        ColumnDescriptor(0,
+                         0,
+                         "p",
+                         SQLTypeInfo(kPOINT, 0, 0, false, kENCODING_GEOINT, 32, kNULLT),
+                         db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "angle", kFLOAT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    return columns;
+  }
+
+  static std::list<ColumnDescriptor> createAngleSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "angle", kFLOAT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    return columns;
+  }
+
+  virtual std::list<ColumnDescriptor> createDefaultSchema() const {
+    return createIntSchema();
+  }
+
+  void createWrapper(const std::string& file_name,
+                     const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& param_columns = {},
+                     const OptionsMap& options = {{}}) {
+    auto options_copy = options;
+    options_copy[AbstractFileStorageDataWrapper::FILE_PATH_KEY] = file_name;
+    options_copy[RasterDataWrapper::RASTER_WIDTH_KEY] = std::to_string(width);
+    options_copy[RasterDataWrapper::RASTER_HEIGHT_KEY] = std::to_string(height);
+    // Refresh options are not used intesting, but required for a valid foreign table.
+    options_copy[ForeignTable::REFRESH_TIMING_TYPE_KEY] =
+        ForeignTable::MANUAL_REFRESH_TIMING_TYPE;
+    options_copy[ForeignTable::REFRESH_UPDATE_TYPE_KEY] =
+        ForeignTable::ALL_REFRESH_UPDATE_TYPE;
+
+    const auto columns =
+        (param_columns.size() > 0) ? param_columns : createDefaultSchema();
+
+    foreign_table_ = create_foreign_table();
+    foreign_table_->populateOptionsMap(json_from_map(options_copy));
+    foreign_table_->foreign_server =
+        cat_ptr_->getForeignServer(shared::kDefaultRasterServerName);
+
+    cat_ptr_->createTable(*foreign_table_, columns, {}, true);
+
+    user_mapping_ = std::make_unique<UserMapping>();
+    wrapper_ = std::make_unique<RasterDataWrapper>(
+        db_id_, foreign_table_.get(), user_mapping_.get());
+
+    // These validation steps would usually happen in the catalog during table creation.
+    wrapper_->validateServerOptions(foreign_table_->foreign_server);
+    wrapper_->validateTableOptions(foreign_table_.get());
+    wrapper_->validateSchema(columns, foreign_table_.get());
+  }
+
+  virtual void createWrapper(const size_t width,
+                             const size_t height,
+                             const std::list<ColumnDescriptor>& columns = {},
+                             const OptionsMap& map = {{}}) = 0;
+
+  std::unique_ptr<RasterDataWrapper> wrapper_;
+  std::unique_ptr<ForeignTable> foreign_table_;
+  std::unique_ptr<UserMapping> user_mapping_;
+};
+
+class SmallTiffTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& columns = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(small_tiff_file_name, width, height, columns, map);
+  }
+};
+
+TEST_F(SmallTiffTest, NumFragments20x40) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(150U, meta_vec.size());
+}
+
+TEST_F(SmallTiffTest, NumFragments40x20) {
+  createWrapper(40, 20);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(150U, meta_vec.size());
+}
+
+TEST_F(SmallTiffTest, NumFragments20x20) {
+  createWrapper(20, 20);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(300U, meta_vec.size());
+}
+
+TEST_F(SmallTiffTest, NumFragments1x1) {
+  createWrapper(1, 1);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(120000U, meta_vec.size());
+}
+
+// Table's raster dimensions do not fit nicely in raster file's dimensions.
+TEST_F(SmallTiffTest, NumFragments20x80) {
+  createWrapper(20, 80);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(90U, meta_vec.size());
+}
+
+TEST_F(SmallTiffTest, NumFragments80x20) {
+  createWrapper(80, 20);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(90U, meta_vec.size());
+}
+
+TEST_F(SmallTiffTest, NumFragments80x80) {
+  createWrapper(80, 80);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(27U, meta_vec.size());
+}
+
+TEST_F(SmallTiffTest, NumFragments300x30) {
+  createWrapper(300, 30);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(21U, meta_vec.size());
+}
+
+// Is this a legal configuration?
+TEST_F(SmallTiffTest, NumFragments300x300) {
+  createWrapper(300, 300);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(3U, meta_vec.size());
+}
+
+// Lat/Lon should be calculable during metadata scan.
+TEST_F(SmallTiffTest, Metadata20x40) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(800, 45.02797208719269, 45.033360807800015));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 10}),
+            create_meta<double>(800, 45.02614666604606, 45.03153472205765));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 35}),
+            create_meta<double>(800, 45.003510798799581, 45.008895840009515));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 0}),
+            create_meta<double>(800, 62.644479319411481, 62.648331509145756));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 10}),
+            create_meta<double>(800, 62.640926319007448, 62.644778502771807));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 35}),
+            create_meta<double>(800, 62.635861135132984, 62.639712912772751));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
+            create_placeholder_meta<int32_t>(800));
+}
+
+// Widening fragments by 3x allows us to pre-calculate expected min/max of fragments.
+TEST_F(SmallTiffTest, Metadata60x40) {
+  createWrapper(60, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(2400, 45.020375436206358, 45.033360807800015));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 3}),
+            create_meta<double>(800, 44.993784339306437, 44.999170025815438));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 10}),
+            create_meta<double>(2400, 44.993939680500745, 45.006921042079085));
+}
+
+// Heightening fragment size lets us pre-calculate metadata as well.
+TEST_F(SmallTiffTest, Metadata20x80) {
+  createWrapper(20, 80);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(1600, 45.02614666604606, 45.033360807800015));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 10}),
+            create_meta<double>(1600, 45.022496603126839, 45.029708896106634));
+  // This fragment is only 20x40
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 20}),
+            create_meta<double>(800, 45.020671961354246, 45.026058023578621));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 0}),
+            create_meta<double>(1600, 62.640926319007448, 62.648331509145756));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 10}),
+            create_meta<double>(1600, 62.633820283707379, 62.641225484900517));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 20}),
+            create_meta<double>(800, 62.630267248811336, 62.634119414665939));
+}
+
+// If all data is populated then we should have updated metadata.
+TEST_F(SmallTiffTest, Data20x40) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  const auto meta_map = create_meta_map(wrapper_->getCurrentMetadata());
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
+            create_meta<int32_t>(800, 0, 0, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 9}),
+            create_meta<int32_t>(800, 0, 365, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 10}),
+            create_meta<int32_t>(800, 0, 0, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 39}),
+            create_meta<int32_t>(800, 0, 309, false));
+}
+
+// Only the populated buffers should have updated metadata.
+TEST_F(SmallTiffTest, PartialData20x40) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(
+      {{db_id_, foreign_table_->tableId, 3, 0}, {db_id_, foreign_table_->tableId, 3, 9}});
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  const auto meta_map = create_meta_map(wrapper_->getCurrentMetadata());
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
+            create_meta<int32_t>(800, 0, 0, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 9}),
+            create_meta<int32_t>(800, 0, 365, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 10}),
+            create_placeholder_meta<int32_t>(800));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 39}),
+            create_placeholder_meta<int32_t>(800));
+
+  auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+  ASSERT_EQ(buffer1.size(), 3200U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[799], 0);
+  auto& buffer2 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 9});
+  ASSERT_EQ(buffer1.size(), 3200U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[799], 275);
+}
+
+TEST_F(SmallTiffTest, Data60x40) {
+  createWrapper(60, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers({{db_id_, foreign_table_->tableId, 3, 0},
+                                   {db_id_, foreign_table_->tableId, 3, 3},
+                                   {db_id_, foreign_table_->tableId, 3, 10}});
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+  ASSERT_EQ(buffer1.size(), 9600U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[2399], 0);
+  auto& buffer2 =
+      buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 3});  // 20x40 fragment.
+  ASSERT_EQ(buffer2.size(), 3200U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[799], 275);
+  auto& buffer3 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 10});
+  ASSERT_EQ(buffer3.size(), 9600U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[2399], 0);
+}
+
+TEST_F(SmallTiffTest, Data20x80) {
+  createWrapper(20, 80);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers({{db_id_, foreign_table_->tableId, 3, 0},
+                                   {db_id_, foreign_table_->tableId, 3, 9},
+                                   {db_id_, foreign_table_->tableId, 3, 29}});
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+  ASSERT_EQ(buffer1.size(), 6400U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[1599], 0);
+  auto& buffer2 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 9});
+  ASSERT_EQ(buffer2.size(), 6400U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[1599], 287);
+  auto& buffer3 =
+      buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 29});  // 20x40 fragment.
+  ASSERT_EQ(buffer3.size(), 3200U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[799], 201);
+}
+
+class PngTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(png_file_name, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kINT, db_id_));
+    return columns;
+  }
+};
+
+TEST_F(PngTest, NumFragments20x40) {  // 16x6
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(480U, meta_vec.size());
+}
+
+TEST_F(PngTest, NumFragments40x20) {
+  createWrapper(40, 20);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(480U, meta_vec.size());
+}
+
+class GeoTiffTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(geo_tiff_file_name, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    return createFloatSchema();
+  }
+};
+
+TEST_F(GeoTiffTest, NumFragments20x40) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(150U, meta_vec.size());
+}
+
+TEST_F(GeoTiffTest, Default) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(150U, meta_vec.size());
+  const auto& [key1, meta1] = meta_vec[0];
+  EXPECT_EQ(key1, (ChunkKey{db_id_, foreign_table_->tableId, 1, 0}));
+  EXPECT_EQ(meta1->sqlType, kDOUBLE);  // point x
+  const auto& [key2, meta2] = meta_vec[50];
+  EXPECT_EQ(key2, (ChunkKey{db_id_, foreign_table_->tableId, 2, 0}));
+  EXPECT_EQ(meta2->sqlType, kDOUBLE);  // point y
+  const auto& [key3, meta3] = meta_vec[100];
+  EXPECT_EQ(key3, (ChunkKey{db_id_, foreign_table_->tableId, 3, 0}));
+  EXPECT_EQ(meta3->sqlType, kFLOAT);  // band 1
+}
+
+TEST_F(GeoTiffTest, EncodedPoint) {
+  createWrapper(20, 40, createPointSchema());
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(150U, meta_vec.size());
+  const auto& [key1, meta1] = meta_vec[0];  // point x/y
+  EXPECT_EQ(key1, (ChunkKey{db_id_, foreign_table_->tableId, 1, 0, 1}));
+  EXPECT_EQ(meta1->sqlType, encoded_point_type);
+  const auto& [key2, meta2] = meta_vec[50];  // coords
+  EXPECT_EQ(key2, (ChunkKey{db_id_, foreign_table_->tableId, 2, 0}));
+  EXPECT_EQ(meta2->sqlType, SQLTypeInfo(kARRAY, kENCODING_NONE, 0, kTINYINT));
+  const auto& [key3, meta3] = meta_vec[100];  // coords
+  EXPECT_EQ(key3, (ChunkKey{db_id_, foreign_table_->tableId, 3, 0}));
+  EXPECT_EQ(meta3->sqlType, kFLOAT);
+}
+
+TEST_F(GeoTiffTest, UnencodedPoint) {
+  createWrapper(20, 40, createUncompressedPointSchema());
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(150U, meta_vec.size());
+  const auto& [key1, meta1] = meta_vec[0];  // point x/y
+  EXPECT_EQ(key1, (ChunkKey{db_id_, foreign_table_->tableId, 1, 0, 1}));
+  EXPECT_EQ(meta1->sqlType, kPOINT);
+  const auto& [key2, meta2] = meta_vec[50];  // coords
+  EXPECT_EQ(key2, (ChunkKey{db_id_, foreign_table_->tableId, 2, 0}));
+  EXPECT_EQ(meta2->sqlType, SQLTypeInfo(kARRAY, kENCODING_NONE, 0, kTINYINT));
+  const auto& [key3, meta3] = meta_vec[100];  // band 1
+  EXPECT_EQ(key3, (ChunkKey{db_id_, foreign_table_->tableId, 3, 0}));
+  EXPECT_EQ(meta3->sqlType, kFLOAT);
+}
+
+TEST_F(GeoTiffTest, DefaultAngle) {
+  createWrapper(20, 40, createAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(200U, meta_vec.size());
+  const auto& [key1, meta1] = meta_vec[0];  // point x
+  EXPECT_EQ(key1, (ChunkKey{db_id_, foreign_table_->tableId, 1, 0}));
+  EXPECT_EQ(meta1->sqlType, kDOUBLE);
+  const auto& [key2, meta2] = meta_vec[50];  // point y
+  EXPECT_EQ(key2, (ChunkKey{db_id_, foreign_table_->tableId, 2, 0}));
+  EXPECT_EQ(meta2->sqlType, kDOUBLE);
+  const auto& [key3, meta3] = meta_vec[100];  // angle
+  EXPECT_EQ(key3, (ChunkKey{db_id_, foreign_table_->tableId, 3, 0}));
+  EXPECT_EQ(meta3->sqlType, kFLOAT);
+  const auto& [key4, meta4] = meta_vec[150];  // band 1
+  EXPECT_EQ(key4, (ChunkKey{db_id_, foreign_table_->tableId, 4, 0}));
+  EXPECT_EQ(meta4->sqlType, kFLOAT);
+}
+
+TEST_F(GeoTiffTest, EncodedPointAngle) {
+  createWrapper(
+      20, 40, createPointAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(200U, meta_vec.size());
+  const auto& [key1, meta1] = meta_vec[0];  // point x/y
+  EXPECT_EQ(key1, (ChunkKey{db_id_, foreign_table_->tableId, 1, 0, 1}));
+  EXPECT_EQ(meta1->sqlType, encoded_point_type);
+  const auto& [key2, meta2] = meta_vec[50];  // coords
+  EXPECT_EQ(key2, (ChunkKey{db_id_, foreign_table_->tableId, 2, 0}));
+  EXPECT_EQ(meta2->sqlType, SQLTypeInfo(kARRAY, kENCODING_NONE, 0, kTINYINT));
+  const auto& [key3, meta3] = meta_vec[100];  // angle
+  EXPECT_EQ(key3, (ChunkKey{db_id_, foreign_table_->tableId, 3, 0}));
+  EXPECT_EQ(meta3->sqlType, kFLOAT);
+  const auto& [key4, meta4] = meta_vec[150];  // band 1
+  EXPECT_EQ(key4, (ChunkKey{db_id_, foreign_table_->tableId, 4, 0}));
+  EXPECT_EQ(meta4->sqlType, kFLOAT);
+}
+
+TEST_F(GeoTiffTest, ValidateLatLonMismatch) {
+  std::list<ColumnDescriptor> columns{ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_),
+                                      ColumnDescriptor(0, 0, "y", kFLOAT, db_id_)};
+  ASSERT_THROW(createWrapper(20, 40, columns),
+               RasterDataWrapper::ColumnTypeMismatchException);
+}
+
+TEST_F(GeoTiffTest, ValidateLatLonAngle) {
+  std::list<ColumnDescriptor> columns{ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_),
+                                      ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_),
+                                      ColumnDescriptor(0, 0, "z", kTINYINT, db_id_)};
+  ASSERT_THROW(createWrapper(20, 40, columns, {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}}),
+               RasterDataWrapper::ColumnTypeMismatchException);
+}
+
+TEST_F(GeoTiffTest, ValidationPointAngle) {
+  std::list<ColumnDescriptor> columns{
+      ColumnDescriptor(0, 0, "x", SQLTypeInfo(kPOINT), db_id_),
+      ColumnDescriptor(0, 0, "z", kTINYINT, db_id_)};
+  ASSERT_THROW(createWrapper(20, 40, columns, {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}}),
+               RasterDataWrapper::ColumnTypeMismatchException);
+}
+
+TEST_F(GeoTiffTest, Metadata20x40) {
+  createWrapper(
+      20, 40, createPointAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0, 1}),
+            create_placeholder_meta_point(800));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 10, 1}),
+            create_placeholder_meta_point(800));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 0}),
+            create_compressed_array_meta(800, -127, 127, true));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 10}),
+            create_compressed_array_meta(800, -127, 127, true));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
+            create_meta<float_t>(800, -1.43098593, -1.43083298, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 10}),
+            create_meta<float_t>(800, -1.43096769, -1.43081474, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 4, 0}),
+            create_placeholder_meta<float_t>(800));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 4, 10}),
+            create_placeholder_meta<float_t>(800));
+}
+
+TEST_F(GeoTiffTest, PointData20x40) {
+  createWrapper(
+      20, 40, createPointAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+
+  // Point coords columns should have actual data in them, point logical columns should
+  // have no data in them and it makes no sense to fetch their buffers.
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 2, 0});
+    ASSERT_EQ(buffer.size(), 6400U);
+    EXPECT_EQ(buffer.getMemoryPtr()[0], -3);     // First array.
+    EXPECT_EQ(buffer.getMemoryPtr()[16], 20);    // Second array.
+    EXPECT_EQ(buffer.getMemoryPtr()[6384], 79);  // Last array.
+  }
+  {
+    // Fragment #10 should wrap around to the second band width.
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 2, 10});
+    ASSERT_EQ(buffer.size(), 6400U);
+    EXPECT_EQ(buffer.getMemoryPtr()[0], -120);
+    EXPECT_EQ(buffer.getMemoryPtr()[6384], -38);
+  }
+  {
+    // Last fragment.
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 2, 49});
+    ASSERT_EQ(buffer.size(), 6400U);
+    EXPECT_EQ(buffer.getMemoryPtr()[0], 24);
+    EXPECT_EQ(buffer.getMemoryPtr()[6384], 106);
+  }
+
+  // Angle column
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+    ASSERT_EQ(buffer.size(), 3200U);
+    float* float_buffer = reinterpret_cast<float_t*>(buffer.getMemoryPtr());
+    EXPECT_FLOAT_EQ(float_buffer[0], -1.4309859);
+    EXPECT_FLOAT_EQ(float_buffer[799], -1.430833);
+  }
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 10});
+    ASSERT_EQ(buffer.size(), 3200U);
+    float* float_buffer = reinterpret_cast<float_t*>(buffer.getMemoryPtr());
+    EXPECT_FLOAT_EQ(float_buffer[0], -1.4309677);
+    EXPECT_FLOAT_EQ(float_buffer[799], -1.4308147);
+  }
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 49});
+    ASSERT_EQ(buffer.size(), 3200U);
+    float* float_buffer = reinterpret_cast<float_t*>(buffer.getMemoryPtr());
+    EXPECT_FLOAT_EQ(float_buffer[0], -1.4295696);
+    EXPECT_FLOAT_EQ(float_buffer[799], -1.429409);
+  }
+}
+
+TEST_F(GeoTiffTest, BandData20x40) {
+  createWrapper(20, 40, createPointSchema());
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+
+  // Point columns should have actual data in them.
+  auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+  ASSERT_EQ(buffer1.size(), 3200U);
+  EXPECT_EQ(reinterpret_cast<float_t*>(buffer1.getMemoryPtr())[0], 286.871826171875);
+  EXPECT_EQ(reinterpret_cast<float_t*>(buffer1.getMemoryPtr())[799], 286.804931640625);
+  auto& buffer2 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 9});
+  ASSERT_EQ(buffer1.size(), 3200U);
+  EXPECT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[0], 286.35272216796875);
+  EXPECT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[799], 286.22567749023438);
+}
+
+TEST_F(GeoTiffTest, PopulatedMetadata20x40) {
+  createWrapper(20, 40, createPointSchema());
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+
+  const auto meta_map = create_meta_map(wrapper_->getCurrentMetadata());
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
+            create_meta<float_t>(800, 286.759430, 286.887238, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 9}),
+            create_meta<float_t>(800, 286.204224, 286.363831, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 10}),
+            create_meta<float_t>(800, 286.729340, 286.987122, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 39}),
+            create_meta<float_t>(800, 285.876984, 285.962524, false));
+
+  auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+  ASSERT_EQ(buffer1.size(), 3200U);
+  EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer1.getMemoryPtr())[0], 286.871826);
+  EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer1.getMemoryPtr())[799], 286.804932);
+  auto& buffer2 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 9});
+  ASSERT_EQ(buffer1.size(), 3200U);
+  EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[0], 286.352722);
+  EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[799], 286.225677);
+}
+
+class Hdf5Test : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(hdf5_file_name, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kTINYINT, db_id_));
+    return columns;
+  }
+};
+
+TEST_F(Hdf5Test, NumFragments20x40) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  // TODO(Misiu): Customize this error.
+  ASSERT_THROW(wrapper_->populateChunkMetadata(meta_vec), std::runtime_error);
+}
+
+class GeoTiffDirTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(geo_tiff_dir, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kTINYINT, db_id_));
+    return columns;
+  }
+};
+
+TEST_F(GeoTiffDirTest, NumFragments20x40) {
+  GTEST_SKIP() << "Directory globbing not implemented yet.";
+  createWrapper(216, 216);
+  ChunkMetadataVector meta_vec;
+  // TODO(Misiu): Need to handle multiple files and globbing.
+  wrapper_->populateChunkMetadata(meta_vec);
+  // 3 columns, and two fragments (one for each file).
+  ASSERT_EQ(6U, meta_vec.size());
+}
+
+class GripTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(grip_file_name, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    for (size_t i = 0; i < 49; ++i) {
+      columns.emplace_back(
+          ColumnDescriptor(0, 0, "band_" + std::to_string(i), kDOUBLE, db_id_));
+    }
+    return columns;
+  }
+};
+
+TEST_F(GripTest, NumFragments20x40) {
+  createWrapper(20, 20);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(51U, meta_vec.size());
+}
+
+TEST_F(GripTest, Data20x40) {
+  createWrapper(20, 20);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  auto [size, first, last] =
+      buffer_wrappers.getSizeFirstLast<double>({db_id_, foreign_table_->tableId, 10, 0});
+  EXPECT_EQ(size, 3200U);
+  EXPECT_DOUBLE_EQ(first, 4.0832653045654297);
+  EXPECT_DOUBLE_EQ(last, 3.5207650661468506);
+  auto [size_1, first_1, last_1] =
+      buffer_wrappers.getSizeFirstLast<double>({db_id_, foreign_table_->tableId, 51, 0});
+  EXPECT_EQ(size_1, 3200U);
+  EXPECT_DOUBLE_EQ(first_1, 300.60000610351562);
+  EXPECT_DOUBLE_EQ(last_1, 302.20001220703125);
+}
+
+class ZarrArchiveTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(zarr_archive, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kTINYINT, db_id_));
+    return columns;
+  }
+};
+
+class ZarrTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(zarr_file_name, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kTINYINT, db_id_));
+    return columns;
+  }
+};
+
+class SimpleTiffTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& columns = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(
+        simple_tiff_file_name, width, height, columns, map);
+  }
+};
+
+TEST_F(SimpleTiffTest, Metadata16x16) {
+  createWrapper(16, 16);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  ASSERT_EQ(48U, meta_map.size());  // 16 chunks per band, 3 bands.
+  auto placeholder_meta = create_simple_placeholder_meta(db_id_, foreign_table_->tableId);
+  for (const auto& [key, val] : meta_map) {
+    EXPECT_EQ(*meta_map.at(key), *placeholder_meta.at(key)) << show_chunk(key);
+  }
+}
+
+TEST_F(SimpleTiffTest, Data16x16) {
+  createWrapper(16, 16);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  const auto meta_map = create_meta_map(wrapper_->getCurrentMetadata());
+  ASSERT_EQ(48U, meta_map.size());  // 16 chunks per band, 3 bands.
+  auto simple_meta = create_simple_meta(db_id_, foreign_table_->tableId);
+  for (const auto& [key, val] : meta_map) {
+    EXPECT_EQ(*meta_map.at(key), *simple_meta.at(key)) << show_chunk(key);
+  }
+}
+
+// TODO(Misiu): More end-to-end tests here.
+class RasterTableTest : public DBHandlerTestFixture {
+ public:
+  inline static const std::string raster_ft{"raster_foreign_table"};
+  inline static const std::string raster_table{"raster_table"};
+
+  void SetUp() override {
+    DBHandlerTestFixture::SetUp();
+    sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+    sql("DROP TABLE IF EXISTS " + raster_table);
+    sql(createRasterForeignTable());
+    sql(createRasterTable());
+  }
+
+  void TearDown() override {
+    sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+    sql("DROP TABLE IF EXISTS " + raster_table);
+    DBHandlerTestFixture::TearDown();
+  }
+
+  // Useful for comparing th existing import implementation with HC.
+  std::string createRasterTable() const {
+    std::stringstream ss;
+    ss << "COPY " + raster_table + " FROM '" + small_tiff_file_name +
+              "' WITH (source_type='raster_file'"
+       << ");";
+    return ss.str();
+  }
+
+  std::string createRasterForeignTable(
+      const std::string& width = "20",
+      const std::string& height = "40",
+      const std::string& file_name = small_tiff_file_name) const {
+    std::stringstream ss;
+    ss << "CREATE FOREIGN TABLE " + raster_ft +
+              " (x DOUBLE, y DOUBLE, band_1 INTEGER) SERVER "
+              "default_local_raster WITH (file_path = '"
+       << file_name << "', raster_width = " << width << ", raster_height = " << height
+       << ")";
+    return ss.str();
+  }
+};
+
+TEST_F(RasterTableTest, InvalidHeight) {
+  sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+  queryAndAssertException(createRasterForeignTable("20", "0", small_tiff_file_name),
+                          "Foreign table 'raster_foreign_table' with RASTER_HEIGHT='0': "
+                          "RASTER_HEIGHT must be an integer value greater than zero");
+}
+
+TEST_F(RasterTableTest, InvalidWidth) {
+  sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+  queryAndAssertException(createRasterForeignTable("0", "40", small_tiff_file_name),
+                          "Foreign table 'raster_foreign_table' with RASTER_WIDTH='0': "
+                          "RASTER_WIDTH must be an integer value greater than zero");
+}
+
+TEST_F(RasterTableTest, Metadata) {
+  sqlAndCompareResult("select count(*) from " + raster_table, {{i(40000)}});
+  sqlAndCompareResult("select count(*) from " + raster_ft, {{i(40000)}});
+
+  sqlAndCompareResult("select count(*) from " + raster_table + " where band_1_1 != 0",
+                      {{i(1000)}});
+  sqlAndCompareResult("select count(*) from " + raster_ft + " where band_1 != 0",
+                      {{i(1000)}});
+
+  sqlAndCompareResult("select count(*) from " + raster_table +
+                          " where raster_lon > 45.015 and raster_lon < 45.02",
+                      {{i(5267)}});
+  sqlAndCompareResult(
+      "select count(*) from " + raster_ft + " where x > 45.015 and x < 45.02",
+      {{i(5267)}});
+}
+
+TEST_F(RasterTableTest, Data) {
+  sqlAndCompareResult("select count(*) from " + raster_table +
+                          " where raster_lon > 45.01999 and raster_lon < 45.02",
+                      {{i(10)}});
+  sqlAndCompareResult("select SUM(raster_lon), SUM(raster_lat), SUM(band_1_1) from " +
+                          raster_table +
+                          " where raster_lon > 45.01999 and raster_lon < 45.02",
+                      {{450.19994820719717, 626.38816935383261, 0.0}});
+  sqlAndCompareResult(
+      "select count(*) from " + raster_ft + " where x > 45.01999 and x < 45.02",
+      {{i(10)}});
+  sqlAndCompareResult("select SUM(x), SUM(y), SUM(band_1) from " + raster_ft +
+                          " where x > 45.01999 and x < 45.02",
+                      {{450.19994820719717, 626.38816935383261, 0.0}});
+}
+
+int main(int argc, char** argv) {
+  logger::LogOptions log_options(nullptr);
+  TestHelpers::init_logger_stderr_only(argc, argv);
+
+  testing::InitGoogleTest(&argc, argv);
+
+  raster_data_dir =
+      std::filesystem::canonical(argv[0]).parent_path().string() + "/" + raster_prefix;
+  // 200x200, 1 band
+  small_tiff_file_name = raster_data_dir + "s1b_small.tiff";
+
+  // 320x225, 3 bands
+  png_file_name = raster_prefix + "beach.png";
+
+  // 200x200, 1 band.
+  geo_tiff_file_name = raster_prefix + "USGS_1m_x30y441_OH_Columbus_2019_small.tif";
+
+  // 2 bands:
+  // band_1_1: size: 360x180, block size: 360x1, type: float32_t
+  // band_2_1: size: 256x3,   block size: 256x1, type: uint8_t
+  // Notes: This file uses inconsistent band dimensions and can't be imported into a
+  // single file.
+  hdf5_file_name = raster_prefix + "Q2012034.L3m_DAY_SCI_V5.0_SSS_1deg.hdf5";
+
+  // 2 files:
+  // Found Band 'Layer_1', with dimensions 216x216, block size 216x9, float
+  // Found Band 'band_1_1', with dimensions 216x216, block size 216x9, float
+  // Notes: These files are interleaved, so we are reading both files into one set of
+  // columns.
+  geo_tiff_dir = raster_prefix + "geotif/*.tif";
+
+  // 49 bands:
+  // 'Maximum___Composite_radar_reflectivity__dB_', 20x20, block size 20x1, type: double
+  // 'Echo_Top__m_', 20x20, block size 20x1, type: double
+  // '_prodType_0__cat_16__subcat_201_____', 20x20, block size 20x1, type: double
+  // 'Vertically_integrated_liquid__kg_m_', 20x20, block size 20x1, type: double
+  // 'Visibility__m_', 20x20, block size 20x1, type: double
+  // 'Derived_radar_reflectivity__dB_', 20x20, block size 20x1, type: double
+  // 'Derived_radar_reflectivity__dB__2', 20x20, block size 20x1, type: double
+  // 'Wind_speed__gust___m_s_', 20x20, block size 20x1, type: double
+  // 'Updraft_Helicity__m_2_s_2_', 20x20, block size 20x1, type: double
+  // 'u_component_of_wind__m_s_', 20x20, block size 20x1, type: double
+  // 'v_component_of_wind__m_s_', 20x20, block size 20x1, type: double
+  // 'Pressure__Pa_', 20x20, block size 20x1, type: double
+  // 'Geopotential_height__gpm_', 20x20, block size 20x1, type: double
+  // 'Temperature__C_', 20x20, block size 20x1, type: double
+  // 'Specific_humidity__kg_kg_', 20x20, block size 20x1, type: double
+  // 'Dew_point_temperature__C_', 20x20, block size 20x1, type: double
+  // 'u_component_of_wind__m_s__2', 20x20, block size 20x1, type: double
+  // 'v_component_of_wind__m_s__2', 20x20, block size 20x1, type: double
+  // 'Wind_speed__m_s_', 20x20, block size 20x1, type: double
+  // 'u_component_of_wind__m_s__3', 20x20, block size 20x1, type: double
+  // 'v_component_of_wind__m_s__3', 20x20, block size 20x1, type: double
+  // 'Downward_short_wave_radiation_flux__W__m_2__', 20x20, block size 20x1, type: double
+  // 'Visible_Beam_Downward_Solar_Flux__W__m_2__', 20x20, block size 20x1, type: double
+  // 'Percent_frozen_precipitation____', 20x20, block size 20x1, type: double
+  // 'Precipitation_rate__kg__m_2_s__', 20x20, block size 20x1, type: double
+  // 'Total_precipitation__kg__m_2__', 20x20, block size 20x1, type: double
+  // 'Water_equivalent_of_accumulated_snow_depth__kg__m_2__', 20x20, block size 20x1,
+  // type: double 'Frozen_Rain__kg__m_2__', 20x20, block size 20x1, type: double
+  // 'Categorical_snow__0_no__1_yes_', 20x20, block size 20x1, type: double
+  // 'Categorical_ice_pellets__0_no__1_yes_', 20x20, block size 20x1, type: double
+  // 'Categorical_freezing_rain__0_no__1_yes_', 20x20, block size 20x1, type: double
+  // 'Categorical_rain__0_no__1_yes_', 20x20, block size 20x1, type: double
+  // 'Total_column_integrated_cloud_water__kg__m_2__', 20x20, block size 20x1, type:
+  // double 'Total_column_integrated_cloud_ice__kg__m_2__', 20x20, block size 20x1, type:
+  // double 'Geopotential_height__gpm__2', 20x20, block size 20x1, type: double
+  // 'Geopotential_height__gpm__3', 20x20, block size 20x1, type: double
+  // 'Geopotential_height__gpm__4', 20x20, block size 20x1, type: double
+  // 'Upward_long_wave_radiation_flux__W__m_2__', 20x20, block size 20x1, type: double
+  // 'Downward_short_wave_radiation_flux__W__m_2___2', 20x20, block size 20x1, type:
+  // double 'Downward_long_wave_radiation_flux__W__m_2__', 20x20, block size 20x1, type:
+  // double 'Upward_short_wave_radiation_flux__W__m_2__', 20x20, block size 20x1, type:
+  // double 'Upward_long_wave_radiation_flux__W__m_2___2', 20x20, block size 20x1, type:
+  // double 'Visible_Beam_Downward_Solar_Flux__W__m_2___2', 20x20, block size 20x1, type:
+  // double 'Visible_Diffuse_Downward_Solar_Flux__W__m_2__', 20x20, block size 20x1, type:
+  // double 'Upward_short_wave_radiation_flux__W__m_2___2', 20x20, block size 20x1, type:
+  // double 'Simulated_Brightness_Temperature_for_GOES_12__Channel_3__C_', 20x20, block
+  // size 20x1, type: double
+  // 'Simulated_Brightness_Temperature_for_GOES_12__Channel_4__C_', 20x20, block size
+  // 20x1, type: double 'Simulated_Brightness_Temperature_for_GOES_11__Channel_3__C_',
+  // 20x20, block size 20x1, type: double
+  // 'Simulated_Brightness_Temperature_for_GOES_11__Channel_4__C_', 20x20, block size
+  // 20x1, type: double
+  grip_file_name = raster_prefix + "hrrr.t00z.wrfsubhf00_small.grib2";
+
+  // Not sure about this archive.  Seems to be commented out in other tests?
+  zarr_archive = raster_prefix + "small.zarr.tgz";
+  // File does not exist.
+  zarr_file_name = raster_prefix + "small.zarr";
+
+  // 64x64, 16x16 blocksize, 1 band.  Each block is composed of an artificial value (block
+  // 0 is all '0's, block 1 is all '1's, etc...)
+  simple_tiff_file_name = raster_data_dir + "Simple/simple.tif";
+
+  int err = 0;
+  try {
+    testing::AddGlobalTestEnvironment(new DBHandlerTestEnvironment);
+    err = RUN_ALL_TESTS();
+  } catch (const std::exception& e) {
+    LOG(ERROR) << e.what();
+  }
+
+  return err;
+}

@@ -17,8 +17,11 @@
 #include "ForeignDataWrapperFactory.h"
 
 #include "CsvDataWrapper.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
+#if defined(HAVE_AWS_S3)
 #include "DataMgr/ForeignStorage/ee/S3SelectDataWrapper.h"
+#endif
+#include "DataMgr/ForeignStorage/ee/RasterDataWrapper.h"
 #endif
 #include "ForeignDataWrapper.h"
 #include "InternalCatalogDataWrapper.h"
@@ -55,6 +58,10 @@ std::string get_data_wrapper_type(const import_export::CopyParams& copy_params) 
 #ifdef EE_FSI_ODBC
   } else if (copy_params.source_type == import_export::SourceType::kOdbc) {
     data_wrapper_type = foreign_storage::DataWrapperType::ODBC;
+#endif
+#ifdef MAPD_EDITION_EE
+  } else if (copy_params.source_type == import_export::SourceType::kRasterFile) {
+    data_wrapper_type = foreign_storage::DataWrapperType::RASTER;
 #endif
   } else {
     UNREACHABLE();
@@ -143,6 +150,9 @@ bool is_valid_data_wrapper(const std::string& data_wrapper_type) {
 #ifdef EE_FSI_ODBC
       data_wrapper_type == foreign_storage::DataWrapperType::ODBC ||
 #endif
+#ifdef MAPD_EDITION_EE
+      data_wrapper_type == foreign_storage::DataWrapperType::RASTER ||
+#endif
       data_wrapper_type == foreign_storage::DataWrapperType::CSV ||
       data_wrapper_type == foreign_storage::DataWrapperType::REGEX_PARSER;
 }
@@ -200,6 +210,9 @@ bool is_valid_source_type(const import_export::CopyParams& copy_params) {
 #ifdef EE_FSI_ODBC
       copy_params.source_type == import_export::SourceType::kOdbc ||
 #endif
+#ifdef MAPD_EDITION_EE
+      copy_params.source_type == import_export::SourceType::kRasterFile ||
+#endif
       copy_params.source_type == import_export::SourceType::kDelimitedFile ||
       copy_params.source_type == import_export::SourceType::kRegexParsedFile;
 }
@@ -236,6 +249,7 @@ std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::createForGeneralI
     return std::make_unique<OdbcDataWrapper>(db_id, foreign_table, user_mapping);
   }
 #endif
+  // TODO(Misiu): Use foreign table raster import rather than traditional import.
 
   return {};
 }
@@ -343,6 +357,7 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
   } else if (copy_params.source_type == import_export::SourceType::kOdbc) {
     foreign_server->data_wrapper_type = DataWrapperType::ODBC;
 #endif
+    // TODO(Misiu): Raster
   } else {
     UNREACHABLE();
   }
@@ -412,6 +427,8 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
 
   CHECK(server);
   foreign_table->foreign_server = server;
+
+  // TODO(Misiu): Raster
 
   // enable geo validation in most/all source types
   if (copy_params.source_type == import_export::SourceType::kRegexParsedFile ||
@@ -545,6 +562,11 @@ std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::create(
   } else if (data_wrapper_type == DataWrapperType::ODBC) {
     data_wrapper = std::make_unique<OdbcDataWrapper>(db_id, foreign_table, user_mapping);
 #endif
+#ifdef MAPD_EDITION_EE
+  } else if (data_wrapper_type == DataWrapperType::RASTER) {
+    data_wrapper =
+        std::make_unique<RasterDataWrapper>(db_id, foreign_table, user_mapping);
+#endif
   } else if (data_wrapper_type == DataWrapperType::REGEX_PARSER) {
     data_wrapper = std::make_unique<RegexParserDataWrapper>(
         db_id, foreign_table, get_user_mapping(db_id, foreign_table));
@@ -616,6 +638,10 @@ const ForeignDataWrapper* ForeignDataWrapperFactory::createForValidation(
       itr->second = std::make_unique<InternalStorageStatsDataWrapper>();
     } else if (data_wrapper_type == DataWrapperType::INTERNAL_LOGS) {
       itr->second = std::make_unique<InternalLogsDataWrapper>();
+#ifdef MAPD_EDITION_EE
+    } else if (data_wrapper_type == DataWrapperType::RASTER) {
+      itr->second = std::make_unique<RasterDataWrapper>();
+#endif
     } else {
       UNREACHABLE();
     }

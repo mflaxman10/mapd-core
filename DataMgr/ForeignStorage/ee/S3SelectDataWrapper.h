@@ -39,7 +39,8 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
                                    const ChunkMetadataVector& chunk_metadata) override;
   bool isRestored() const override;
 
-  void validateSchema(const std::list<ColumnDescriptor>& columns) const override;
+  void validateSchema(const std::list<ColumnDescriptor>& columns,
+                      const ForeignTable* foreign_table) const override;
 
   ParallelismLevel getCachedParallelismLevel() const override { return INTRA_FRAGMENT; }
 

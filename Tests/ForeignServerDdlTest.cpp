@@ -62,6 +62,9 @@ std::string get_data_wrapper_types() {
 #ifdef EE_FSI_ODBC
          ", ODBC"
 #endif  // EE_FSI_ODBC
+#ifdef MAPD_EDITION_EE
+         ", RASTER_FILE"
+#endif
          ".";
 }
 }  // namespace
@@ -880,7 +883,11 @@ class ShowForeignServerTest : public DBHandlerTestFixture {
     assertServerLocalRegexParserFound(result);
   }
 
+#ifdef MAPD_EDITION_EE
+  static constexpr size_t LOCAL_DATA_WRAPPERS_COUNT{4};
+#else
   static constexpr size_t LOCAL_DATA_WRAPPERS_COUNT{3};
+#endif
 };
 
 TEST_F(ShowForeignServerTest, SHOWALL_DEFAULT) {

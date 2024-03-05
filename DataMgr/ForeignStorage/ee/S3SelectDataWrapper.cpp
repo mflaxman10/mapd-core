@@ -65,8 +65,8 @@ void S3SelectDataWrapper::initializeClient(
                                                     copy_params);
 }
 
-void S3SelectDataWrapper::validateSchema(
-    const std::list<ColumnDescriptor>& columns) const {
+void S3SelectDataWrapper::validateSchema(const std::list<ColumnDescriptor>& columns,
+                                         const ForeignTable*) const {
   bool contains_arrays = false;
   bool contains_geotypes = false;
   for (auto column : columns) {

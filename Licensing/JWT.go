@@ -11,6 +11,16 @@ import (
 	jwt "github.com/dgrijalva/jwt-go"
 )
 
+var TestPublicKey string = ""
+
+//export SetTestPublicKey
+func SetTestPublicKey(PublicKey string) {
+  TestPublicKey = PublicKey 
+  if !strings.HasPrefix(TestPublicKey, "\n") {
+	TestPublicKey = "\n" + TestPublicKey
+  }
+}
+
 // NOTE(sy): How to generate temporary developer keys for testing:
 //   openssl genrsa -out private.pem 2048
 //   openssl rsa -in private.pem -outform PEM -pubout -out public.pem
@@ -149,14 +159,22 @@ func ValidateToken(Token string) (*C.char, *C.char) {
 	var jwtp jwt.Parser
 	jwtp.SkipClaimsValidation = true
 	token, err := jwtp.ParseWithClaims(Token, &claims, func(token *jwt.Token) (interface{}, error) {
-		claims, _ := token.Claims.(*MapDClaims)
-		switch strings.ToLower(claims.Edition) {
-		case "free":
-			return freeKey, nil
-		case "desktop":
-			return desktopKey, nil
-		default:
-			return enterpriseKey, nil
+		if TestPublicKey != "" {
+			testKey, err := jwt.ParseRSAPublicKeyFromPEM([]byte(TestPublicKey))
+			if err != nil {
+				fmt.Printf("Unable to parse test RSA public key: %v", err)
+			}
+			return testKey, err
+		} else {
+			claims, _ := token.Claims.(*MapDClaims)
+			switch strings.ToLower(claims.Edition) {
+			case "free":
+				return freeKey, nil
+			case "desktop":
+				return desktopKey, nil
+			default:
+				return enterpriseKey, nil
+			}
 		}
 	})
 	if err != nil {

@@ -81,6 +81,10 @@ class License {
   Claims getClaims() const;
   virtual std::string getSignedClaims(const std::string& nonce);
 
+#ifdef ENABLE_LICENSE_TESTING
+  void setTestPublicKey(const std::string& public_key_file_path);
+#endif
+
  private:
   static constexpr std::array<int32_t, 3> current_product_version_{MAPD_VERSION_MAJOR,
                                                                    MAPD_VERSION_MINOR,

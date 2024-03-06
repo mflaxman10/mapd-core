@@ -64,6 +64,9 @@ class CommandLineOptions {
   std::string cluster_file = {"cluster.conf"};
   std::string cluster_topology_file = {"cluster_topology.conf"};
   std::string license_path = {""};
+#ifdef ENABLE_LICENSE_TESTING
+  std::string license_test_public_key_path = "";
+#endif
   std::string encryption_key_store_path = {};
   bool verbose_logging = false;
   bool jit_debug = false;

@@ -1052,6 +1052,17 @@ else()
 endif()
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
+  option(ENABLE_LICENSE_TESTING "Build with license test code" OFF)
+  if(ENABLE_LICENSE_TESTING)
+    add_definitions("-DENABLE_LICENSE_TESTING")
+
+    # jwt-cpp
+    include_directories(ThirdParty/jwt-cpp/include)
+    add_subdirectory(ThirdParty/jwt-cpp)
+  endif()
+endif()
+
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   # The variable USE_SYSTEM_CURL is used by the third party product 'cpr'
   set(USE_SYSTEM_CURL ON CACHE BOOL "Use the system curl for faster builds")
 endif()

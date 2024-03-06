@@ -419,6 +419,13 @@ endif()
 
 ##########
 
+if(ENABLE_LICENSE_TESTING)
+  add_executable(LicensingIntegrationTest ee/LicensingIntegrationTest.cpp)
+  target_link_libraries(LicensingIntegrationTest gtest Logger Shared mapd_thrift ThriftClient)
+endif()
+
+##########
+
 add_executable(LoadTableTest LoadTableTest.cpp)
 target_link_libraries(LoadTableTest ${THRIFT_HANDLER_TEST_LIBRARIES})
 add_test(LoadTableTest LoadTableTest ${TEST_ARGS})

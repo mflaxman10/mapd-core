@@ -18,6 +18,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <sstream>
 #include <vector>
 
 #ifdef __linux__
@@ -461,4 +462,15 @@ std::string License::getSignedClaims(const std::string& nonce) {
 #endif  // _WIN32
 }
 
+#ifdef ENABLE_LICENSE_TESTING
+void License::setTestPublicKey(const std::string& public_key_file_path) {
+  std::ifstream file(public_key_file_path);
+  std::stringstream ss;
+  ss << file.rdbuf();
+  auto public_key_str = ss.str();
+  GoInt public_key_len = public_key_str.size();
+  GoString public_key_go_str{public_key_str.c_str(), public_key_len};
+  SetTestPublicKey(public_key_go_str);
+}
+#endif
 }  // namespace Licensing

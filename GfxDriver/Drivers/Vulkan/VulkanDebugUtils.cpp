@@ -51,12 +51,20 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debug_utils_messenger_callback_fn(
     return VK_FALSE;
   }
 
-  // Suppress UNASSIGNED-BestPractices-PushConstants
-  // The 1.3.275 update started throwing these out in code that looks correct and has
-  // been working for years. This suppression is temporary to allow moving forward with
-  // the 275 SDK update while investigation continues
-  // See [GFX-357]
   if (callback_data->messageIdNumber == (int)0xfd5d8e3f) {
+    // Suppress UNASSIGNED-BestPractices-PushConstants
+    // The 1.3.275 update started throwing these out in code that looks correct and has
+    // been working for years. This suppression is temporary to allow moving forward with
+    // the 275 SDK update while investigation continues
+    // See [GFX-357]
+    return VK_FALSE;
+  } else if (callback_data->messageIdNumber == (int)0xc093a791) {
+    // Validation gets confused when mixing Vulkan->Cuda and Cuda->Vulkan memory
+    // allocation export/import, as it doesn't see Cuda consuming the file
+    // descriptors. See [GFX-355] for fix task
+    // Log a brief description since this *may* be an actual error (unlike the best
+    // practices suppression above)
+    LOG(ERROR) << "Suppressed memory handle import size mismatch. See [GFX-355]";
     return VK_FALSE;
   }
 

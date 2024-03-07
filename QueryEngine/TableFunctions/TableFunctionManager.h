@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/GfxContext.h"
 #include "QueryEngine/Execute.h"
 #include "QueryEngine/QueryMemoryInitializer.h"
@@ -106,6 +107,13 @@ struct TableFunctionManager {
         shader_library.updateDictionaries();
         shaders_added = true;
       }
+      // get device group
+      auto const& device_group = gfx_context_->getDeviceGroup();
+      CHECK(device_group.size() > 0);
+      // use first device only
+      auto& device_context = gfx_context_->getDeviceContext(device_group[0]);
+      // create an execution context
+      gfx_execution_context_ = device_context.createCommandExecutionContext();
     }
 #endif
   }
@@ -378,6 +386,12 @@ struct TableFunctionManager {
     return gfx_context_;
   }
 
+  gfx::CommandExecutionContext* getGfxCommandExecutionContext() {
+    CHECK(gfx_execution_context_)
+        << "TableFunctionManager::getGfxContext() called from non-CPU TF";
+    return gfx_execution_context_.get();
+  }
+
  private:
   void lock() {
     TableFunctionManager_singleton_mutex.lock();
@@ -422,4 +436,6 @@ struct TableFunctionManager {
   std::string error_message_;
   // GfxContext
   gfx::GfxContext* gfx_context_;
+  // gfx::CommandExecutionContext
+  gfx::CommandExecutionContextUqPtr gfx_execution_context_;
 };

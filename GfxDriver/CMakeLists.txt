@@ -163,6 +163,7 @@ list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Commands/FenceManager.cpp
   Drivers/Vulkan/Commands/VulkanCommandBuffers.cpp
   Drivers/Vulkan/Commands/VulkanCommandExecutor.cpp
+  Drivers/Vulkan/Commands/VulkanCommandExecutionContext.cpp
   Drivers/Vulkan/Commands/StagingContext.cpp)
 
 list(APPEND GFXDRIVER_SOURCES

@@ -1,8 +1,7 @@
 #pragma once
 
-#include <mutex>
+#include <memory>
 #include <ostream>
-#include <vector>
 
 #include <boost/noncopyable.hpp>
 
@@ -12,6 +11,7 @@
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
+#include "GfxDriver/Commands/CommandExecutionContext.h"
 #include "GfxDriver/Commands/CommandExecutor.h"
 #include "GfxDriver/Commands/CommandList.h"
 
@@ -43,6 +43,7 @@ class DeviceContext : boost::noncopyable {
   // TODO: move to a command context?
   CommandList& getCommandList() const;
   CommandExecutor& getCommandExecutor() const;
+  virtual CommandExecutionContextUqPtr createCommandExecutionContext() const = 0;
   virtual void resetCommandPools() const = 0;
 
   // Wait until all queues are drained

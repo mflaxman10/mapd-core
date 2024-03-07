@@ -13,6 +13,7 @@
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "Shared/scope.h"
 
 // copied from Tests/RenderTests/Utils/AttachmentUtils
 
@@ -63,21 +64,16 @@ RenderTargetReturn build_attachments(
 }  // namespace LocalAttachmentUtils
 
 int TableFunctionRenderTest(TableFunctionManager& mgr) {
-  // get context
-  auto const& gfx_context = *mgr.getGfxContext();
-
-  // get device group
-  auto const& device_group = gfx_context.getDeviceGroup();
-  CHECK(device_group.size() > 0);
-
-  // use first device only
-  auto const& device_context = gfx_context.getDeviceContext(device_group[0]);
+  auto& execution_context = *mgr.getGfxCommandExecutionContext();
+  // Ensure the VkCommandPool is reset once execution completes. We could skip this for
+  // normal transient TableFunctionManager instances, but it's almost zero cost
+  ScopeGuard cleanup_guard([&execution_context]() { execution_context.resetPool(); });
 
   // get resource manager
-  auto& resource_mgr = device_context.getResourceManager();
+  auto& resource_mgr = execution_context.getDeviceContext().getResourceManager();
 
   // create material
-  auto caches = gfx_context.getShaderManager().createCacheVectorFromTemplate(
+  auto caches = mgr.getGfxContext()->getShaderManager().createCacheVectorFromTemplate(
       {{"TableFunctions/tableFunctionTest.vert"},
        {"TableFunctions/tableFunctionTest.frag"}});
   auto material = resource_mgr.createMaterial("TableFunctionTest", caches);
@@ -141,10 +137,10 @@ int TableFunctionRenderTest(TableFunctionManager& mgr) {
   pipeline->create(*render_pass);
 
   // render via command list
-  device_context.getCommandExecutor().setDefaultViewportAndRenderArea(
+  execution_context.getCommandExecutor().setDefaultViewportAndRenderArea(
       0, 0, kRenderWidth, kRenderHeight);
-  auto& cmd_list = device_context.getCommandList();
-  cmd_list.beginRenderPass(*render_pass, *framebuffer)
+  execution_context.getCommandList()
+      .beginRenderPass(*render_pass, *framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, 3)
       .endRenderPass()
       .flush("Test");

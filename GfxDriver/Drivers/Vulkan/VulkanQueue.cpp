@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
 
+#include <mutex>
+
 #include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -25,6 +27,7 @@ void VulkanQueue::submit(uint32_t submit_count,
                          VkFence fence,
                          const std::string_view name) {
   CHECK(vk_queue_ != VK_NULL_HANDLE);
+  std::lock_guard<std::mutex> lock(submit_mutex_);
   if (!is_device_lost_) {
     device_ctx_.getDebugUtils().beginQueueLabel(vk_queue_, name);
     auto result = vkQueueSubmit(vk_queue_, submit_count, submit_info, fence);
@@ -35,6 +38,7 @@ void VulkanQueue::submit(uint32_t submit_count,
 }
 
 bool VulkanQueue::present(VkPresentInfoKHR* present_info) {
+  std::lock_guard<std::mutex> lock(submit_mutex_);
   if (!is_device_lost_) {
     auto result = vkQueuePresentKHR(vk_queue_, present_info);
     checkForDeviceLost(result);
@@ -49,6 +53,7 @@ bool VulkanQueue::present(VkPresentInfoKHR* present_info) {
 
 void VulkanQueue::waitIdle() {
   CHECK(vk_queue_);
+  std::lock_guard<std::mutex> lock(submit_mutex_);
   if (!is_device_lost_) {
     VkResult result = vkQueueWaitIdle(vk_queue_);
     checkForDeviceLost(result);

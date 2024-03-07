@@ -2,10 +2,8 @@
 
 #include <algorithm>
 
-#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
-#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
-#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanRaytracingPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
@@ -13,19 +11,17 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
-#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-#include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 
 namespace gfx {
 
-VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context)
+VulkanCommandExecutor::VulkanCommandExecutor(const VulkanDeviceContext& device_context,
+                                             VulkanCommandPool& command_pool)
     : device_context_{device_context}
     , device_funcs_{device_context.getFunctions()}
-    , command_pool_{device_context.getCommandPool(
-          VulkanDeviceContext::CommandPoolSelector::kExecutor)}
+    , command_pool_{command_pool}
     , image_layout_mgr_{static_cast<VulkanResourceManager&>(
                             device_context.getResourceManager())
                             .getImageLayoutManager()}

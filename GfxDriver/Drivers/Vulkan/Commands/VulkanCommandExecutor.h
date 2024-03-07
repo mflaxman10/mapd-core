@@ -18,7 +18,8 @@ namespace gfx {
 
 class VulkanCommandExecutor : public CommandExecutor {
  public:
-  explicit VulkanCommandExecutor(VulkanDeviceContext& device);
+  explicit VulkanCommandExecutor(const VulkanDeviceContext& device,
+                                 VulkanCommandPool& command_pool);
   ~VulkanCommandExecutor() override = default;
 
   const DeviceContext& getDeviceContext() const override;
@@ -176,7 +177,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   void popLabel() override;
 
  private:
-  VulkanDeviceContext& device_context_;
+  const VulkanDeviceContext& device_context_;
   const VulkanDeviceFunctions& device_funcs_;
   VulkanCommandPool& command_pool_;
   ImageLayoutManager& image_layout_mgr_;

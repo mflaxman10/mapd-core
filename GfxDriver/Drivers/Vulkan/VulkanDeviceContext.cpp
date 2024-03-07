@@ -1,8 +1,11 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 
+#include "GfxDriver/Commands/CommandList.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/FenceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutionContext.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
@@ -23,6 +26,7 @@ VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
     , physical_device_{physical_device}
     , vk_device_{VK_NULL_HANDLE}
     , enabled_capabilities_{DeviceCapabilityBits::kNone}
+    , command_timeout_ms_{}
     , wsi_{nullptr}
     , destructor_locked_{true} {
   // reset global device_lost_ flag
@@ -77,6 +81,7 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
                                        DeviceCapabilityBits use_capabilities,
                                        uint32_t command_timeout_ms,
                                        VulkanWSI* wsi) {
+  command_timeout_ms_ = command_timeout_ms;
   wsi_ = wsi;
   enabled_capabilities_ = use_capabilities;
   //
@@ -337,8 +342,13 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
 }
 
 void VulkanDeviceContext::createCommandList() {
-  command_executor_ = std::make_unique<VulkanCommandExecutor>(*this);
+  command_executor_ = std::make_unique<VulkanCommandExecutor>(
+      *this, getCommandPool(CommandPoolSelector::kExecutor));
   command_list_ = std::make_unique<CommandList>(*command_executor_);
+}
+
+CommandExecutionContextUqPtr VulkanDeviceContext::createCommandExecutionContext() const {
+  return std::make_unique<VulkanCommandExecutionContext>(*this, command_timeout_ms_);
 }
 
 VulkanCommandPool& VulkanDeviceContext::getCommandPool(

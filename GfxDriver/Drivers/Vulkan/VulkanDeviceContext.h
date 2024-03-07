@@ -145,6 +145,8 @@ class VulkanDeviceContext : public DeviceContext {
   VulkanCommandPool& getCommandPool(CommandPoolSelector selector) const;
   void resetCommandPools() const override;
 
+  CommandExecutionContextUqPtr createCommandExecutionContext() const override;
+
   VulkanDebugUtils& getDebugUtils() const;
 
   // Utility functions
@@ -171,6 +173,8 @@ class VulkanDeviceContext : public DeviceContext {
   std::unique_ptr<VulkanQueue> graphics_queue_;
   std::unique_ptr<VulkanQueue> compute_queue_;
   std::unique_ptr<VulkanQueue> transfer_queue_;
+
+  uint32_t command_timeout_ms_;
 
   VulkanWSI* wsi_;
   std::unique_ptr<VulkanSwapchain> swapchain_;

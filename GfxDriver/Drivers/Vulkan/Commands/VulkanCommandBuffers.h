@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string_view>
 
 #include <vulkan/vulkan.h>
@@ -142,5 +143,7 @@ class VulkanCommandPool : boost::noncopyable {
   // Order is not guaranteed to match submission order due to freelist usage
   void logPendingBufferNames(logger::Severity severity) const;
 };
+
+using VulkanCommandPoolUqPtr = std::unique_ptr<VulkanCommandPool>;
 
 }  // namespace gfx

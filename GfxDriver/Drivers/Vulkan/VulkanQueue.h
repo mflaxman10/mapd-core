@@ -1,5 +1,6 @@
 #pragma once
 
+#include <mutex>
 #include <string>
 
 #include <vulkan/vulkan.h>
@@ -41,6 +42,7 @@ class VulkanQueue : boost::noncopyable {
   VkQueue vk_queue_;
   uint32_t family_index_;
   bool is_device_lost_;
+  std::mutex submit_mutex_;
 
   void checkForDeviceLost(VkResult result);
 };

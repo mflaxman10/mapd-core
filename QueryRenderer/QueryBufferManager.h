@@ -1,12 +1,9 @@
 #pragma once
 
 #include <string_view>
-#include <vector>
 
 #include "DataMgr/DataMgr.h"
 #include "GfxDriver/Resources/BufferAllocator.h"
-#include "GfxDriver/Resources/Enums.h"
-#include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxInterop/BufferMemoryDescriptor.h"
 #include "QueryRenderer/QueryBufferAllocator.h"
 #include "QueryRenderer/SlabAddressTable.h"

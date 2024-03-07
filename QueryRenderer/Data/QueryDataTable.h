@@ -13,8 +13,6 @@
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/Resources/VertexBuffer.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"

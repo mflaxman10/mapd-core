@@ -6,7 +6,6 @@
 #include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/StringTransform.h"

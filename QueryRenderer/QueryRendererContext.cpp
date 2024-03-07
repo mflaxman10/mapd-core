@@ -2,17 +2,13 @@
 
 #include <png.h>
 #include <cstring>
-#include <thread>
 #include <vector>
 
 #include <rapidjson/error/en.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
-#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/ResourceManager.h"
-#include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
@@ -21,7 +17,6 @@
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRenderManager.h"  // for enums only
-#include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"

@@ -16,8 +16,6 @@
 
 #include "QueryRenderer/RenderCmdQueue.h"
 
-#include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/RenderError.h"
 #include "Shared/nvtx_helpers.h"
 #include "Shared/scope.h"
 

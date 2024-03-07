@@ -3,14 +3,15 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "QueryRenderer/Enums.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/PendingRenderClosure.h"
+#include "QueryRenderer/PngData.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/ThriftUtils.h"
 #include "QueryRenderer/Utils/StringUtils.h"
-#include "Shared/DbObjectKeys.h"
 #include "ThriftHandler/DBHandler.h"
 #include "gen-cpp/calciteserver_types.h"
 
@@ -109,6 +110,7 @@ void RenderHandler::Impl::render_vega(
     std::string&& vega_json,
     const int32_t compression_level,
     const std::string& nonce) {
+  RENDER_LOG_SCOPE();
   _return.execution_time_ms = 0;
   _return.render_time_ms = 0;
   _return.nonce = nonce;
@@ -318,6 +320,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
     const bool column_format,
     const int32_t pixel_radius,
     const std::string& nonce) {
+  RENDER_LOG_SCOPE();
   _return.nonce = nonce;
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
@@ -432,6 +435,7 @@ RenderHandler::Impl::QueryLockState::QueryLockState()
 
 void RenderHandler::Impl::QueryLockState::takeOwnershipOfTableLocks(
     lockmgr::LockedTableDescriptors&& table_descriptor_locks) {
+  RENDER_LOG_SCOPE();
   CHECK(execute_read_lock_ && execute_read_lock_.owns_lock())
       << "Execute read lock needs to be acquired first before table descriptor locks";
   CHECK_EQ(table_descriptor_locks_.size(), 0ul);
@@ -442,10 +446,12 @@ std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
     const std::string& query_str,
     RenderInfo& render_info,
     QueryLockState* query_lock_state) {
+  RENDER_LOG_SCOPE();
   auto query_state =
       db_handler_->create_query_state(render_info.getSessionInfoPtr(), query_str);
 
   const bool acquire_locks = query_lock_state != nullptr;
+  RENDER_LOG() << "*** calling parse_to_ra (calcite)";
   auto [thrift_plan_result, locks] =
       db_handler_->parse_to_ra(query_state->createQueryStateProxy(),
                                query_str,
@@ -476,6 +482,7 @@ std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
 ExecutionResult RenderHandler::Impl::sqlExecute(
     const std::shared_ptr<const Catalog_Namespace::SessionInfo>& session_info,
     const std::string& sql_query_str) {
+  RENDER_LOG_SCOPE();
   ExecutionResult exec_result;
   lockmgr::LockedTableDescriptors locks;
   auto query_state = db_handler_->create_query_state(session_info, sql_query_str);

@@ -1,5 +1,6 @@
 #include "QueryRenderer/Data/Transforms/Utils.h"
 
+#include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXform.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Transforms/Formula/FormulaXform.h"
@@ -10,6 +11,7 @@ namespace QueryRenderer {
 XformShPtr createTransform(const QueryRendererContext& ctx,
                            const QueryDataTableShPtr& source_data_ptr,
                            const JSONLocation& obj_loc) {
+  RENDER_LOG_SCOPE();
   CHECK(source_data_ptr);
   RUNTIME_EX_ASSERT(obj_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(

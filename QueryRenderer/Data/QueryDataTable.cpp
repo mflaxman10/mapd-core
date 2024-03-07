@@ -1,7 +1,5 @@
 #include "QueryRenderer/Data/QueryDataTable.h"
 
-#include <sstream>
-
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 

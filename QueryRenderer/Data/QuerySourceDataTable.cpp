@@ -1,8 +1,8 @@
-#include "QuerySourceDataTable.h"
-#include "../QueryRendererContext.h"
-#include "Transforms/BaseXform.h"
-#include "Transforms/Utils.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/QuerySourceDataTable.h"
+#include "QueryRenderer/Data/Transforms/BaseXform.h"
+#include "QueryRenderer/Data/Transforms/Utils.h"
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/QueryRendererContext.h"
 
 namespace QueryRenderer {
 

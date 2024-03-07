@@ -28,6 +28,11 @@ endif()
 
 add_library(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_SOURCES})
 
+if(ENABLE_RENDER_LOGGER)
+  message(STATUS "Render logging enabled for ExecuteRenderInterface")
+  target_compile_definitions(ExecuteRenderInterface PUBLIC "ENABLE_RENDER_LOGGER")
+endif()
+
 if(ENABLE_CUDA)
   target_compile_options(ExecuteRenderInterface PUBLIC $<$<COMPILE_LANGUAGE:CUDA>:
     -Xcudafe --diag_suppress=virtual_function_decl_hidden>)

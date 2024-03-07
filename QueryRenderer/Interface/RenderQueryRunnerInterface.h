@@ -1,7 +1,5 @@
 #pragma once
 
-#include <functional>
-
 #include <boost/noncopyable.hpp>
 
 #include "QueryRenderer/Interface/RenderQueryExecuteData.h"

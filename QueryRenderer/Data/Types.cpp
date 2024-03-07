@@ -1,5 +1,6 @@
 #include "QueryRenderer/Data/Types.h"
 
+#include "GfxDriver/RenderError.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {

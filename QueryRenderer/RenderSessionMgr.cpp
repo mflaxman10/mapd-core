@@ -3,7 +3,6 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
 #include "Logger/Logger.h"
-#include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
 
 namespace QueryRenderer {

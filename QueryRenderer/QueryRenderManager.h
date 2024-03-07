@@ -12,8 +12,6 @@
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSessionKey.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"
-#include "QueryRenderer/Interop/Types.h"
-#include "QueryRenderer/PngData.h"
 #include "QueryRenderer/RenderSession.h"
 #include "QueryRenderer/Types.h"
 

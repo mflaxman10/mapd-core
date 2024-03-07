@@ -1,14 +1,11 @@
 #pragma once
 
-#include "GfxDriver/Colors/ColorHCL.h"
-#include "GfxDriver/Colors/ColorHSL.h"
-#include "GfxDriver/Colors/ColorLAB.h"
-#include "GfxDriver/Colors/ColorRGBA.h"
-#include "GfxDriver/Resources/BufferLayout.h"
+#include <memory>
+
+#include "GfxDriver/Colors/Types.h"
+#include "GfxDriver/TypeGLSL.h"
 #include "Shared/EnumBitmaskOps.h"
 #include "Shared/sqltypes.h"
-
-#include <memory>
 
 namespace QueryRenderer {
 

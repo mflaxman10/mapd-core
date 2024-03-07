@@ -8,7 +8,7 @@
 
 #include "CudaMgr/CudaMgr.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustGeo.h"
-#include "Geospatial/Transforms.h"
+#include "GfxDriver/RenderLogger.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/GpuRtConstants.h"
 #include "QueryRenderer/Cache/LineMgr.h"
@@ -16,13 +16,13 @@
 #include "QueryRenderer/Cache/RasterMeshMgr.h"
 #include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
 #include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/Interface/RenderQueryExecuteData.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/AnalyzerUtils.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
 #include "Shared/measure.h"  // for timing of RS scan in renderResultPolygonsNonInSitu
 #include "Shared/scope.h"
 #include "Shared/thread_count.h"
-#include "Utils/ChunkAccessorTable.h"
 
 #ifdef HAVE_CUDA
 #include "GfxInterop/Utils/CudaErrorCheck.h"
@@ -498,6 +498,7 @@ auto get_unique_line_column_index_from_targets =
 }  // namespace
 
 uint64_t RenderResultProcessor::renderPointsInSitu(RenderInfo& render_info) {
+  RENDER_LOG_SCOPE();
   // we should only get here if we have in-situ data ready
   CHECK(render_info.isInSitu());
 
@@ -537,6 +538,7 @@ uint64_t RenderResultProcessor::renderPointsInSitu(RenderInfo& render_info) {
     }
   }
 
+  RENDER_LOG() << "calling render_info.render_allocator_map_ptr->setDataLayout()";
   render_info.render_allocator_map_ptr->setDataLayout(query_data_layout);
 
   auto bytes_per_row = query_data_layout->convertToBufferLayout()->getNumBytesPerItem();
@@ -680,6 +682,7 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
+  RENDER_LOG_SCOPE();
   const auto session_id = session.get_session_id();
 
   const int gpu_idx = render_manager.getLeastSubscribedGpuId();
@@ -2516,6 +2519,7 @@ uint64_t RenderResultProcessor::renderPolygonsNonInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
+  RENDER_LOG_SCOPE();
   CHECK(data_loc && data_loc->isValid());
 
   const auto& rows = results.getRows();
@@ -2545,6 +2549,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
+  RENDER_LOG_SCOPE();
   CHECK(render_info.isInSitu());
   CHECK(data_loc && data_loc->isValid());
 
@@ -3130,6 +3135,7 @@ uint64_t RenderResultProcessor::renderPointsNonInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
+  RENDER_LOG_SCOPE();
   CHECK(render_info.render_allocator_map_ptr && !render_info.isInSitu());
 
   const auto session_id = session.get_session_id();
@@ -3193,6 +3199,7 @@ uint64_t RenderResultProcessor::processRasterMeshNonInsitu(
     const RasterMeshMetadata& raster_mesh_metadata,
     const JSONLocation& data_loc,
     RenderInfo& render_info) {
+  RENDER_LOG_SCOPE();
   const int gpu_idx = render_manager.getLeastSubscribedGpuId();
   VLOG(1) << "Selected gpu " << gpu_idx << " for non-insitu raster mesh render";
 

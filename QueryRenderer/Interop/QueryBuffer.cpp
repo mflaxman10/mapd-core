@@ -1,6 +1,7 @@
 #include "QueryRenderer/Interop/QueryBuffer.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/QueryBufferManager.h"
 #include "Shared/scope.h"
@@ -121,6 +122,8 @@ uint64_t QueryLayoutBuffer::getNumBytes() const {
 
 uint64_t QueryLayoutBuffer::getNumUsedBytes(
     const QueryDataLayoutShPtr& layout_ptr) const {
+  RENDER_LOG_SCOPE() << "layoutptr:" << layout_ptr << "  hasBeenConverted:"
+                     << (layout_ptr ? layout_ptr->hasBeenConverted() : false);
   CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
   return getLayoutManager().getNumUsedBytes(layout_ptr ? layout_ptr->getBufferLayout()
                                                        : nullptr);
@@ -193,6 +196,7 @@ void QueryLayoutBuffer::setQueryDataLayout(
     const QueryDataLayoutShPtr& query_data_layout_ptr,
     const uint64_t used_bytes,
     const uint64_t offset_bytes) {
+  RENDER_LOG_SCOPE() << "query_data_layout_ptr=" << query_data_layout_ptr;
   CHECK(query_data_layout_ptr);
 
   // TODO(croot): the runtime logic based on buffer type could be pushed down a level or

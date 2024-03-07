@@ -134,7 +134,7 @@ std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
 QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                     QueryRendererContext& ctx,
                                     const std::string& name) {
-  RENDER_LOG_SCOPE();
+  RENDER_LOG_SCOPE() << "name: " << name;
   std::string table_name{name};
   if (!table_name.length()) {
     table_name = getDataTableNameFromJSONObj(json_loc);
@@ -153,6 +153,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                            "has an empty name. It must have a name."));
 
   auto const [input_format, output_format] = getDataIOFormatsFromJSONObj(json_loc);
+  RENDER_LOG() << "input_format: " << input_format;
   switch (input_format) {
     case DataInputFormat::kSQL:
       switch (output_format) {

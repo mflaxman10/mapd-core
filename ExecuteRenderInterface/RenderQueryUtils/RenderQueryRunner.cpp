@@ -2,11 +2,10 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RelScanTree.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderRelAlgUtils.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
-#include "LockMgr/LockMgr.h"
+#include "GfxDriver/RenderLogger.h"
 #include "QueryEngine/RelAlgDag.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/Data/Enums/DataFormatType.h"
@@ -14,7 +13,6 @@
 #include "QueryRenderer/QueryDataLayout.h"
 #include "Shared/measure.h"
 #include "ThriftHandler/DBHandler.h"
-
 namespace QueryRenderer {
 
 namespace {
@@ -83,13 +81,16 @@ RenderQueryRunner::RenderQueryRunner(DBHandler& db_handler,
                                g_enable_dynamic_watchdog,
                                g_dynamic_watchdog_time_limit,
                                db_handler.system_parameters_.gpu_input_mem_limit,
-                               db_handler.jit_debug_}) {}
+                               db_handler.jit_debug_}) {
+  RENDER_LOG_SCOPE();
+}
 
 void RenderQueryRunner::setUseParallelExecutors(const bool use_parallel_executors) {
   use_parallel_executors_ = use_parallel_executors;
 }
 
 void RenderQueryRunner::notifyQueryExecutionComplete() const {
+  RENDER_LOG_SCOPE();
   if (render_info_.render_allocator_map_ptr) {
     render_info_.render_allocator_map_ptr->prepForRendering(nullptr);
   }
@@ -101,6 +102,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
     const JSONLocation*,
     const RenderQueryOptions& query_opts,
     const RenderQuerySpecialtyType render_query_type) {
+  RENDER_LOG_SCOPE();
   CHECK(render_query_type == RenderQuerySpecialtyType::kPolys)
       << "pre-parse of the render-queries are currently only supported for POLYS";
 
@@ -198,6 +200,7 @@ T get_numeric_column(const TargetValue& value) {
 ExecutionResult execute_validate_prequery(MeshValidateInputState& state,
                                           const JSONLocation& json_loc,
                                           const std::string& query_string) {
+  RENDER_LOG_SCOPE();
   try {
     return state.sqlExecute(query_string);
   } catch (const std::exception& e) {
@@ -479,6 +482,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     const RenderQueryOptions& query_opts,
     const RenderQuerySpecialtyType render_query_type,
     const heavyai::InSituFlags insitu_flags) {
+  RENDER_LOG_SCOPE();
   // reset any layouts from prior executions
   render_info_.reset(query_opts, insitu_flags);
 
@@ -603,6 +607,7 @@ std::unique_ptr<RelAlgDag> RenderQueryRunner::buildRelAlgDagAndClassifyRender(
     RenderInfo& render_info,
     const ServerRole server_role,
     const std::string& query_ra) {
+  RENDER_LOG_SCOPE();
   auto rel_alg_dag = RelAlgDagBuilder::buildDag(query_ra, false);
 
   // build an alternate bi-directional tree representation of the dag for easier
@@ -633,6 +638,7 @@ ExecutionResult RenderQueryRunner::validateQuery(
     RenderInfo& render_info,
     std::unique_ptr<RelAlgDag> rel_alg_dag,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
+  RENDER_LOG_SCOPE();
   ExecutionResult result;
 
   auto timer = DEBUG_TIMER(__func__);
@@ -673,6 +679,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
     RenderInfo& render_info,
     std::unique_ptr<RelAlgDag> rel_alg_dag,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
+  RENDER_LOG_SCOPE();
   const auto& session_info = render_info.getSessionInfo();
   CompilationOptions compilation_opts;
   ExecutionOptions execution_opts;
@@ -724,6 +731,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
+  RENDER_LOG_SCOPE();
   // now run the query
   auto rtnData = executeRenderQuery(render_timer,
                                     std::move(rel_alg_dag),
@@ -743,6 +751,7 @@ void RenderQueryRunner::initRenderAllocator() {
 
 SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
     const RenderQuerySpecialtyType render_query_type) {
+  RENDER_LOG_SCOPE();
   // maintains the list of tables/views used in the query
   SQLSelectedTableContainer sql_selected_tables;
 
@@ -764,6 +773,7 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
 
 std::pair<ExecutionResult, QueryDataLayoutShPtr>
 RenderQueryRunner::getDataLayoutFromRelAlgDag(std::unique_ptr<RelAlgDag> rel_alg_dag) {
+  RENDER_LOG_SCOPE();
   auto result = validateQuery(
       render_handler_, render_info_, std::move(rel_alg_dag), render_query_exec_opts_);
   return std::make_pair(
@@ -779,6 +789,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
+  RENDER_LOG_SCOPE();
   const auto& session_info = render_info_.getSessionInfo();
 
   // TODO(croot): have a utility function to execute queries, probably in DBHandler

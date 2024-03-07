@@ -16,7 +16,6 @@
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/VegaParser.h"
-#include "Shared/scope.h"
 
 #define USE_SSE_UNPREMULT 0
 #if USE_SSE_UNPREMULT

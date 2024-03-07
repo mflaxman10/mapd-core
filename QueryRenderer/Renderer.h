@@ -1,7 +1,5 @@
 #pragma once
 
-#include <string>
-
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Types.h"
 

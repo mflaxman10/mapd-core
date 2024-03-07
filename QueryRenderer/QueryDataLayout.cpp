@@ -1,5 +1,6 @@
 #include "QueryRenderer/QueryDataLayout.h"
 
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #include "QueryRenderer/Utils/AnalyzerUtils.h"
@@ -188,6 +189,7 @@ size_t QueryDataLayout::numAttributes() const {
 }
 
 BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
+  RENDER_LOG_SCOPE() << "this=" << this << "  converted_layout_=" << converted_layout_;
   auto populate_layout = [this](auto* layout) {
     for (const auto& alias_info : alias_info_map_->alias_infos_) {
       auto buffer_attr_type =

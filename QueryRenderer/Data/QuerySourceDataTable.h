@@ -1,11 +1,13 @@
 #pragma once
 
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/AggXform.h"
-#include "QueryRenderer/Data/Transforms/Formula/FormulaXform.h"
+#include "QueryRenderer/Data/Transforms/BaseXform.h"
+#include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Data/Transforms/XformOp.h"
 #include "QueryRenderer/Data/Types.h"
-
+#include "QueryRenderer/Interop/InteropBufferMgr.h"
+#include "QueryRenderer/QueryRendererContext.h"
 namespace QueryRenderer {
 
 class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON {

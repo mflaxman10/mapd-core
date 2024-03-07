@@ -16,8 +16,6 @@
 
 #pragma once
 
-#include "Shared/ShapeDrawData.h"
-
 #include <boost/geometry.hpp>
 #include <boost/geometry/geometries/box.hpp>
 #include <boost/geometry/geometries/point.hpp>

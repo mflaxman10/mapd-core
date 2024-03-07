@@ -1,5 +1,6 @@
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
+#include "GfxDriver/Resources/BufferLayout.h"
 #include "QueryRenderer/QueryDataLayout.h"
 
 namespace QueryRenderer {

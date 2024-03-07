@@ -12,7 +12,6 @@
 #include "QueryRenderer/Data/QueryDataTableSQL.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
-#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Types.h"

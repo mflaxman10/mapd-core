@@ -14,6 +14,7 @@
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
+#include "QueryRenderer/PngData.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/RenderCmdQueue.h"
 #include "QueryRenderer/RenderSessionMgr.h"
@@ -444,6 +445,7 @@ RenderPixels QueryRenderManager::executeDistributedCompositeRenderInternal(
 RenderRequestInfo QueryRenderManager::runRenderRequest(
     const RenderSession& render_session,
     RenderQueryRunnerUqPtr render_query_runner) {
+  RENDER_LOG_SCOPE();
   auto render_timer = std::make_shared<RenderQueryExecuteTimer>();
   std::lock_guard<std::mutex> render_lock(render_mutex_);
 
@@ -469,6 +471,7 @@ std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
     size_t x,
     size_t y,
     size_t pixel_radius) {
+  RENDER_LOG_SCOPE();
   std::lock_guard<std::mutex> render_lock(render_mutex_);
 
   HitInfo hit_info;
@@ -492,6 +495,7 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
     const ResultCacheId cache_id,
     const int64_t rowid_to_unpack/*,
     const ResultSet::GeoReturnType geo_return_type*/) const {
+  RENDER_LOG_SCOPE();
   // Since ids go from 0 to numitems-1 and we store the ids as uints, we set a 0 in
   // the id buffers for pixels without hit-test data, and all other rowids are offset by
   // 1 in the shaders. That +1 offset should've been accounted for in

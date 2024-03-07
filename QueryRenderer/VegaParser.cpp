@@ -6,7 +6,6 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
-#include "QueryRenderer/Data/QueryDataTable.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Marks/Utils.h"

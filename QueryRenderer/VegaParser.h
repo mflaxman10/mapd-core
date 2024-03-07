@@ -2,7 +2,6 @@
 
 #include <array>
 #include <string>
-#include <utility>
 
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Projections/Types.h"

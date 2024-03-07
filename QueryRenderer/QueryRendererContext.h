@@ -6,14 +6,11 @@
 #include <boost/multi_index_container.hpp>
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Math/Matrix2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
-#include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
-#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/Projections/Types.h"

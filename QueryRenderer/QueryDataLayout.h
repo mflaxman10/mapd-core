@@ -1,10 +1,8 @@
 #pragma once
 
-#include <map>
 #include <string>
 
-#include "GfxDriver/Resources/BufferLayout.h"
-#include "QueryRenderer/Data/Types.h"
+#include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Projections/Types.h"
 #include "QueryRenderer/Utils/TypeUtils.h"
 

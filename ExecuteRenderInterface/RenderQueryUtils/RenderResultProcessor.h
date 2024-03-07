@@ -1,7 +1,5 @@
 #pragma once
 
-#include <memory>
-
 #include "ExecuteRenderInterface/RenderQueryUtils/Metadata/RasterMeshMetadata.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"

@@ -19,7 +19,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
                              const RenderSessionKey& render_session_key);
 
   RenderQueryRunner() = delete;
-  virtual ~RenderQueryRunner() override = default;
+  ~RenderQueryRunner() override = default;
 
   static void setUseParallelExecutors(const bool use_parallel_executors);
 

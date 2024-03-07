@@ -1,14 +1,11 @@
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 
 #include "GfxDriver/RenderLogger.h"
-#include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/Data/Types.h"
-#include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
-#include "Shared/StringTransform.h"
 
 namespace QueryRenderer {
 
@@ -37,6 +34,7 @@ gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboBufferLayout() const {
 
 bool BaseQueryDataTableSQLJSON::updateFromJSONObj(const JSONLocation& json_loc,
                                                   const bool force_update) {
+  RENDER_LOG_SCOPE() << "force_update: " << force_update;
   bool cache_up_to_date = true;
   if (!force_update && ctx_.isJSONCacheUpToDate(json_path_, json_loc) &&
       (cache_up_to_date = isInternalCacheUpToDate())) {
@@ -71,6 +69,7 @@ void BaseQueryDataTableSQLJSON::clear() {
 void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
     const std::string& sql_query,
     RenderQueryOutput render_query_output) {
+  RENDER_LOG_SCOPE();
   query_sql_.addQueryToCache(
       sql_query, render_query_output, ctx_.getGlobalContext().getRenderQueryCacheMap());
 }
@@ -79,6 +78,7 @@ void BaseQueryDataTableSQLJSON::compareLayoutsAndUpdateChangedFlags(
     QDTLayoutChangedFlags layout_change_type,
     const QueryDataLayout* orig_layout,
     const QueryDataLayout* curr_layout) {
+  RENDER_LOG_SCOPE();
   if (orig_layout != curr_layout &&
       (!orig_layout || !curr_layout || *orig_layout != *curr_layout)) {
     layout_changed_flags_ |= layout_change_type;
@@ -90,6 +90,7 @@ void BaseQueryDataTableSQLJSON::compareLayoutsAndUpdateChangedFlags(
 bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
                                              const OptionalStr& sql_query_override,
                                              const heavyai::InSituFlags insitu_flags) {
+  RENDER_LOG_SCOPE();
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
   // be wasteful to do here is if this data is not referenced at all when

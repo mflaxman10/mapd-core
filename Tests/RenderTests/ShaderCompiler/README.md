@@ -9,7 +9,13 @@ Fast symbol Manual files are generated via 2 different builder files:
 * `FastSymbolTest.json` vega generates `fastSymbolTemplate.vert.builder` and `fastSymbolTemplate.frag.builder`
 * `FastSymbolTest_angle.json` vega generates `fastSymbolTemplate_passthru.vert.builder` and `fastSymbolTemplate.geom.builder`
 
-Until we can control artifacts with vega metadata, the easiest way to generate artifacts is by using the environment variable control in Debug builds:
+To generate artifacts:
 
 * Specify a path to save the artifacts to using `OMNISCI_shader_artifact_path`. This is generally useful so may as well add it to your .bashrc
-* Start omnsci_server, first with `OMNISCI_always_save_shader_artifacts=builder` to generate the .builder serializations for all shaders. Restart the server this time setting `OMNISCI_always_save_shader_artifacts=spirv` to save out the spirv. This can be done in one run using `OMNISCI_always_save_shader_artifacts=all`, but that produces a lot of extra files as well (I may add a `tests` artifact type that just spits out stuff needed by the test infrastructure.
+* Paste the vega json from a file in `Tests/RenderTests/ShaderCompiler/Manual/Vega` into `vega-editor`. The `.builder` and `.spv` files will automatically be written into a subfolder in `OMNISCI_shader_artifact_path`
+* Copy the files into the `Inputs` (`.builder`) and `Results` (`.spv`) directories
+
+To recreate just the `.spv` files from existing `.builder` files:
+
+* Run `ShaderCompilerTest --regenerate-spv`
+* This should generally only be used when the toolchain is updated (e.g. glslang changes). For anything that potentially impacts builder structure prefer using the `.spv` files generated with the `.builder` files

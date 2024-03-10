@@ -437,14 +437,16 @@ gfx::ShaderManager::BuilderShPtr BaseScale::getShaderSubBuilder(
     updated_flags |= accum_state_->updateScaleShaderBuilder(ref, *sub_builder);
   }
 
+  gfx::ShaderManager::Builder::NameMap name_map;
+
   if ((ScaleShaderUpdateFlags::kDomain & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
     auto glsl_type_to_use =
         ref != nullptr ? ref->getDomainTypeGLSL() : getDomainTypeGLSL(false);
     CHECK(glsl_type_to_use);
     auto glsl_type = glsl_type_to_use->declString();
-    sub_builder->replaceFirstTag("domainType", glsl_type);
-    sub_builder->replaceAllTags("domainTypeEnum", glsl_type_to_use->enumString());
+    name_map.emplace_back("<domainType>", glsl_type);
+    name_map.emplace_back("<domainTypeEnum>", glsl_type_to_use->enumString());
   }
 
   if ((ScaleShaderUpdateFlags::kRange & updated_flags) == ScaleShaderUpdateFlags::kNone) {
@@ -454,23 +456,25 @@ gfx::ShaderManager::BuilderShPtr BaseScale::getShaderSubBuilder(
         ref != nullptr ? ref->getRangeTypeGLSL() : getRangeTypeGLSL(true);
     CHECK(glsl_type_to_use);
     auto glsl_type = glsl_type_to_use->declString();
-    sub_builder->replaceFirstTag("rangeType", glsl_type);
-    sub_builder->replaceAllTags("rangeTypeEnum", glsl_type_to_use->enumString());
+    name_map.emplace_back("<rangeType>", glsl_type);
+    name_map.emplace_back("<rangeTypeEnum>", glsl_type_to_use->enumString());
   }
 
   if ((ScaleShaderUpdateFlags::kNumDomains & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
-    sub_builder->replaceFirstTag("numDomains", std::to_string(getDomainData()->size()));
+    name_map.emplace_back("<numDomains>", std::to_string(getDomainData()->size()));
   }
 
   if ((ScaleShaderUpdateFlags::kNumRanges & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
-    sub_builder->replaceFirstTag("numRanges", std::to_string(getRangeData()->size()));
+    name_map.emplace_back("<numRanges>", std::to_string(getRangeData()->size()));
   }
 
   // TODO(scb): global accum flag? scoped to scale? etc.
-  sub_builder->replaceAllTags("doAccum", std::to_string(enable_accum));
-  sub_builder->replaceAllTags("name", name_ + extra_suffix);
+  name_map.emplace_back("<doAccum>", std::to_string(enable_accum));
+  name_map.emplace_back("<name>", name_ + extra_suffix);
+
+  sub_builder->replaceAllMultiple(std::move(name_map));
 
   impl_->modifyShaderTemplate(*sub_builder);
 

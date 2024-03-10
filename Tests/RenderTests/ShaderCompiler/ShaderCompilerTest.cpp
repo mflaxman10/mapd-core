@@ -216,13 +216,13 @@ static std::vector<FromFileTestInfo> builder_to_spirv_renderer_cases({
     {"Renderer", "SeparateMultiSample.frag"}});
 
 static std::vector<FromFileTestInfo> builder_to_spirv_legacy_cases({
-    {"Manual", "fastSymbolTemplate.frag"},
-    {"Manual", "fastSymbolTemplate.geom"},
-    {"Manual", "fastSymbolTemplate.vert"},
-    {"Manual", "fastSymbolTemplate_passthru.vert"},
-    {"Manual", "lineTemplate.frag"},
-    {"Manual", "lineTemplate.geom"},
-    {"Manual", "lineTemplate.vert"},
+    // {"Manual", "fastSymbolTemplate.frag"},
+    // {"Manual", "fastSymbolTemplate.geom"},
+    // {"Manual", "fastSymbolTemplate.vert"},
+    // {"Manual", "fastSymbolTemplate_passthru.vert"},
+    // {"Manual", "lineTemplate.frag"},
+    // {"Manual", "lineTemplate.geom"},
+    // {"Manual", "lineTemplate.vert"},
     {"Manual", "pointTemplate.frag"},
     {"Manual", "pointTemplate.vert"}});
 // clang-format on
@@ -231,7 +231,7 @@ INSTANTIATE_TEST_SUITE_P(Renderer,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_renderer_cases));
 
-INSTANTIATE_TEST_SUITE_P(DISABLED_Legacy,
+INSTANTIATE_TEST_SUITE_P(Legacy,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_legacy_cases));
 

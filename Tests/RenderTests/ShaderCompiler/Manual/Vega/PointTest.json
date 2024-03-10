@@ -2,7 +2,7 @@
   "usermeta": {
     "shortName": "ShaderCompilerTest-PointTest",
     "shaderArtifacts": [
-      "builder"
+      "builder", "spirv"
     ]
   },
   "width": $width,

@@ -202,7 +202,6 @@ GlslangWrapper::~GlslangWrapper() {
 GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     const std::string& pretty_name,
     const std::string& shader_source,
-    const std::string& preamble,
     const std::string& entry_point,
     const ShaderStage in_shader_stage,
     const SubroutineMap& func_rebind_map) {
@@ -214,16 +213,12 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   auto glslang_shader_stage = shader_stage_to_glslang_enum(in_shader_stage);
   auto shader = std::make_unique<glslang::TShader>(glslang_shader_stage);
 
-  // We embed the #version tag in the preamble string, which conflicts with
-  // glslang's handling of its integrated preamble feature, so we just use the preamble
-  // as the first string in the string array.
-  std::array<const char*, 2> strings{preamble.c_str(), shader_source.c_str()};
-  std::array<int, 2> lengths{static_cast<int>(preamble.size()),
-                             static_cast<int>(shader_source.size())};
+  auto const* src_c_str = shader_source.c_str();
+  auto str_len = static_cast<int>(shader_source.size());
   spirv_t rtn_spirv;
   std::string error_string;
 
-  shader->setStringsWithLengths(strings.data(), lengths.data(), 2);
+  shader->setStringsWithLengths(&src_c_str, &str_len, 1);
   if (!entry_point.empty()) {
     // These both need to be set if source language is GLSL (HLSL is different)
     shader->setEntryPoint(entry_point.c_str());
@@ -248,8 +243,7 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     error_string =
         "Error parsing shader \"" + pretty_name + "\":\n" + shader->getInfoLog() + "\n";
 #ifndef NDEBUG
-    error_string += "Preamble:\n" + preamble + "End Preamble\n" + "\nShader Source:\n" +
-                    shader_source + "\nEnd Shader Source\n";
+    error_string += "\nShader Source:\n" + shader_source + "\nEnd Shader Source\n";
 #endif
     return {rtn_spirv, error_string};
   }

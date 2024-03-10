@@ -19,8 +19,7 @@ namespace gfx {
 // blob.
 
 class ShaderManager : boost::noncopyable {
-  // <source, preamble>
-  using ProcessResult = std::pair<std::string, std::string>;
+  using ProcessResult = std::string;
 
  public:
   explicit ShaderManager(LibraryUqPtr library);
@@ -54,6 +53,7 @@ class ShaderManager : boost::noncopyable {
   class Builder {
    public:
     enum class Requirements { kNothing = 0, kSaveArtifacts = 1 << 0 };
+    using NameMap = std::vector<std::pair<std::string, std::string>>;
 
     struct ConstructionArgs {
       std::string template_name;
@@ -73,6 +73,7 @@ class ShaderManager : boost::noncopyable {
       kReplaceFirstTag,
       kReplaceAllTags,
       kReplaceAll,
+      kReplaceAllMultiple,
       kPrependTemplate,
       kAppendTemplate,
       kReplaceTemplate,
@@ -114,6 +115,7 @@ class ShaderManager : boost::noncopyable {
     // to revisit interactions between the builder and the prop writers
     void replaceAll(std::string search_str, std::string new_str);
 
+    void replaceAllMultiple(NameMap&& name_map);
     //
     // Tag marker substitutions.
     // Tags are built automatically from the input string so passing "foo" for tag_str
@@ -229,12 +231,15 @@ class ShaderManager : boost::noncopyable {
       std::string str1;
       std::string str2;
       std::shared_ptr<Builder> sub_builder;
+      NameMap name_map;
       bool is_required;
       explicit Operator(OpType type,
                         std::string str1,
                         std::string str2,
                         std::shared_ptr<Builder> sub_builder,
                         bool is_required);
+
+      explicit Operator(OpType type, NameMap&& name_map);
     };
 
     void addOperator(OpType type,
@@ -242,6 +247,8 @@ class ShaderManager : boost::noncopyable {
                      std::string str2 = std::string(),
                      std::shared_ptr<Builder> sub_builder = nullptr,
                      bool is_required = false);
+
+    void addOperator(OpType type, NameMap&& name_mapping);
 
     std::vector<Operator> op_list_;
     SubroutineMap subroutine_map_;
@@ -303,7 +310,11 @@ class ShaderManager : boost::noncopyable {
 
   GlslangWrapperUqPtr glslang_wrapper_;
 
-  void processOperators(Builder& builder, SubroutineMap* rebind_map) const;
+  void processOperators(Builder& builder,
+                        SubroutineMap* rebind_map,
+                        bool is_sub_builder) const;
+
+  std::string buildExtensionAndIncludesString(Builder& builder) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization

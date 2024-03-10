@@ -2,7 +2,7 @@
   "usermeta": {
     "shortName": "ShaderCompilerTest-PolyTest",
     "shaderArtifacts": [
-      "builder"
+      "builder", "spirv"
     ]
   },
   "width" : 1024,

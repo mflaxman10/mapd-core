@@ -3,8 +3,8 @@
   "operators": [
     {
       "name": "kReplaceFirstTag",
-      "string1": "VertexInputs",
-      "string2": "FragShaderInputs {\n  layout (location = 0) flat vec4 fColor;\n  layout (location = 2) flat float fPointSize;\n  layout (location = 3) flat uint64_t fRowId;\n}",
+      "string1": "FragmentShaderInputs",
+      "string2": "FragmentShaderInputs {\n  layout (location = 0) flat uint64_t fRowId;\n  layout (location = 1) flat vec4 fColor;\n  layout (location = 2) flat float fPointSize;\n}",
       "required": false
     },
     {
@@ -21,200 +21,14 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTxType",
-      "string2": "double",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTxEnum",
-      "string2": "DOUBLE",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTxType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTxEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTopacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTopacityEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTopacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTopacityEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillColorType",
-      "string2": "vec4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillColorEnum",
-      "string2": "FLOAT_VEC4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillColorType",
-      "string2": "vec4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillColorEnum",
-      "string2": "FLOAT_VEC4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTyType",
-      "string2": "double",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTyEnum",
-      "string2": "DOUBLE",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTyType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTyEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTsizeType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTsizeEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTsizeType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTsizeEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityEnum",
-      "string2": "FLOAT",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityEnum",
-      "string2": "FLOAT",
+      "string1": "RenderPropertyTypeInfos",
+      "string2": "#define inTx double\n#define inTxEnum DOUBLE\n#define outTx float\n#define outTxEnum FLOAT\n\n#define inTy double\n#define inTyEnum DOUBLE\n#define outTy float\n#define outTyEnum FLOAT\n\n#define inTopacity float\n#define inTopacityEnum FLOAT\n#define outTopacity float\n#define outTopacityEnum FLOAT\n\n#define inTfillColor vec4\n#define inTfillColorEnum FLOAT_VEC4\n#define outTfillColor vec4\n#define outTfillColorEnum FLOAT_VEC4\n\n#define inTfillOpacity float\n#define inTfillOpacityEnum FLOAT\n#define outTfillOpacity float\n#define outTfillOpacityEnum FLOAT\n\n#define inTsize float\n#define inTsizeEnum FLOAT\n#define outTsize float\n#define outTsizeEnum FLOAT\n\n#define useUsize 1\n#define useUfillOpacity 1\n#define useUfillColor 1\n#define useUopacity 1\n",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
       "string1": "useSSBO",
       "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUkey",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUid",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUy",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUx",
-      "string2": "0",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUfillOpacity",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUsize",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUfillColor",
-      "string2": "1",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "useUopacity",
-      "string2": "1",
       "required": false
     },
     {
@@ -231,52 +45,44 @@
         "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
         "operators": [
           {
-            "name": "kReplaceFirstTag",
-            "string1": "domainType",
-            "string2": "double",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "domainTypeEnum",
-            "string2": "DOUBLE",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "rangeType",
-            "string2": "float",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "rangeTypeEnum",
-            "string2": "FLOAT",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numDomains",
-            "string2": "2",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numRanges",
-            "string2": "2",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "doAccum",
-            "string2": "0",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "name",
-            "string2": "x_x",
-            "required": false
+            "name": "kReplaceAllMultiple",
+            "string1": "",
+            "string2": "",
+            "required": false,
+            "name_map": [
+              {
+                "string1": "<domainType>",
+                "string2": "double"
+              },
+              {
+                "string1": "<domainTypeEnum>",
+                "string2": "DOUBLE"
+              },
+              {
+                "string1": "<rangeType>",
+                "string2": "float"
+              },
+              {
+                "string1": "<rangeTypeEnum>",
+                "string2": "FLOAT"
+              },
+              {
+                "string1": "<numDomains>",
+                "string2": "2"
+              },
+              {
+                "string1": "<numRanges>",
+                "string2": "2"
+              },
+              {
+                "string1": "<doAccum>",
+                "string2": "0"
+              },
+              {
+                "string1": "<name>",
+                "string2": "x_x"
+              }
+            ]
           },
           {
             "name": "kReplaceAllTags",
@@ -302,52 +108,44 @@
         "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
         "operators": [
           {
-            "name": "kReplaceFirstTag",
-            "string1": "domainType",
-            "string2": "double",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "domainTypeEnum",
-            "string2": "DOUBLE",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "rangeType",
-            "string2": "float",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "rangeTypeEnum",
-            "string2": "FLOAT",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numDomains",
-            "string2": "2",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numRanges",
-            "string2": "2",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "doAccum",
-            "string2": "0",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "name",
-            "string2": "y_y",
-            "required": false
+            "name": "kReplaceAllMultiple",
+            "string1": "",
+            "string2": "",
+            "required": false,
+            "name_map": [
+              {
+                "string1": "<domainType>",
+                "string2": "double"
+              },
+              {
+                "string1": "<domainTypeEnum>",
+                "string2": "DOUBLE"
+              },
+              {
+                "string1": "<rangeType>",
+                "string2": "float"
+              },
+              {
+                "string1": "<rangeTypeEnum>",
+                "string2": "FLOAT"
+              },
+              {
+                "string1": "<numDomains>",
+                "string2": "2"
+              },
+              {
+                "string1": "<numRanges>",
+                "string2": "2"
+              },
+              {
+                "string1": "<doAccum>",
+                "string2": "0"
+              },
+              {
+                "string1": "<name>",
+                "string2": "y_y"
+              }
+            ]
           },
           {
             "name": "kReplaceAllTags",

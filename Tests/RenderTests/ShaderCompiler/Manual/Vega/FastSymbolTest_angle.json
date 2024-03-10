@@ -2,7 +2,7 @@
   "usermeta":
     {
       "shortName": "ShaderCompilerTest-FastSymbolTest_angle",
-      "shaderArtifacts": ["builder"]
+      "shaderArtifacts": ["builder", "spirv"]
     },
   "width": 1278,
   "height": 1296,

@@ -164,16 +164,23 @@ std::vector<std::string> get_all_substrings(const std::string& s,
 }
 }  // namespace
 
-void Library::Dictionary::build(const Library* library,
-                                const std::vector<Item*>& items,
-                                std::vector<string_size_t>& code_offsets,
-                                const std::string& block_begin_delim,
-                                const std::string& block_end_delim,
-                                const std::string& element_begin_delim,
-                                const std::string& element_end_delim,
-                                writeIndexCB write_cb) {
+void Library::Dictionary::update(const Library* library,
+                                 const std::vector<Item*>& items,
+                                 std::vector<string_size_t>& code_offsets,
+                                 const std::string& block_begin_delim,
+                                 const std::string& block_end_delim,
+                                 const std::string& element_begin_delim,
+                                 const std::string& element_end_delim,
+                                 TransformCB transform_cb,
+                                 WriteIndexCB write_cb) {
   // Map string to dictionary index
   std::unordered_map<std::string, uint32_t> dict_map;
+  // Seed dict_map with the existing dictionary vector
+  for (size_t i = 0; i < dictionary_.size(); ++i) {
+    dict_map[dictionary_[i].str] = i;
+  }
+
+  // Loop over library items extracting blocks and elements
   for (auto* item : items) {
     if (!item->is_initialized) {
       // Extract the block substring containing the elements to scan
@@ -195,8 +202,9 @@ void Library::Dictionary::build(const Library* library,
           auto [itr, did_insert] = dict_map.try_emplace(str, dictionary_.size());
           if (did_insert) {
             // New string found, add it to the dictionary
-            dictionary_.emplace_back(std::move(str),
-                                     library ? &library->get(str) : nullptr);
+            auto& entry = dictionary_.emplace_back(
+                std::move(str), library ? &library->get(str) : nullptr);
+            transform_cb(entry);
           }
           // Add the index for the Entry to the Library::Item
           write_cb(item, itr->second);
@@ -218,7 +226,7 @@ bool Library::Dictionary::isEmpty() const {
 std::ostream& operator<<(std::ostream& os, const gfx::Library::Dictionary& d) {
   int i = 0;
   for (auto const& entry : d.dictionary_) {
-    os << i++ << "  " << entry.str << "\n";
+    os << i++ << "  " << entry.str;
   }
   return os;
 }
@@ -226,7 +234,7 @@ std::ostream& operator<<(std::ostream& os, const gfx::Library::Dictionary& d) {
 void Library::updateDictionaries() {
   // Build extension and include dictionaries
   std::vector<string_size_t> offsets(item_vector_.size(), 0);
-  extension_dict_.build(
+  extension_dict_.update(
       nullptr,
       item_vector_,
       offsets,
@@ -234,16 +242,22 @@ void Library::updateDictionaries() {
       "//</extensions>",
       "#extension ",
       ":",
+      [](Dictionary::Entry& entry) {
+        entry.str = std::string("#extension " + entry.str + " : require\n");
+      },
       [](Item* item, uint32_t index) { item->extension_indices.push_back(index); });
 
-  include_dict_.build(
+  include_dict_.update(
       this,
       item_vector_,
       offsets,
-      "<includes>",
-      "</includes>",
+      "//<includes>",
+      "//</includes>",
       "\"",
       "\"",
+      [](Dictionary::Entry& entry) {
+        entry.str = std::string("#include \"" + entry.str + "\"\n");
+      },
       [](Item* item, uint32_t index) { item->include_indices.push_back(index); });
 
   // Trim extensions and includes from the code string

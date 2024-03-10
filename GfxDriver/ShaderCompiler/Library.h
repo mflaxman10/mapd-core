@@ -58,20 +58,25 @@ class Library {
       explicit Entry(std::string&& str, const Item* item) : str{str}, item{item} {}
     };
 
+    // Callback function for transforming the entry into its complete form that can
+    // inserted directly into a final shader string
+    using TransformCB = std::function<void(Entry&)>;
+
     // Callback function for writing the index into the Library::Item
     // (Library::Item stores vectors of extension and include strings,
     // the callback handles writing to the correct vector)
-    using writeIndexCB = std::function<void(Item*, uint32_t)>;
+    using WriteIndexCB = std::function<void(Item*, uint32_t)>;
 
-    // Build the dictionary
-    void build(const Library* library,           // library for looking up includes
-               const std::vector<Item*>& items,  // items to process
-               std::vector<string_size_t>& code_offsets,  // final code offsets per item
-               const std::string& block_begin_delim,      // code block start delimiter
-               const std::string& block_end_delim,        // code block end delimiter
-               const std::string& element_begin_delim,  // single element start delimiter
-               const std::string& element_end_delim,    // single element end delimiter
-               writeIndexCB write_cb);  // callback to write dictionary index into Item
+    // Update the dictionary
+    void update(const Library* library,           // library for looking up includes
+                const std::vector<Item*>& items,  // items to process
+                std::vector<string_size_t>& code_offsets,  // final code offsets per item
+                const std::string& block_begin_delim,      // code block start delimiter
+                const std::string& block_end_delim,        // code block end delimiter
+                const std::string& element_begin_delim,  // single element start delimiter
+                const std::string& element_end_delim,    // single element end delimiter
+                TransformCB transform_cb,  // callback to modify entry on addition
+                WriteIndexCB write_cb);    // callback to write dictionary index into Item
 
     // Get the Dictionary::Entry for index
     const Entry& get(uint32_t index) const;

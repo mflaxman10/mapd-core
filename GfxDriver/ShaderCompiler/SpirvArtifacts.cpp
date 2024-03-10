@@ -2,7 +2,6 @@
 
 #include <fstream>
 #include <functional>
-#include <iomanip>
 
 #include <glslang/SPIRV/disassemble.h>
 
@@ -26,9 +25,10 @@ std::string get_artifact_pathname() {
   auto env = getenv(artifact_path_env_var);
   if (env != nullptr) {
     filesys::path p(env);
-
+    p.remove_trailing_separator();
     // check existence and make sure it's a directory
     if (filesys::exists(p) && filesys::is_directory(p)) {
+      // Add a preferred separator so string is ready for filename appends
       return p.string() + filesys::path::preferred_separator;
     } else if (shader_artifacts_enabled_in_build()) {
       LOG(WARNING) << "\"" << artifact_path_env_var << "\""

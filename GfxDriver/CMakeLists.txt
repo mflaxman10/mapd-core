@@ -121,6 +121,9 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_LIBS ${SpirvCross_LIBRARIES})
 
+find_package(absl REQUIRED)
+list(APPEND GFXDRIVER_LIBS absl::strings)
+
 add_compile_definitions(VK_INSTANCE_APP_VERS_MAJOR=${MAPD_VERSION_MAJOR})
 add_compile_definitions(VK_INSTANCE_APP_VERS_MINOR=${MAPD_VERSION_MINOR})
 add_compile_definitions(VK_INSTANCE_APP_VERS_PATCH=${MAPD_VERSION_PATCH})

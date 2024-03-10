@@ -6,10 +6,16 @@
 
 #include <fstream>
 #include <functional>
-#include <sstream>
 #include <utility>
 
 // string manipulation
+#include <absl/strings/str_cat.h>
+#include <absl/strings/str_format.h>
+#include <absl/strings/str_join.h>
+#include <absl/strings/str_replace.h>
+#include <absl/strings/str_split.h>
+#include <absl/strings/string_view.h>
+
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
@@ -134,6 +140,7 @@ static std::unordered_map<std::string, OpType> string_to_operator_map = {
     {"kReplaceFirstTag", OpType::kReplaceFirstTag},
     {"kReplaceAllTags", OpType::kReplaceAllTags},
     {"kReplaceAll", OpType::kReplaceAll},
+    {"kReplaceAllMultiple", OpType::kReplaceAllMultiple},
     {"kPrependTemplate", OpType::kPrependTemplate},
     {"kAppendTemplate", OpType::kAppendTemplate},
     {"kReplaceTemplate", OpType::kReplaceTemplate},
@@ -153,6 +160,8 @@ std::string to_string(const ShaderManager::Builder::OpType op) {
       return "kReplaceAllTags";
     case OpType::kReplaceAll:
       return "kReplaceAll";
+    case OpType::kReplaceAllMultiple:
+      return "kReplaceAllMultiple";
     case OpType::kPrependTemplate:
       return "kPrependTemplate";
     case OpType::kAppendTemplate:
@@ -224,7 +233,7 @@ struct ShaderManager::Serializer {
     // Operators
     if (!builder.op_list_.empty()) {
       rapidjson::Value op_array(rapidjson::kArrayType);
-      for (const auto& op : builder.op_list_) {
+      for (auto const& op : builder.op_list_) {
         rapidjson::Value op_json(rapidjson::kObjectType);
         op_json.AddMember("name", to_string(op.type), allocator);
         op_json.AddMember("string1", op.str1, allocator);
@@ -236,6 +245,17 @@ struct ShaderManager::Serializer {
           op_json.AddMember("sub_builder", sub_builder_json, allocator);
         }
         op_json.AddMember("required", op.is_required, allocator);
+        // Serialize the name_map (used by ReplaceAllMultiple)
+        if (!op.name_map.empty()) {
+          rapidjson::Value name_array(rapidjson::kArrayType);
+          for (auto const& name_pair : op.name_map) {
+            rapidjson::Value name_pair_json(rapidjson::kObjectType);
+            name_pair_json.AddMember("string1", name_pair.first, allocator);
+            name_pair_json.AddMember("string2", name_pair.second, allocator);
+            name_array.PushBack(name_pair_json, allocator);
+          }
+          op_json.AddMember("name_map", name_array, allocator);
+        }
         op_array.PushBack(op_json, allocator);
       }
       builder_json.AddMember("operators", op_array, allocator);
@@ -300,6 +320,18 @@ struct ShaderManager::Serializer {
             case OpType::kReplaceAll:
               builder->replaceAll(str1, str2);
               break;
+            case OpType::kReplaceAllMultiple: {
+              CHECK(op.HasMember("name_map"));
+              Value& val_name_map = op["name_map"];
+              CHECK(val_name_map.IsArray());
+              Builder::NameMap name_map;
+              for (auto& name_pair : val_name_map.GetArray()) {
+                std::string str1 = name_pair["string1"].GetString();
+                std::string str2 = name_pair["string2"].GetString();
+                name_map.emplace_back(std::make_pair(std::move(str1), std::move(str2)));
+              }
+              builder->replaceAllMultiple(std::move(name_map));
+            } break;
             case OpType::kPrependTemplate:
               builder->prependTemplate(str1);
               break;
@@ -404,7 +436,7 @@ ShaderManager::BuilderUqPtr ShaderManager::deserializeBuilder(
   return builder;
 }
 
-ShaderManager::Builder::Operator::Operator(ShaderManager::Builder::OpType type,
+ShaderManager::Builder::Operator::Operator(OpType type,
                                            std::string str1,
                                            std::string str2,
                                            BuilderShPtr sub_builder,
@@ -414,6 +446,9 @@ ShaderManager::Builder::Operator::Operator(ShaderManager::Builder::OpType type,
     , str2{str2}
     , sub_builder{std::move(sub_builder)}
     , is_required{is_required} {}
+
+ShaderManager::Builder::Operator::Operator(OpType type, NameMap&& name_map)
+    : type{type}, name_map{std::move(name_map)} {}
 
 ShaderManager::Builder::Builder(const Library& library,
                                 const Library::Item& lib_item,
@@ -440,6 +475,11 @@ void ShaderManager::Builder::addOperator(OpType type,
       type, std::move(str1), std::move(str2), std::move(sub_builder), is_required);
 }
 
+void ShaderManager::Builder::addOperator(OpType type, NameMap&& name_map) {
+  is_processed_ = false;
+  op_list_.emplace_back(type, std::move(name_map));
+}
+
 const std::string& ShaderManager::Builder::getTemplateName() const {
   return root_item_.internal_name;
 }
@@ -462,6 +502,10 @@ void ShaderManager::Builder::addPreambleString(std::string str) {
 
 void ShaderManager::Builder::replaceAll(std::string search_str, std::string new_str) {
   addOperator(OpType::kReplaceAll, std::move(search_str), std::move(new_str));
+}
+
+void ShaderManager::Builder::replaceAllMultiple(NameMap&& name_map) {
+  addOperator(OpType::kReplaceAllMultiple, std::move(name_map));
 }
 
 void ShaderManager::Builder::replaceFirstTag(std::string tag_str, std::string new_str) {
@@ -767,15 +811,7 @@ const std::string& ShaderManager::getTemplate(const std::string& internal_path) 
   return library_->get(internal_path).code;
 }
 
-void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map) const {
-  if (builder.is_processed_) {
-    return;
-  }
-
-  // Copy the root template
-  std::string output = builder.root_item_.code;
-  CHECK(!output.empty());
-
+std::string ShaderManager::buildExtensionAndIncludesString(Builder& builder) const {
   // Build sets of unique extensions and includes used by all templates in Builder
   std::set<uint32_t> extensions_set;      // unique extensions (order irrelevant)
   std::set<uint32_t> includes_set;        // used to maintain uniqueness
@@ -783,6 +819,8 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
 
   // Get the unique extensions and includes for all Library::Items referenced
   // by the builder
+
+  std::string extension_and_include_str{spirv_shader_header};
 
   // Recursive function to process a Library::Item
   std::function<void(uint32_t)> process_item = [&](uint32_t item_index) {
@@ -807,44 +845,51 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
     process_item(index);
   }
 
-  std::string local_preamble_str;
-  std::string includes_str;
-
   if (!extensions_set.empty()) {
     for (auto index : extensions_set) {
-      local_preamble_str.append("#extension ");
-      local_preamble_str.append(library_->getExtension(index).str);
-      local_preamble_str.append(" : require\n");
+      absl::StrAppend(&extension_and_include_str, library_->getExtension(index).str);
     }
   }
 
   if (!includes_vector.empty()) {
     for (auto index : includes_vector) {
-      includes_str.append("#include \"");
-      includes_str.append(library_->getInclude(index).str);
-      includes_str.append("\"\n");
+      absl::StrAppend(&extension_and_include_str, library_->getInclude(index).str);
     }
   }
+  return extension_and_include_str;
+}
 
+void ShaderManager::processOperators(Builder& builder,
+                                     SubroutineMap* rebind_map,
+                                     bool is_sub_builder) const {
+  if (builder.is_processed_) {
+    return;
+  }
+  // Copy the root template
+  std::string output = builder.root_item_.code;
+  CHECK(!output.empty());
+
+  std::string local_preamble_str;
   for (const auto& op : builder.op_list_) {
     switch (op.type) {
       case OpType::kAddPreamble:
-        local_preamble_str.append(op.str1);
+        absl::StrAppend(&local_preamble_str, op.str1);
         break;
       case OpType::kReplaceFirstTag:
-        boost::replace_first(output, make_tag_string(op.str1), op.str2);
-        break;
       case OpType::kReplaceAllTags:
-        boost::replace_all(output, make_tag_string(op.str1), op.str2);
+        output = absl::StrReplaceAll(output, {{make_tag_string(op.str1), op.str2}});
         break;
       case OpType::kReplaceAll:
-        boost::replace_all(output, op.str1, op.str2);
+        output = absl::StrReplaceAll(output, {{op.str1, op.str2}});
+        break;
+      case OpType::kReplaceAllMultiple:
+        output = absl::StrReplaceAll(output, op.name_map);
         break;
       case OpType::kPrependTemplate:
-        output.insert(0, getTemplate(op.str1));
+        output = absl::StrCat(getTemplate(op.str1), output);
         break;
       case OpType::kAppendTemplate:
-        output.append(getTemplate(op.str1));
+        absl::StrAppend(&output, getTemplate(op.str1));
         break;
       case OpType::kReplaceTemplate:
         boost::replace_first(output, make_tag_string(op.str1), getTemplate(op.str2));
@@ -863,7 +908,7 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
           // push onto the call rebind map for IR fixup
           rebind_map->insert({op.str1, {op.str2, op.is_required}});
         } else {  // building substring
-          boost::replace_all(output, op.str1, op.str2);
+          output = absl::StrReplaceAll(output, {{op.str1, op.str2}});
         }
         break;
       }
@@ -898,12 +943,12 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
           auto start_time = timer_start();
 #endif
           auto& sub_builder = *op.sub_builder;
-          processOperators(sub_builder, nullptr);
+          processOperators(sub_builder, nullptr, true);
 #if GENERATE_COMPILE_STATS
           g_stats_reporter.addSubBuilderStats(sub_builder.getTemplateName(),
                                               timer_stop_microseconds(start_time));
 #endif
-          boost::replace_range(output, range, sub_builder.processed_code_.first);
+          boost::replace_range(output, range, sub_builder.processed_code_);
         } else if (op.is_required) {
           RUNTIME_EX_ASSERT(
               false,
@@ -915,21 +960,29 @@ void ShaderManager::processOperators(Builder& builder, SubroutineMap* rebind_map
 #if GENERATE_COMPILE_STATS
         auto start_time = timer_start();
 #endif
-        processOperators(sub_builder, nullptr);
+        processOperators(sub_builder, nullptr, true);
 #if GENERATE_COMPILE_STATS
         g_stats_reporter.addSubBuilderStats(sub_builder.getTemplateName(),
                                             timer_stop_microseconds(start_time));
 #endif
-        output.append(sub_builder.processed_code_.first);
+        absl::StrAppend(&output, sub_builder.processed_code_);
       } break;
     }
   }
 
-  // Append output code to includes string
-  auto& final_str = includes_str;
-  final_str.append(output);
-
-  builder.processed_code_ = {final_str, local_preamble_str};
+  auto& final_glsl = builder.processed_code_;
+  // Sub-builders cannot have extensions or includes, but this is NOT enforced at
+  // recording time
+  if (!is_sub_builder) {
+    // Add version, extensions, and includes
+    final_glsl = buildExtensionAndIncludesString(builder);
+  }
+  // Add preamble and final code string
+  if (local_preamble_str.empty()) {
+    absl::StrAppend(&final_glsl, output);
+  } else {
+    absl::StrAppend(&final_glsl, local_preamble_str, output);
+  }
   builder.is_processed_ = true;
 }
 
@@ -952,7 +1005,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 
   // Build GLSL string and function bindings
   // TODO(scb): multi-string support in glslangWrapper
-  processOperators(builder, &func_rebind_map);
+  processOperators(builder, &func_rebind_map, false);
 
 #if GENERATE_COMPILE_STATS
   auto operator_time = timer_stop_microseconds(start_time);
@@ -961,13 +1014,11 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 
   // Generate spirv
   std::string pretty_name = library_item_to_filename(builder.root_item_);
-  auto compile_result =
-      glslang_wrapper_->glslToSpirv(pretty_name,
-                                    builder.processed_code_.first,
-                                    spirv_shader_header + builder.processed_code_.second,
-                                    builder.entry_point_,
-                                    builder.shader_stage_,
-                                    func_rebind_map);
+  auto compile_result = glslang_wrapper_->glslToSpirv(pretty_name,
+                                                      builder.processed_code_,
+                                                      builder.entry_point_,
+                                                      builder.shader_stage_,
+                                                      func_rebind_map);
 
 #if GENERATE_COMPILE_STATS
   auto glsl_time = timer_stop_microseconds(start_time);
@@ -1041,7 +1092,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
       }
 
       write_spirv_artifacts(
-          builder.processed_code_.first, spirv, opt_spirv, basename, artifacts_to_save);
+          builder.processed_code_, spirv, opt_spirv, basename, artifacts_to_save);
 #endif
     }
   }
@@ -1063,7 +1114,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 
   return std::make_unique<ShaderCache>(
       std::move(spirv),
-      std::move(builder.processed_code_.first),
+      std::move(builder.processed_code_),
       std::move(reflection),
       builder.shader_stage_,
       builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_),

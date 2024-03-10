@@ -46,7 +46,6 @@ class GlslangWrapper {
 
   CompileResult glslToSpirv(const std::string& pretty_name,
                             const std::string& source,
-                            const std::string& preamble,
                             const std::string& entry_point,
                             const ShaderStage shader_stage,
                             const SubroutineMap& func_rebind_map);

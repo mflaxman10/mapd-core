@@ -21,27 +21,22 @@
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
-#include "ImportExport/Importer.h"
 #include "ImportExport/RasterImporter.h"
 
 namespace foreign_storage {
+
+using UnprojectedLon = int32_t;
+using UnprojectedLat = int32_t;
+using ProjectedLon = double_t;
+using ProjectedLat = double_t;
+using UnprojectedPoint = std::pair<UnprojectedLon, UnprojectedLat>;
+using ProjectedPoint = std::pair<ProjectedLon, ProjectedLat>;
 
 class RasterDataWrapper : public AbstractFileStorageDataWrapper {
  public:
   inline static const std::string RASTER_WIDTH_KEY = "RASTER_WIDTH";
   inline static const std::string RASTER_HEIGHT_KEY = "RASTER_HEIGHT";
   inline static const std::string RASTER_POINT_ANGLE_KEY = "RASTER_POINT_COMPUTE_ANGLE";
-
-  struct ChunkSize {
-    ChunkSize(int32_t x, int32_t y, int32_t w, int32_t h)
-        : x_offset(x), y_offset(y), width(w), height(h), num_pixels(width * height) {
-      CHECK_GT(width, 0);
-      CHECK_GT(height, 0);
-      CHECK_GE(x_offset, 0);
-      CHECK_GE(y_offset, 0);
-    }
-    const int32_t x_offset, y_offset, width, height, num_pixels;
-  };
 
   struct Shape {
     Shape(int32_t w, int32_t h) : width(w), height(h) {
@@ -106,35 +101,41 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   static void validateComputeAngleColumnType(const std::list<ColumnDescriptor>& columns,
                                              const ForeignTable* foreign_table);
 
-  std::unique_ptr<import_export::TypedImportBuffer> importBandChunk(
-      const ColumnDescriptor* cd,
-      const ChunkSize& chunk_size,
-      const import_export::CopyParams& copy_params,
-      const int32_t band_idx);
-
-  std::unique_ptr<import_export::TypedImportBuffer> importPointChunk(
-      const std::vector<const ColumnDescriptor*>& cd,
-      const ChunkSize& chunk_size,
-      const import_export::CopyParams& copy_params,
-      const int32_t point_idx);
-
-  void initializeChunkSizes(const RasterShape& raster_shape,
-                            const ChunkShape& chunk_shape,
-                            int32_t num_fragments);
-
   std::string getFilePath() const;
   int32_t getChunkWidth() const;
   int32_t getChunkHeight() const;
   import_export::RasterImporter::PointType getPointType() const;
-  import_export::RasterPointType getRasterPointType() const;
   bool hasComputeAngle() const;
+  RasterShape getRasterShape() const;
+  bool isPointColumn(int32_t column_idx) const;
+  bool isAngleColumn(int32_t column_idx) const;
 
   void validateHeight(const ForeignTable*) const;
   void validateWidth(const ForeignTable*) const;
 
+  std::pair<ProjectedPoint, ProjectedPoint> getPointChunkMinMax(
+      const import_export::RasterImporter::ChunkBoundingBox& chunk_box) const;
+  std::pair<std::shared_ptr<ChunkMetadata>, std::shared_ptr<ChunkMetadata>>
+  createPointChunkMetadata(const ChunkKey& first_key,
+                           const SQLTypeInfo& first_type,
+                           const ChunkKey& second_key,
+                           const SQLTypeInfo& second_type) const;
+
   void initializeMetadataMap(int32_t num_fragments);
   void initializeColumns();
-  RasterShape getRasterShape() const;
+
+  void importBandChunk(AbstractBuffer* buffer, const ChunkKey& key);
+  void importPointChunk(AbstractBuffer* buffer, const ChunkKey& key);
+
+  import_export::RasterImporter::CoordBuffers& getCoords(
+      const import_export::RasterImporter::ChunkBoundingBox& chunk_box,
+      const int32_t frag_id);
+
+  void initializeChunkBoundingBoxes(const RasterShape& raster_shape,
+                                    const ChunkShape& chunk_shape,
+                                    int32_t num_fragments);
+
+  void cacheMetadata(const ChunkKey& key, const std::shared_ptr<ChunkMetadata>& meta);
 
   // TODO(Misiu): It would be good to turn these all into const references, except
   // that the ForeignDataWrapperFactory expects to create "abstract" wrappers with no
@@ -145,8 +146,8 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
 
   import_export::RasterImporter raster_importer_;
   std::vector<const ColumnDescriptor*> cds_;
-  std::vector<ChunkSize> chunk_sizes_;
-
+  std::vector<import_export::RasterImporter::ChunkBoundingBox> chunk_bounding_boxes_;
+  std::map<UnprojectedPoint, import_export::RasterImporter::CoordBuffers> cached_coords_;
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
 
   int32_t num_point_columns_{0};

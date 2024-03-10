@@ -26,11 +26,12 @@
 
 #include "Tests/DBHandlerTestHelpers.h"
 
+extern bool g_raster_logging;
+
 using namespace foreign_storage;
 
 // TODO(Misiu): Create a suite of raster files that have the same data buf use different
 // file types so that we can perform the same tests with different file types.
-// TODO(Misiu): Need some tests that contain nulls.
 
 const std::string db_name{"temp_raster_db"};
 const std::string raster_prefix{"../../Tests/Import/datafiles/raster/"};
@@ -38,7 +39,7 @@ const std::string raster_prefix{"../../Tests/Import/datafiles/raster/"};
 // These are set at runtime based on the executable's path.
 std::string raster_data_dir, small_tiff_file_name, png_file_name, geo_tiff_file_name,
     hdf5_file_name, geo_tiff_dir, grip_file_name, zarr_archive, zarr_file_name,
-    simple_tiff_file_name;
+    simple_tiff_file_name, geo_tiff_null_file_name;
 
 namespace {
 template <class T>
@@ -71,49 +72,48 @@ ChunkMetadata create_meta(size_t num_elems, int32_t min, int32_t max, bool has_n
                        ChunkStats{{.intval = min}, {.intval = max}, has_nulls});
 }
 
-ChunkMetadata create_compressed_array_meta(size_t num_elems,
-                                           int8_t min,
-                                           int8_t max,
-                                           bool has_nulls) {
-  SQLTypeInfo coords_type = SQLTypeInfo(kARRAY, false);
-  coords_type.set_subtype(kTINYINT);
-  coords_type.set_size(8);  // compressed
-  return ChunkMetadata(coords_type,
-                       num_elems * 8,
-                       num_elems,
-                       ChunkStats{{.tinyintval = min}, {.tinyintval = max}, has_nulls});
-}
-
 template <class T>
-ChunkMetadata create_placeholder_meta(size_t) {
+ChunkMetadata create_default_meta(size_t) {
   return ChunkMetadata();
 }
 
 template <>
-ChunkMetadata create_placeholder_meta<float_t>(size_t num_elems) {
+ChunkMetadata create_default_meta<float_t>(size_t num_elems) {
   return ChunkMetadata(kFLOAT,
-                       0,
+                       num_elems * 4,
                        num_elems,
                        ChunkStats{{.floatval = std::numeric_limits<float_t>::max()},
                                   {.floatval = std::numeric_limits<float_t>::lowest()},
-                                  false});
+                                  true});
 }
 
 template <>
-ChunkMetadata create_placeholder_meta<int32_t>(size_t num_elems) {
+ChunkMetadata create_default_meta<int32_t>(size_t num_elems) {
   return ChunkMetadata(kINT,
-                       0,
+                       num_elems * 4,
                        num_elems,
                        ChunkStats{{.intval = std::numeric_limits<int32_t>::max()},
                                   {.intval = std::numeric_limits<int32_t>::lowest()},
-                                  false});
+                                  true});
 }
 
 ChunkMetadata create_placeholder_meta_point(size_t num_elems) {
   return ChunkMetadata(SQLTypeInfo(kPOINT, 0, 0, false, kENCODING_GEOINT, 32, kNULLT),
                        0,
                        num_elems,
-                       ChunkStats{.has_nulls = true});
+                       ChunkStats{});
+}
+
+ChunkMetadata create_placeholder_meta_compressed_array(size_t num_elems) {
+  SQLTypeInfo coords_type = SQLTypeInfo(kARRAY, false);
+  coords_type.set_subtype(kTINYINT);
+  coords_type.set_size(8);  // compressed
+  return ChunkMetadata(coords_type,
+                       num_elems * 8,
+                       num_elems,
+                       ChunkStats{{.tinyintval = std::numeric_limits<int8_t>::max()},
+                                  {.tinyintval = std::numeric_limits<int8_t>::lowest()},
+                                  false});
 }
 
 std::string json_from_map(const std::map<std::string, std::string>& map) {
@@ -225,7 +225,7 @@ std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> create_simple_placeholder_met
           std::make_shared<ChunkMetadata>(create_meta<double_t>(256, lon, lon + 15)));
       simple_meta.emplace(
           ChunkKey{db_id, tb_id, 3, frag},
-          std::make_shared<ChunkMetadata>(create_placeholder_meta<int32_t>(256)));
+          std::make_shared<ChunkMetadata>(create_default_meta<int32_t>(256)));
     }
   }
   return simple_meta;
@@ -522,7 +522,7 @@ TEST_F(SmallTiffTest, Metadata20x40) {
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 35}),
             create_meta<double>(800, 62.635861135132984, 62.639712912772751));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
-            create_placeholder_meta<int32_t>(800));
+            create_default_meta<int32_t>(800));
 }
 
 // Widening fragments by 3x allows us to pre-calculate expected min/max of fragments.
@@ -592,9 +592,9 @@ TEST_F(SmallTiffTest, PartialData20x40) {
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 9}),
             create_meta<int32_t>(800, 0, 365, false));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 10}),
-            create_placeholder_meta<int32_t>(800));
+            create_default_meta<int32_t>(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 39}),
-            create_placeholder_meta<int32_t>(800));
+            create_default_meta<int32_t>(800));
 
   auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
   ASSERT_EQ(buffer1.size(), 3200U);
@@ -828,17 +828,17 @@ TEST_F(GeoTiffTest, Metadata20x40) {
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 10, 1}),
             create_placeholder_meta_point(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 0}),
-            create_compressed_array_meta(800, -127, 127, true));
+            create_placeholder_meta_compressed_array(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 2, 10}),
-            create_compressed_array_meta(800, -127, 127, true));
+            create_placeholder_meta_compressed_array(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
-            create_meta<float_t>(800, -1.43098593, -1.43083298, false));
+            create_default_meta<float_t>(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 10}),
-            create_meta<float_t>(800, -1.43096769, -1.43081474, false));
+            create_default_meta<float_t>(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 4, 0}),
-            create_placeholder_meta<float_t>(800));
+            create_default_meta<float_t>(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 4, 10}),
-            create_placeholder_meta<float_t>(800));
+            create_default_meta<float_t>(800));
 }
 
 TEST_F(GeoTiffTest, PointData20x40) {
@@ -940,6 +940,33 @@ TEST_F(GeoTiffTest, PopulatedMetadata20x40) {
   ASSERT_EQ(buffer1.size(), 3200U);
   EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[0], 286.352722);
   EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[799], 286.225677);
+}
+
+class GeoTiffNullTest : public RasterTableUnitTest {
+ public:
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& schema = {},
+                     const OptionsMap& map = {{}}) override {
+    RasterTableUnitTest::createWrapper(
+        geo_tiff_null_file_name, width, height, schema, map);
+  }
+
+  std::list<ColumnDescriptor> createDefaultSchema() const override {
+    return createFloatSchema();
+  }
+};
+
+TEST_F(GeoTiffNullTest, Nulls) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+
+  auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 49});
+  ASSERT_EQ(buffer.size(), 3200U);
+  EXPECT_EQ(reinterpret_cast<float_t*>(buffer.getMemoryPtr())[799], FLT_MIN);
 }
 
 class Hdf5Test : public RasterTableUnitTest {
@@ -1118,7 +1145,6 @@ TEST_F(SimpleTiffTest, Data16x16) {
   }
 }
 
-// TODO(Misiu): More end-to-end tests here.
 class RasterTableTest : public DBHandlerTestFixture {
  public:
   inline static const std::string raster_ft{"raster_foreign_table"};
@@ -1212,6 +1238,8 @@ int main(int argc, char** argv) {
   logger::LogOptions log_options(nullptr);
   TestHelpers::init_logger_stderr_only(argc, argv);
 
+  g_raster_logging = true;
+
   testing::InitGoogleTest(&argc, argv);
 
   raster_data_dir =
@@ -1224,6 +1252,10 @@ int main(int argc, char** argv) {
 
   // 200x200, 1 band.
   geo_tiff_file_name = raster_prefix + "USGS_1m_x30y441_OH_Columbus_2019_small.tif";
+
+  // 200x200, 1 band.  Last pixel is null.
+  geo_tiff_null_file_name =
+      raster_prefix + "USGS_1m_x30y441_OH_Columbus_2019_small_last_pixel_null.tif";
 
   // 2 bands:
   // band_1_1: size: 360x180, block size: 360x1, type: float32_t

@@ -19,15 +19,14 @@
 #include <gdal.h>
 #include <gdal_alg.h>
 #include <ogrsf_frmts.h>
-#include <boost/algorithm/string.hpp>
-#include <boost/filesystem.hpp>
-#include <boost/tokenizer.hpp>
 
+#include "Catalog/Catalog.h"
 #include "Catalog/ForeignTable.h"
+#include "Catalog/SysCatalog.h"
+#include "DataMgr/ForeignStorage/FsiChunkUtils.h"
 #include "DataMgr/StringNoneEncoder.h"
 #include "Geospatial/Compression.h"
 #include "Geospatial/GDAL.h"
-#include "ImportExport/CopyParams.h"
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ImportExport/RasterImporter.h"
 #include "Shared/import_helpers.h"
@@ -37,6 +36,8 @@
 bool g_raster_logging{false};
 
 using gdal = Geospatial::GDAL;
+using ChunkBoundingBox = import_export::RasterImporter::ChunkBoundingBox;
+using CoordBuffers = import_export::RasterImporter::CoordBuffers;
 
 namespace foreign_storage {
 namespace {
@@ -100,50 +101,111 @@ void validate_int_option(const ForeignTable& foreign_table,
   }
 }
 
-TDatum make_point_datum(const std::tuple<double, double, float>& coords,
-                        const SQLTypes& cd_type,
-                        const SQLTypeInfo& point_type,
-                        const bool is_angle,
-                        const bool is_lon,
-                        const std::pair<int, int> lat_lon) {
-  TDatum td;
-  td.is_null = false;
-  const auto& [dx, dy, angle] = coords;
-  const auto& [x, y] = lat_lon;
-
-  if (is_angle) {
-    td.val.real_val = static_cast<double>(angle);
-    return td;
-  }
-
-  switch (cd_type) {
-    case kPOINT: {
-      td = {};  // Point gets defaulted with an empty value.
-    } break;
-    case kARRAY: {  // point coords.
-      CHECK_EQ(point_type.get_type(), kPOINT);
-      // convert lon/lat to bytes (compressed or not) and add to POINT coords buffer
-      const auto compressed_coords = Geospatial::compress_coords({dx, dy}, point_type);
-      std::vector<TDatum> td_coords_data;
-      for (const auto& cc : compressed_coords) {
-        TDatum td_byte;
-        td_byte.val.int_val = cc;
-        td_coords_data.push_back(td_byte);
+template <class T>
+void replace_raster_nulls(int8_t* byte_buffer,
+                          const int num_pixels,
+                          const double null_value) {
+  auto raster_null = static_cast<T>(null_value);
+  const auto null_val = std::is_floating_point<T>::value ? inline_fp_null_value<T>()
+                                                         : inline_int_null_value<T>();
+  if (raster_null != null_val) {
+    auto typed_buf = reinterpret_cast<T*>(byte_buffer);
+    for (auto idx = 0; idx < num_pixels; idx++) {
+      if (auto& value = typed_buf[idx]; value == raster_null) {
+        value = null_val;
       }
-      td.val.arr_val = td_coords_data;
-    } break;
-    case kFLOAT:
-    case kDOUBLE: {
-      td.val.real_val = is_lon ? dx : dy;
-    } break;
-    case kSMALLINT:
-    case kINT: {
-      td.val.int_val = static_cast<int64_t>(is_lon ? x : y);
-    } break;
-    default:
-      UNREACHABLE() << "Unknown point type";
+    }
   }
-  return td;
+}
+
+void replace_raster_nulls(int8_t* byte_buffer,
+                          const int num_pixels,
+                          const double null_value,
+                          const SQLTypes& type) {
+  if (type == kTINYINT) {
+    replace_raster_nulls<int8_t>(byte_buffer, num_pixels, null_value);
+  } else if (type == kSMALLINT) {
+    replace_raster_nulls<int16_t>(byte_buffer, num_pixels, null_value);
+  } else if (type == kINT) {
+    replace_raster_nulls<int32_t>(byte_buffer, num_pixels, null_value);
+  } else if (type == kBIGINT) {
+    replace_raster_nulls<int64_t>(byte_buffer, num_pixels, null_value);
+  } else if (type == kFLOAT) {
+    replace_raster_nulls<float_t>(byte_buffer, num_pixels, null_value);
+  } else if (type == kDOUBLE) {
+    replace_raster_nulls<double_t>(byte_buffer, num_pixels, null_value);
+  } else {
+    UNREACHABLE() << "Unsupported pixel type: " << type;
+  }
+}
+
+std::vector<UnprojectedPoint> get_boarder_points(const ChunkBoundingBox& chunk_box) {
+  const auto& [x_start, y_start, chunk_width, chunk_height, num_pixels] = chunk_box;
+  std::vector<UnprojectedPoint> points;
+  points.reserve((chunk_width + chunk_height) * 2);
+  // top/bottom boarder
+  for (auto x = x_start; x < x_start + chunk_width; ++x) {
+    points.emplace_back(x, y_start);
+    points.emplace_back(x, y_start + chunk_height - 1);
+  }
+  // left/right boarder.
+  for (auto y = y_start; y < y_start + chunk_height; ++y) {
+    points.emplace_back(x_start, y);
+    points.emplace_back(x_start + chunk_width - 1, y);
+  }
+  return points;
+}
+
+ChunkKey make_data_key(const SQLTypeInfo& type,
+                       int32_t db,
+                       int32_t table,
+                       int32_t col,
+                       int32_t frag) {
+  return type.is_varlen_indeed() ? ChunkKey{db, table, col, frag, 1}
+                                 : ChunkKey{db, table, col, frag};
+}
+
+// For some updates we only want to write data to the buffer without updating the metadata
+// or performing validation, so we skip the encoder and write directly to the buffer.
+template <typename T>
+void append_buffer_skip_metadata_update(AbstractBuffer* buffer,
+                                        T* input,
+                                        size_t num_elems) {
+  // 'input' *should* be a const reference.  Update this when we fix the
+  // AbstractBuffer::append() interface.
+  buffer->append(reinterpret_cast<int8_t*>(input), num_elems * sizeof(T));
+}
+
+template <typename T>
+void append_buffer_skip_metadata_update(AbstractBuffer* buffer, std::vector<T>& input) {
+  append_buffer_skip_metadata_update(buffer, input.data(), input.size());
+}
+
+// Appends to the buffer through the encoder so that we do validation and metadata
+// updates.
+void append_buffer(AbstractBuffer* buffer,
+                   std::shared_ptr<ChunkMetadata>& meta_out,
+                   int8_t* input_buf,
+                   const int32_t num_elems,
+                   const SQLTypeInfo& type) {
+  // 'input_buf' *should* be a const reference.  Update this when we fix the
+  // AbstractBuffer::append() interface.
+  buffer->getEncoder()->appendData(input_buf, num_elems, type);
+  buffer->getEncoder()->getMetadata(meta_out);
+}
+
+std::shared_ptr<ChunkMetadata> create_default_metadata(const SQLTypeInfo& type,
+                                                       size_t num_elements) {
+  ForeignStorageBuffer empty_buffer;
+  empty_buffer.initEncoder(type);
+  auto chunk_metadata = empty_buffer.getEncoder()->getMetadata(type);
+  chunk_metadata->numElements = num_elements;
+  chunk_metadata->chunkStats.has_nulls = true;  // Unknown, so default to true.
+  if (!type.is_varlen_indeed()) {
+    chunk_metadata->numBytes = type.get_size() * num_elements;
+  }
+
+  return chunk_metadata;
 }
 }  // namespace
 
@@ -166,13 +228,13 @@ RasterDataWrapper::RasterDataWrapper(const int db_id,
   CHECK(user_mapping_ == nullptr || user_mapping != nullptr);
 }
 
-void RasterDataWrapper::initializeChunkSizes(const RasterShape& raster_shape,
-                                             const ChunkShape& chunk_shape,
-                                             int32_t num_fragments) {
+void RasterDataWrapper::initializeChunkBoundingBoxes(const RasterShape& raster_shape,
+                                                     const ChunkShape& chunk_shape,
+                                                     int32_t num_fragments) {
   const auto [raster_width, raster_height] = raster_shape;
   const auto [chunk_width, chunk_height] = chunk_shape;
-  chunk_sizes_.clear();
-  chunk_sizes_.reserve(num_fragments);
+  chunk_bounding_boxes_.clear();
+  chunk_bounding_boxes_.reserve(num_fragments);
   // The last fragment in each row/column may be smaller than the others if the raster
   // size and the chunk size are not exact multiples, so we need to re-calculate the
   // width/height for these custom fragment sizes.
@@ -182,7 +244,7 @@ void RasterDataWrapper::initializeChunkSizes(const RasterShape& raster_shape,
                   y = (frag / width_in_frags) * chunk_height,
                   width = std::min(raster_width - x, chunk_width),
                   height = std::min(raster_height - y, chunk_height);
-    chunk_sizes_.emplace_back(ChunkSize(x, y, width, height));
+    chunk_bounding_boxes_.emplace_back(ChunkBoundingBox(x, y, width, height));
   }
 }
 
@@ -259,53 +321,98 @@ void RasterDataWrapper::validateComputeAngleColumnType(
   }
 }
 
+std::pair<ProjectedPoint, ProjectedPoint> RasterDataWrapper::getPointChunkMinMax(
+    const ChunkBoundingBox& chunk_box) const {
+  ProjectedLon lon_min = std::numeric_limits<double_t>::max(),
+               lon_max = std::numeric_limits<double_t>::lowest();
+  ProjectedLat lat_min = std::numeric_limits<double_t>::max(),
+               lat_max = std::numeric_limits<double_t>::lowest();
+  const auto boarder_points = get_boarder_points(chunk_box);
+  for (const auto& [x, y] : boarder_points) {
+    const auto& [dx, dy] = raster_importer_.getProjectedPixelCoord(0, x, y);
+    lon_min = std::min(dx, lon_min);
+    lon_max = std::max(dx, lon_max);
+    lat_min = std::min(dy, lat_min);
+    lat_max = std::max(dy, lat_max);
+  }
+  return {{lon_min, lat_min}, {lon_max, lat_max}};
+}
+
+std::pair<std::shared_ptr<ChunkMetadata>, std::shared_ptr<ChunkMetadata>>
+RasterDataWrapper::createPointChunkMetadata(const ChunkKey& first_key,
+                                            const SQLTypeInfo& first_type,
+                                            const ChunkKey& second_key,
+                                            const SQLTypeInfo& second_type) const {
+  CHECK_EQ(first_key[CHUNK_KEY_DB_IDX], second_key[CHUNK_KEY_DB_IDX]);
+  CHECK_EQ(first_key[CHUNK_KEY_TABLE_IDX], second_key[CHUNK_KEY_TABLE_IDX]);
+  CHECK_EQ(first_key[CHUNK_KEY_FRAGMENT_IDX], second_key[CHUNK_KEY_FRAGMENT_IDX]);
+
+  const auto frag_id = first_key[CHUNK_KEY_FRAGMENT_IDX];
+  const auto chunk_box = chunk_bounding_boxes_.at(frag_id);
+  const auto num_pixels = chunk_box.num_pixels;
+
+  if (first_type.get_type() == kPOINT) {
+    CHECK_EQ(second_type.get_type(), kARRAY);
+    // Virtual point column is empty except for some basic metadata.  We should never
+    // populate this metadata beyond placeholder.
+    // Array metadata for our point data (geospatial encoding) is not useful.
+    // Specifically, because we encode each lat/lon value as an array of TINYINT our
+    // metadata values represent 1-byte sections of actual values.  Keep it for now, but
+    // discourage this type for efficiency since we can't effectively filter on these
+    // types.
+    return {get_placeholder_metadata(first_type, num_pixels),
+            get_placeholder_metadata(second_type, num_pixels)};
+  } else if (first_type.get_type() == kDOUBLE) {
+    CHECK_EQ(first_type.get_type(), second_type.get_type());
+    const auto [min_point, max_point] = getPointChunkMinMax(chunk_box);
+    const auto& [lon_min, lat_min] = min_point;
+    const auto& [lon_max, lat_max] = max_point;
+    return {std::make_shared<ChunkMetadata>(ChunkMetadata(
+                first_type,
+                num_pixels * first_type.get_size(),
+                num_pixels,
+                ChunkStats{{.doubleval = lon_min}, {.doubleval = lon_max}, false})),
+            std::make_shared<ChunkMetadata>(ChunkMetadata(
+                second_type,
+                num_pixels * second_type.get_size(),
+                num_pixels,
+                ChunkStats{{.doubleval = lat_min}, {.doubleval = lat_max}, false}))};
+  } else {
+    UNREACHABLE() << "Unknown point type: " << first_type;
+    return {};
+  }
+}
+
 void RasterDataWrapper::initializeMetadataMap(int32_t num_fragments) {
   CHECK(foreign_table_);
-  std::vector<std::unique_ptr<ForeignStorageBuffer>> buffers;
-  ChunkToBufferMap point_buffers;
-  int32_t column_idx = 1;
-  // Initialize metadata for all columns.
-  for (const auto& cd : cds_) {
-    for (int32_t frag_idx = 0; frag_idx < num_fragments; ++frag_idx) {
-      const auto num_pixels = chunk_sizes_.at(frag_idx).num_pixels;
-      Chunk_NS::Chunk chunk{cd, false};
-      const auto& type = cd->columnType;
-      ChunkKey data_key, idx_key;
-      auto data_buffer = std::make_unique<ForeignStorageBuffer>();
-      std::unique_ptr<ForeignStorageBuffer> idx_buffer;
-      if (type.is_varlen_indeed()) {
-        data_key = {db_id_, foreign_table_->tableId, column_idx, frag_idx, 1};
-        idx_key = {db_id_, foreign_table_->tableId, column_idx, frag_idx, 2};
-        idx_buffer = std::make_unique<ForeignStorageBuffer>();
-        chunk.setIndexBuffer(idx_buffer.get());
-        // Only the data key will have metadata.
-      } else {
-        data_key = {db_id_, foreign_table_->tableId, column_idx, frag_idx};
-      }
-      chunk.setBuffer(data_buffer.get());
-      chunk.initEncoder();
-      data_buffer->getEncoder()->setNumElems(num_pixels);
-      auto metadata = std::make_shared<ChunkMetadata>();
-      data_buffer->getEncoder()->getMetadata(metadata);
-      chunk_metadata_map_[data_key] = metadata;
-      if (column_idx <= num_point_columns_) {
-        // For point columns we want to populate the metadata after, so keep the buffer.
-        buffers.emplace_back(std::move(data_buffer));
-        point_buffers.insert(std::make_pair(data_key, buffers.back().get()));
-        if (type.is_varlen_indeed()) {
-          buffers.emplace_back(std::move(idx_buffer));
-          point_buffers.insert(std::make_pair(idx_key, buffers.back().get()));
-        }
-      }
-      LOG_IF(INFO, g_raster_logging)
-          << "Encoded metadata: " << show_chunk(data_key) << ": " << *metadata;
-    }
-    column_idx++;
+  CHECK_GE(cds_.size(), 2U);
+  // First two columns (lat/lon) are calculated together, so hangle them specially outside
+  // of the loop.
+  const auto &first_col = cds_.at(0), &second_col = cds_.at(1);
+  const auto &first_type = first_col->columnType, &second_type = second_col->columnType;
+  for (int32_t frag_idx = 0; frag_idx < num_fragments; ++frag_idx) {
+    // Only data keys have metadata.
+    const auto first_key =
+        make_data_key(first_type, db_id_, foreign_table_->tableId, 1, frag_idx);
+    const auto second_key =
+        make_data_key(second_type, db_id_, foreign_table_->tableId, 2, frag_idx);
+    auto [first_meta, second_meta] =
+        createPointChunkMetadata(first_key, first_type, second_key, second_type);
+    cacheMetadata(first_key, first_meta);
+    cacheMetadata(second_key, second_meta);
   }
 
-  // Now that all the metadata has been initialized, we can populate the metadata for the
-  // point columns by running through the data.
-  populateChunkBuffers(point_buffers, {});
+  // All other columns (including compute angle, if present) can be handled normally with
+  // default metadata (technically correct, but pessimistic metadata).
+  for (int32_t col_idx = 2; col_idx < static_cast<int32_t>(cds_.size()); ++col_idx) {
+    const auto& type = cds_.at(col_idx)->columnType;
+    for (int32_t frag_idx = 0; frag_idx < num_fragments; ++frag_idx) {
+      const auto num_pixels = chunk_bounding_boxes_.at(frag_idx).num_pixels;
+      const auto data_key =
+          make_data_key(type, db_id_, foreign_table_->tableId, col_idx + 1, frag_idx);
+      cacheMetadata(data_key, create_default_metadata(type, num_pixels));
+    }
+  }
 }
 
 void RasterDataWrapper::initializeColumns() {
@@ -363,6 +470,12 @@ void RasterDataWrapper::populateChunkMetadata(
                             true,  // throw on error
                             {}     // metadata column info
     );
+
+    // TODO(Misiu): Single thread for now.
+    // This doesn't import band data, it's loading things like transformation functions
+    // which we will need to generate point data.
+    size_t max_threads{1};
+    raster_importer_.import(max_threads, true);
   } catch (const std::runtime_error& e) {
     throw ForeignStorageException(e.what());
   }
@@ -388,7 +501,7 @@ void RasterDataWrapper::populateChunkMetadata(
       << "raster_num_pixels = " << raster_shape.getNumPixels();
 
   const auto num_fragments = how_many_chunks_fit_into_raster(raster_shape, chunk_shape);
-  initializeChunkSizes(raster_shape, chunk_shape, num_fragments);
+  initializeChunkBoundingBoxes(raster_shape, chunk_shape, num_fragments);
 
   initializeMetadataMap(num_fragments);
 
@@ -401,57 +514,17 @@ void RasterDataWrapper::populateChunkMetadata(
 void RasterDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_buffers,
                                              const ChunkToBufferMap& optional_buffers,
                                              AbstractBuffer* delete_buffer) {
-  // TODO(Misiu): Single thread for now.
-  size_t max_threads{1};
-  raster_importer_.import(max_threads, true);
-
-  import_export::CopyParams copy_params;
-  copy_params.raster_point_type = getRasterPointType();
-  // TODO(Misiu): Specify point transform.
-  copy_params.raster_point_transform = import_export::RasterPointTransform::kAuto;
-  copy_params.raster_point_compute_angle = hasComputeAngle();
-
   for (const auto& [key, buffer] : required_buffers) {
-    // Skip the index key as we will handle both data and index when we hit the data key.
     if (is_varlen_index_key(key)) {
+      // There is nothing to be done to populate index keys.
       continue;
     }
 
-    const auto frag_id = key[CHUNK_KEY_FRAGMENT_IDX];
-    const auto col_id = key[CHUNK_KEY_COLUMN_IDX] - 1;  // -1 to start at base 0.
-    const auto chunk_size = chunk_sizes_.at(frag_id);
-    std::vector<std::unique_ptr<import_export::TypedImportBuffer>> import_buffers;
-    if (col_id < num_point_columns_) {
-      // Import from point columns.
-      import_buffers.emplace_back(
-          importPointChunk(cds_, chunk_size, copy_params, col_id));
+    if (const auto col_id = key[CHUNK_KEY_COLUMN_IDX]; isPointColumn(col_id)) {
+      importPointChunk(buffer, key);
     } else {
-      // Import from a band.
-      const auto band_id = col_id - num_point_columns_;
-      import_buffers.emplace_back(
-          importBandChunk(cds_.at(col_id), chunk_size, copy_params, band_id));
+      importBandChunk(buffer, key);
     }
-    auto data_block_ptrs =
-        import_export::TypedImportBuffer::get_data_block_pointers(import_buffers);
-    CHECK_EQ(data_block_ptrs.size(), 1U);
-
-    Chunk_NS::Chunk chunk{cds_.at(col_id), false};
-    buffer->setSqlType(import_buffers[0]->getTypeInfo());
-    chunk.setBuffer(buffer);
-    if (is_varlen_data_key(key)) {
-      // Find paired index buffer/key.
-      ChunkKey index_key = key;
-      index_key[CHUNK_KEY_VARLEN_IDX] = 2;
-      auto it = required_buffers.find(index_key);
-      CHECK(it != required_buffers.end())
-          << "Could not find required index key for data key: " << show_chunk(key);
-      const auto& index_buffer = it->second;
-      chunk.setIndexBuffer(index_buffer);
-    }
-    chunk.initEncoder();
-    chunk.appendData(data_block_ptrs[0], chunk_size.num_pixels, 0);
-    auto encoder = buffer->getEncoder();
-    encoder->getMetadata(chunk_metadata_map_[key]);
   }
 }
 
@@ -487,7 +560,6 @@ void RasterDataWrapper::validateServerOptions(const ForeignServer* foreign_serve
 void RasterDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
   CHECK(foreign_table);
   AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
-  // TODO(Misiu): Give width/height a default 'auto' option.
   validate_int_option(*foreign_table, RASTER_WIDTH_KEY);
   validate_int_option(*foreign_table, RASTER_HEIGHT_KEY);
   // Angle needs no validation because it defaults to "false".
@@ -506,143 +578,78 @@ const std::set<std::string_view>& RasterDataWrapper::getSupportedUserMappingOpti
   return supported_user_mapping_options_;
 }
 
-namespace {
-template <typename T>
-void add_int_values(import_export::TypedImportBuffer* import_buffer,
-                    const ColumnDescriptor* cd,
-                    const import_export::RasterImporter::RawPixels& raw_pixel_bytes,
-                    const import_export::RasterImporter::NullValue& band_null_value,
-                    int32_t num_elems) {
-  const auto [null_value, null_value_valid] = band_null_value;
-  const T* values = reinterpret_cast<const T*>(raw_pixel_bytes.data());
-  for (auto idx = 0; idx < num_elems; idx++) {
-    const auto& value = values[idx];
-    TDatum td;
-    if (null_value_valid && value == static_cast<T>(null_value)) {
-      td.is_null = true;
-      td.val.int_val = inline_int_null_value<T>();
-    } else {
-      td.is_null = false;
-      td.val.int_val = static_cast<int64_t>(value);
-    }
-    import_buffer->add_value(cd, td, false);
-  }
-}
+void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& key) {
+  const auto& [db_id, tb_id, col_id, frag_id] = split_key(key);
+  const auto& chunk_box = chunk_bounding_boxes_.at(frag_id);
+  const auto& cd_type = cds_.at(col_id - 1)->columnType;  // -1 to start at base 0.
+  const auto& type = cd_type.get_type();
+  const auto& num_pixels = chunk_box.num_pixels;
+  const auto band_idx = col_id - num_point_columns_ - 1;  // -1 to start at base 0.
 
-template <typename T>
-void add_fp_values(import_export::TypedImportBuffer* import_buffer,
-                   const ColumnDescriptor* cd,
-                   const import_export::RasterImporter::RawPixels& raw_pixel_bytes,
-                   const import_export::RasterImporter::NullValue& band_null_value,
-                   int32_t num_elems) {
-  const auto [null_value, null_value_valid] = band_null_value;
-  const T* values = reinterpret_cast<const T*>(raw_pixel_bytes.data());
-  for (auto idx = 0; idx < num_elems; idx++) {
-    const auto& value = values[idx];
-    TDatum td;
-    if (null_value_valid && value == static_cast<T>(null_value)) {
-      td.is_null = true;
-      td.val.real_val = inline_fp_null_value<T>();
-    } else {
-      td.is_null = false;
-      td.val.real_val = static_cast<double>(value);
-    }
-    import_buffer->add_value(cd, td, false);
-  }
-}
-}  // namespace
+  buffer->setSqlType(cd_type);
+  buffer->initEncoder(cd_type);
 
-std::unique_ptr<import_export::TypedImportBuffer> RasterDataWrapper::importBandChunk(
-    const ColumnDescriptor* cd,
-    const ChunkSize& chunk_size,
-    const import_export::CopyParams& copy_params,
-    const int band_idx) {
-  CHECK(cd);
-  const auto [x_start, y_start, chunk_width, chunk_height, num_pixels] = chunk_size;
-  const auto x_end = x_start + chunk_width, y_end = y_start + chunk_height;
-  const auto cd_type = cd->columnType.get_type();
-  const auto buffer_size = chunk_width * chunk_height * cd->columnType.get_size();
-
-  LOG_IF(INFO, g_raster_logging)
-      << "import chunk from (" << x_start << ", " << y_start << ") to (" << x_end << ", "
-      << y_end << ") for column '" << cd->columnName << "'.";
-
-  auto import_buf = std::make_unique<import_export::TypedImportBuffer>(cd, nullptr);
-  import_buf->clear();
-  import_export::RasterImporter::RawPixels raw_pixel_bytes;
-  raw_pixel_bytes.resize(buffer_size);
+  std::unique_ptr<int8_t[]> byte_buf_ptr(new int8_t[num_pixels * cd_type.get_size()]);
+  auto byte_buffer = byte_buf_ptr.get();
 
   try {
-    raster_importer_.getRawPixelsFineGrained(0,
-                                             band_idx,
-                                             x_start,
-                                             y_start,
-                                             chunk_width,
-                                             chunk_height,
-                                             cd_type,
-                                             raw_pixel_bytes);
+    raster_importer_.getRawPixelsFineGrained(0, band_idx, chunk_box, type, byte_buffer);
   } catch (std::runtime_error& e) {
     LOG(ERROR) << "could not get raw pixels: " << e.what();
-    import_buf->clear();
-    return import_buf;
+    return;
   }
 
-  const auto null_value = raster_importer_.getBandNullValue(band_idx);
-  if (auto buf_ptr = import_buf.get(); cd_type == kSMALLINT) {
-    add_int_values<int16_t>(buf_ptr, cd, raw_pixel_bytes, null_value, num_pixels);
-  } else if (cd_type == kINT) {
-    add_int_values<int32_t>(buf_ptr, cd, raw_pixel_bytes, null_value, num_pixels);
-  } else if (cd_type == kBIGINT) {
-    add_int_values<int64_t>(buf_ptr, cd, raw_pixel_bytes, null_value, num_pixels);
-  } else if (cd_type == kFLOAT) {
-    add_fp_values<float>(buf_ptr, cd, raw_pixel_bytes, null_value, num_pixels);
-  } else if (cd_type == kDOUBLE) {
-    add_fp_values<double>(buf_ptr, cd, raw_pixel_bytes, null_value, num_pixels);
-  } else {
-    UNREACHABLE();
+  const auto [null_value, null_value_valid] = raster_importer_.getBandNullValue(band_idx);
+  if (null_value_valid) {
+    replace_raster_nulls(byte_buffer, num_pixels, null_value, type);
   }
 
-  return import_buf;
+  append_buffer(buffer, chunk_metadata_map_[key], byte_buffer, num_pixels, cd_type);
 }
 
-std::unique_ptr<import_export::TypedImportBuffer> RasterDataWrapper::importPointChunk(
-    const std::vector<const ColumnDescriptor*>& cds,
-    const ChunkSize& chunk_size,
-    const import_export::CopyParams& copy_params,
-    const int32_t point_idx) {
-  const auto [x_start, y_start, chunk_width, chunk_height, num_pixels] = chunk_size;
-  const auto x_end = x_start + chunk_width, y_end = y_start + chunk_height;
-  const auto cd = cds.at(point_idx);
-  CHECK(cd);
-  const auto cd_type = cd->columnType.get_type();
-  const auto is_lon = (point_idx == 0);
-  const auto is_angle = (point_idx == 2);
-  CHECK(cd_type != kNULLT);
+void RasterDataWrapper::importPointChunk(AbstractBuffer* buffer, const ChunkKey& key) {
+  CHECK(!is_varlen_index_key(key))
+      << "Unexpected type for point data: " << show_chunk(key);
 
-  auto import_buffer = std::make_unique<import_export::TypedImportBuffer>(cd, nullptr);
-  import_buffer->clear();
+  const auto& [db_id, tb_id, col_id, frag_id] = split_key(key);
+  const auto& chunk_box = chunk_bounding_boxes_.at(frag_id);
+  const auto& cd_type = cds_.at(col_id - 1)->columnType;  // -1 to start at base 0.
+  const auto& num_pixels = chunk_box.num_pixels;
 
-  LOG_IF(INFO, g_raster_logging)
-      << "import point chunk from (" << x_start << ", " << y_start << ") to (" << x_end
-      << ", " << y_end << ") for column '" << cds.at(point_idx)->columnName << "'.";
+  buffer->setSqlType(cd_type);
+  buffer->initEncoder(cd_type);
 
-  for (int y = y_start; y < y_end; ++y) {
-    // TODO(Misiu): This can probably be made data wrapper internal (static).  It will
-    // also need to be fine tuned so that we can target a Bounding Box for each fragment
-    // rather than every point in the fragment (for efficiency).
-    const auto coords = raster_importer_.getProjectedPixelCoords(0, y);
-    for (int x = x_start; x < x_end; ++x) {
-      auto td = make_point_datum(coords[x],
-                                 cd_type,
-                                 cds.at(0)->columnType,
-                                 (hasComputeAngle() && is_angle),
-                                 is_lon,
-                                 {x, y});
-      import_buffer->add_value(cd, td, false);
+  // Point metadata will already have been as updated as is useful, so don't bother
+  // updating the metadata from what already exists when we read more data here.
+  auto& [lons, lats, angles] = getCoords(chunk_box, frag_id);
+  if (cd_type.get_type() == kFLOAT) {
+    CHECK(isAngleColumn(col_id))
+        << "Angle column in unexpected place: col_id = " << col_id;
+    append_buffer(buffer,
+                  chunk_metadata_map_[key],
+                  reinterpret_cast<int8_t*>(angles.get()),
+                  num_pixels,
+                  cd_type);
+  } else if (cd_type.get_type() == kARRAY) {
+    CHECK_EQ(col_id, 2) << "Array physical column in unexpected place";
+    for (int i = 0; i < num_pixels; ++i) {
+      auto compressed_coords =
+          Geospatial::compress_coords({lons[i], lats[i]}, cds_.at(0)->columnType);
+      append_buffer_skip_metadata_update(buffer, compressed_coords);
     }
+  } else if (cd_type.get_type() == kDOUBLE) {
+    CHECK_LE(col_id, 2) << "lat/lon columns in unexpected place";
+    bool is_lon = (col_id == 1);
+    auto& point_vec = (is_lon) ? lons : lats;
+    // Lat/Lon metadata is pre-calculated and needs no validation, so we can save time by
+    // avoiding the encoder here and not updating metadata.
+    append_buffer_skip_metadata_update(buffer, point_vec.get(), num_pixels);
+  } else if (cd_type.get_type() == kPOINT) {
+    // Point data is only represented in the logical column and should not be populated.
+  } else {
+    UNREACHABLE() << "Unexpected type: " << cd_type.get_type()
+                  << " at column: " << col_id;
   }
-
-  return import_buffer;
 }
 
 std::string RasterDataWrapper::getFilePath() const {
@@ -666,12 +673,6 @@ import_export::RasterImporter::PointType RasterDataWrapper::getPointType() const
       toString(cds_.at(0)->columnType.get_type()));
 }
 
-import_export::RasterPointType RasterDataWrapper::getRasterPointType() const {
-  CHECK_GT(cds_.size(), 0U) << "Can't get point type if columns haven't been populated.";
-  return import_export::create_raster_point_type(
-      toString(cds_.at(0)->columnType.get_type()));
-}
-
 bool RasterDataWrapper::hasComputeAngle() const {
   CHECK(foreign_table_);
   return foreign_table_->getOptionAsBool(RASTER_POINT_ANGLE_KEY);
@@ -681,6 +682,79 @@ RasterDataWrapper::RasterShape RasterDataWrapper::getRasterShape() const {
   const auto raster_width = raster_importer_.getBandsWidth();
   const auto raster_height = raster_importer_.getBandsHeight();
   return {raster_width, raster_height};
+}
+
+bool RasterDataWrapper::isPointColumn(int32_t column_idx) const {
+  CHECK_GE(num_point_columns_, 0);
+  return (column_idx <= num_point_columns_);
+}
+
+bool RasterDataWrapper::isAngleColumn(int32_t column_idx) const {
+  CHECK_GE(num_point_columns_, 0);
+  return (hasComputeAngle() && (column_idx == num_point_columns_));
+}
+
+void RasterDataWrapper::cacheMetadata(const ChunkKey& key,
+                                      const std::shared_ptr<ChunkMetadata>& meta) {
+  LOG_IF(INFO, g_raster_logging)
+      << "Encoded metadata: " << show_chunk(key) << ": " << *meta;
+  chunk_metadata_map_[key] = meta;
+}
+
+CoordBuffers& RasterDataWrapper::getCoords(const ChunkBoundingBox& chunk_box,
+                                           const int32_t frag_id) {
+  const auto [x_start, y_start, width, height, num_pixels] = chunk_box;
+  // Cache point data as x and y are created simultaneously.
+  auto cached_point = UnprojectedPoint(x_start, y_start);
+  if (cached_coords_.count(cached_point) < 1) {
+    if (hasComputeAngle()) {
+      // Calculating the compute angle is dependent on all x values before it (back to
+      // 0), so if we are calculating a compute angle we need to also do all x values
+      // before it in the same scanline and put them in the cache.  Otherwise we can just
+      // calculate the chunk exclusively.
+      if (x_start != 0) {
+        // The last chunk horizontally can have a different size than those before it, so
+        // check to make sure we have the same width as the chunk before.  All but the the
+        // last fragment in a row are guaranteed to have the same width, so we only need
+        // to check that we aren't the last.
+        const auto uniform_width = chunk_bounding_boxes_.at(frag_id - 1).width;
+        auto cur_point = UnprojectedPoint(0, y_start);
+        ChunkBoundingBox cur_chunk_box(0, y_start, uniform_width, height);
+        if (cached_coords_.count(cur_point) < 1) {
+          cached_coords_.emplace(std::make_pair(
+              cur_point,
+              raster_importer_.getProjectedPixelCoordChunks(cur_chunk_box, true)));
+        }
+        // Iterate through rest of the chunks in this scanline up to the current one.
+        for (int x = uniform_width; x < x_start; x += uniform_width) {
+          auto& [prev_lons, prev_lats, _] = cached_coords_.at(cur_point);
+          cur_point = UnprojectedPoint(x, y_start);
+          ChunkBoundingBox prev_chunk_box = cur_chunk_box;
+          cur_chunk_box = ChunkBoundingBox(x, y_start, uniform_width, height);
+          if (cached_coords_.count(cur_point) < 1) {
+            cached_coords_.emplace(std::make_pair(
+                cur_point,
+                raster_importer_.getProjectedPixelCoordChunks(cur_chunk_box,
+                                                              true,
+                                                              prev_lons.get(),
+                                                              prev_lats.get(),
+                                                              &prev_chunk_box)));
+          }
+        }
+        // Finally cache the actual chunk we are fetching (which may have a unique width).
+        auto& [prev_lons, prev_lats, _] = cached_coords_.at(cur_point);
+        cached_coords_.emplace(std::make_pair(
+            cached_point,
+            raster_importer_.getProjectedPixelCoordChunks(
+                chunk_box, true, prev_lons.get(), prev_lats.get(), &cur_chunk_box)));
+        return cached_coords_.at(cached_point);
+      }
+    }
+    cached_coords_.emplace(std::make_pair(
+        cached_point,
+        raster_importer_.getProjectedPixelCoordChunks(chunk_box, hasComputeAngle())));
+  }
+  return cached_coords_.at(cached_point);
 }
 
 }  // namespace foreign_storage

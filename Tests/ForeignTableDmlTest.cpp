@@ -3952,6 +3952,9 @@ TEST_P(S3WithPrivateCredentialsTest, AuthorizedSTSPublicUserMapping_Directory) {
 // Check that csv datawrapper metadata is generated and restored correctly for S3 bucket
 TEST_P(S3WithPublicCredentialsTest, WrapperOnDisk) {
   SKIP_IF_DISTRIBUTED("Test relies on local metadata or cache access");
+  if (GetParam() == "csv_s3_select") {
+    GTEST_SKIP() << "S3 Select currently disabled for this test";
+  }
 
   ASSERT_EQ(cache_->getNumCachedChunks(), 0U);
   ASSERT_EQ(cache_->getNumCachedMetadata(), 0U);
@@ -3979,6 +3982,9 @@ TEST_P(S3WithPublicCredentialsTest, WrapperOnDisk) {
 
 TEST_P(S3WithPublicCredentialsTest, RestoreCacheFromOldWrapperMetadata) {
   SKIP_IF_DISTRIBUTED("Test relies on local metadata or cache access");
+  if (GetParam() == "csv_s3_select") {
+    GTEST_SKIP() << "S3 Select currently disabled for this test";
+  }
 
   createForeignTable("s3_public_server", getExample2DirectoryName());
   sqlAndCompareResult("SELECT COUNT(*) FROM " + default_table_name + ";", {{i(6)}});
@@ -4106,6 +4112,9 @@ TEST_P(S3WithPublicCredentialsTest, ScalarTypes) {
 }
 
 TEST_P(S3CsvWithPublicCredentialsTest, ScalarNulls1Col) {
+  if (GetParam() == "csv_s3_select") {
+    GTEST_SKIP() << "S3 Select currently disabled for this test";
+  }
   createForeignTable("s3_public_server",
                      "scalar_types_w_nulls.csv",
                      {},

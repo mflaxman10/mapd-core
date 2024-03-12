@@ -422,6 +422,10 @@ endif()
 if(ENABLE_LICENSE_TESTING)
   add_executable(LicensingIntegrationTest ee/LicensingIntegrationTest.cpp)
   target_link_libraries(LicensingIntegrationTest gtest Logger Shared mapd_thrift ThriftClient)
+
+  add_executable(LicenseServerIntegrationTest ee/LicenseServerIntegrationTest.cpp ../Licensing/LicenseServer/EmptyDefinitions.cpp)
+  target_link_libraries(LicenseServerIntegrationTest gtest Logger Shared license_server_thrift ThriftClient Licensing)
+  target_include_directories(LicenseServerIntegrationTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../Licensing)
 endif()
 
 ##########

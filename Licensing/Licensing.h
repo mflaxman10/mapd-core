@@ -37,6 +37,7 @@ struct Claims {
   std::string validation_type;
   std::string host_id;
   std::string max_release_version;
+  std::string license_server_host_id;
 
   Claims()
       : edition("ce")
@@ -59,7 +60,8 @@ struct Claims {
       , user_id("")
       , validation_type("")
       , host_id("")
-      , max_release_version("") {}
+      , max_release_version("")
+      , license_server_host_id("") {}
 };
 
 class License {
@@ -92,6 +94,12 @@ class License {
 };
 
 std::string get_host_id();
+
+class HostIdMismatchException : public std::runtime_error {
+ public:
+  HostIdMismatchException(const std::string& error_message)
+      : std::runtime_error(error_message) {}
+};
 
 }  // namespace Licensing
 

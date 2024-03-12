@@ -27,8 +27,29 @@ if(ENABLE_TSAN)
   set(CGO_LDFLAGS "${CGO_LDFLAGS} -ltsan")
 endif()
 
+set(license_server_thrift_files
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/LicenseServer.h
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/LicenseServer.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/license_server_types.h
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/license_server_types.cpp
+  )
+
+add_custom_command(
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/LicenseServer/license_server.thrift
+    OUTPUT ${license_server_thrift_files}
+    COMMAND ${Thrift_EXECUTABLE}
+    ARGS -gen cpp -o ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/LicenseServer/license_server.thrift)
+list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/)
+include_directories(${CMAKE_CURRENT_BINARY_DIR})
+
+add_library(license_server_thrift ${license_server_thrift_files})
+target_link_libraries(license_server_thrift ${Thrift_LIBRARIES})
+
 set(LICENSING_SOURCES Licensing.cpp ${CMAKE_BINARY_DIR}/libjwt.hpp)
-set(LICENSING_LIBRARIES ${CMAKE_BINARY_DIR}/libjwt.a)
+set(LICENSING_LIBRARIES ${CMAKE_BINARY_DIR}/libjwt.a ThriftClient license_server_thrift)
+if(ENABLE_FOLLY)
+  list(APPEND LICENSING_LIBRARIES ${Folly_LIBRARIES})
+endif()
 
 add_library(Licensing ${LICENSING_SOURCES})
 target_link_libraries(Licensing ${LICENSING_LIBRARIES})
@@ -67,3 +88,6 @@ add_custom_target(JWTLicensing
     ${CMAKE_BINARY_DIR}/libjwt.hpp
   )
 
+add_executable(license_server LicenseServer/LicenseServerRunner.cpp LicenseServer/CommandLineOptions.cpp LicenseServer/LicenseServerHandler.cpp LicenseServer/DeploymentEventStore.cpp LicenseServer/EmptyDefinitions.cpp)
+target_link_libraries(license_server Licensing Logger Shared)
+install(TARGETS license_server DESTINATION bin)

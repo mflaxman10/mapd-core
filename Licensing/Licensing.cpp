@@ -152,7 +152,7 @@ void validate_host_id(const std::string& host_id_claim) {
   if (host_id != host_id_claim) {
     LOG(ERROR) << "HostID mismatch. Expected HostID: " << host_id
                << ", License HostID Claim: " << host_id_claim;
-    throw std::runtime_error("License is not valid for this machine.");
+    throw Licensing::HostIdMismatchException("License is not valid for this machine.");
   }
 }
 
@@ -385,6 +385,9 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   CLAIMS_HAS_MEMBER(
       "max_release_version",
       claims_.max_release_version = document["max_release_version"].GetString());
+  CLAIMS_HAS_MEMBER(
+      "license_server_host_id",
+      claims_.license_server_host_id = document["license_server_host_id"].GetString());
 
   claims_.edition = to_lower(claims_.edition);
 
@@ -419,6 +422,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   VLOG(1) << "    ValidationType: " << claims_.validation_type;
   VLOG(1) << "    HostID: " << claims_.host_id;
   VLOG(1) << "    MaxReleaseVersion: " << claims_.max_release_version;
+  VLOG(1) << "    LicenseServerHostID: " << claims_.license_server_host_id;
 
   // 2021-03-01: Desktop licenses are only valid on macOS
 #ifndef __APPLE__

@@ -43,6 +43,8 @@ class TestLicenseUtil {
             .set_payload_claim("immerse_edition", createClaim(claims.immerse_edition))
             .set_payload_claim("validation_type", createClaim(claims.validation_type))
             .set_payload_claim("host_id", createClaim(claims.host_id))
+            .set_payload_claim("license_server_host_id",
+                               createClaim(claims.license_server_host_id))
             .set_payload_claim("max_release_version",
                                createClaim(claims.max_release_version))
             .set_payload_claim("uid", createClaim(claims.user_id))

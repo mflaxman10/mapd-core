@@ -33,17 +33,10 @@ std::string g_database{shared::kDefaultDbName};
 constexpr int64_t kDayInSeconds{24 * 60 * 60};
 
 // Steps for running the integration tests:
-// 1. Build heavydb with the `-DENABLE_LICENSING=on` and `-DENABLE_LICENSE_TESTING=on`
-// flags.
-// 2. Generate public and private keys using the openssl CLI:
-//    - Private key: `openssl genrsa -out license_private_key.pem 2048`
-//    - Public key: `openssl rsa -in license_private_key.pem -pubout -outform PEM -out
-//    license_public_key.pem`
-// 3. Start up server: `sudo LD_LIBRARY_PATH=$LD_LIBRARY_PATH ../startheavy
-// --license-test-public-key-file-path {public key file path}`.
-// 4. Run tests with the license-gen-private-key-file-path flag. For example,
-// `./LicensingIntegrationTest --gtest_filter=*NodeLockedLicense*
-// --license-gen-private-key-file-path {private key file path}`.
+// 1. Build the `heavydb` and `LicensingIntegrationTest` targets using the
+// `-DENABLE_LICENSING=on` and `-DENABLE_LICENSE_TESTING=on` flags.
+// 2. Navigate to the build directory.
+// 3. Run the start_and_run_licensing_test.sh script.
 class LicensingIntegrationTest : public testing::Test {
  public:
   LicensingIntegrationTest()

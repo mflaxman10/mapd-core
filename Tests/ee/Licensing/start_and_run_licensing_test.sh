@@ -41,11 +41,16 @@ mkdir -p $LICENSING_TEST_STORAGE_DIR
 sudo LD_LIBRARY_PATH=$LD_LIBRARY_PATH ./bin/heavydb --data $LICENSING_TEST_STORAGE_DIR --license-test-public-key-file-path $PUBLIC_KEY_PATH &
 HEAVYDB_SERVER_PID=$!
 
-
 echo "Waiting for HeavyDB to start"
 while ! echo "\status" | ./bin/heavysql -p HyperInteractive 2>/dev/null | grep -q "Server Version"; do
   sleep 1
 done
+
+echo "Launching license server"
+sudo ./bin/license_server --storage $LICENSING_TEST_STORAGE_DIR --license-test-public-key-file-path $PUBLIC_KEY_PATH &
+LICENSE_SERVER_PID=$!
+
+sleep 5
 
 cd Tests
 echo "Executing integration tests"
@@ -53,3 +58,6 @@ sudo ./LicensingIntegrationTest --license-gen-private-key-file-path $PRIVATE_KEY
 
 echo "Stopping HeavyDB server ($HEAVYDB_SERVER_PID)"
 sudo kill $HEAVYDB_SERVER_PID
+
+echo "Stopping license server ($LICENSE_SERVER_PID)"
+sudo kill $LICENSE_SERVER_PID

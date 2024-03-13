@@ -25,6 +25,8 @@
 
 std::string g_hostname{"localhost"};
 int32_t g_tcp_port{6274};
+std::string g_license_server_hostname{"localhost"};
+int32_t g_license_server_port{6280};
 std::string g_private_key_path;
 std::string g_username{shared::kRootUsername};
 std::string g_password{shared::kDefaultRootPasswd};
@@ -33,8 +35,8 @@ std::string g_database{shared::kDefaultDbName};
 constexpr int64_t kDayInSeconds{24 * 60 * 60};
 
 // Steps for running the integration tests:
-// 1. Build the `heavydb` and `LicensingIntegrationTest` targets using the
-// `-DENABLE_LICENSING=on` and `-DENABLE_LICENSE_TESTING=on` flags.
+// 1. Build the `heavydb`, `license_server`, and `LicensingIntegrationTest` targets using
+// the `-DENABLE_LICENSING=on` and `-DENABLE_LICENSE_TESTING=on` flags.
 // 2. Navigate to the build directory.
 // 3. Run the start_and_run_licensing_test.sh script.
 class LicensingIntegrationTest : public testing::Test {
@@ -101,6 +103,15 @@ class LicensingIntegrationTest : public testing::Test {
     return claims;
   }
 
+  Licensing::Claims getLicenseServerTestLicenseClaims() {
+    auto claims = getTestLicenseClaims();
+    claims.validation_type = "LICENSE_SERVER";
+    claims.license_server_hostname = g_license_server_hostname;
+    claims.license_server_port = g_license_server_port;
+    claims.license_server_host_id = getHostId();
+    return claims;
+  }
+
   int64_t getCurrentEpoch() {
     return std::chrono::duration_cast<std::chrono::seconds>(
                std::chrono::system_clock::now().time_since_epoch())
@@ -151,6 +162,20 @@ class LicensingIntegrationTest : public testing::Test {
 
     EXPECT_EQ(license_util_.getTokenPayloadAsJson(license_token),
               license_util_.getTokenPayloadAsJson(license_info.claims[0]));
+  }
+
+  std::string getHostId() {
+    std::vector<TServerStatus> server_status_vector;
+    heavydb_client_.get_status(server_status_vector, {});
+    CHECK_EQ(server_status_vector.size(), size_t(1));
+    return server_status_vector[0].host_id;
+  }
+
+  std::string getInvalidHostId() {
+    // Make the host ID invalid by reversing it.
+    auto invalid_host_id = getHostId();
+    std::reverse(invalid_host_id.begin(), invalid_host_id.end());
+    return invalid_host_id;
   }
 
   HeavyClient heavydb_client_;
@@ -210,13 +235,9 @@ TEST_F(LicensingIntegrationTest, UnsupportedReleaseVersion) {
 }
 
 TEST_F(LicensingIntegrationTest, ValidNodeLockedLicense) {
-  std::vector<TServerStatus> server_status_vector;
-  heavydb_client_.get_status(server_status_vector, {});
-  ASSERT_EQ(server_status_vector.size(), size_t(1));
-
   auto claims = getTestLicenseClaims();
   claims.validation_type = "NODE_LOCKED";
-  claims.host_id = server_status_vector[0].host_id;
+  claims.host_id = getHostId();
   ASSERT_FALSE(claims.host_id.empty());
 
   const auto license_key = license_util_.generateLicense(claims);
@@ -230,22 +251,26 @@ TEST_F(LicensingIntegrationTest, ValidNodeLockedLicense) {
 }
 
 TEST_F(LicensingIntegrationTest, InvalidNodeLockedLicense) {
-  std::vector<TServerStatus> server_status_vector;
-  heavydb_client_.get_status(server_status_vector, {});
-  ASSERT_EQ(server_status_vector.size(), size_t(1));
-
   auto claims = getTestLicenseClaims();
   claims.validation_type = "NODE_LOCKED";
-
-  // Make the host ID invalid by reversing it.
-  auto invalid_host_id = server_status_vector[0].host_id;
-  std::reverse(invalid_host_id.begin(), invalid_host_id.end());
-  claims.host_id = invalid_host_id;
+  claims.host_id = getInvalidHostId();
   ASSERT_FALSE(claims.host_id.empty());
 
   assertLicenseNotChangedByLambdaExecution([this, &claims] {
     setLicenseAndAssertException(claims,
                                  "License error: License is not valid for this machine.");
+  });
+}
+
+TEST_F(LicensingIntegrationTest, NodeLockedLicenseWithoutHostId) {
+  auto claims = getTestLicenseClaims();
+  claims.validation_type = "NODE_LOCKED";
+  claims.host_id = "";
+
+  assertLicenseNotChangedByLambdaExecution([this, &claims] {
+    setLicenseAndAssertException(
+        claims,
+        "License error: Invalid license. Node locked license does not have a Host ID.");
   });
 }
 
@@ -324,6 +349,63 @@ TEST_F(LicensingIntegrationTest, MaxSessionsValidation) {
   }
 }
 
+TEST_F(LicensingIntegrationTest, ValidLicenseServerLicense) {
+  const auto claims = getLicenseServerTestLicenseClaims();
+  const auto license_key = license_util_.generateLicense(claims);
+  TLicenseInfo license_info;
+  heavydb_client_.set_license_key(license_info, session_id_, license_key, {});
+  assertSameLicenseClaims(license_key, license_info);
+
+  TLicenseInfo license_info_2;
+  heavydb_client_.get_license_claims(license_info_2, {}, {});
+  assertSameLicenseClaims(license_key, license_info_2);
+}
+
+TEST_F(LicensingIntegrationTest, LicenseServerNotRunning) {
+  auto claims = getLicenseServerTestLicenseClaims();
+  // Use a different port to simulate a license server that is not running on that port.
+  claims.license_server_port = 1234;
+
+  assertLicenseNotChangedByLambdaExecution([this, &claims] {
+    setLicenseAndAssertException(
+        claims,
+        "License error: License server error: connect() failed: Connection refused");
+  });
+}
+
+TEST_F(LicensingIntegrationTest, LicenseServerLicenseWithoutHostname) {
+  auto claims = getLicenseServerTestLicenseClaims();
+  claims.license_server_hostname = "";
+
+  assertLicenseNotChangedByLambdaExecution([this, &claims] {
+    setLicenseAndAssertException(claims,
+                                 "License error: Invalid license. License server "
+                                 "validated license does not have a hostname.");
+  });
+}
+
+TEST_F(LicensingIntegrationTest, LicenseServerLicenseWithoutPort) {
+  auto claims = getLicenseServerTestLicenseClaims();
+  claims.license_server_port = -1;
+
+  assertLicenseNotChangedByLambdaExecution([this, &claims] {
+    setLicenseAndAssertException(claims,
+                                 "License error: Invalid license. License server "
+                                 "validated license does not have a port.");
+  });
+}
+
+TEST_F(LicensingIntegrationTest, LicenseServerLicenseWithInvalidLicenseServerHostId) {
+  auto claims = getLicenseServerTestLicenseClaims();
+  claims.license_server_host_id = getInvalidHostId();
+
+  assertLicenseNotChangedByLambdaExecution([this, &claims] {
+    setLicenseAndAssertException(
+        claims,
+        "License error: License server error: License key has the wrong host ID.");
+  });
+}
+
 int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
@@ -349,6 +431,14 @@ int main(int argc, char** argv) {
   desc.add_options()("database",
                      po::value<std::string>(&g_database)->default_value(g_database),
                      "Database to connect to when logging into the HeavyDB instance");
+  desc.add_options()(
+      "license-server-hostname",
+      po::value<std::string>(&g_hostname)->default_value(g_license_server_hostname),
+      "License server hostname");
+  desc.add_options()(
+      "license-server-port",
+      po::value<int32_t>(&g_tcp_port)->default_value(g_license_server_port),
+      "License server port");
 
   po::variables_map vm;
   po::store(po::command_line_parser(argc, argv).options(desc).run(), vm);

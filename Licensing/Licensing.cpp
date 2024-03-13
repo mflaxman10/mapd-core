@@ -2,7 +2,9 @@
 #include "Logger/Logger.h"
 #include "Shared/StringTransform.h"
 #include "Shared/SysDefinitions.h"
+#include "Shared/ThriftClient.h"
 #include "Shared/heavyai_shared_mutex.h"
+#include "gen-cpp/LicenseServer.h"
 #ifndef _WIN32
 #include "libjwt.hpp"
 #endif
@@ -10,6 +12,7 @@
 #include "rapidjson/document.h"
 #include "rapidjson/prettywriter.h"
 
+#include <thrift/protocol/TBinaryProtocol.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/regex.hpp>
 
@@ -137,6 +140,7 @@ void License::updateClaimsFromPath(const std::string& license_path,
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
 namespace {
 const std::string kNodeLockedValidationType{"NODE_LOCKED"};
+const std::string kLicenseServerValidationType{"LICENSE_SERVER"};
 const std::string kProductSerialFilePath{"/sys/class/dmi/id/product_serial"};
 const std::string kProductUuidFilePath{"/sys/class/dmi/id/product_uuid"};
 constexpr int32_t kProductSerialFileId{1};
@@ -239,6 +243,14 @@ std::string generate_host_id() {
 #endif
   return host_id;
 }
+
+std::shared_ptr<TBinaryProtocol> create_thrift_protocol(const std::string& hostname,
+                                                        int32_t port) {
+  auto client_connection = std::make_shared<ThriftClientConnection>();
+  auto transport = client_connection->open_buffered_client_transport(hostname, port, {});
+  transport->open();
+  return std::make_shared<TBinaryProtocol>(transport);
+}
 }  // namespace
 #endif
 
@@ -251,7 +263,9 @@ std::string get_host_id() {
   return host_id;
 }
 
-void License::updateClaims(const std::string& token, bool ignore_expiration) {
+void License::updateClaims(const std::string& token,
+                           bool ignore_expiration,
+                           bool skip_license_server_validation) {
 #ifndef _WIN32
   heavyai::lock_guard<heavyai::shared_mutex> write_lock(claims_mutex_);
 #endif
@@ -289,12 +303,56 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   if (document.HasMember("validation_type")) {
     validation_type = document["validation_type"].GetString();
   }
-  std::string host_id;
-  if (document.HasMember("host_id")) {
-    host_id = document["host_id"].GetString();
-  }
   if (validation_type == kNodeLockedValidationType) {
+    std::string host_id;
+    if (document.HasMember("host_id")) {
+      host_id = document["host_id"].GetString();
+    }
+
+    if (host_id.empty()) {
+      throw std::runtime_error(
+          "Invalid license. Node locked license does not have a Host ID.");
+    }
     validate_host_id(host_id);
+  } else if (validation_type == kLicenseServerValidationType &&
+             !skip_license_server_validation) {
+    TValidationRequest request;
+    if (old_deployment_id_.has_value()) {
+      request.old_deployment_id = old_deployment_id_.value();
+      old_deployment_id_ = {};
+    }
+    request.deployment_id = deployment_id_;
+    request.license_key = token;
+
+    std::string hostname;
+    if (document.HasMember("license_server_hostname")) {
+      hostname = document["license_server_hostname"].GetString();
+    }
+
+    if (hostname.empty()) {
+      throw std::runtime_error(
+          "Invalid license. License server validated license does not have a "
+          "hostname.");
+    }
+
+    int32_t port{-1};
+    if (document.HasMember("license_server_port")) {
+      port = document["license_server_port"].GetInt();
+    }
+
+    if (port == -1) {
+      throw std::runtime_error(
+          "Invalid license. License server validated license does not have a port.");
+    }
+
+    try {
+      LicenseServerClient license_server_client{create_thrift_protocol(hostname, port)};
+      license_server_client.validate_license(request);
+    } catch (const TLicenseServerException& e) {
+      throw std::runtime_error("License server error: " + e.error_msg);
+    } catch (const apache::thrift::TException& e) {
+      throw std::runtime_error("License server error: " + std::string{e.what()});
+    }
   }
 
   if (document.HasMember("max_release_version")) {
@@ -388,6 +446,12 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   CLAIMS_HAS_MEMBER(
       "license_server_host_id",
       claims_.license_server_host_id = document["license_server_host_id"].GetString());
+  CLAIMS_HAS_MEMBER(
+      "license_server_hostname",
+      claims_.license_server_hostname = document["license_server_hostname"].GetString());
+  CLAIMS_HAS_MEMBER(
+      "license_server_port",
+      claims_.license_server_port = document["license_server_port"].GetInt());
 
   claims_.edition = to_lower(claims_.edition);
 
@@ -477,4 +541,26 @@ void License::setTestPublicKey(const std::string& public_key_file_path) {
   SetTestPublicKey(public_key_go_str);
 }
 #endif
+
+void License::setDeploymentIds(const std::optional<std::string>& old_deployment_id,
+                               const std::string& deployment_id) {
+  old_deployment_id_ = old_deployment_id;
+  deployment_id_ = deployment_id;
+}
+
+void License::deregisterDeployment() {
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+  if (!deployment_id_.empty() && !claims_.license_server_hostname.empty()) {
+    try {
+      LicenseServerClient license_server_client{create_thrift_protocol(
+          claims_.license_server_hostname, claims_.license_server_port)};
+      license_server_client.deregister_deployment(deployment_id_);
+    } catch (const std::exception& e) {
+      LOG(WARNING) << "A error occurred while attempting to deregister deployment from "
+                      "the license server. Error message: "
+                   << e.what();
+    }
+  }
+#endif
+}
 }  // namespace Licensing

@@ -45,6 +45,10 @@ class TestLicenseUtil {
             .set_payload_claim("host_id", createClaim(claims.host_id))
             .set_payload_claim("license_server_host_id",
                                createClaim(claims.license_server_host_id))
+            .set_payload_claim("license_server_hostname",
+                               createClaim(claims.license_server_hostname))
+            .set_payload_claim("license_server_port",
+                               createClaim(claims.license_server_port))
             .set_payload_claim("max_release_version",
                                createClaim(claims.max_release_version))
             .set_payload_claim("uid", createClaim(claims.user_id))

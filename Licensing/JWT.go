@@ -97,31 +97,33 @@ iVlfxRIsDuCkedtLL98x0DQ7f89tlk0xln1G8SGBbQ==
 )
 
 type MapDClaims struct {
-	Edition             string `json:"edition"`
-	Issuer              string `json:"iss"`
-	IsTrial             bool   `json:"is_trial"`
-	NumSessions         int32  `json:"num_sessions"`
-	NumGPUs             int32  `json:"num_gpus"`
-	NumNodes            int32  `json:"num_nodes"`
-	NotBefore           int64  `json:"nbf"`
-	RemindStart         int64  `json:"remind_start"`
-	SoftExpiration      int64  `json:"soft_exp"`
-	ExpiresAt           int64  `json:"exp"`
-	Email               string `json:"email"`
-	Company             string `json:"company"`
-	Name                string `json:"name"`
-	AllowLDAP           bool   `json:"allow_ldap"`
-	AllowDistributed    bool   `json:"allow_distributed"`
-	AllowHA             bool   `json:"allow_ha"`
-	AllowRendering      bool   `json:"allow_rendering"`
-	AllowRfProp         bool   `json:"allow_rf_prop"`
-	ImmerseEdition      string `json:"immerse_edition"`
-	Nonce               string `json:"nonce"`
-	UserID              string `json:"uid"`
-	ValidationType      string `json:"validation_type"`
-	HostID              string `json:"host_id"`
-	MaxReleaseVersion   string `json:"max_release_version"`
-	LicenseServerHostID string `json:"license_server_host_id"`
+	Edition               string `json:"edition"`
+	Issuer                string `json:"iss"`
+	IsTrial               bool   `json:"is_trial"`
+	NumSessions           int32  `json:"num_sessions"`
+	NumGPUs               int32  `json:"num_gpus"`
+	NumNodes              int32  `json:"num_nodes"`
+	NotBefore             int64  `json:"nbf"`
+	RemindStart           int64  `json:"remind_start"`
+	SoftExpiration        int64  `json:"soft_exp"`
+	ExpiresAt             int64  `json:"exp"`
+	Email                 string `json:"email"`
+	Company               string `json:"company"`
+	Name                  string `json:"name"`
+	AllowLDAP             bool   `json:"allow_ldap"`
+	AllowDistributed      bool   `json:"allow_distributed"`
+	AllowHA               bool   `json:"allow_ha"`
+	AllowRendering        bool   `json:"allow_rendering"`
+	AllowRfProp           bool   `json:"allow_rf_prop"`
+	ImmerseEdition        string `json:"immerse_edition"`
+	Nonce                 string `json:"nonce"`
+	UserID                string `json:"uid"`
+	ValidationType        string `json:"validation_type"`
+	HostID                string `json:"host_id"`
+	MaxReleaseVersion     string `json:"max_release_version"`
+	LicenseServerHostID   string `json:"license_server_host_id"`
+	LicenseServerHostname string `json:"license_server_hostname"`
+	LicenseServerPort     int32  `json:"license_server_port"`
 	jwt.StandardClaims
 }
 
@@ -141,21 +143,23 @@ func ValidateToken(Token string) (*C.char, *C.char) {
 	}
 
 	claims := MapDClaims{
-		Edition:             "enterprise",
-		Issuer:              "HEAVYAI",
-		IsTrial:             true,
-		NumSessions:         -1,
-		NumGPUs:             -1,
-		ImmerseEdition:      "advanced",
-		NumNodes:            1,
-		AllowLDAP:           false,
-		AllowDistributed:    false,
-		AllowHA:             false,
-		AllowRendering:      true,
-		UserID:              "",
-		ValidationType:      "",
-		HostID:              "",
-		LicenseServerHostID: "",
+		Edition:               "enterprise",
+		Issuer:                "HEAVYAI",
+		IsTrial:               true,
+		NumSessions:           -1,
+		NumGPUs:               -1,
+		ImmerseEdition:        "advanced",
+		NumNodes:              1,
+		AllowLDAP:             false,
+		AllowDistributed:      false,
+		AllowHA:               false,
+		AllowRendering:        true,
+		UserID:                "",
+		ValidationType:        "",
+		HostID:                "",
+		LicenseServerHostID:   "",
+		LicenseServerHostname: "",
+		LicenseServerPort:     -1,
 	}
 
 	var jwtp jwt.Parser

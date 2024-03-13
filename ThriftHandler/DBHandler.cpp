@@ -8152,6 +8152,8 @@ void DBHandler::shutdown() {
 #endif
 
   Catalog_Namespace::SysCatalog::destroy();
+
+  license_claims_->deregisterDeployment();
 }
 
 void DBHandler::emergency_shutdown() {

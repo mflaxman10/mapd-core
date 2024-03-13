@@ -20,9 +20,14 @@
 
 #include <algorithm>
 #include <iostream>
+#include <optional>
+#include <sstream>
 #include <string>
 
 using namespace std::string_literals;
+
+#include <boost/uuid/uuid_generators.hpp>
+#include <boost/uuid/uuid_io.hpp>
 
 #include "CommandLineOptions.h"
 #ifdef MAPD_EDITION_EE
@@ -1871,6 +1876,28 @@ void CommandLineOptions::validate() {
   }
 
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+  const auto deployment_dir =
+      boost::filesystem::path(base_path) / shared::kDeploymentDirectoryName;
+  if (!boost::filesystem::exists(deployment_dir)) {
+    boost::filesystem::create_directory(deployment_dir);
+  }
+  std::optional<std::string> old_deployment_id;
+  const auto deployment_id_file_path = deployment_dir / shared::kDeploymentIdFileName;
+  if (boost::filesystem::exists(deployment_id_file_path)) {
+    std::ifstream file{deployment_id_file_path};
+    std::stringstream ss;
+    ss << file.rdbuf();
+    old_deployment_id = ss.str();
+  }
+  boost::filesystem::remove_all(deployment_id_file_path);
+  const auto uuid = boost::uuids::random_generator()();
+  const auto deployment_id = boost::uuids::to_string(uuid);
+  {
+    std::ofstream deployment_id_file{deployment_id_file_path};
+    deployment_id_file << deployment_id;
+  }
+  license_claims.setDeploymentIds(old_deployment_id, deployment_id);
+
   boost::algorithm::trim_if(license_path, boost::is_any_of("\"'"));
   if (boost::filesystem::exists(license_path)) {
     try {

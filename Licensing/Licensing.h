@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include <boost/filesystem.hpp>
@@ -38,6 +39,8 @@ struct Claims {
   std::string host_id;
   std::string max_release_version;
   std::string license_server_host_id;
+  std::string license_server_hostname;
+  int32_t license_server_port;
 
   Claims()
       : edition("ce")
@@ -61,7 +64,9 @@ struct Claims {
       , validation_type("")
       , host_id("")
       , max_release_version("")
-      , license_server_host_id("") {}
+      , license_server_host_id("")
+      , license_server_hostname("")
+      , license_server_port(-1) {}
 };
 
 class License {
@@ -79,7 +84,9 @@ class License {
   bool inSoftExpirationPeriod() const;
   void updateClaimsFromPath(const std::string& license_path,
                             bool ignore_expiration = false);
-  void updateClaims(const std::string& token, bool ignore_expiration = false);
+  void updateClaims(const std::string& token,
+                    bool ignore_expiration = false,
+                    bool skip_license_server_validation = false);
   Claims getClaims() const;
   virtual std::string getSignedClaims(const std::string& nonce);
 
@@ -87,10 +94,17 @@ class License {
   void setTestPublicKey(const std::string& public_key_file_path);
 #endif
 
+  void setDeploymentIds(const std::optional<std::string>& old_deployment_id,
+                        const std::string& deployment_id);
+  void deregisterDeployment();
+
  private:
   static constexpr std::array<int32_t, 3> current_product_version_{MAPD_VERSION_MAJOR,
                                                                    MAPD_VERSION_MINOR,
                                                                    MAPD_VERSION_PATCH};
+
+  std::optional<std::string> old_deployment_id_;
+  std::string deployment_id_;
 };
 
 std::string get_host_id();

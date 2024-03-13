@@ -12,11 +12,13 @@
 
 #include "Logger/Logger.h"
 
+static const std::string kDefaultStorageDirectoryName = "storage";
+
 namespace Licensing {
 CommandLineOptions::CommandLineOptions(int32_t argc, char** argv)
     : port_(6280)
     , enable_thrift_logs_(false)
-    , storage_path_("storage")
+    , storage_path_()
     , config_file_path_()
 #ifdef ENABLE_LICENSE_TESTING
     , license_test_public_key_path_()
@@ -37,9 +39,10 @@ void CommandLineOptions::parseCommandLineArgs(int32_t argc, char** argv) {
                          ->default_value(enable_thrift_logs_)
                          ->implicit_value(true),
                      "Enable writing messages directly from thrift to stdout/stderr.");
-  desc.add_options()("storage",
-                     po::value<std::string>(&storage_path_)->default_value(storage_path_),
-                     "Base path for License Server storage.");
+  desc.add_options()(
+      "storage",
+      po::value<std::string>(&storage_path_)->default_value(kDefaultStorageDirectoryName),
+      "Base path for License Server storage.");
   desc.add_options()("config",
                      po::value<std::string>(&config_file_path_),
                      "Path to license server configuration file.");
@@ -66,6 +69,11 @@ void CommandLineOptions::parseCommandLineArgs(int32_t argc, char** argv) {
     po::store(po::parse_config_file(config_file, desc, false), vm);
     po::notify(vm);
     config_file.close();
+  }
+
+  // Automatically create a storage directory if one has not been specified and created.
+  if (!vm.count("storage") && !std::filesystem::exists(storage_path_)) {
+    std::filesystem::create_directory(storage_path_);
   }
 
   // Remove any propagated surrounding quotes.

@@ -51,7 +51,7 @@ void LicenseServerHandler::validate_license(const TValidationRequest& request) {
   } else {
     Licensing::License license;
     try {
-      license.updateClaims(request.license_key);
+      license.updateClaims(request.license_key, true, true);
     } catch (const Licensing::HostIdMismatchException& e) {
       throw_license_server_exception(
           "License key cannot be used for license server validation.");

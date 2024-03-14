@@ -280,6 +280,7 @@ extern bool g_enable_legacy_delimited_import;
 #ifdef ENABLE_IMPORT_PARQUET
 extern bool g_enable_legacy_parquet_import;
 #endif
+extern bool g_enable_legacy_raster_import;
 #ifdef EE_FSI_ODBC
 extern bool g_enable_fsi_odbc_import;
 #endif

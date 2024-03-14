@@ -27,8 +27,12 @@
 #include "Tests/DBHandlerTestHelpers.h"
 
 extern bool g_raster_logging;
+extern bool g_enable_legacy_raster_import;
 
 using namespace foreign_storage;
+using ADW = AbstractFileStorageDataWrapper;
+using RDW = RasterDataWrapper;
+using FT = ForeignTable;
 
 // TODO(Misiu): Create a suite of raster files that have the same data buf use different
 // file types so that we can perform the same tests with different file types.
@@ -70,6 +74,14 @@ ChunkMetadata create_meta(size_t num_elems, int32_t min, int32_t max, bool has_n
                        num_elems * 4,
                        num_elems,
                        ChunkStats{{.intval = min}, {.intval = max}, has_nulls});
+}
+
+template <>
+ChunkMetadata create_meta(size_t num_elems, int16_t min, int16_t max, bool has_nulls) {
+  return ChunkMetadata(kSMALLINT,
+                       num_elems * 2,
+                       num_elems,
+                       ChunkStats{{.smallintval = min}, {.smallintval = max}, has_nulls});
 }
 
 template <class T>
@@ -379,30 +391,30 @@ class RasterTableUnitTest : public ::testing::Test {
     return columns;
   }
 
+  static std::list<ColumnDescriptor> createPointIntSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    return columns;
+  }
+
+  static std::list<ColumnDescriptor> createPointSmallIntSchema() {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
+    return columns;
+  }
+
   virtual std::list<ColumnDescriptor> createDefaultSchema() const {
     return createIntSchema();
   }
 
-  void createWrapper(const std::string& file_name,
-                     const size_t width,
-                     const size_t height,
-                     const std::list<ColumnDescriptor>& param_columns = {},
-                     const OptionsMap& options = {{}}) {
-    auto options_copy = options;
-    options_copy[AbstractFileStorageDataWrapper::FILE_PATH_KEY] = file_name;
-    options_copy[RasterDataWrapper::RASTER_WIDTH_KEY] = std::to_string(width);
-    options_copy[RasterDataWrapper::RASTER_HEIGHT_KEY] = std::to_string(height);
-    // Refresh options are not used intesting, but required for a valid foreign table.
-    options_copy[ForeignTable::REFRESH_TIMING_TYPE_KEY] =
-        ForeignTable::MANUAL_REFRESH_TIMING_TYPE;
-    options_copy[ForeignTable::REFRESH_UPDATE_TYPE_KEY] =
-        ForeignTable::ALL_REFRESH_UPDATE_TYPE;
-
-    const auto columns =
-        (param_columns.size() > 0) ? param_columns : createDefaultSchema();
-
+  void createWrapper(const std::list<ColumnDescriptor>& columns,
+                     const OptionsMap& options) {
     foreign_table_ = create_foreign_table();
-    foreign_table_->populateOptionsMap(json_from_map(options_copy));
+    foreign_table_->populateOptionsMap(json_from_map(options));
     foreign_table_->foreign_server =
         cat_ptr_->getForeignServer(shared::kDefaultRasterServerName);
 
@@ -416,6 +428,24 @@ class RasterTableUnitTest : public ::testing::Test {
     wrapper_->validateServerOptions(foreign_table_->foreign_server);
     wrapper_->validateTableOptions(foreign_table_.get());
     wrapper_->validateSchema(columns, foreign_table_.get());
+  }
+
+  void createWrapper(const std::string& file_name,
+                     const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& param_columns = {},
+                     const OptionsMap& options = {{}}) {
+    auto options_copy = options;
+    options_copy[ADW::FILE_PATH_KEY] = file_name;
+    options_copy[RDW::RASTER_WIDTH_KEY] = std::to_string(width);
+    options_copy[RDW::RASTER_HEIGHT_KEY] = std::to_string(height);
+    // Refresh options are not used intesting, but required for a valid foreign table.
+    options_copy[FT::REFRESH_TIMING_TYPE_KEY] = FT::MANUAL_REFRESH_TIMING_TYPE;
+    options_copy[FT::REFRESH_UPDATE_TYPE_KEY] = FT::ALL_REFRESH_UPDATE_TYPE;
+
+    const auto columns =
+        (param_columns.size() > 0) ? param_columns : createDefaultSchema();
+    createWrapper(columns, options_copy);
   }
 
   virtual void createWrapper(const size_t width,
@@ -435,6 +465,14 @@ class SmallTiffTest : public RasterTableUnitTest {
                      const std::list<ColumnDescriptor>& columns = {},
                      const OptionsMap& map = {{}}) override {
     RasterTableUnitTest::createWrapper(small_tiff_file_name, width, height, columns, map);
+  }
+
+  void createWrapper() {
+    OptionsMap options{
+        {AbstractFileStorageDataWrapper::FILE_PATH_KEY, small_tiff_file_name},
+        {ForeignTable::REFRESH_TIMING_TYPE_KEY, ForeignTable::MANUAL_REFRESH_TIMING_TYPE},
+        {ForeignTable::REFRESH_UPDATE_TYPE_KEY, ForeignTable::ALL_REFRESH_UPDATE_TYPE}};
+    RasterTableUnitTest::createWrapper(createDefaultSchema(), options);
   }
 };
 
@@ -652,6 +690,14 @@ TEST_F(SmallTiffTest, Data20x80) {
   ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[799], 201);
 }
 
+TEST_F(SmallTiffTest, Auto) {
+  createWrapper();
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  // 10 fragments because block size for this file is 200x20 (file size is 200x200).
+  ASSERT_EQ(30U, meta_vec.size());
+}
+
 class PngTest : public RasterTableUnitTest {
  public:
   void createWrapper(const size_t width,
@@ -670,6 +716,31 @@ class PngTest : public RasterTableUnitTest {
     columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kINT, db_id_));
     return columns;
   }
+
+  std::list<ColumnDescriptor> createSingleFilteredSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createDoubleFilteredSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createNoRenameFilteredSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1_2", kINT, db_id_));
+    return columns;
+  }
 };
 
 TEST_F(PngTest, NumFragments20x40) {  // 16x6
@@ -684,6 +755,48 @@ TEST_F(PngTest, NumFragments40x20) {
   ChunkMetadataVector meta_vec;
   wrapper_->populateChunkMetadata(meta_vec);
   ASSERT_EQ(480U, meta_vec.size());
+}
+
+TEST_F(PngTest, FilterBand) {
+  createWrapper(20,
+                40,
+                createSingleFilteredSchema(),
+                {{RDW::RASTER_FILTER_BANDS_KEY, "band_1_2=band_2"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  // Only one band.
+  ASSERT_EQ(288U, meta_vec.size());
+}
+
+TEST_F(PngTest, FilterBandsFail) {
+  ASSERT_THROW(
+      createWrapper(20,
+                    40,
+                    createSingleFilteredSchema(),
+                    {{RDW::RASTER_FILTER_BANDS_KEY, "band_1_2=band_2, band_1_3=band_3"}}),
+      ColumnTypeMismatchException);
+}
+
+TEST_F(PngTest, FilterBands) {
+  createWrapper(20,
+                40,
+                createDoubleFilteredSchema(),
+                {{RDW::RASTER_FILTER_BANDS_KEY, "band_1_2=band_2, band_1_3=band_3"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  // Two bands.
+  ASSERT_EQ(384U, meta_vec.size());
+}
+
+TEST_F(PngTest, FilterBandNoRename) {
+  createWrapper(20,
+                40,
+                createNoRenameFilteredSchema(),
+                {{RDW::RASTER_FILTER_BANDS_KEY, "band_1_2"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  // One band.
+  ASSERT_EQ(288U, meta_vec.size());
 }
 
 class GeoTiffTest : public RasterTableUnitTest {
@@ -797,8 +910,7 @@ TEST_F(GeoTiffTest, EncodedPointAngle) {
 TEST_F(GeoTiffTest, ValidateLatLonMismatch) {
   std::list<ColumnDescriptor> columns{ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_),
                                       ColumnDescriptor(0, 0, "y", kFLOAT, db_id_)};
-  ASSERT_THROW(createWrapper(20, 40, columns),
-               RasterDataWrapper::ColumnTypeMismatchException);
+  ASSERT_THROW(createWrapper(20, 40, columns), ColumnTypeMismatchException);
 }
 
 TEST_F(GeoTiffTest, ValidateLatLonAngle) {
@@ -806,7 +918,7 @@ TEST_F(GeoTiffTest, ValidateLatLonAngle) {
                                       ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_),
                                       ColumnDescriptor(0, 0, "z", kTINYINT, db_id_)};
   ASSERT_THROW(createWrapper(20, 40, columns, {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}}),
-               RasterDataWrapper::ColumnTypeMismatchException);
+               ColumnTypeMismatchException);
 }
 
 TEST_F(GeoTiffTest, ValidationPointAngle) {
@@ -814,7 +926,7 @@ TEST_F(GeoTiffTest, ValidationPointAngle) {
       ColumnDescriptor(0, 0, "x", SQLTypeInfo(kPOINT), db_id_),
       ColumnDescriptor(0, 0, "z", kTINYINT, db_id_)};
   ASSERT_THROW(createWrapper(20, 40, columns, {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}}),
-               RasterDataWrapper::ColumnTypeMismatchException);
+               ColumnTypeMismatchException);
 }
 
 TEST_F(GeoTiffTest, Metadata20x40) {
@@ -940,6 +1052,68 @@ TEST_F(GeoTiffTest, PopulatedMetadata20x40) {
   ASSERT_EQ(buffer1.size(), 3200U);
   EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[0], 286.352722);
   EXPECT_FLOAT_EQ(reinterpret_cast<float_t*>(buffer2.getMemoryPtr())[799], 286.225677);
+}
+
+TEST_F(GeoTiffTest, PointTransformInvalid) {
+  ASSERT_THROW(createWrapper(20, 40, {}, {{"RASTER_POINT_TRANSFORM", "nonesense"}}),
+               InvalidOptionException);
+}
+
+TEST_F(GeoTiffTest, PointTransformNoneFail) {
+  ASSERT_THROW(createWrapper(20, 40, {}, {{"RASTER_POINT_TRANSFORM", "none"}}),
+               ColumnTypeMismatchException);
+}
+
+TEST_F(GeoTiffTest, PointTransformNone) {
+  createWrapper(20, 40, createPointIntSchema(), {{"RASTER_POINT_TRANSFORM", "none"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<int32_t>(800, 0, 19, false));
+}
+
+TEST_F(GeoTiffTest, PointTransformSmall) {
+  createWrapper(
+      20, 40, createPointSmallIntSchema(), {{"RASTER_POINT_TRANSFORM", "none"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<int16_t>(800, 0, 19, false));
+}
+
+TEST_F(GeoTiffTest, PointTransformFile) {
+  createWrapper(20, 40, {}, {{"RASTER_POINT_TRANSFORM", "file"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(800, 309552, 309571, false));
+}
+
+TEST_F(GeoTiffTest, PointTransformWorld) {
+  createWrapper(20, 40, {}, {{"RASTER_POINT_TRANSFORM", "world"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(800, -83.225148059368721, -83.224914897099296, false));
+}
+
+TEST_F(GeoTiffTest, PointTransformWorldFail) {
+  ASSERT_THROW(createWrapper(
+                   20, 40, createPointIntSchema(), {{"RASTER_POINT_TRANSFORM", "world"}}),
+               ColumnTypeMismatchException);
+}
+
+TEST_F(GeoTiffTest, PointTransformAuto) {
+  createWrapper(20, 40, {}, {{"RASTER_POINT_TRANSFORM", "auto"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(800, -83.225148059368721, -83.224914897099296, false));
 }
 
 class GeoTiffNullTest : public RasterTableUnitTest {
@@ -1145,7 +1319,7 @@ TEST_F(SimpleTiffTest, Data16x16) {
   }
 }
 
-class RasterTableTest : public DBHandlerTestFixture {
+class RasterIntegrationTest : public DBHandlerTestFixture {
  public:
   inline static const std::string raster_ft{"raster_foreign_table"};
   inline static const std::string raster_table{"raster_table"};
@@ -1156,6 +1330,7 @@ class RasterTableTest : public DBHandlerTestFixture {
     sql("DROP TABLE IF EXISTS " + raster_table);
     sql(createRasterForeignTable());
     sql(createRasterTable());
+    sql(populateRasterTable());
   }
 
   void TearDown() override {
@@ -1164,11 +1339,18 @@ class RasterTableTest : public DBHandlerTestFixture {
     DBHandlerTestFixture::TearDown();
   }
 
-  // Useful for comparing th existing import implementation with HC.
   std::string createRasterTable() const {
     std::stringstream ss;
+    ss << "CREATE TABLE " + raster_table + " (x DOUBLE, y DOUBLE, band_1 INTEGER)";
+    return ss.str();
+  }
+
+  // Useful for comparing the existing import implementation with HC.
+  std::string populateRasterTable() const {
+    std::stringstream ss;
     ss << "COPY " + raster_table + " FROM '" + small_tiff_file_name +
-              "' WITH (source_type='raster_file'"
+              "' WITH (source_type='raster_file', "
+       << RDW::RASTER_WIDTH_KEY << "=20, " << RDW::RASTER_HEIGHT_KEY << "=40"
        << ");";
     return ss.str();
   }
@@ -1181,50 +1363,52 @@ class RasterTableTest : public DBHandlerTestFixture {
     ss << "CREATE FOREIGN TABLE " + raster_ft +
               " (x DOUBLE, y DOUBLE, band_1 INTEGER) SERVER "
               "default_local_raster WITH (file_path = '"
-       << file_name << "', raster_width = " << width << ", raster_height = " << height
-       << ")";
+       << file_name << "', " << RDW::RASTER_WIDTH_KEY << " = " << width << ", "
+       << RDW::RASTER_HEIGHT_KEY << " = " << height << ")";
     return ss.str();
   }
 };
 
-TEST_F(RasterTableTest, InvalidHeight) {
-  sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
-  queryAndAssertException(createRasterForeignTable("20", "0", small_tiff_file_name),
-                          "Foreign table 'raster_foreign_table' with RASTER_HEIGHT='0': "
-                          "RASTER_HEIGHT must be an integer value greater than zero");
-}
+class CompareTest : public RasterIntegrationTest {
+  void SetUp() override {
+    DBHandlerTestFixture::SetUp();
+    sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+    sql("DROP TABLE IF EXISTS " + raster_table);
+    sql(createRasterForeignTable());
+    sql(createRasterTable());
+    sql(populateRasterTable());
+  }
 
-TEST_F(RasterTableTest, InvalidWidth) {
-  sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
-  queryAndAssertException(createRasterForeignTable("0", "40", small_tiff_file_name),
-                          "Foreign table 'raster_foreign_table' with RASTER_WIDTH='0': "
-                          "RASTER_WIDTH must be an integer value greater than zero");
-}
+  void TearDown() override {
+    sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+    sql("DROP TABLE IF EXISTS " + raster_table);
+    DBHandlerTestFixture::TearDown();
+  }
+};
 
-TEST_F(RasterTableTest, Metadata) {
+TEST_F(CompareTest, Metadata) {
   sqlAndCompareResult("select count(*) from " + raster_table, {{i(40000)}});
   sqlAndCompareResult("select count(*) from " + raster_ft, {{i(40000)}});
 
-  sqlAndCompareResult("select count(*) from " + raster_table + " where band_1_1 != 0",
+  sqlAndCompareResult("select count(*) from " + raster_table + " where band_1 != 0",
                       {{i(1000)}});
   sqlAndCompareResult("select count(*) from " + raster_ft + " where band_1 != 0",
                       {{i(1000)}});
 
-  sqlAndCompareResult("select count(*) from " + raster_table +
-                          " where raster_lon > 45.015 and raster_lon < 45.02",
-                      {{i(5267)}});
+  sqlAndCompareResult(
+      "select count(*) from " + raster_table + " where x > 45.015 and x < 45.02",
+      {{i(5267)}});
   sqlAndCompareResult(
       "select count(*) from " + raster_ft + " where x > 45.015 and x < 45.02",
       {{i(5267)}});
 }
 
-TEST_F(RasterTableTest, Data) {
-  sqlAndCompareResult("select count(*) from " + raster_table +
-                          " where raster_lon > 45.01999 and raster_lon < 45.02",
-                      {{i(10)}});
-  sqlAndCompareResult("select SUM(raster_lon), SUM(raster_lat), SUM(band_1_1) from " +
-                          raster_table +
-                          " where raster_lon > 45.01999 and raster_lon < 45.02",
+TEST_F(CompareTest, Data) {
+  sqlAndCompareResult(
+      "select count(*) from " + raster_table + " where x > 45.01999 and x < 45.02",
+      {{i(10)}});
+  sqlAndCompareResult("select SUM(x), SUM(y), SUM(band_1) from " + raster_table +
+                          " where x > 45.01999 and x < 45.02",
                       {{450.19994820719717, 626.38816935383261, 0.0}});
   sqlAndCompareResult(
       "select count(*) from " + raster_ft + " where x > 45.01999 and x < 45.02",
@@ -1234,8 +1418,63 @@ TEST_F(RasterTableTest, Data) {
                       {{450.19994820719717, 626.38816935383261, 0.0}});
 }
 
+TEST_F(CompareTest, Import) {
+  // Check to make sure import and foreign table fragments are in the same order.
+  sqlAndCompareResult("select avg(x) from " + raster_ft + " where rowid < 800",
+                      {{45.030666333564547}});
+  sqlAndCompareResult("select avg(x) from " + raster_table + " where rowid < 800",
+                      {{45.030666333564547}});
+  sqlAndCompareResult(
+      "select avg(x) from " + raster_ft + " where rowid > 799 AND rowid < 1600",
+      {{45.026867884247686}});
+  sqlAndCompareResult(
+      "select avg(x) from " + raster_table + " where rowid > 799 AND rowid < 1600",
+      {{45.026867884247686}});
+}
+
+class CreateTest : public RasterIntegrationTest {
+ public:
+  void SetUp() override {
+    DBHandlerTestFixture::SetUp();
+    sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+  }
+
+  void TearDown() override {
+    sql("DROP FOREIGN TABLE IF EXISTS " + raster_ft);
+    DBHandlerTestFixture::TearDown();
+  }
+
+  std::string createRasterForeignTableWithAutoDimensions(
+      const std::string& file_name = small_tiff_file_name) const {
+    std::stringstream ss;
+    ss << "CREATE FOREIGN TABLE " + raster_ft +
+              " (x DOUBLE, y DOUBLE, band_1 INTEGER) SERVER "
+              "default_local_raster WITH (file_path = '"
+       << file_name << "')";
+    return ss.str();
+  }
+};
+
+TEST_F(CreateTest, InvalidHeight) {
+  queryAndAssertException(createRasterForeignTable("20", "0", small_tiff_file_name),
+                          "Foreign table 'raster_foreign_table' with " +
+                              RDW::RASTER_HEIGHT_KEY + "='0': " + RDW::RASTER_HEIGHT_KEY +
+                              " must be an integer value greater than zero");
+}
+
+TEST_F(CreateTest, InvalidWidth) {
+  queryAndAssertException(createRasterForeignTable("0", "40", small_tiff_file_name),
+                          "Foreign table 'raster_foreign_table' with " +
+                              RDW::RASTER_WIDTH_KEY + "='0': " + RDW::RASTER_WIDTH_KEY +
+                              " must be an integer value greater than zero");
+}
+
+TEST_F(CreateTest, Auto) {
+  sql(createRasterForeignTableWithAutoDimensions());
+  sqlAndCompareResult("select count(*) from " + raster_ft, {{i(40000)}});
+}
+
 int main(int argc, char** argv) {
-  logger::LogOptions log_options(nullptr);
   TestHelpers::init_logger_stderr_only(argc, argv);
 
   g_raster_logging = true;
@@ -1334,6 +1573,8 @@ int main(int argc, char** argv) {
   // 64x64, 16x16 blocksize, 1 band.  Each block is composed of an artificial value (block
   // 0 is all '0's, block 1 is all '1's, etc...)
   simple_tiff_file_name = raster_data_dir + "Simple/simple.tif";
+
+  g_enable_legacy_raster_import = false;  // Use new import for comparison with HC.
 
   int err = 0;
   try {

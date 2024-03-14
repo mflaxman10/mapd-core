@@ -34,9 +34,11 @@ using ProjectedPoint = std::pair<ProjectedLon, ProjectedLat>;
 
 class RasterDataWrapper : public AbstractFileStorageDataWrapper {
  public:
-  inline static const std::string RASTER_WIDTH_KEY = "RASTER_WIDTH";
-  inline static const std::string RASTER_HEIGHT_KEY = "RASTER_HEIGHT";
+  inline static const std::string RASTER_WIDTH_KEY = "RASTER_TILE_WIDTH";
+  inline static const std::string RASTER_HEIGHT_KEY = "RASTER_TILE_HEIGHT";
   inline static const std::string RASTER_POINT_ANGLE_KEY = "RASTER_POINT_COMPUTE_ANGLE";
+  inline static const std::string RASTER_FILTER_BANDS_KEY = "RASTER_FILTER_BANDS";
+  inline static const std::string RASTER_POINT_TRANSFORM_KEY = "RASTER_POINT_TRANSFORM";
 
   struct Shape {
     Shape(int32_t w, int32_t h) : width(w), height(h) {
@@ -55,19 +57,6 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
 
   struct ChunkShape : public Shape {
     using Shape::Shape;
-  };
-
-  struct InvalidIntOptionException : public ForeignStorageException {
-    InvalidIntOptionException(const std::string& table,
-                              const std::string& option,
-                              const std::string& value)
-        : ForeignStorageException("Foreign table '" + table + "' with " + option + "='" +
-                                  value + "': " + option +
-                                  " must be an integer value greater than zero") {}
-  };
-
-  struct ColumnTypeMismatchException : public ForeignStorageException {
-    ColumnTypeMismatchException(std::string msg) : ForeignStorageException(msg) {}
   };
 
   RasterDataWrapper();
@@ -96,10 +85,9 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   static const std::set<std::string_view> supported_table_options_;
   static const std::set<std::string_view> supported_user_mapping_options_;
 
-  static void validatePointColumnTypes(const std::list<ColumnDescriptor>& columns,
-                                       const ForeignTable* foreign_table);
-  static void validateComputeAngleColumnType(const std::list<ColumnDescriptor>& columns,
-                                             const ForeignTable* foreign_table);
+  void initializeChunkBoundingBoxes(const RasterShape& raster_shape,
+                                    const ChunkShape& chunk_shape,
+                                    int32_t num_fragments);
 
   std::string getFilePath() const;
   int32_t getChunkWidth() const;
@@ -109,6 +97,8 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   RasterShape getRasterShape() const;
   bool isPointColumn(int32_t column_idx) const;
   bool isAngleColumn(int32_t column_idx) const;
+  std::string getRasterFilterBands() const;
+  import_export::RasterImporter::PointTransform getRasterPointTransform() const;
 
   void validateHeight(const ForeignTable*) const;
   void validateWidth(const ForeignTable*) const;
@@ -125,15 +115,13 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   void initializeColumns();
 
   void importBandChunk(AbstractBuffer* buffer, const ChunkKey& key);
-  void importPointChunk(AbstractBuffer* buffer, const ChunkKey& key);
+  void importPointChunk(AbstractBuffer* buffer,
+                        const ChunkKey& key,
+                        AbstractBuffer* idx_buffer = nullptr);
 
   import_export::RasterImporter::CoordBuffers& getCoords(
       const import_export::RasterImporter::ChunkBoundingBox& chunk_box,
       const int32_t frag_id);
-
-  void initializeChunkBoundingBoxes(const RasterShape& raster_shape,
-                                    const ChunkShape& chunk_shape,
-                                    int32_t num_fragments);
 
   void cacheMetadata(const ChunkKey& key, const std::shared_ptr<ChunkMetadata>& meta);
 

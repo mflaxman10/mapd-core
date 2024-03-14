@@ -89,15 +89,15 @@ void validate_int_option(const ForeignTable& foreign_table,
   std::string table_name = foreign_table.tableName;
   auto option = foreign_table.getOption(option_key);
   if (!option.has_value()) {
-    throw RasterDataWrapper::InvalidIntOptionException(table_name, option_key, "");
+    return;  // No value is allowed because we will default to auto;
   }
   auto value = option.value();
   try {
     if (std::stoi(value) < 1) {
-      throw RasterDataWrapper::InvalidIntOptionException(table_name, option_key, value);
+      throw InvalidIntOptionException(table_name, option_key, value);
     }
   } catch (const std::invalid_argument& e) {
-    throw RasterDataWrapper::InvalidIntOptionException(table_name, option_key, value);
+    throw InvalidIntOptionException(table_name, option_key, value);
   }
 }
 
@@ -139,6 +139,33 @@ void replace_raster_nulls(int8_t* byte_buffer,
   }
 }
 
+void validate_raster_point_transform_option(const std::list<ColumnDescriptor>& columns,
+                                            const ForeignTable& foreign_table) {
+  auto option = foreign_table.getOption(RasterDataWrapper::RASTER_POINT_TRANSFORM_KEY);
+  auto pt_string = option.has_value() ? to_upper(option.value()) : "";
+  if (!pt_string.empty() && pt_string != "NONE" && pt_string != "AUTO" &&
+      pt_string != "FILE" && pt_string != "WORLD") {
+    throw InvalidOptionException("Invalid value (" + pt_string + ") for: " +
+                                 RasterDataWrapper::RASTER_POINT_TRANSFORM_KEY);
+  }
+  auto it = columns.begin();
+  const auto& first_col_type = it->columnType.get_type();
+  if (pt_string == "NONE") {
+    if (first_col_type != kINT && first_col_type != kSMALLINT) {
+      throw ColumnTypeMismatchException(
+          RasterDataWrapper::RASTER_POINT_TRANSFORM_KEY +
+          " = 'NONE' requires point columns of INT or SMALLINT type.");
+    }
+  } else if (pt_string == "WORLD") {
+    if (first_col_type == kINT || first_col_type == kSMALLINT) {
+      throw ColumnTypeMismatchException(
+          RasterDataWrapper::RASTER_POINT_TRANSFORM_KEY +
+          " = 'WORLD' requires point columns of DOUBLE or POINT type.");
+    }
+  }
+  // 'AUTO' type is left to the raster importer to validate, as we need to read from file.
+}
+
 std::vector<UnprojectedPoint> get_boarder_points(const ChunkBoundingBox& chunk_box) {
   const auto& [x_start, y_start, chunk_width, chunk_height, num_pixels] = chunk_box;
   std::vector<UnprojectedPoint> points;
@@ -165,20 +192,41 @@ ChunkKey make_data_key(const SQLTypeInfo& type,
                                  : ChunkKey{db, table, col, frag};
 }
 
+void update_encoder_metadata(Encoder* encoder, const ChunkMetadata& meta) {
+  const auto& stats = meta.chunkStats;
+  const auto& has_nulls = stats.has_nulls;
+  encoder->setNumElems(meta.numElements);
+  if (meta.sqlType.is_fp()) {
+    encoder->updateStats(extract_min_stat_fp_type(stats, meta.sqlType), has_nulls);
+    encoder->updateStats(extract_max_stat_fp_type(stats, meta.sqlType), has_nulls);
+  } else if (meta.sqlType.is_extractable_int_type()) {
+    encoder->updateStats(extract_min_stat_int_type(stats, meta.sqlType), has_nulls);
+    encoder->updateStats(extract_max_stat_int_type(stats, meta.sqlType), has_nulls);
+  }
+}
+
 // For some updates we only want to write data to the buffer without updating the metadata
 // or performing validation, so we skip the encoder and write directly to the buffer.
 template <typename T>
 void append_buffer_skip_metadata_update(AbstractBuffer* buffer,
                                         T* input,
-                                        size_t num_elems) {
+                                        size_t num_elems,
+                                        const ChunkMetadata& meta) {
   // 'input' *should* be a const reference.  Update this when we fix the
   // AbstractBuffer::append() interface.
   buffer->append(reinterpret_cast<int8_t*>(input), num_elems * sizeof(T));
+
+  // We can skip the traditional encoder append because we already know what the metadata
+  // is, but we still need to insert this metadata into the encoder or the fragmenter may
+  // get confused.
+  update_encoder_metadata(buffer->getEncoder(), meta);
 }
 
 template <typename T>
-void append_buffer_skip_metadata_update(AbstractBuffer* buffer, std::vector<T>& input) {
-  append_buffer_skip_metadata_update(buffer, input.data(), input.size());
+void append_buffer_skip_metadata_update(AbstractBuffer* buffer,
+                                        std::vector<T>& input,
+                                        const ChunkMetadata& meta) {
+  append_buffer_skip_metadata_update(buffer, input.data(), input.size(), meta);
 }
 
 // Appends to the buffer through the encoder so that we do validation and metadata
@@ -207,13 +255,148 @@ std::shared_ptr<ChunkMetadata> create_default_metadata(const SQLTypeInfo& type,
 
   return chunk_metadata;
 }
+
+template <typename T>
+std::shared_ptr<ChunkMetadata> create_metadata_from_double(
+    const SQLTypeInfo& type,
+    const size_t num_elems,
+    const std::pair<double, double> min_max,
+    const bool has_nulls = false) {
+  const auto& [min, max] = min_max;
+  const auto new_min = static_cast<T>(min);
+  const auto new_max = static_cast<T>(max);
+  return std::make_shared<ChunkMetadata>(
+      type,
+      num_elems * type.get_size(),
+      num_elems,
+      ChunkStats{make_datum<T>(new_min), make_datum<T>(new_max), has_nulls});
+}
+
+void validate_point_column_types(const std::list<ColumnDescriptor>& columns,
+                                 const ForeignTable& foreign_table) {
+  // First two physical columns MUST represent a point.  This can either by a logical
+  // POINT column, or two lat/lon columns of appropriate types.
+  if (columns.size() < 1) {
+    throw ColumnTypeMismatchException(
+        "A raster table must contain at least one column for point representation: "
+        "(Table '" +
+        foreign_table.tableName + "' only has " + to_string(columns.size()) +
+        " columns.");
+  }
+
+  auto it = columns.begin();
+  const auto& first_col_type = it->columnType.get_type();
+  if (columns.size() < 2) {
+    if (!is_point_type(first_col_type)) {
+      throw ColumnTypeMismatchException(
+          "The first column(s) of a Raster Table must be of type POINT, or lon/lat "
+          "(matching columns of type INT/SMALLINT/FLOAT/DOUBLE).  (Table '" +
+          foreign_table.tableName + "' only has one column of type '" +
+          toString(first_col_type) + "'");
+    }
+  }
+
+  const auto& second_col_type = (++it)->columnType.get_type();
+  if (!is_point_type(first_col_type) &&
+      !is_lat_lon_type_pair_compatible(first_col_type, second_col_type)) {
+    throw ColumnTypeMismatchException(
+        "The first column of a Raster Table must be of type POINT, or lon/lat "
+        "(matching columns of type INT/SMALLINT/FLOAT/DOUBLE).  (Table '" +
+        foreign_table.tableName + "' with columns: '" + toString(first_col_type) +
+        "', '" + toString(second_col_type) + "'");
+  }
+}
+
+void validate_compute_angle_column_type(const std::list<ColumnDescriptor>& columns,
+                                        const ForeignTable& foreign_table) {
+  // If the table has a compute angle, then it MUST be represented by the third physical
+  // column as a float (which may be the second logical column if the first is a POINT).
+  if (foreign_table.getOptionAsBool(RasterDataWrapper::RASTER_POINT_ANGLE_KEY)) {
+    auto it = columns.begin();
+    const auto& first_col_type = it->columnType.get_type();
+    size_t angle_col_idx = is_point_type(first_col_type) ? 2 : 3;
+    // The compute_angle option was specified, so we should expect the third physical
+    // column to be an angle column.
+    if (columns.size() < angle_col_idx) {
+      throw ColumnTypeMismatchException("Raster Table '" + foreign_table.tableName +
+                                        "' has a compute angle specified and requires at "
+                                        "least " +
+                                        std::to_string(angle_col_idx) +
+                                        " columns but only has " +
+                                        to_string(columns.size()) + ".");
+    }
+    it++;
+    if (angle_col_idx == 3) {
+      it++;
+    }
+    const auto& angle_type = it->columnType.get_type();
+    if (!is_angle_type(angle_type)) {
+      throw ColumnTypeMismatchException(
+          "Raster Table '" + foreign_table.tableName + " with '" +
+          RasterDataWrapper::RASTER_POINT_ANGLE_KEY +
+          "'  expects a compute angle column of "
+          "type FLOAT after the lon/lat column(s).  Column type is '" +
+          toString(angle_type) + "'.");
+    }
+  }
+}
+
+void validate_band_filtering(const std::list<ColumnDescriptor>& columns,
+                             const ForeignTable& foreign_table) {
+  auto filter_option =
+      foreign_table.getOption(RasterDataWrapper::RASTER_FILTER_BANDS_KEY);
+  if (!filter_option.has_value() || filter_option->empty()) {
+    // No option to validate.  This means use all bands and we won't know if there is a
+    // schema mismatch until we we read from the raster file.
+    return;
+  }
+
+  int32_t num_point_columns = 1;
+  if (!is_point_type(columns.begin()->columnType.get_type())) {
+    // We have two logical columns representing points.
+    num_point_columns++;
+  }
+  if (foreign_table.getOptionAsBool(RasterDataWrapper::RASTER_POINT_ANGLE_KEY)) {
+    // We have a column representing compute angle.
+    num_point_columns++;
+  }
+  // We now know which column is the first band column.
+  std::vector<std::string> band_name_mappings;
+  boost::split(band_name_mappings, filter_option.value(), boost::is_any_of(","));
+  if (columns.size() != band_name_mappings.size() + num_point_columns) {
+    throw ColumnTypeMismatchException(
+        "The number of bands chosen (" + std::to_string(band_name_mappings.size()) +
+        ") does not match the table schema (" + std::to_string(num_point_columns) +
+        " point columns + " + std::to_string(columns.size() - num_point_columns) + ").");
+  }
+
+  for (const auto& band_name_pair : band_name_mappings) {
+    std::vector<std::string> tokens;
+    boost::split(tokens, band_name_pair, boost::is_any_of("="));
+    if (tokens.size() < 1 || tokens.size() > 2) {
+      throw ColumnTypeMismatchException("Bad band name mapping for: " + band_name_pair);
+    }
+  }
+}
+
+template <typename T>
+std::unique_ptr<T[]> cast_double_array(double* in_array, int32_t num_elems) {
+  auto out_array = std::unique_ptr<T[]>(new T[num_elems]);
+  for (auto i = 0; i < num_elems; ++i) {
+    out_array[i] = static_cast<T>(in_array[i]);
+  }
+  return out_array;
+}
+
 }  // namespace
 
 const std::set<std::string_view> RasterDataWrapper::supported_table_options_{
     FILE_PATH_KEY,
     RASTER_WIDTH_KEY,
     RASTER_HEIGHT_KEY,
-    RASTER_POINT_ANGLE_KEY};
+    RASTER_POINT_ANGLE_KEY,
+    RASTER_FILTER_BANDS_KEY,
+    RASTER_POINT_TRANSFORM_KEY};
 
 const std::set<std::string_view> RasterDataWrapper::supported_user_mapping_options_{};
 
@@ -248,79 +431,6 @@ void RasterDataWrapper::initializeChunkBoundingBoxes(const RasterShape& raster_s
   }
 }
 
-void RasterDataWrapper::validatePointColumnTypes(
-    const std::list<ColumnDescriptor>& columns,
-    const ForeignTable* foreign_table) {
-  CHECK(foreign_table);
-  // First two physical columns MUST represent a point.  This can either by a logical
-  // POINT column, or two lat/lon columns of appropriate types.
-  if (columns.size() < 1) {
-    throw ColumnTypeMismatchException(
-        "A raster table must contain at least one column for point representation: "
-        "(Table '" +
-        foreign_table->tableName + "' only has " + to_string(columns.size()) +
-        " columns.");
-  }
-
-  auto it = columns.begin();
-  const auto& first_col_type = it->columnType.get_type();
-  if (columns.size() < 2) {
-    if (!is_point_type(first_col_type)) {
-      throw ColumnTypeMismatchException(
-          "The first column(s) of a Raster Table must be of type POINT, or lon/lat "
-          "(matching columns of type INT/SMALLINT/FLOAT/DOUBLE).  (Table '" +
-          foreign_table->tableName + "' only has one column of type '" +
-          toString(first_col_type) + "'");
-    }
-  }
-
-  const auto& second_col_type = (++it)->columnType.get_type();
-  if (!is_point_type(first_col_type) &&
-      !is_lat_lon_type_pair_compatible(first_col_type, second_col_type)) {
-    throw ColumnTypeMismatchException(
-        "The first column of a Raster Table must be of type POINT, or lon/lat "
-        "(matching columns of type INT/SMALLINT/FLOAT/DOUBLE).  (Table '" +
-        foreign_table->tableName + "' with columns: '" + toString(first_col_type) +
-        "', '" + toString(second_col_type) + "'");
-  }
-}
-
-void RasterDataWrapper::validateComputeAngleColumnType(
-    const std::list<ColumnDescriptor>& columns,
-    const ForeignTable* foreign_table) {
-  CHECK(foreign_table);
-  // If the table has a compute angle, then it MUST be represented by the third physical
-  // column as a float (which may be the second logical column if the first is a POINT).
-  if (foreign_table->getOptionAsBool(RASTER_POINT_ANGLE_KEY)) {
-    auto it = columns.begin();
-    const auto& first_col_type = it->columnType.get_type();
-    size_t angle_col_idx = is_point_type(first_col_type) ? 2 : 3;
-    // The compute_angle option was specified, so we should expect the third physical
-    // column to be an angle column.
-    if (columns.size() < angle_col_idx) {
-      throw ColumnTypeMismatchException("Raster Table '" + foreign_table->tableName +
-                                        "' has a compute angle specified and requires at "
-                                        "least " +
-                                        std::to_string(angle_col_idx) +
-                                        " columns but only has " +
-                                        to_string(columns.size()) + ".");
-    }
-    it++;
-    if (angle_col_idx == 3) {
-      it++;
-    }
-    const auto& angle_type = it->columnType.get_type();
-    if (!is_angle_type(angle_type)) {
-      throw ColumnTypeMismatchException(
-          "Raster Table '" + foreign_table->tableName + " with '" +
-          RASTER_POINT_ANGLE_KEY +
-          "'  expects a compute angle column of "
-          "type FLOAT after the lon/lat column(s).  Column type is '" +
-          toString(angle_type) + "'.");
-    }
-  }
-}
-
 std::pair<ProjectedPoint, ProjectedPoint> RasterDataWrapper::getPointChunkMinMax(
     const ChunkBoundingBox& chunk_box) const {
   ProjectedLon lon_min = std::numeric_limits<double_t>::max(),
@@ -335,7 +445,7 @@ std::pair<ProjectedPoint, ProjectedPoint> RasterDataWrapper::getPointChunkMinMax
     lat_min = std::min(dy, lat_min);
     lat_max = std::max(dy, lat_max);
   }
-  return {{lon_min, lat_min}, {lon_max, lat_max}};
+  return {{lon_min, lon_max}, {lat_min, lat_max}};
 }
 
 std::pair<std::shared_ptr<ChunkMetadata>, std::shared_ptr<ChunkMetadata>>
@@ -362,25 +472,26 @@ RasterDataWrapper::createPointChunkMetadata(const ChunkKey& first_key,
     // types.
     return {get_placeholder_metadata(first_type, num_pixels),
             get_placeholder_metadata(second_type, num_pixels)};
-  } else if (first_type.get_type() == kDOUBLE) {
-    CHECK_EQ(first_type.get_type(), second_type.get_type());
-    const auto [min_point, max_point] = getPointChunkMinMax(chunk_box);
-    const auto& [lon_min, lat_min] = min_point;
-    const auto& [lon_max, lat_max] = max_point;
-    return {std::make_shared<ChunkMetadata>(ChunkMetadata(
-                first_type,
-                num_pixels * first_type.get_size(),
-                num_pixels,
-                ChunkStats{{.doubleval = lon_min}, {.doubleval = lon_max}, false})),
-            std::make_shared<ChunkMetadata>(ChunkMetadata(
-                second_type,
-                num_pixels * second_type.get_size(),
-                num_pixels,
-                ChunkStats{{.doubleval = lat_min}, {.doubleval = lat_max}, false}))};
   } else {
-    UNREACHABLE() << "Unknown point type: " << first_type;
-    return {};
+    CHECK_EQ(first_type.get_type(), second_type.get_type());
+    const auto [lon_min_max, lat_min_max] = getPointChunkMinMax(chunk_box);
+    if (first_type.get_type() == kDOUBLE) {
+      return std::make_pair(
+          create_metadata_from_double<double_t>(first_type, num_pixels, lon_min_max),
+          create_metadata_from_double<double_t>(first_type, num_pixels, lat_min_max));
+    } else if (first_type.get_type() == kINT) {
+      return std::make_pair(
+          create_metadata_from_double<int32_t>(first_type, num_pixels, lon_min_max),
+          create_metadata_from_double<int32_t>(first_type, num_pixels, lat_min_max));
+    } else if (first_type.get_type() == kSMALLINT) {
+      return std::make_pair(
+          create_metadata_from_double<int16_t>(first_type, num_pixels, lon_min_max),
+          create_metadata_from_double<int16_t>(first_type, num_pixels, lat_min_max));
+    } else {
+      UNREACHABLE() << "Unkown point type";
+    }
   }
+  return {};
 }
 
 void RasterDataWrapper::initializeMetadataMap(int32_t num_fragments) {
@@ -448,24 +559,16 @@ void RasterDataWrapper::initializeColumns() {
 
 void RasterDataWrapper::populateChunkMetadata(
     ChunkMetadataVector& chunk_metadata_vector) {
-  const ChunkShape chunk_shape{getChunkWidth(), getChunkHeight()};
-
-  LOG_IF(INFO, g_raster_logging) << "chunk_width = " << chunk_shape.width
-                                 << ", chunk_height = " << chunk_shape.height
-                                 << " raster_point_compute_angle = " << hasComputeAngle();
-
   // Needs a list of columns and will identify which of them are point vs band columns.
   initializeColumns();
 
   // TODO(Misiu): Multiple files.
-  // TODO(Misiu): Point transform (currently assumes auto).
-  // TODO(Misiu): Filtering.
   try {
     raster_importer_.detect(getFilePath(),
-                            "",  // specified band names
-                            "",  // specified band dimensions
+                            getRasterFilterBands(),  // specified band names
+                            "",                      // specified band dimensions
                             getPointType(),
-                            import_export::RasterImporter::PointTransform::kAuto,
+                            getRasterPointTransform(),
                             hasComputeAngle(),
                             true,  // throw on error
                             {}     // metadata column info
@@ -494,6 +597,12 @@ void RasterDataWrapper::populateChunkMetadata(
     LOG_IF(INFO, g_raster_logging) << ss.str();
   }
 
+  const ChunkShape chunk_shape{getChunkWidth(), getChunkHeight()};
+
+  LOG_IF(INFO, g_raster_logging) << "chunk_width = " << chunk_shape.width
+                                 << ", chunk_height = " << chunk_shape.height
+                                 << " raster_point_compute_angle = " << hasComputeAngle();
+
   const auto raster_shape = getRasterShape();
 
   LOG_IF(INFO, g_raster_logging)
@@ -516,12 +625,24 @@ void RasterDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_bu
                                              AbstractBuffer* delete_buffer) {
   for (const auto& [key, buffer] : required_buffers) {
     if (is_varlen_index_key(key)) {
-      // There is nothing to be done to populate index keys.
+      // The only index buffers currently supported are for POINT type in the point
+      // columns, and they will be handled when we run in to the data key.
       continue;
     }
 
     if (const auto col_id = key[CHUNK_KEY_COLUMN_IDX]; isPointColumn(col_id)) {
-      importPointChunk(buffer, key);
+      AbstractBuffer* idx_buffer = nullptr;
+      if (is_varlen_data_key(key)) {
+        ChunkKey idx_key = key;
+        idx_key[CHUNK_KEY_VARLEN_IDX] = 2;
+        CHECK_EQ(cds_.at(key[CHUNK_KEY_COLUMN_IDX] - 1)->columnType.get_type(), kPOINT)
+            << "Only POINT type varlen keys are currently supported in Raster "
+               "HeavyConnect";
+        CHECK(required_buffers.find(idx_key) != required_buffers.end())
+            << "Data varlen key requested with no index key";
+        idx_buffer = required_buffers.at(idx_key);
+      }
+      importPointChunk(buffer, key, idx_buffer);
     } else {
       importBandChunk(buffer, key);
     }
@@ -550,8 +671,11 @@ bool RasterDataWrapper::isRestored() const {
 
 void RasterDataWrapper::validateSchema(const std::list<ColumnDescriptor>& columns,
                                        const ForeignTable* foreign_table) const {
-  validatePointColumnTypes(columns, foreign_table);
-  validateComputeAngleColumnType(columns, foreign_table);
+  CHECK(foreign_table);
+  validate_point_column_types(columns, *foreign_table);
+  validate_compute_angle_column_type(columns, *foreign_table);
+  validate_band_filtering(columns, *foreign_table);
+  validate_raster_point_transform_option(columns, *foreign_table);
 }
 
 void RasterDataWrapper::validateServerOptions(const ForeignServer* foreign_server) const {
@@ -562,7 +686,6 @@ void RasterDataWrapper::validateTableOptions(const ForeignTable* foreign_table) 
   AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
   validate_int_option(*foreign_table, RASTER_WIDTH_KEY);
   validate_int_option(*foreign_table, RASTER_HEIGHT_KEY);
-  // Angle needs no validation because it defaults to "false".
 }
 
 const std::set<std::string_view>& RasterDataWrapper::getSupportedTableOptions() const {
@@ -588,6 +711,8 @@ void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& 
 
   buffer->setSqlType(cd_type);
   buffer->initEncoder(cd_type);
+  // Set the metadata to empty for now so if we fail to read it will be accurate.
+  buffer->getEncoder()->getMetadata(chunk_metadata_map_[key]);
 
   std::unique_ptr<int8_t[]> byte_buf_ptr(new int8_t[num_pixels * cd_type.get_size()]);
   auto byte_buffer = byte_buf_ptr.get();
@@ -607,7 +732,9 @@ void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& 
   append_buffer(buffer, chunk_metadata_map_[key], byte_buffer, num_pixels, cd_type);
 }
 
-void RasterDataWrapper::importPointChunk(AbstractBuffer* buffer, const ChunkKey& key) {
+void RasterDataWrapper::importPointChunk(AbstractBuffer* buffer,
+                                         const ChunkKey& key,
+                                         AbstractBuffer* idx_buffer) {
   CHECK(!is_varlen_index_key(key))
       << "Unexpected type for point data: " << show_chunk(key);
 
@@ -618,13 +745,12 @@ void RasterDataWrapper::importPointChunk(AbstractBuffer* buffer, const ChunkKey&
 
   buffer->setSqlType(cd_type);
   buffer->initEncoder(cd_type);
+  auto& meta = *chunk_metadata_map_[key];
 
   // Point metadata will already have been as updated as is useful, so don't bother
   // updating the metadata from what already exists when we read more data here.
   auto& [lons, lats, angles] = getCoords(chunk_box, frag_id);
-  if (cd_type.get_type() == kFLOAT) {
-    CHECK(isAngleColumn(col_id))
-        << "Angle column in unexpected place: col_id = " << col_id;
+  if (cd_type.get_type() == kFLOAT && isAngleColumn(col_id)) {
     append_buffer(buffer,
                   chunk_metadata_map_[key],
                   reinterpret_cast<int8_t*>(angles.get()),
@@ -635,17 +761,43 @@ void RasterDataWrapper::importPointChunk(AbstractBuffer* buffer, const ChunkKey&
     for (int i = 0; i < num_pixels; ++i) {
       auto compressed_coords =
           Geospatial::compress_coords({lons[i], lats[i]}, cds_.at(0)->columnType);
-      append_buffer_skip_metadata_update(buffer, compressed_coords);
+      append_buffer_skip_metadata_update(buffer, compressed_coords, meta);
     }
   } else if (cd_type.get_type() == kDOUBLE) {
     CHECK_LE(col_id, 2) << "lat/lon columns in unexpected place";
     bool is_lon = (col_id == 1);
-    auto& point_vec = (is_lon) ? lons : lats;
+    auto& coord_ptr = (is_lon) ? lons : lats;
     // Lat/Lon metadata is pre-calculated and needs no validation, so we can save time by
     // avoiding the encoder here and not updating metadata.
-    append_buffer_skip_metadata_update(buffer, point_vec.get(), num_pixels);
+    append_buffer_skip_metadata_update(buffer, coord_ptr.get(), num_pixels, meta);
+  } else if (cd_type.get_type() == kINT || cd_type.get_type() == kSMALLINT ||
+             cd_type.get_type() == kFLOAT || cd_type.get_type() == kDOUBLE) {
+    CHECK_LE(col_id, 2) << "lat/lon columns in unexpected place";
+    bool is_lon = (col_id == 1);
+    auto& coords = (is_lon) ? lons : lats;
+    // TODO(Misiu): Right now we have to cast the double values to other types, we may be
+    // able to avoid this by customizing the types stored in cached_coords_ and templating
+    // RasterImporter functions.
+    if (cd_type.get_type() == kINT) {
+      auto int_coord_ptr = cast_double_array<int32_t>(coords.get(), num_pixels);
+      append_buffer_skip_metadata_update(buffer, int_coord_ptr.get(), num_pixels, meta);
+    } else if (cd_type.get_type() == kSMALLINT) {
+      auto short_coord_ptr = cast_double_array<int16_t>(coords.get(), num_pixels);
+      append_buffer_skip_metadata_update(buffer, short_coord_ptr.get(), num_pixels, meta);
+    } else if (cd_type.get_type() == kFLOAT) {
+      auto float_coord_ptr = cast_double_array<float_t>(coords.get(), num_pixels);
+      append_buffer_skip_metadata_update(buffer, float_coord_ptr.get(), num_pixels, meta);
+    } else if (cd_type.get_type() == kDOUBLE) {
+      append_buffer_skip_metadata_update(buffer, coords.get(), num_pixels, meta);
+    } else {
+      UNREACHABLE();
+    }
   } else if (cd_type.get_type() == kPOINT) {
-    // Point data is only represented in the logical column and should not be populated.
+    auto null_vec = std::vector<std::string>(1);  // Null values will be replicated.
+    auto str_encoder = dynamic_cast<StringNoneEncoder*>(buffer->getEncoder());
+    str_encoder->setIndexBuffer(idx_buffer);
+    str_encoder->appendData(&null_vec, 0, num_pixels, true);
+    str_encoder->getMetadata(chunk_metadata_map_[key]);
   } else {
     UNREACHABLE() << "Unexpected type: " << cd_type.get_type()
                   << " at column: " << col_id;
@@ -659,11 +811,19 @@ std::string RasterDataWrapper::getFilePath() const {
 
 int32_t RasterDataWrapper::getChunkWidth() const {
   CHECK(foreign_table_);
+  auto option = foreign_table_->getOption(RASTER_WIDTH_KEY);
+  if (!option.has_value()) {
+    return raster_importer_.getBlockWidth();
+  }
   return std::stoi(foreign_table_->getOption(RASTER_WIDTH_KEY).value());
 }
 
 int32_t RasterDataWrapper::getChunkHeight() const {
   CHECK(foreign_table_);
+  auto option = foreign_table_->getOption(RASTER_HEIGHT_KEY);
+  if (!option.has_value()) {
+    return raster_importer_.getBlockHeight();
+  }
   return std::stoi(foreign_table_->getOption(RASTER_HEIGHT_KEY).value());
 }
 
@@ -676,6 +836,11 @@ import_export::RasterImporter::PointType RasterDataWrapper::getPointType() const
 bool RasterDataWrapper::hasComputeAngle() const {
   CHECK(foreign_table_);
   return foreign_table_->getOptionAsBool(RASTER_POINT_ANGLE_KEY);
+}
+
+std::string RasterDataWrapper::getRasterFilterBands() const {
+  auto filter_option = foreign_table_->getOption(RASTER_FILTER_BANDS_KEY);
+  return filter_option.has_value() ? filter_option.value() : "";
 }
 
 RasterDataWrapper::RasterShape RasterDataWrapper::getRasterShape() const {
@@ -757,4 +922,22 @@ CoordBuffers& RasterDataWrapper::getCoords(const ChunkBoundingBox& chunk_box,
   return cached_coords_.at(cached_point);
 }
 
+import_export::RasterImporter::PointTransform RasterDataWrapper::getRasterPointTransform()
+    const {
+  CHECK(foreign_table_);
+  auto option = foreign_table_->getOption(RasterDataWrapper::RASTER_POINT_TRANSFORM_KEY);
+  auto pt_string = option.has_value() ? to_upper(option.value()) : "";
+  if (pt_string.empty() || pt_string == "AUTO") {
+    return import_export::RasterImporter::PointTransform::kAuto;
+  } else if (pt_string == "NONE") {
+    return import_export::RasterImporter::PointTransform::kNone;
+  } else if (pt_string == "FILE") {
+    return import_export::RasterImporter::PointTransform::kFile;
+  } else if (pt_string == "WORLD") {
+    return import_export::RasterImporter::PointTransform::kWorld;
+  } else {
+    UNREACHABLE();
+  }
+  return import_export::RasterImporter::PointTransform::kAuto;
+}
 }  // namespace foreign_storage

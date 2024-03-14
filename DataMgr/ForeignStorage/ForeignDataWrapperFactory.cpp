@@ -249,8 +249,14 @@ std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::createForGeneralI
     return std::make_unique<OdbcDataWrapper>(db_id, foreign_table, user_mapping);
   }
 #endif
-  // TODO(Misiu): Use foreign table raster import rather than traditional import.
-
+#ifdef MAPD_EDITION_EE
+  else if (data_wrapper_type == DataWrapperType::RASTER) {
+    return std::make_unique<RasterDataWrapper>(db_id, foreign_table, user_mapping);
+  }
+#endif
+  else {
+    UNREACHABLE() << "Datawrapper does not support import";
+  }
   return {};
 }
 
@@ -357,7 +363,10 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
   } else if (copy_params.source_type == import_export::SourceType::kOdbc) {
     foreign_server->data_wrapper_type = DataWrapperType::ODBC;
 #endif
-    // TODO(Misiu): Raster
+#ifdef MAPD_EDITION_EE
+  } else if (copy_params.source_type == import_export::SourceType::kRasterFile) {
+    foreign_server->data_wrapper_type = DataWrapperType::RASTER;
+#endif
   } else {
     UNREACHABLE();
   }
@@ -428,7 +437,24 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
   CHECK(server);
   foreign_table->foreign_server = server;
 
-  // TODO(Misiu): Raster
+#ifdef MAPD_EDITION_EE
+  if (copy_params.source_type == import_export::SourceType::kRasterFile) {
+    foreign_table->options[RasterDataWrapper::RASTER_POINT_ANGLE_KEY] =
+        bool_to_option_value(copy_params.raster_point_compute_angle);
+    if (copy_params.raster_width.has_value()) {
+      foreign_table->options[RasterDataWrapper::RASTER_WIDTH_KEY] =
+          std::to_string(copy_params.raster_width.value());
+    }
+    if (copy_params.raster_height.has_value()) {
+      foreign_table->options[RasterDataWrapper::RASTER_HEIGHT_KEY] =
+          std::to_string(copy_params.raster_height.value());
+    }
+    foreign_table->options[RasterDataWrapper::RASTER_FILTER_BANDS_KEY] =
+        copy_params.raster_import_bands;
+    foreign_table->options[RasterDataWrapper::RASTER_POINT_TRANSFORM_KEY] =
+        to_string(copy_params.raster_point_transform);
+  }
+#endif
 
   // enable geo validation in most/all source types
   if (copy_params.source_type == import_export::SourceType::kRegexParsedFile ||

@@ -704,6 +704,13 @@ void CommandLineOptions::fillOptions() {
                          ->implicit_value(true),
                      "Use legacy importer for parquet sources.");
 #endif
+#ifdef MAPD_EDITION_EE
+  desc.add_options()("enable-legacy-raster-import",
+                     po::value<bool>(&g_enable_legacy_raster_import)
+                         ->default_value(g_enable_legacy_raster_import)
+                         ->implicit_value(true),
+                     "Use legacy importer for raster sources (on by default).");
+#endif
 #ifdef EE_FSI_ODBC
   desc.add_options()("enable-fsi-odbc-import",
                      po::value<bool>(&g_enable_fsi_odbc_import)

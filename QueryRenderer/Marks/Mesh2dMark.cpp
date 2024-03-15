@@ -205,7 +205,7 @@ void Mesh2dMark::buildFillPrimitiveAssemblies(PerGpuData& per_gpu_data) {
   auto gpu_id = per_gpu_data.getGpuId();
   CHECK(!per_gpu_data.fill_materials.empty());
 
-  auto mesh_table = std::dynamic_pointer_cast<BaseQueryMeshDataTable>(data_);
+  auto mesh_table = std::dynamic_pointer_cast<SqlQueryMeshDataTableJSON>(data_);
   CHECK(mesh_table);
   auto const* ibo = mesh_table->getIndexBuffer(gpu_id);
   CHECK(ibo);

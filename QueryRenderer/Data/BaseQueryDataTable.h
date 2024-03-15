@@ -19,6 +19,14 @@
 
 namespace QueryRenderer {
 
+//
+// class BaseQueryDataTable
+//
+// Base class for all DataTable types
+// Stores gpu data for the table and provides access to attributes
+// and associated buffers
+// Both Sql and embedded DataTables must derive from this class
+//
 class BaseQueryDataTable {
  public:
   BaseQueryDataTable(DataInputFormat input_format, DataOutputFormat output_format)
@@ -47,6 +55,7 @@ class BaseQueryDataTable {
   DataInputFormat getInputFormat() const { return input_format_; }
   DataOutputFormat getOutputFormat() const { return output_format_; }
 
+  // GpuIds of gpus with valid data in the GpuDataMap
   virtual std::vector<GpuId> getUsedGpuIds() const = 0;
 
  protected:
@@ -54,6 +63,23 @@ class BaseQueryDataTable {
   DataOutputFormat output_format_;
 
  private:
+  // initGpuResources()
+  // SQLJSON data tables (e.g. SqlQueryPolyDataTableJSON)
+  //  - Runs query if out-of-date
+  //  - Creates and populates PerGpuData elements in GpuDataMap (buffer pointers)
+  // Embedded data tables (e.g. PolyDataTable)
+  //  - Creates PerGpuData elements in GpuDataMap
+  //  - Derived class is expected to populate the buffers
+  //
+  // In the SQLJSON class implementations, initGpuResources calls a local class
+  // function runQueryAndInitResources if data is out of date
+  // initGpuResources is called by QueryRendererContext::updateConfigGpuResources
+  // The SQLJSON class implementations also call runQueryAndInitResources
+  // in their constructor during vega parsing, so the first time a vega is rendered
+  // we need protect against double query execution
+  //
+  // TODO(scb): Rename and reconcile with runQueryAndInitResources
+  // to simplify extracting query execution
   virtual bool initGpuResources(const GlobalRenderContext& global_ctx) = 0;
   virtual void markForDeletion() {}
 
@@ -61,6 +87,12 @@ class BaseQueryDataTable {
   friend class VegaParser;
 };
 
+//
+// class BaseQueryDataTableSQLJSON
+//
+// Mix-in base class for DataTables that are driven by Sql
+// Also provides the Json interface for VegaParser
+//
 class BaseQueryDataTableSQLJSON : public JSONRefObject {
  public:
   BaseQueryDataTableSQLJSON(QueryRendererContext& ctx,

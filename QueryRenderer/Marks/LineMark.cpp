@@ -10,9 +10,7 @@
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
-#include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRendererContext.h"
-#include "Shared/scope.h"
 
 namespace QueryRenderer {
 
@@ -268,7 +266,7 @@ void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
   QueryLineDataTableShPtr line_table =
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(data);
   CHECK(line_table);
-  ibo = line_table->getIndexBuffer(gpu_id);
+  ibo = line_table->getGpuResources().getIndexBuffer(gpu_id);
 }
 
 void LineMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
@@ -419,7 +417,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
 
   auto& render_pass = selectDrawRenderPass(root_gpu_data, accumulator_index);
 
-  auto const* indibo = line_table->getIndirectDrawIndexBuffer(gpu_id);
+  auto const* indibo = line_table->getGpuResources().getIndirectDrawIndexBuffer(gpu_id);
   if (indibo) {
     auto const* ibo = primitive_assembly->getIndexBuffer();
     CHECK(ibo);
@@ -436,7 +434,8 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
         .popLabel()
         .flush("LineMark IBO draw", gfx::CommandList::SubmitType::kImmediateReturn);
   } else {
-    auto const* indvbo = line_table->getIndirectDrawVertexBuffer(gpu_id);
+    auto const* indvbo =
+        line_table->getGpuResources().getIndirectDrawVertexBuffer(gpu_id);
     CHECK(indvbo);
     auto const num_items = indvbo->numItems();
     cmd_list.pushLabel("Line draw vbo")

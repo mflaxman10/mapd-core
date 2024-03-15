@@ -139,7 +139,9 @@ class RootPerGpuData : private boost::noncopyable {
   void updateAccumIDPassResources();
 
   QueryVertexBuffer* getQueryResultBuffer() const { return query_result_buffer_.get(); }
-  QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
+  QueryVertexBufferShPtr getQueryResultBufferShPtr() const {
+    return query_result_buffer_;
+  }
   QueryFramebuffer* getRenderFramebuffer() { return ms_framebuffer_.get(); }
   QueryFramebuffer* getAntiAliasingFramebuffer() const { return aa_framebuffer_.get(); }
 

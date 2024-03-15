@@ -481,6 +481,7 @@ class PropBufferStateHandler {
    * instance, if a property is completely empty, then all properties must be empty.
    */
   void handleProp(const BaseRenderProperty* prop) {
+    RENDER_LOG_SCOPE() << prop->getName() << "  hasVboPtr=" << prop->hasVboPtr();
     const QueryDataLayout* layout_to_use = nullptr;
     if (prop->hasVboPtr()) {
       // Polys can have vbos even when they're technically "empty" since their vbo

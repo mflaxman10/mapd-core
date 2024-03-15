@@ -228,6 +228,7 @@ bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
     updateScalePtr(scale_);
   }
 
+  RENDER_LOG() << "data_changed=" << data_changed;
   if (data_changed) {
     // setup callbacks for data updates
     CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));

@@ -608,7 +608,8 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
       CHECK(ssbo);
 
       // Validate SSBO item counts
-      auto indvbo_lines = poly_table->getIndirectDrawVertexBuffer_lines(gpu_id);
+      auto indvbo_lines =
+          poly_table->getGpuResources().getIndirectDrawVertexBuffer_lines(gpu_id);
       CHECK(indvbo_lines);
       CHECK(ssbo->getLayoutManager()->numItems() == indvbo_lines->numItems());
 
@@ -732,7 +733,9 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
   auto const gpu_id = device_ctx.getGpuId();
   auto const* vbo = mark_gpu_data.fill_primitive_assemblies[0]->getVertexBuffer();
   CHECK(vbo);
-  auto const* indvbo_polys = poly_table->getIndirectDrawVertexBuffer_polys(gpu_id);
+  auto const& data_table_resources = poly_table->getGpuResources();
+  auto const* indvbo_polys =
+      data_table_resources.getIndirectDrawVertexBuffer_polys(gpu_id);
   CHECK(indvbo_polys);
   auto const num_polys_to_draw = indvbo_polys->numItems();
 
@@ -777,7 +780,8 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
   //
   auto& capture_material = *mark_gpu_data.fill_materials[kCaptureFragmentsMaterial];
 
-  auto const* ssbo_poly_rowids = poly_table->getShaderStorageBuffer_poly_rowids(gpu_id);
+  auto const* ssbo_poly_rowids =
+      data_table_resources.getShaderStorageBuffer_poly_rowids(gpu_id);
   CHECK(ssbo_poly_rowids);
   capture_material.bindShaderStorageBufferToBlock("POLY_CAPTURE_POLYGON_ID_SSBO",
                                                   *ssbo_poly_rowids);
@@ -803,7 +807,7 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
   //
 
   // Get batch info
-  auto const& poly_draw_batch_info = poly_table->getPolyDrawBatchInfo(gpu_id);
+  auto const& poly_draw_batch_info = data_table_resources.getPolyDrawBatchInfo(gpu_id);
   auto const& num_polys_per_batch = poly_draw_batch_info.num_polys;
 
   ppll_render->captureAndComposite(num_polys_per_batch);
@@ -877,7 +881,8 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     CHECK(vbo);
     auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
     CHECK(poly_table);
-    auto* indvbo_lines = poly_table->getIndirectDrawVertexBuffer_lines(gpu_id);
+    auto* indvbo_lines =
+        poly_table->getGpuResources().getIndirectDrawVertexBuffer_lines(gpu_id);
     CHECK(indvbo_lines);
 
     auto const num_items = indvbo_lines->numItems();

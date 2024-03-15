@@ -2,12 +2,12 @@
 
 #include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Data/Enums/DataFormatType.h"
+#include "QueryRenderer/Data/LineDataTableGpuResources.h"
 #include "QueryRenderer/Data/Parsers/CrossSectionFormatJson.h"
 #include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
-#include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/StringTransform.h"
 
 namespace QueryRenderer {
@@ -27,186 +27,12 @@ using ::gfx::ShaderBlockType;
 const std::string BaseQueryLineDataTable::x_coord_name = "x";
 const std::string BaseQueryLineDataTable::y_coord_name = "y";
 
-const gfx::IndexBuffer* BaseQueryLineDataTable::getIndexBuffer(const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
+BaseQueryLineDataTable::BaseQueryLineDataTable(DataInputFormat input_format)
+    : BaseQueryDataTable(input_format, DataOutputFormat::kLines)
+    , gpu_resources_{std::make_unique<LineDataTableGpuResources>(input_format)} {}
 
-  return (itr->second.ibo ? itr->second.ibo->unmapForDraw() : nullptr);
-}
-
-const gfx::BufferWrapper* BaseQueryLineDataTable::getShaderStorageBuffer(
-    const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.ssbo ? itr->second.ssbo->unmapForDraw() : nullptr);
-}
-
-const gfx::IndirectDrawVertexBuffer* BaseQueryLineDataTable::getIndirectDrawVertexBuffer(
-    const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.ind_vbo ? itr->second.ind_vbo->unmapForDraw() : nullptr);
-}
-
-const gfx::IndirectDrawIndexBuffer* BaseQueryLineDataTable::getIndirectDrawIndexBuffer(
-    const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.ind_ibo ? itr->second.ind_ibo->unmapForDraw() : nullptr);
-}
-
-std::vector<GpuId> BaseQueryLineDataTable::getUsedGpuIds() const {
-  std::vector<GpuId> rtn;
-
-  for (auto& itr : per_gpu_data_) {
-    rtn.push_back(itr.first);
-  }
-
-  return rtn;
-}
-
-LineTableByteData BaseQueryLineDataTable::getLineBufferByteData(
-    const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return {
-      (itr->second.vbo ? itr->second.vbo->getNumBytes() : 0),
-      (itr->second.ibo ? itr->second.ibo->getNumBytes() : 0),
-      (itr->second.ind_vbo ? itr->second.ind_vbo->getNumBytes() : 0),
-      (itr->second.ind_ibo ? itr->second.ind_ibo->getNumBytes() : 0),
-      (itr->second.ssbo ? itr->second.ssbo->getNumBytes() : 0),
-  };
-}
-
-LineTableDataInfo BaseQueryLineDataTable::getLineBufferData(const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  LineTableDataInfo buffer_data;
-
-  buffer_data.num_vertices = (itr->second.vbo ? itr->second.vbo->numVertices() : 0);
-  buffer_data.num_indices = (itr->second.ibo ? itr->second.ibo->numItems() : 0);
-  buffer_data.num_line_segments =
-      (itr->second.ind_ibo ? itr->second.ind_ibo->numItems() : 0);
-  buffer_data.num_ssbo_bytes =
-      (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
-
-  return buffer_data;
-}
-
-BaseQueryLineDataTable& BaseQueryLineDataTable::operator=(
-    const BaseQueryLineDataTable& rhs) {
-  per_gpu_data_ = rhs.per_gpu_data_;
-
-  return *this;
-}
-
-void BaseQueryLineDataTable::initGpuResourcesFromBuffers(
-    const GlobalRenderContext& global_ctx,
-    bool use_index_buffer,
-    const std::string& vega_data_table_name) {
-  RENDER_LOG_SCOPE() << "table name: " << vega_data_table_name;
-  // TODO(croot): collapse this function into a parent class as it is nearly identical
-  // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
-
-  std::vector<GpuId> unused_gpus;
-  switch (getInputFormat()) {
-    case DataInputFormat::kEmbedded:
-    case DataInputFormat::kURL: {
-      // forcing these tables to always be on the first gpu
-      auto& qrm_per_gpu_data = global_ctx.getRootPerGpuData();
-      auto itr = qrm_per_gpu_data.begin();
-      if (per_gpu_data_.find((*itr)->getGpuId()) == per_gpu_data_.end()) {
-        per_gpu_data_.try_emplace((*itr)->getGpuId(), **itr);
-      }
-
-      for (++itr; itr != qrm_per_gpu_data.end(); ++itr) {
-        unused_gpus.push_back((*itr)->getGpuId());
-      }
-
-      break;
-    }
-    case DataInputFormat::kSQL: {
-      RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
-                        "Unable to find name for line data table when attempting to "
-                        "initialize from buffers.");
-      for (const auto& item : global_ctx.getRootPerGpuData()) {
-        auto tmp_data_ptrs = item->getTmpLineBuffersForDataTable(vega_data_table_name);
-        if (tmp_data_ptrs) {
-          auto rtn = per_gpu_data_.try_emplace(item->getGpuId(), *item);
-
-          auto line_vbo = tmp_data_ptrs->verts.lock();
-          if (line_vbo) {
-            rtn.first->second.vbo = line_vbo;
-          }
-
-          auto line_ssbo = tmp_data_ptrs->per_row_data.lock();
-          if (line_ssbo) {
-            rtn.first->second.ssbo = line_ssbo;
-          }
-
-          auto line_indirect_vbo = tmp_data_ptrs->indirect_vertex_struct.lock();
-          if (line_indirect_vbo) {
-            rtn.first->second.ind_vbo = line_indirect_vbo;
-          }
-
-          if (use_index_buffer) {
-            auto line_ibo = tmp_data_ptrs->indices.lock();
-            if (line_ibo) {
-              rtn.first->second.ibo = line_ibo;
-            }
-
-            auto line_indirect_ibo = tmp_data_ptrs->indirect_index_struct.lock();
-            if (line_indirect_ibo) {
-              rtn.first->second.ind_ibo = line_indirect_ibo;
-            }
-          }
-        } else {
-          unused_gpus.push_back(item->getGpuId());
-        }
-      }
-      break;
-    }
-    default:
-      THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
-                       std::to_string(static_cast<int>(getInputFormat())));
-  }
-
-  for (auto gpu_id : unused_gpus) {
-    per_gpu_data_.erase(gpu_id);
-  }
-}
-
-void BaseQueryLineDataTable::cleanupGpuResources() {
-  for (auto& item : per_gpu_data_) {
-    item.second.vbo = nullptr;
-    item.second.ibo = nullptr;
-    item.second.ssbo = nullptr;
-    item.second.ind_vbo = nullptr;
-    item.second.ind_ibo = nullptr;
-  }
+LineDataTableGpuResources& BaseQueryLineDataTable::getGpuResources() const {
+  return *gpu_resources_;
 }
 
 SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
@@ -219,33 +45,18 @@ SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
   updateFromJSONObjInternal(json_loc);
 }
 
-SqlQueryLineDataTableJSON::~SqlQueryLineDataTableJSON() {}
-
 std::vector<GpuId> SqlQueryLineDataTableJSON::getUsedGpuIds() const {
-  std::vector<GpuId> rtn;
-
   const auto vbo_layout = getVboQueryDataLayout();
   CHECK(vbo_layout);
-  for (auto& itr : per_gpu_data_) {
-    if (itr.second.vbo && itr.second.vbo->numVertices(vbo_layout)) {
-      rtn.push_back(itr.first);
-    }
-  }
-
-  return rtn;
+  // Filter out GpuData with no vertices to handle empty result sets
+  return gpu_resources_->getGpuDataMap().getUsedGpuIds(
+      [&](GpuId gpu_id, const LineDataTablePerGpuData& gpu_data) {
+        return gpu_data.vbo && gpu_data.vbo->numVertices(vbo_layout);
+      });
 }
 
 bool SqlQueryLineDataTableJSON::hasData() const {
-  // Only need to check the vbo here because if that's not present, no
-  // geometry will be rendered
-  auto vbo_layout = getVboQueryDataLayout();
-  CHECK(vbo_layout);
-  for (auto& item : per_gpu_data_) {
-    if (item.second.vbo && item.second.vbo->numVertices(vbo_layout)) {
-      return true;
-    }
-  }
-  return false;
+  return gpu_resources_->hasVerticesForLayout(getVboQueryDataLayout());
 }
 
 bool SqlQueryLineDataTableJSON::hasAttribute(const std::string& attr_name) const {
@@ -276,19 +87,13 @@ std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {
 QueryLayoutBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
     const GpuId gpu_id,
     const std::string& attr_name) {
-  auto itr = per_gpu_data_.find(gpu_id);
-
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      createJSONRefError("Cannot get buffer for gpu " + std::to_string(gpu_id)));
-
+  auto const& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
   const auto vbo_layout = getVboQueryDataLayout();
   const auto ssbo_layout = getSsboQueryDataLayout();
-  if (itr->second.vbo && itr->second.vbo->hasAttribute(attr_name, vbo_layout.get())) {
-    return itr->second.vbo;
-  } else if (itr->second.ssbo &&
-             itr->second.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
-    return itr->second.ssbo;
+  if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, vbo_layout.get())) {
+    return gpu_data.vbo;
+  } else if (gpu_data.ssbo && gpu_data.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
+    return gpu_data.ssbo;
   } else {
     THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attr_name +
                                         "\". Attribute does not exist."));
@@ -307,28 +112,30 @@ SqlQueryLineDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
     // be done in hasData()
     const auto vbo_layout = getVboQueryDataLayout();
     const auto ssbo_layout = getSsboQueryDataLayout();
-    for (auto& itr : per_gpu_data_) {
-      if (itr.second.vbo && itr.second.vbo->hasAttribute(attr_name, vbo_layout.get())) {
-        inserted_itr = rtn.insert({itr.first, itr.second.vbo}).first;
-      } else if (itr.second.ssbo &&
-                 itr.second.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
-        inserted_itr = rtn.insert({itr.first, itr.second.ssbo}).first;
-      } else {
-        RUNTIME_EX_ASSERT(
-            !itr.second.ssbo,
-            createJSONRefError("Cannot get buffer for \"" + attr_name +
-                               "\". Attribute does not exist in the line data."));
-        // if we reach here, the data is empty, or in other words possible empty query
-        // Note: we're only checking for the existence of the uniform buffer above
-        // because the vbo may be populated due to a cache.
-        // If the ubo doesn't exist, that means the query returned 0 results.
-        continue;
-      }
+    gpu_resources_->getGpuDataMap().visitData(
+        [&](GpuId gpu_id, LineDataTablePerGpuData& gpu_data) {
+          if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, vbo_layout.get())) {
+            inserted_itr = rtn.emplace(gpu_id, gpu_data.vbo).first;
+          } else if (gpu_data.ssbo &&
+                     gpu_data.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
+            inserted_itr = rtn.emplace(gpu_id, gpu_data.ssbo).first;
+          } else {
+            RUNTIME_EX_ASSERT(
+                !gpu_data.ssbo,
+                createJSONRefError("Cannot get buffer for \"" + attr_name +
+                                   "\". Attribute does not exist in the line data."));
+            // if we reach here, the data is empty, or in other words possible empty query
+            // Note: we're only checking for the existence of the uniform buffer above
+            // because the vbo may be populated due to a cache.
+            // If the ubo doesn't exist, that means the query returned 0 results.
+            return false;
+          }
 
-      CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
-            rtn.begin()->second.lock()->getQueryBufferType() ==
-                inserted_itr->second.lock()->getQueryBufferType());
-    }
+          CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
+                rtn.begin()->second.lock()->getQueryBufferType() ==
+                    inserted_itr->second.lock()->getQueryBufferType());
+          return true;
+        });
   }
 
   return rtn;
@@ -407,14 +214,8 @@ BufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeBufferLayout(
 }
 
 int SqlQueryLineDataTableJSON::numRows(const GpuId gpu_id) {
-  auto itr = per_gpu_data_.find(gpu_id);
-
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      createJSONRefError("Cannot find line data on gpu " + std::to_string(gpu_id) +
-                         ". Used gpus: " + to_string(getUsedGpuIds())));
-
-  return (itr->second.ind_ibo ? itr->second.ind_ibo->numItems() : 0);
+  auto const& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
+  return (gpu_data.ind_ibo ? gpu_data.ind_ibo->numItems() : 0);
 }
 
 QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getVboQueryDataLayout() const {
@@ -423,17 +224,17 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getVboQueryDataLayout() const {
     return rtn;
   }
 
-  if (per_gpu_data_.empty()) {
+  if (gpu_resources_->getGpuDataMap().isEmpty()) {
     return nullptr;
   }
 
-  auto itr = per_gpu_data_.begin();
-
-  RUNTIME_EX_ASSERT(itr->second.vbo != nullptr,
+  auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
+  CHECK(gpu_data);
+  RUNTIME_EX_ASSERT(gpu_data->vbo != nullptr,
                     createJSONRefError("Cannot get vertex data layout. The line data has "
                                        "no vertex data defined."));
 
-  auto result_buffer = dynamic_cast<QueryVertexBuffer*>(itr->second.vbo.get());
+  auto result_buffer = dynamic_cast<QueryVertexBuffer*>(gpu_data->vbo.get());
   CHECK(result_buffer);
 
   return result_buffer->getQueryDataLayout();
@@ -445,17 +246,18 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getSsboQueryDataLayout() const {
     return rtn;
   }
 
-  if (per_gpu_data_.empty()) {
+  if (gpu_resources_->getGpuDataMap().isEmpty()) {
     return nullptr;
   }
 
-  auto itr = per_gpu_data_.begin();
+  auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
+  CHECK(gpu_data);
 
-  if (itr->second.ssbo == nullptr) {
+  if (gpu_data->ssbo == nullptr) {
     return nullptr;
   }
 
-  auto result_buffer = dynamic_cast<QueryShaderStorageBuffer*>(itr->second.ssbo.get());
+  auto result_buffer = dynamic_cast<QueryShaderStorageBuffer*>(gpu_data->ssbo.get());
   CHECK(result_buffer);
 
   return result_buffer->getQueryDataLayout();
@@ -528,8 +330,7 @@ bool SqlQueryLineDataTableJSON::runQueryAndInitResources(
     bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
 
     // now initialize resources
-    BaseQueryLineDataTable::initGpuResourcesFromBuffers(
-        global_ctx, use_index_buffer, name_);
+    gpu_resources_->initGpuResourcesFromBuffers(global_ctx, use_index_buffer, name_);
   }
   just_initialized_ = is_initializing;
   return query_execd;
@@ -876,12 +677,11 @@ LineDataTable::~LineDataTable() {}
 bool LineDataTable::hasData() const {
   // NOTE: only checking the vbo here because that's needed to
   // draw anything. No need to check the ssbo here.
-  for (auto& item : per_gpu_data_) {
-    if (item.second.vbo && item.second.vbo->numVertices()) {
-      return true;
-    }
-  }
-  return false;
+  return gpu_resources_->hasVerticesForLayout(nullptr);
+}
+
+std::vector<GpuId> LineDataTable::getUsedGpuIds() const {
+  return gpu_resources_->getGpuDataMap().getGpuIds();
 }
 
 bool LineDataTable::hasAttribute(const std::string& attr_name) const {
@@ -904,19 +704,13 @@ std::set<std::string> LineDataTable::getAllAttrNames() const {
 QueryLayoutBufferWkPtr LineDataTable::getAttributeDataBuffer(
     const GpuId gpu_id,
     const std::string& attr_name) {
-  auto itr = per_gpu_data_.find(gpu_id);
+  auto& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
+  initBuffers(gpu_data);
 
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      createJSONRefError("Cannot get buffer for gpu " + std::to_string(gpu_id) +
-                         ". Used gpus: " + to_string(getUsedGpuIds())));
-
-  initBuffers(itr->second);
-
-  if (itr->second.vbo->hasAttribute(attr_name)) {
-    return itr->second.vbo;
-  } else if (itr->second.ssbo->hasAttribute(attr_name)) {
-    return itr->second.ssbo;
+  if (gpu_data.vbo->hasAttribute(attr_name)) {
+    return gpu_data.vbo;
+  } else if (gpu_data.ssbo->hasAttribute(attr_name)) {
+    return gpu_data.ssbo;
   } else {
     THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attr_name +
                                         "\". The attribute does not exist."));
@@ -929,23 +723,24 @@ std::map<GpuId, QueryLayoutBufferWkPtr> LineDataTable::getAttributeDataBuffers(
     const std::string& attr_name) {
   std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
   std::map<GpuId, QueryLayoutBufferWkPtr>::iterator inserted_itr;
+  gpu_resources_->getGpuDataMap().visitData(
+      [&](GpuId gpu_id, LineDataTablePerGpuData& gpu_data) {
+        initBuffers(gpu_data);
 
-  for (auto& itr : per_gpu_data_) {
-    initBuffers(itr.second);
+        if (gpu_data.vbo->hasAttribute(attr_name)) {
+          inserted_itr = rtn.emplace(gpu_id, gpu_data.vbo).first;
+        } else if (gpu_data.ssbo->hasAttribute(attr_name)) {
+          inserted_itr = rtn.emplace(gpu_id, gpu_data.ssbo).first;
+        } else {
+          THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attr_name +
+                                              "\". The attribute does not exist."));
+        }
 
-    if (itr.second.vbo->hasAttribute(attr_name)) {
-      inserted_itr = rtn.insert({itr.first, itr.second.vbo}).first;
-    } else if (itr.second.ssbo->hasAttribute(attr_name)) {
-      inserted_itr = rtn.insert({itr.first, itr.second.ssbo}).first;
-    } else {
-      THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attr_name +
-                                          "\". The attribute does not exist."));
-    }
-
-    CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
-          rtn.begin()->second.lock()->getQueryBufferType() ==
-              inserted_itr->second.lock()->getQueryBufferType());
-  }
+        CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
+              rtn.begin()->second.lock()->getQueryBufferType() ==
+                  inserted_itr->second.lock()->getQueryBufferType());
+        return true;
+      });
 
   return rtn;
 }
@@ -961,43 +756,43 @@ QueryDataType LineDataTable::getAttributeType(const std::string& attr_name) cons
 BufferAttrType LineDataTable::getAttributeBufferType(const std::string& attr_name) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
-  auto itr = per_gpu_data_.begin();
-  CHECK(itr != per_gpu_data_.end());
+  auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
+  CHECK(gpu_data);
 
-  initBuffers(itr->second);
+  initBuffers(*gpu_data);
 
-  BufferAttrType attrType;
-  if (itr->second.vbo->hasAttribute(attr_name)) {
-    attrType = itr->second.vbo->getAttributeType(attr_name);
-  } else if (itr->second.ssbo->hasAttribute(attr_name)) {
-    attrType = itr->second.ssbo->getAttributeType(attr_name);
+  BufferAttrType attr_type;
+  if (gpu_data->vbo->hasAttribute(attr_name)) {
+    attr_type = gpu_data->vbo->getAttributeType(attr_name);
+  } else if (gpu_data->ssbo->hasAttribute(attr_name)) {
+    attr_type = gpu_data->ssbo->getAttributeType(attr_name);
   } else {
     THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attr_name +
                                         "\". The attribute does not exist."));
   }
 
-  return attrType;
+  return attr_type;
 }
 
 BufferLayoutShPtr LineDataTable::getAttributeBufferLayout(const std::string& attr_name) {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
-  auto itr = per_gpu_data_.begin();
-  CHECK(itr != per_gpu_data_.end());
+  auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
+  CHECK(gpu_data);
 
-  initBuffers(itr->second);
+  initBuffers(*gpu_data);
 
-  BufferLayoutShPtr rtnlayout;
-  if (itr->second.vbo->hasAttribute(attr_name)) {
-    rtnlayout = itr->second.vbo->getLayoutManager().getBufferLayoutAtIndex(0);
-  } else if (itr->second.ssbo->hasAttribute(attr_name)) {
-    rtnlayout = itr->second.ssbo->getLayoutManager().getBufferLayoutAtIndex(0);
+  BufferLayoutShPtr layout;
+  if (gpu_data->vbo->hasAttribute(attr_name)) {
+    layout = gpu_data->vbo->getLayoutManager().getBufferLayoutAtIndex(0);
+  } else if (gpu_data->ssbo->hasAttribute(attr_name)) {
+    layout = gpu_data->ssbo->getLayoutManager().getBufferLayoutAtIndex(0);
   } else {
     THROW_RUNTIME_EX(
         createJSONRefError("Attribute \"" + attr_name + "\" does not exist in table."));
   }
 
-  return rtnlayout;
+  return layout;
 }
 
 DataColumnShPtr LineDataTable::getColumn(const std::string& column_name) {
@@ -1139,7 +934,7 @@ DataColumnShPtr LineDataTable::getLineDataColumn() const {
   return *lineitr;
 }
 
-void LineDataTable::initBuffers(BaseQueryLineDataTable::PerGpuData& gpu_data) const {
+void LineDataTable::initBuffers(LineDataTablePerGpuData& gpu_data) const {
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
     auto& query_buffer_mgr = qrm_gpu_data.getQueryBufferManager();
@@ -1427,8 +1222,8 @@ std::vector<IndirectDrawIndexData> LineDataTable::createLineIndexData() const {
 }
 
 bool LineDataTable::initGpuResources(const GlobalRenderContext& globalContext) {
-  BaseQueryLineDataTable::initGpuResourcesFromBuffers(globalContext,
-                                                      /*use_index_buffer=*/true);
+  gpu_resources_->initGpuResourcesFromBuffers(globalContext,
+                                              /*use_index_buffer=*/true);
   return false;  // data was not updated here, so returning false
 }
 

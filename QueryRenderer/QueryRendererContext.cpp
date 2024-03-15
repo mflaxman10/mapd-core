@@ -438,11 +438,11 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
   for (auto data : data_table_map_) {
     auto line_data = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(data);
     if (line_data) {
-      line_data->cleanupGpuResources();
+      line_data->getGpuResources().resetDataPointers();
     } else {
       auto poly_data = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(data);
       if (poly_data) {
-        poly_data->cleanupGpuResources();
+        poly_data->getGpuResources().resetDataPointers();
       }
     }
   }

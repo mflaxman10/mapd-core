@@ -1,80 +1,41 @@
 #pragma once
 
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
+
+#include <memory>
+
 #include "GfxDriver/Resources/Types.h"
+#include "QueryRenderer/Data/PolyDataTableGpuResources.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
 
 namespace QueryRenderer {
 
+//
+// class BaseQueryPolyDataTable
+//
+// Base class for SqlPolyDataTableJSON (query based) and
+// PolyDataTable (inline data)
 class BaseQueryPolyDataTable : public BaseQueryDataTable {
  public:
   static std::string x_coord_name;
   static std::string y_coord_name;
 
-  BaseQueryPolyDataTable(DataInputFormat input_format)
-      : BaseQueryDataTable(input_format, DataOutputFormat::kPolys) {}
-  ~BaseQueryPolyDataTable() override {}
+  BaseQueryPolyDataTable(DataInputFormat input_format);
+  ~BaseQueryPolyDataTable() override = default;
 
-  const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_lines(
-      const GpuId gpu_id) const;
-  const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_polys(
-      const GpuId gpu_id) const;
-  const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_bounds(
-      const GpuId gpu_id) const;
-  const gfx::BufferWrapper* getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) const;
-
-  virtual void setPolyDrawBatchInfo(const GpuId gpu_id,
-                                    PolyDrawBatchInfoUqPtr&& poly_draw_batch_info);
-  virtual const PolyDrawBatchInfo& getPolyDrawBatchInfo(const GpuId gpu_id) const;
-
-  bool isEmpty() const { return per_gpu_data_.empty(); }
   std::vector<GpuId> getUsedGpuIds() const override;
 
-  PolyTableDataInfo getPolyBufferData(const GpuId gpu_id) const;
-
-  void cleanupGpuResources();
+  PolyDataTableGpuResources& getGpuResources() const;
 
  protected:
-  class PerGpuData : public BasePerGpuData {
-   public:
-    QueryVertexBufferShPtr vbo;
-    QueryShaderStorageBufferShPtr ssbo;
-    QueryIndirectVboShPtr ivbo_lines;
-    QueryIndirectVboShPtr ivbo_polys;
-    QueryIndirectVboShPtr ivbo_bounds;
-    PolyDrawBatchInfoUqPtr poly_draw_batch_info;
-    QueryShaderStorageBufferShPtr poly_rowids;
-
-    explicit PerGpuData(RootPerGpuData& rootData,
-                        const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryShaderStorageBufferShPtr& ssbo = nullptr,
-                        const QueryIndirectVboShPtr& ivbo_lines = nullptr,
-                        const QueryIndirectVboShPtr& ivbo_polys = nullptr,
-                        const QueryIndirectVboShPtr& ivbo_bounds = nullptr,
-                        const QueryShaderStorageBufferShPtr& poly_rowids = nullptr)
-        : BasePerGpuData{rootData}
-        , vbo{vbo}
-        , ssbo{ssbo}
-        , ivbo_lines{ivbo_lines}
-        , ivbo_polys{ivbo_polys}
-        , ivbo_bounds{ivbo_bounds}
-        , poly_rowids{poly_rowids} {}
-
-    ~PerGpuData() override = default;
-  };
-  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
-
-  mutable PerGpuDataMap per_gpu_data_;
-
-  void initGpuResourcesFromBuffers(const GlobalRenderContext& global_ctx,
-                                   const std::string& vega_data_table_name = "");
-
-  PerGpuData& getPerGpuData(const GpuId gpu_id);
-  const PerGpuData& getPerGpuData(const GpuId gpu_id) const;
-
- private:
-  friend class QueryRendererContext;
+  std::unique_ptr<PolyDataTableGpuResources> gpu_resources_;
 };
 
+//
+// class SqlQueryPolyDataTableJSON
+//
+// Data table class for sql driven poly data tables
+//
 class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
                                   public BaseQueryDataTableSQLJSON {
  public:
@@ -83,6 +44,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
                             const JSONLocation& json_loc);
   ~SqlQueryPolyDataTableJSON() override = default;
 
+  // from BaseQueryDataTable
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
@@ -94,14 +56,10 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   QueryDataType getAttributeType(const std::string& attr_name) const final;
   gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
+
   int numRows(const GpuId gpu_id) final;
-  std::vector<GpuId> getUsedGpuIds() const final;
 
   bool jsonNeedsUpdating() const final { return true; }
-
-  void setPolyDrawBatchInfo(const GpuId gpu_id,
-                            PolyDrawBatchInfoUqPtr&& poly_draw_batch_info) override;
-  const PolyDrawBatchInfo& getPolyDrawBatchInfo(const GpuId gpu_id) const override;
 
   bool hasQueryTypeChanged() const { return query_type_changed_; }
 
@@ -115,21 +73,29 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   std::string facts_table_name_;
   bool query_type_changed_;
 
-  const std::string& getSqlStrToUseRef() const;
-
+  // from BaseQueryDataTableSQLJSON
   bool isInternalCacheUpToDate() final;
   void updateFromJSONObjInternal(const JSONLocation& json_loc,
                                  const bool force_update = false) final;
+  void postSceneGraphUpdate() final;
+
+  // from BaseQueryDataTable
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+
+  // local
+  const std::string& getSqlStrToUseRef() const;
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
                                 bool is_initializing,
                                 const JSONLocation* json_loc,
                                 const heavyai::InSituFlags insitu_flags);
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
   bool hasTmpTableBuffers();
-  void postSceneGraphUpdate() final;
 };
 
-// TODO(croot): create a base class for basic data tables (i.e. DataTable/PolyDataTable)
+//
+// class PolyDataTable
+//
+// Data table class for inline poly data
+//
 class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQLJSON {
  public:
   static std::string kDefaultPolyDataColumnName;
@@ -186,7 +152,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQ
 
   DataColumnShPtr getPolyDataColumn() const;
 
-  void initBuffers(BaseQueryPolyDataTable::PerGpuData& per_gpu_data) const;
+  void initBuffers(PolyDataTablePerGpuData& per_gpu_data) const;
   std::tuple<gfx::BufferLayoutShPtr, std::unique_ptr<char[]>, size_t> createVBOData(
       PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const;
   std::tuple<gfx::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>

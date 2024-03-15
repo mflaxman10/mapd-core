@@ -1,134 +1,55 @@
 #include "QueryRenderer/Data/QueryMeshDataTable.h"
 
+#include <memory>
+
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Data/MeshDataTableGpuResources.h"
 #include "QueryRenderer/Data/Parsers/CrossSectionFormatJson.h"
 #include "QueryRenderer/Data/Parsers/RasterMeshFormatJson.h"
+#include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
-#include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/StringTransform.h"
 
 namespace QueryRenderer {
 
-BaseQueryMeshDataTable::PerGpuData::PerGpuData(RootPerGpuData& root_data,
-                                               QueryVertexBufferShPtr in_vbo,
-                                               QueryIndexBufferShPtr in_ibo)
-    : BasePerGpuData(root_data), vbo(std::move(in_vbo)), ibo(std::move(in_ibo)) {}
-
-BaseQueryMeshDataTable::PerGpuData::~PerGpuData() {
-  clear();
-}
-
-void BaseQueryMeshDataTable::PerGpuData::clear() {
-  RENDER_LOG_SCOPE_P(getGpuId());
-  auto& root_per_gpu_data = getRootPerGpuData();
-  QueryVertexBufferWkPtr vbo_wk = vbo;
-  vbo = nullptr;
-  RENDER_LOG() << "setting vbo inactive - use count: " << vbo_wk.use_count();
-  root_per_gpu_data.getVboBufferPool().setRsrcInactive(vbo_wk);
-
-  QueryIndexBufferWkPtr ibo_wk = ibo;
-  ibo = nullptr;
-  RENDER_LOG() << "setting ibo inactive - use count: " << ibo_wk.use_count();
-  root_per_gpu_data.getIboBufferPool().setRsrcInactive(ibo_wk);
-}
-
-std::vector<GpuId> BaseQueryMeshDataTable::getUsedGpuIds() const {
-  std::vector<GpuId> rtn;
-  for (auto& itr : per_gpu_data_) {
-    rtn.push_back(itr.first);
-  }
-  return rtn;
-}
-
-BaseQueryMeshDataTable::PerGpuData& BaseQueryMeshDataTable::getPerGpuData(
-    const GpuId gpu_id) {
-  return const_cast<PerGpuData&>(
-      static_cast<const BaseQueryMeshDataTable&>(*this).getPerGpuData(gpu_id));
-}
-
-const BaseQueryMeshDataTable::PerGpuData& BaseQueryMeshDataTable::getPerGpuData(
-    const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-  return itr->second;
-}
-
-const gfx::IndexBuffer* BaseQueryMeshDataTable::getIndexBuffer(const GpuId gpu_id) const {
-  auto const& gpu_data = getPerGpuData(gpu_id);
-  return (gpu_data.ibo ? gpu_data.ibo->unmapForDraw() : nullptr);
-}
-
-void BaseQueryMeshDataTable::initGpuResourcesFromBuffers(
-    const GlobalRenderContext& global_ctx,
-    const std::string& vega_data_table_name) {
-  RENDER_LOG_SCOPE() << "table name: " << vega_data_table_name;
-
-  std::vector<GpuId> unused_gpus;
-  switch (getInputFormat()) {
-    case DataInputFormat::kSQL: {
-      RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
-                        "Unable to find name for poly data table when attempting to "
-                        "initialize from buffers.");
-      for (const auto& item : global_ctx.getRootPerGpuData()) {
-        auto tmp_data_ptrs =
-            item->getTmpRasterMeshBuffersForDataTable(vega_data_table_name);
-        if (tmp_data_ptrs) {
-          RENDER_LOG() << "adding: " << item->getGpuId();
-          auto [itr, was_inserted] = per_gpu_data_.try_emplace(item->getGpuId(), *item);
-
-          if (!was_inserted) {
-            RENDER_LOG() << "clearing: " << item->getGpuId();
-            itr->second.clear();
-          }
-
-          CHECK(itr->second.vbo == nullptr);
-          CHECK(itr->second.ibo == nullptr);
-
-          itr->second.vbo = tmp_data_ptrs->vbo.lock();
-          itr->second.ibo = tmp_data_ptrs->ibo.lock();
-        } else {
-          unused_gpus.push_back(item->getGpuId());
-        }
-      }
-      break;
-    }
-    default:
-      THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
-                       std::to_string(static_cast<int>(getInputFormat())));
-  }
-
-  for (auto gpu_id : unused_gpus) {
-    RENDER_LOG() << "erasing: " << gpu_id;
-    per_gpu_data_.erase(gpu_id);
-  }
-}
-
 SqlQueryMeshDataTableJSON::SqlQueryMeshDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
-    : BaseQueryMeshDataTable()
+    : BaseQueryDataTable(DataInputFormat::kSQL, DataOutputFormat::kMesh2d)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kMesh2d)
-    , mesh_data_format_type_{DataFormatType::kUnknown} {
+    , mesh_data_format_type_{DataFormatType::kUnknown}
+    , gpu_resources_{std::make_unique<MeshDataTableGpuResources>(DataInputFormat::kSQL)} {
   RENDER_LOG_SCOPE();
   updateFromJSONObjInternal(json_loc);
 }
 
+std::vector<GpuId> SqlQueryMeshDataTableJSON::getUsedGpuIds() const {
+  return gpu_resources_->getGpuDataMap().getGpuIds();
+}
+
+const gfx::IndexBuffer* SqlQueryMeshDataTableJSON::getIndexBuffer(
+    const GpuId gpu_id) const {
+  auto const& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
+  return (gpu_data.ibo ? gpu_data.ibo->unmapForDraw() : nullptr);
+}
+
 bool SqlQueryMeshDataTableJSON::hasData() const {
   auto vbo_layout = getVboQueryDataLayout();
+  bool found_data{false};
   if (vbo_layout) {
-    for (auto& item : per_gpu_data_) {
-      if (item.second.vbo && item.second.vbo->numVertices(vbo_layout) > 0 &&
-          item.second.ibo && item.second.ibo->numItems() > 0) {
-        return true;
-      }
-    }
+    gpu_resources_->getGpuDataMap().visitData(
+        [&](GpuId gpu_id, MeshDataTablePerGpuData& gpu_data) {
+          if ((gpu_data.vbo && gpu_data.vbo->numVertices(vbo_layout) > 0) &&
+              (gpu_data.ibo && gpu_data.ibo->numItems())) {
+            found_data = true;
+            return false;  // stop visitor
+          }
+          return true;
+        });
   }
-  return false;
+  return found_data;
 }
 
 bool SqlQueryMeshDataTableJSON::hasAttribute(const std::string& attr_name) const {
@@ -148,26 +69,22 @@ std::set<std::string> SqlQueryMeshDataTableJSON::getAllAttrNames() const {
 QueryLayoutBufferWkPtr SqlQueryMeshDataTableJSON::getAttributeDataBuffer(
     const GpuId gpu_id,
     const std::string& attr_name) {
-  auto itr = per_gpu_data_.find(gpu_id);
+  RENDER_LOG_SCOPE_P(gpu_id) << attr_name;
+  auto& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
 
   RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      createJSONRefError("Cannot find mesh2d data for gpu " + std::to_string(gpu_id) +
-                         ". Used gpus: " + QueryRenderer::to_string(getUsedGpuIds())));
-
-  RUNTIME_EX_ASSERT(
-      itr->second.vbo,
+      gpu_data.vbo,
       createJSONRefError("Cannot get the mesh2d data buffer for " + attr_name +
                          " in table " + query_sql_.getPrimaryTableName() +
                          ". The table's data has not been initialized yet."));
 
   auto layout = getVboQueryDataLayout();
   CHECK(layout);
-  RUNTIME_EX_ASSERT(itr->second.vbo->hasAttribute(attr_name, layout.get()),
+  RUNTIME_EX_ASSERT(gpu_data.vbo->hasAttribute(attr_name, layout.get()),
                     createJSONRefError("Attribute \"" + attr_name +
                                        "\" does not exist in the mesh2d data buffer."));
 
-  return itr->second.vbo;
+  return gpu_data.vbo;
 }
 
 std::map<GpuId, QueryLayoutBufferWkPtr>
@@ -176,17 +93,19 @@ SqlQueryMeshDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
 
   if (hasData()) {
     const auto vbo_layout = getVboQueryDataLayout();
-    for (auto& itr : per_gpu_data_) {
-      if (itr.second.vbo && itr.second.vbo->hasAttribute(attr_name, vbo_layout.get())) {
-        rtn.insert({itr.first, itr.second.vbo});
+    gpu_resources_->getGpuDataMap().visitData([&](GpuId gpu_id,
+                                                  MeshDataTablePerGpuData& gpu_data) {
+      if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, vbo_layout.get())) {
+        rtn.emplace(gpu_id, gpu_data.vbo);
       } else {
         RUNTIME_EX_ASSERT(
-            !itr.second.vbo,
+            !gpu_data.vbo,
             createJSONRefError("Cannot get data buffer for \"" + attr_name +
                                "\". The attribute does not exist in the mesh2d data."));
         // if we reach here, the data is empty, or in other words possible empty query
       }
-    }
+      return true;
+    });
   }
 
   return rtn;
@@ -235,14 +154,8 @@ gfx::BufferLayoutShPtr SqlQueryMeshDataTableJSON::getAttributeBufferLayout(
 }
 
 int SqlQueryMeshDataTableJSON::numRows(const GpuId gpu_id) {
-  auto itr = per_gpu_data_.find(gpu_id);
-
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      createJSONRefError("Cannot find number of rows for mesh2d data format on gpu " +
-                         std::to_string(gpu_id)));
-
-  return itr->second.vbo->numVertices(getVboQueryDataLayout());
+  auto& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
+  return gpu_data.vbo->numVertices(getVboQueryDataLayout());
 }
 
 void SqlQueryMeshDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
@@ -289,7 +202,7 @@ bool SqlQueryMeshDataTableJSON::runQueryAndInitResources(
   auto const query_execd =
       executeQuery(&json_loc, boost::none, heavyai::InSituFlags::kForcedNonInSitu);
 
-  BaseQueryMeshDataTable::initGpuResourcesFromBuffers(global_ctx, name_);
+  gpu_resources_->initGpuResourcesFromBuffers(global_ctx, name_);
 
   return query_execd;
 }

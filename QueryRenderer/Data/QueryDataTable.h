@@ -13,47 +13,19 @@
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index_container.hpp>
 
+#include "QueryRenderer/Data/DataTableGpuResources.h"
 #include "QueryRenderer/Data/Types.h"
-#include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
-class BaseQueryDataTableVBO : public BaseQueryDataTable {
- public:
-  BaseQueryDataTableVBO(DataInputFormat input_format)
-      : BaseQueryDataTable(input_format, DataOutputFormat::kRows) {}
-
-  ~BaseQueryDataTableVBO() override {}
-
-  std::vector<GpuId> getUsedGpuIds() const final;
-
- protected:
-  class PerGpuData : public BasePerGpuData {
-   public:
-    QueryVertexBufferShPtr vbo;
-
-    explicit PerGpuData(RootPerGpuData& root_data, QueryVertexBufferShPtr vbo = nullptr)
-        : BasePerGpuData(root_data), vbo(vbo) {}
-
-    ~PerGpuData() override = default;
-  };
-
-  // Using std::map ensures GpuIds are sorted when returning the vector from
-  // getUsedGpuIds. If this changes to an unordered container, the vector should be sorted
-  // to allow faster searches
-  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
-
-  mutable PerGpuDataMap per_gpu_data_;
-
-  void initGpuResourcesFromBuffers(const GlobalRenderContext& global_ctx,
-                                   const QueryDataLayoutShPtr& layout = nullptr);
-
- private:
-  friend class QueryRendererContext;
-};
-
-class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
+//
+// class SqlQueryDataTableJSON
+//
+// Data table class for basic sql driven data tables
+// Handles generic row based results (point type queries)
+//
+class SqlQueryDataTableJSON : public BaseQueryDataTable,
                               public BaseQueryDataTableSQLJSON {
  public:
   SqlQueryDataTableJSON(QueryRendererContext& ctx,
@@ -61,6 +33,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
                         const JSONLocation& json_loc);
   ~SqlQueryDataTableJSON() override {}
 
+  // from BaseQueryDataTable
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
@@ -75,21 +48,32 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
 
   int numRows(const GpuId gpu_id) final;
 
+  std::vector<GpuId> getUsedGpuIds() const final;
+
+  // from BaseQueryDataTableSQLJSON
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
 
  private:
   bool just_initialized_;
-  std::map<GpuId, size_t> curr_buf_offset_bytes_;
+  std::unique_ptr<DataTableGpuResources> gpu_resources_;
 
+  // from BaseQueryDataTableSQLJSON
   bool isInternalCacheUpToDate() final;
   void updateFromJSONObjInternal(const JSONLocation& json_loc,
                                  const bool force_update = false) final;
+
+  // from BaseQueryDataTable
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+
+  // local
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
                                 const bool is_initializing,
                                 const JSONLocation* json_loc = nullptr);
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };
 
+//
+// Support for QueryDataTable (inline row based data)
+//
 struct TypelessColumnData {
   void* data;
   size_t num_items;
@@ -226,7 +210,12 @@ void TDataColumn<gfx::ColorHCL>::push_back(const std::string& val);
 template <>
 void TDataColumn<gfx::ColorHCL>::initFromRowMajorJSONObj(const JSONLocation& json_loc);
 
-class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableSQLJSON {
+//
+// class DataTable
+//
+// Generic inline row based data table
+//
+class DataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON {
  public:
   enum class VboType { SEQUENTIAL = 0, INTERLEAVED, INDIVIDUAL };
   static const std::string kDefaultIdColumnName;
@@ -271,9 +260,12 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableSQLJSON
 
   int numRows(const GpuId gpu_id) final { return num_rows_; }
 
+  std::vector<GpuId> getUsedGpuIds() const final;
+
  private:
   VboType vbo_type_;
   int num_rows_;
+  std::unique_ptr<DataTableGpuResources> gpu_resources_;
 
   using ColumnMap = boost::multi_index_container<
       DataColumnShPtr,
@@ -297,7 +289,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableSQLJSON
   void readDataFromFile(const std::string& file_name);
   void readFromCsvFile(const std::string& file_name);
 
-  void initBuffers(BaseQueryDataTableVBO::PerGpuData& per_gpu_data) const;
+  void initBuffers(DataTablePerGpuData& per_gpu_data) const;
   std::pair<gfx::BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
   createVBOData() const;
 

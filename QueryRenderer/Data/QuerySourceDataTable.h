@@ -10,6 +10,12 @@
 #include "QueryRenderer/QueryRendererContext.h"
 namespace QueryRenderer {
 
+//
+// class QuerySourceDataTable
+//
+// Data table implementation that references another data table implementation
+// used by XFormOps (vega transforms) to reference the original query data table
+//
 class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON {
  public:
   QuerySourceDataTable(QueryRendererContext& ctx,
@@ -17,20 +23,25 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
                        const JSONLocation& json_loc);
   ~QuerySourceDataTable() override = default;
 
+  // from BaseQueryDataTable
+  // implemented
+  bool hasAttribute(const std::string& attr_name) const final;
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
+  QueryDataType getAttributeType(const std::string& attr_name) const final;
+  gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
+
+  // not implemented
   bool hasData() const final;
   int numRows(const GpuId gpu_id) final;
-  bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
   QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
                                                 const std::string& attr_name) final;
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attr_name) final;
-  SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
-  QueryDataType getAttributeType(const std::string& attr_name) const final;
-  gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
-  gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
   std::vector<GpuId> getUsedGpuIds() const final;
 
+  // local
   QueryDataTableShPtr getSourceDataRef() const { return data_; }
   std::string getSourceTableName() const;
 

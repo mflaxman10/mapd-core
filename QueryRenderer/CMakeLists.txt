@@ -43,9 +43,13 @@ set(QUERY_RENDERER_SOURCES
   Data/BaseQueryDataTable.cpp
   Data/QueryDataTable.cpp
   Data/QueryDataTableSQL.cpp
+  Data/DataTableGpuResources.cpp
   Data/QueryPolyDataTable.cpp
+  Data/PolyDataTableGpuResources.cpp
   Data/QueryLineDataTable.cpp
+  Data/LineDataTableGpuResources.cpp
   Data/QueryMeshDataTable.cpp
+  Data/MeshDataTableGpuResources.cpp
   Data/QuerySourceDataTable.cpp
   Data/Utils.cpp
   Data/Types.cpp

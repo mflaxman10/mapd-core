@@ -322,11 +322,11 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
   tmp_poly_draw_batch_info_map_.clear();
 
   // NOTE: not releasing/setting inactive the raster mesh buffers because the
-  // BaseQueryMeshDataTable instance will take ownership and be responsible for releasing
-  // back to the pool. As such the tmp map here is only used as a conduit to transfer the
-  // buffers between the ExecuteRenderInterface and the BaseQueryMeshDataTable instance.
-  // As such, this tmp map should be empty after the render. This enforces that it is
-  // empty.
+  // SqlQueryMeshDataTableJSON instance will take ownership and be responsible for
+  // releasing back to the pool. As such the tmp map here is only used as a conduit to
+  // transfer the buffers between the ExecuteRenderInterface and the
+  // SqlQueryMeshDataTableJSON instance. As such, this tmp map should be empty after the
+  // render. This enforces that it is empty.
   tmp_raster_mesh_buffer_wk_ptr_map_.clear();
 }
 

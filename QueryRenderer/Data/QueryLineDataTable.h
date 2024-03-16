@@ -1,8 +1,9 @@
 #pragma once
 
-#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
 
 #include "GfxDriver/Resources/Types.h"
+#include "QueryRenderer/Data/EmbeddedDataUtils.h"
 #include "QueryRenderer/Data/LineDataTableGpuResources.h"
 
 namespace QueryRenderer {
@@ -92,7 +93,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableSQ
                 const JSONLocation& json_loc,
                 DataInputFormat input_format,
                 bool build_id_column = false,
-                DataTable::VboType vbo_type = DataTable::VboType::SEQUENTIAL);
+                EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
   ~LineDataTable() override;
 
   // from BaseQueryDataTable
@@ -114,7 +115,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableSQ
   std::vector<GpuId> getUsedGpuIds() const override;
 
  private:
-  DataTable::VboType vbo_type_;
+  EmbeddedDataVboType vbo_type_;
   int num_rows_;
   int num_verts_;
   int num_line_segments_;

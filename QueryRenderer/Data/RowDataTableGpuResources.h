@@ -9,31 +9,30 @@
 namespace QueryRenderer {
 
 //
-// class DataTablePerGpuData
+// class RowDataTablePerGpuData
 //
-// TODO(scb): rename to RowDataTablePerGpuData
-class DataTablePerGpuData : public BasePerGpuData {
+class RowDataTablePerGpuData : public BasePerGpuData {
  public:
   QueryVertexBufferShPtr vbo;
 
-  explicit DataTablePerGpuData(RootPerGpuData& root_data, QueryVertexBufferShPtr vbo)
+  explicit RowDataTablePerGpuData(RootPerGpuData& root_data, QueryVertexBufferShPtr vbo)
       : BasePerGpuData(root_data), vbo(vbo) {}
 
-  ~DataTablePerGpuData() override = default;
+  ~RowDataTablePerGpuData() override = default;
 };
 
 //
-// class DataTableGpuResources
+// class RowDataTableGpuResources
 //
 // GpuResources for unmodified row based result sets
 // Used by point style renders
 //
-// TODO(scb): rename to RowDataTableGpuResources
-class DataTableGpuResources : public BaseDataTableGpuResources<DataTablePerGpuData> {
+class RowDataTableGpuResources
+    : public BaseDataTableGpuResources<RowDataTablePerGpuData> {
  public:
-  explicit DataTableGpuResources(DataInputFormat input_format)
+  explicit RowDataTableGpuResources(DataInputFormat input_format)
       : BaseDataTableGpuResources(), input_format_{input_format} {}
-  ~DataTableGpuResources() override = default;
+  ~RowDataTableGpuResources() override = default;
 
   // Local methods
   void initGpuResourcesFromBuffers(const GlobalRenderContext& global_ctx,

@@ -1,10 +1,10 @@
 #include "QueryRenderer/Data/Utils.h"
 
 #include "GfxDriver/RenderLogger.h"
-#include "QueryRenderer/Data/QueryDataTable.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Data/QueryMeshDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
+#include "QueryRenderer/Data/QueryRowDataTable.h"
 #include "QueryRenderer/Data/QuerySourceDataTable.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
@@ -158,7 +158,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
     case DataInputFormat::kSQL:
       switch (output_format) {
         case DataOutputFormat::kRows:
-          return std::make_shared<SqlQueryDataTableJSON>(ctx, table_name, json_loc);
+          return std::make_shared<SqlQueryRowDataTableJSON>(ctx, table_name, json_loc);
         case DataOutputFormat::kPolys:
           return std::make_shared<SqlQueryPolyDataTableJSON>(ctx, table_name, json_loc);
         case DataOutputFormat::kLines:
@@ -175,12 +175,12 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
     case DataInputFormat::kURL:
       switch (output_format) {
         case DataOutputFormat::kRows:
-          return std::make_shared<DataTable>(ctx,
-                                             table_name,
-                                             json_loc,
-                                             input_format,
-                                             ctx.doHitTest(),
-                                             DataTable::VboType::INTERLEAVED);
+          return std::make_shared<RowDataTable>(ctx,
+                                                table_name,
+                                                json_loc,
+                                                input_format,
+                                                ctx.doHitTest(),
+                                                EmbeddedDataVboType::kInterleaved);
 
         case DataOutputFormat::kPolys:
           return std::make_shared<PolyDataTable>(ctx,
@@ -188,7 +188,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                                  json_loc,
                                                  input_format,
                                                  ctx.doHitTest(),
-                                                 DataTable::VboType::INTERLEAVED);
+                                                 EmbeddedDataVboType::kInterleaved);
 
         case DataOutputFormat::kLines:
           return std::make_shared<LineDataTable>(ctx,
@@ -196,7 +196,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                                  json_loc,
                                                  input_format,
                                                  ctx.doHitTest(),
-                                                 DataTable::VboType::INTERLEAVED);
+                                                 EmbeddedDataVboType::kInterleaved);
 
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(

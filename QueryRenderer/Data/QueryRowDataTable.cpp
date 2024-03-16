@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Data/QueryRowDataTable.h"
 
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
@@ -15,35 +15,30 @@ namespace QueryRenderer {
 
 using ::gfx::BufferAttrType;
 using ::gfx::BufferLayoutShPtr;
-using ::gfx::ColorHCL;
-using ::gfx::ColorHSL;
-using ::gfx::ColorLAB;
-using ::gfx::ColorRGBA;
-using ::gfx::ColorUnion;
 using ::gfx::InterleavedBufferLayout;
 using ::gfx::SequentialBufferLayout;
 
-SqlQueryDataTableJSON::SqlQueryDataTableJSON(QueryRendererContext& ctx,
-                                             const std::string& name,
-                                             const JSONLocation& json_loc)
+SqlQueryRowDataTableJSON::SqlQueryRowDataTableJSON(QueryRendererContext& ctx,
+                                                   const std::string& name,
+                                                   const JSONLocation& json_loc)
     : BaseQueryDataTable(DataInputFormat::kSQL, DataOutputFormat::kRows)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
     , just_initialized_(false)
-    , gpu_resources_{std::make_unique<DataTableGpuResources>(DataInputFormat::kSQL)} {
+    , gpu_resources_{std::make_unique<RowDataTableGpuResources>(DataInputFormat::kSQL)} {
   RENDER_LOG_SCOPE();
   updateFromJSONObjInternal(json_loc);
 }
 
-bool SqlQueryDataTableJSON::hasData() const {
+bool SqlQueryRowDataTableJSON::hasData() const {
   return gpu_resources_->hasVerticesForLayout(getVboQueryDataLayout());
 }
 
-bool SqlQueryDataTableJSON::hasAttribute(const std::string& attr_name) const {
+bool SqlQueryRowDataTableJSON::hasAttribute(const std::string& attr_name) const {
   const auto layout = getVboQueryDataLayout();
   return (layout ? layout->hasAttribute(attr_name) : false);
 }
 
-std::set<std::string> SqlQueryDataTableJSON::getAllAttrNames() const {
+std::set<std::string> SqlQueryRowDataTableJSON::getAllAttrNames() const {
   const auto layout = getVboQueryDataLayout();
   if (layout) {
     const auto attrs = layout->getAllAttrNames();
@@ -52,7 +47,7 @@ std::set<std::string> SqlQueryDataTableJSON::getAllAttrNames() const {
   return {};
 }
 
-QueryLayoutBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr SqlQueryRowDataTableJSON::getAttributeDataBuffer(
     const GpuId gpu_id,
     const std::string& attr_name) {
   RENDER_LOG_SCOPE_P(gpu_id) << attr_name;
@@ -73,12 +68,12 @@ QueryLayoutBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
   return gpu_data.vbo;
 }
 
-std::map<GpuId, QueryLayoutBufferWkPtr> SqlQueryDataTableJSON::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> SqlQueryRowDataTableJSON::getAttributeDataBuffers(
     const std::string& attr_name) {
   return gpu_resources_->getDataBuffers();
 }
 
-SQLTypeInfo SqlQueryDataTableJSON::getAttributeTypeInfo(
+SQLTypeInfo SqlQueryRowDataTableJSON::getAttributeTypeInfo(
     const std::string& attr_name) const {
   auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(
@@ -88,12 +83,12 @@ SQLTypeInfo SqlQueryDataTableJSON::getAttributeTypeInfo(
   return layout->getAttrSQLTypeInfoRef(attr_name);
 }
 
-QueryDataType SqlQueryDataTableJSON::getAttributeType(
+QueryDataType SqlQueryRowDataTableJSON::getAttributeType(
     const std::string& attr_name) const {
   return convertToQueryDataType(getAttributeBufferType(attr_name));
 }
 
-BufferAttrType SqlQueryDataTableJSON::getAttributeBufferType(
+BufferAttrType SqlQueryRowDataTableJSON::getAttributeBufferType(
     const std::string& attr_name) const {
   const auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(
@@ -105,7 +100,7 @@ BufferAttrType SqlQueryDataTableJSON::getAttributeBufferType(
   return layout->getBufferLayout()->getAttributeType(attr_name);
 }
 
-BufferLayoutShPtr SqlQueryDataTableJSON::getAttributeBufferLayout(
+BufferLayoutShPtr SqlQueryRowDataTableJSON::getAttributeBufferLayout(
     const std::string& attr_name) {
   auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(
@@ -118,12 +113,12 @@ BufferLayoutShPtr SqlQueryDataTableJSON::getAttributeBufferLayout(
   return layout->getBufferLayout();
 }
 
-int SqlQueryDataTableJSON::numRows(const GpuId gpu_id) {
+int SqlQueryRowDataTableJSON::numRows(const GpuId gpu_id) {
   auto& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
   return gpu_data.vbo->numVertices(buffer_layouts_.vbo_layout);
 }
 
-QueryDataLayoutShPtr SqlQueryDataTableJSON::getVboQueryDataLayout() const {
+QueryDataLayoutShPtr SqlQueryRowDataTableJSON::getVboQueryDataLayout() const {
   auto rtn = BaseQueryDataTableSQLJSON::getVboQueryDataLayout();
   if (rtn) {
     return rtn;
@@ -132,11 +127,11 @@ QueryDataLayoutShPtr SqlQueryDataTableJSON::getVboQueryDataLayout() const {
   return gpu_resources_->getDataLayout();
 }
 
-std::vector<GpuId> SqlQueryDataTableJSON::getUsedGpuIds() const {
+std::vector<GpuId> SqlQueryRowDataTableJSON::getUsedGpuIds() const {
   return gpu_resources_->getGpuDataMap().getGpuIds();
 }
 
-bool SqlQueryDataTableJSON::isInternalCacheUpToDate() {
+bool SqlQueryRowDataTableJSON::isInternalCacheUpToDate() {
   RENDER_LOG_SCOPE();
   if (!gpu_resources_->getGpuDataMap().isEmpty()) {
     if (!buffer_layouts_.vbo_layout) {
@@ -150,8 +145,8 @@ bool SqlQueryDataTableJSON::isInternalCacheUpToDate() {
   return true;
 }
 
-void SqlQueryDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                      const bool force) {
+void SqlQueryRowDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                                         const bool force) {
   RENDER_LOG_SCOPE();
   auto curr_sql_query_str = query_sql_.getSqlQueryStr();
   auto curr_query_opts = query_sql_.getRenderQueryOptions();
@@ -166,7 +161,7 @@ void SqlQueryDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_l
   }
 }
 
-bool SqlQueryDataTableJSON::runQueryAndInitResources(
+bool SqlQueryRowDataTableJSON::runQueryAndInitResources(
     const GlobalRenderContext& global_ctx,
     const bool is_initializing,
     const JSONLocation* json_loc) {
@@ -198,7 +193,7 @@ bool SqlQueryDataTableJSON::runQueryAndInitResources(
   return query_execd;
 }
 
-bool SqlQueryDataTableJSON::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool SqlQueryRowDataTableJSON::initGpuResources(const GlobalRenderContext& global_ctx) {
   RENDER_LOG_SCOPE();
   bool data_updated = false;
   if (!just_initialized_) {
@@ -212,87 +207,22 @@ bool SqlQueryDataTableJSON::initGpuResources(const GlobalRenderContext& global_c
   return data_updated;
 }
 
-const std::string DataTable::kDefaultIdColumnName = "rowid";
-
-DataColumnUqPtr DataTable::createDataColumnFromRowMajorObj(
-    const std::string& column_name,
-    const JSONLocation& row_item_loc,
-    const JSONLocation& array_loc) {
-  if (row_item_loc.isInt()) {
-    return DataColumnUqPtr(
-        new TDataColumn<int>(column_name, array_loc, DataColumn::InitType::kRowMajor));
-  } else if (row_item_loc.isUint()) {
-    return DataColumnUqPtr(new TDataColumn<unsigned int>(
-        column_name, array_loc, DataColumn::InitType::kRowMajor));
-  } else if (row_item_loc.isDouble()) {
-    // TODO(croot): How do we properly handle floats?
-    return DataColumnUqPtr(
-        new TDataColumn<double>(column_name, array_loc, DataColumn::InitType::kRowMajor));
-  } else if (row_item_loc.isBool()) {
-    // TODO(croot): How do we properly handle bools?
-    return DataColumnUqPtr(new TDataColumn<unsigned int>(
-        column_name, array_loc, DataColumn::InitType::kRowMajor));
-  } else {
-    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-        row_item_loc,
-        "Cannot create data column for column \"" + column_name +
-            "\". The JSON data for the column is not supported."));
-  }
-  return nullptr;
-}
-
-DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
-    const std::string& column_name,
-    const JSONLocation& row_item_loc,
-    const JSONLocation& array_loc) {
-  RUNTIME_EX_ASSERT(
-      row_item_loc.isString(),
-      RapidJSONUtils::createJsonParseError(row_item_loc,
-                                           "Cannot create color column \"" + column_name +
-                                               "\". Colors must be defined as strings."));
-
-  auto colorType = gfx::getColorTypeFromColorString(row_item_loc.getString());
-  switch (colorType) {
-    case gfx::ColorType::RGBA:
-      return DataColumnUqPtr(new TDataColumn<ColorRGBA>(
-          column_name, array_loc, DataColumn::InitType::kRowMajor));
-      break;
-    case gfx::ColorType::HSL:
-      return DataColumnUqPtr(new TDataColumn<ColorHSL>(
-          column_name, array_loc, DataColumn::InitType::kRowMajor));
-      break;
-    case gfx::ColorType::LAB:
-      return DataColumnUqPtr(new TDataColumn<ColorLAB>(
-          column_name, array_loc, DataColumn::InitType::kRowMajor));
-      break;
-    case gfx::ColorType::HCL:
-      return DataColumnUqPtr(new TDataColumn<ColorHCL>(
-          column_name, array_loc, DataColumn::InitType::kRowMajor));
-      break;
-    default:
-      THROW_RUNTIME_EX("Color type " + std::to_string(static_cast<int>(colorType)) +
-                       " is not a supported data table column type");
-      break;
-  }
-  return nullptr;
-}
-
-DataTable::DataTable(QueryRendererContext& ctx,
-                     const std::string& name,
-                     const JSONLocation& json_loc,
-                     DataInputFormat input_format,
-                     bool build_id_column,
-                     VboType vbo_type)
+RowDataTable::RowDataTable(QueryRendererContext& ctx,
+                           const std::string& name,
+                           const JSONLocation& json_loc,
+                           DataInputFormat input_format,
+                           bool build_id_column,
+                           EmbeddedDataVboType vbo_type)
     : BaseQueryDataTable(input_format, DataOutputFormat::kRows)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
     , vbo_type_{vbo_type}
     , num_rows_{0}
-    , gpu_resources_{std::make_unique<DataTableGpuResources>(input_format)} {
+    , gpu_resources_{std::make_unique<RowDataTableGpuResources>(input_format)} {
   initGpuResources(ctx.getGlobalContext());
   buildColumnsFromJSONObj(json_loc, build_id_column);
 }
 
-void DataTable::readFromCsvFile(const std::string& file_name) {
+void RowDataTable::readFromCsvFile(const std::string& file_name) {
   // // typedef boost::escaped_list_separator<char> char_separator;
   // // typedef boost::tokenizer<char_separator> tokenizer;
 
@@ -348,7 +278,7 @@ void DataTable::readFromCsvFile(const std::string& file_name) {
   // inFile.close();
 }
 
-void DataTable::readDataFromFile(const std::string& file_name) {
+void RowDataTable::readDataFromFile(const std::string& file_name) {
   boost::filesystem::path p(file_name);  // avoid repeated path construction below
 
   RUNTIME_EX_ASSERT(boost::filesystem::exists(p),
@@ -377,8 +307,8 @@ void DataTable::readDataFromFile(const std::string& file_name) {
   }
 }
 
-void DataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
-                                        bool build_id_column) {
+void RowDataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
+                                           bool build_id_column) {
   RUNTIME_EX_ASSERT(
       json_loc.isObject(),
       RapidJSONUtils::createJsonParseError(
@@ -417,12 +347,12 @@ void DataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
         // TODO: Support strings? bools? Anything else?
         if (prop_loc.isNumber()) {
           columns_.push_back(
-              createDataColumnFromRowMajorObj(member_name, prop_loc, data_loc));
+              create_data_column_from_row_major_obj(member_name, prop_loc, data_loc));
         } else if (prop_loc.isString()) {
           const std::string val = prop_loc.getString();
           if (gfx::isColorString(val)) {
-            columns_.push_back(
-                createColorDataColumnFromRowMajorObj(member_name, prop_loc, data_loc));
+            columns_.push_back(create_color_data_column_from_row_major_obj(
+                member_name, prop_loc, data_loc));
           } else {
             THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                 prop_loc,
@@ -431,7 +361,7 @@ void DataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
           }
         } else if (prop_loc.isBool()) {
           columns_.push_back(
-              createDataColumnFromRowMajorObj(member_name, prop_loc, data_loc));
+              create_data_column_from_row_major_obj(member_name, prop_loc, data_loc));
         }
       }
     }
@@ -469,11 +399,11 @@ void DataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
   }
 }
 
-bool DataTable::hasData() const {
+bool RowDataTable::hasData() const {
   return gpu_resources_->hasVerticesForLayout(nullptr);
 }
 
-std::set<std::string> DataTable::getAllAttrNames() const {
+std::set<std::string> RowDataTable::getAllAttrNames() const {
   std::set<std::string> rtn;
   for (auto& item : columns_) {
     rtn.insert(item->column_name);
@@ -481,11 +411,11 @@ std::set<std::string> DataTable::getAllAttrNames() const {
   return rtn;
 }
 
-SQLTypeInfo DataTable::getAttributeTypeInfo(const std::string& attr_name) const {
+SQLTypeInfo RowDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
   return render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
-QueryDataType DataTable::getAttributeType(const std::string& attr_name) const {
+QueryDataType RowDataTable::getAttributeType(const std::string& attr_name) const {
   auto const& name_lookup = columns_.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
@@ -496,7 +426,7 @@ QueryDataType DataTable::getAttributeType(const std::string& attr_name) const {
   return (*itr)->getColumnType();
 }
 
-BufferAttrType DataTable::getAttributeBufferType(const std::string& attr_name) const {
+BufferAttrType RowDataTable::getAttributeBufferType(const std::string& attr_name) const {
   // all vbos should have the same set of columns, so only need to check the first one.
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
   CHECK(gpu_data);
@@ -504,7 +434,7 @@ BufferAttrType DataTable::getAttributeBufferType(const std::string& attr_name) c
   return gpu_data->vbo->getAttributeType(attr_name);
 }
 
-BufferLayoutShPtr DataTable::getAttributeBufferLayout(const std::string& attr_name) {
+BufferLayoutShPtr RowDataTable::getAttributeBufferLayout(const std::string& attr_name) {
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
   CHECK(gpu_data);
   initBuffers(*gpu_data);
@@ -519,7 +449,7 @@ BufferLayoutShPtr DataTable::getAttributeBufferLayout(const std::string& attr_na
   return layout;
 }
 
-DataColumnShPtr DataTable::getColumn(const std::string& column_name) {
+DataColumnShPtr RowDataTable::getColumn(const std::string& column_name) {
   ColumnMap_by_name& name_lookup = columns_.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
@@ -530,7 +460,7 @@ DataColumnShPtr DataTable::getColumn(const std::string& column_name) {
   return *itr;
 }
 
-void DataTable::initBuffers(DataTablePerGpuData& per_gpu_data) const {
+void RowDataTable::initBuffers(RowDataTablePerGpuData& per_gpu_data) const {
   if (per_gpu_data.vbo == nullptr) {
     auto const& root_gpu_data = per_gpu_data.getRootPerGpuData();
 
@@ -546,13 +476,13 @@ void DataTable::initBuffers(DataTablePerGpuData& per_gpu_data) const {
 }
 
 std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
-DataTable::createVBOData() const {
+RowDataTable::createVBOData() const {
   BufferLayoutShPtr rtn_layout;
   QueryVertexBufferShPtr vbo;
 
   switch (vbo_type_) {
-    case VboType::SEQUENTIAL: {
-      SequentialBufferLayout* vbo_layout = new SequentialBufferLayout();
+    case EmbeddedDataVboType::kSequential: {
+      auto* vbo_layout = new SequentialBufferLayout();
 
       ColumnMap::iterator itr;
       int num_bytes = 0;
@@ -611,7 +541,7 @@ DataTable::createVBOData() const {
       break;
     }
 
-    case VboType::INTERLEAVED: {
+    case EmbeddedDataVboType::kInterleaved: {
       InterleavedBufferLayout* vbo_layout = new InterleavedBufferLayout();
 
       ColumnMap::iterator itr;
@@ -674,23 +604,19 @@ DataTable::createVBOData() const {
 
       break;
     }
-    case VboType::INDIVIDUAL:
-      // TODO: What kind of data structure should we do in this case? Should we do
-      // one big unordered map, but there's only one item in the SEQUENTIAL &
-      // INTERLEAVED case?
-      break;
   }
 
   return std::make_pair(nullptr, std::make_pair(nullptr, 0));
 }
 
-bool DataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool RowDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
   gpu_resources_->initGpuResourcesFromBuffers(global_ctx, nullptr);
   return false;  // the data has not been updated at this point, so returning false
 }
 
-QueryLayoutBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId gpu_id,
-                                                         const std::string& attr_name) {
+QueryLayoutBufferWkPtr RowDataTable::getAttributeDataBuffer(
+    const GpuId gpu_id,
+    const std::string& attr_name) {
   RUNTIME_EX_ASSERT(
       gpu_resources_->getGpuDataMap().hasData(gpu_id),
       createJSONRefError("Cannot get column data for gpu " + std::to_string(gpu_id)));
@@ -707,12 +633,12 @@ QueryLayoutBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId gpu_id,
   return gpu_data.vbo;
 }
 
-std::map<GpuId, QueryLayoutBufferWkPtr> DataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> RowDataTable::getAttributeDataBuffers(
     const std::string& attr_name) {
   std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
 
   gpu_resources_->getGpuDataMap().visitData(
-      [&](GpuId gpu_id, DataTablePerGpuData& gpu_data) {
+      [&](GpuId gpu_id, RowDataTablePerGpuData& gpu_data) {
         initBuffers(gpu_data);
         CHECK(gpu_data.vbo);
         rtn.emplace(gpu_id, gpu_data.vbo);
@@ -722,153 +648,14 @@ std::map<GpuId, QueryLayoutBufferWkPtr> DataTable::getAttributeDataBuffers(
   return rtn;
 }
 
-std::vector<GpuId> DataTable::getUsedGpuIds() const {
+std::vector<GpuId> RowDataTable::getUsedGpuIds() const {
   return gpu_resources_->getGpuDataMap().getGpuIds();
 }
 
-void DataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                          const bool force) {
+void RowDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                             const bool force) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       json_loc, "Updating a JSON-embedded data table is not yet supported."));
-}
-
-template <>
-void TDataColumn<ColorRGBA>::push_back(const std::string& val) {
-  column_data_->emplace_back(val);
-}
-
-template <>
-void TDataColumn<ColorRGBA>::initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(json_loc.isArray(),
-                    RapidJSONUtils::createJsonParseError(
-                        json_loc, "Row-major data object is not an array."));
-
-  ColorRGBA color;
-  for (size_t i = 0; i < json_loc.size(); ++i) {
-    const auto array_item_loc = json_loc[i];
-    RUNTIME_EX_ASSERT(
-        array_item_loc.isObject(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "Item " + std::to_string(i) +
-                "in data array must be an object for row-major-defined data."));
-
-    const auto col_loc = array_item_loc.getMember(column_name);
-    RUNTIME_EX_ASSERT(
-        col_loc.isValid(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "column \"" + column_name +
-                "\" does not exist in row-major-defined data item " + std::to_string(i)));
-
-    color.initFromCSSString(col_loc.getString());
-    column_data_->push_back(color);
-  }
-}
-
-template <>
-void TDataColumn<ColorHSL>::push_back(const std::string& val) {
-  column_data_->emplace_back(val);
-}
-
-template <>
-void TDataColumn<ColorHSL>::initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(json_loc.isArray(),
-                    RapidJSONUtils::createJsonParseError(
-                        json_loc, "Row-major data object is not an array."));
-
-  ColorHSL color;
-  for (size_t i = 0; i < json_loc.size(); ++i) {
-    const auto array_item_loc = json_loc[i];
-    RUNTIME_EX_ASSERT(
-        array_item_loc.isObject(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "Item " + std::to_string(i) +
-                "in data array must be an object for row-major-defined data."));
-
-    const auto col_loc = array_item_loc.getMember(column_name);
-    RUNTIME_EX_ASSERT(
-        col_loc.isValid(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "column \"" + column_name +
-                "\" does not exist in row-major-defined data item " + std::to_string(i)));
-
-    color.initFromCSSString(col_loc.getString());
-
-    column_data_->push_back(color);
-  }
-}
-
-template <>
-void TDataColumn<ColorLAB>::push_back(const std::string& val) {
-  column_data_->push_back(ColorLAB(val));
-}
-
-template <>
-void TDataColumn<ColorLAB>::initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(json_loc.isArray(),
-                    RapidJSONUtils::createJsonParseError(
-                        json_loc, "Row-major data object is not an array."));
-
-  ColorLAB color;
-  for (size_t i = 0; i < json_loc.size(); ++i) {
-    const auto array_item_loc = json_loc[i];
-    RUNTIME_EX_ASSERT(
-        array_item_loc.isObject(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "Item " + std::to_string(i) +
-                "in data array must be an object for row-major-defined data."));
-
-    const auto col_loc = array_item_loc.getMember(column_name);
-    RUNTIME_EX_ASSERT(
-        col_loc.isValid(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "column \"" + column_name +
-                "\" does not exist in row-major-defined data item " + std::to_string(i)));
-
-    color.initFromCSSString(col_loc.getString());
-
-    column_data_->push_back(color);
-  }
-}
-
-template <>
-void TDataColumn<ColorHCL>::push_back(const std::string& val) {
-  column_data_->emplace_back(val);
-}
-
-template <>
-void TDataColumn<ColorHCL>::initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(json_loc.isArray(),
-                    RapidJSONUtils::createJsonParseError(
-                        json_loc, "Row-major data object is not an array."));
-
-  ColorHCL color;
-  for (size_t i = 0; i < json_loc.size(); ++i) {
-    const auto array_item_loc = json_loc[i];
-    RUNTIME_EX_ASSERT(
-        array_item_loc.isObject(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "Item " + std::to_string(i) +
-                "in data array must be an object for row-major-defined data."));
-
-    const auto col_loc = array_item_loc.getMember(column_name);
-    RUNTIME_EX_ASSERT(
-        col_loc.isValid(),
-        RapidJSONUtils::createJsonParseError(
-            array_item_loc,
-            "column \"" + column_name +
-                "\" does not exist in row-major-defined data item " + std::to_string(i)));
-
-    color.initFromCSSString(col_loc.getString());
-
-    column_data_->push_back(color);
-  }
 }
 
 }  // namespace QueryRenderer

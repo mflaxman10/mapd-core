@@ -737,7 +737,7 @@ bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
 }
 
 void BaseMark::update() {
-  std::shared_ptr<SqlQueryDataTableJSON> data;
+  std::shared_ptr<SqlQueryRowDataTableJSON> data;
   bool force_fill = false, force_stroke = false;
   RENDER_LOG_SCOPE();
   if (!per_gpu_data_.size() && pending_gpu_data_additions_.empty()) {
@@ -752,7 +752,7 @@ void BaseMark::update() {
     // removed PerGpuData. Finally, since the flags would be persistent across renders and
     // gpu transitions it should be safe to remove force_fill and force_stroke from the if
     // (isVisible()) conditional below so we never run that code for invisible marks
-    data = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(data_);
+    data = std::dynamic_pointer_cast<SqlQueryRowDataTableJSON>(data_);
     if (!data || !data->hasLayoutChanged(QDTLayoutChangedFlags::kVboContentsOrOffset)) {
       for (auto const& itr : per_gpu_data_) {
         if (!force_fill) {
@@ -972,7 +972,7 @@ void BaseMark::updateUniformProperties() {
 }
 
 void BaseMark::updatePrimitiveAssemblies(
-    const std::shared_ptr<SqlQueryDataTableJSON>& data,
+    const std::shared_ptr<SqlQueryRowDataTableJSON>& data,
     const bool force_fill,
     const bool force_stroke) {
   if (!props_dirty_ && !force_fill && !force_stroke) {

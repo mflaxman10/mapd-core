@@ -5,7 +5,6 @@
 #include "Analyzer/Analyzer.h"
 #include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
-#include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Marks/RenderProperty.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -590,7 +589,7 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
         auto data_attrs = data->getAllAttrNames();
         bool found_row_id = false;
         for (auto const& attr : data_attrs) {
-          if (attr == DataTable::kDefaultIdColumnName) {
+          if (attr == kDefaultIdColumnName) {
             found_row_id = true;
             break;
           }
@@ -604,7 +603,7 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
             ids.erase(ids.begin() + 1, ids.end());
           }
 
-          ids[0]->initializeFromData(DataTable::kDefaultIdColumnName, data);
+          ids[0]->initializeFromData(kDefaultIdColumnName, data);
         } else {
           ids.clear();
         }

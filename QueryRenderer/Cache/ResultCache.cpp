@@ -1,9 +1,8 @@
 #include "QueryRenderer/Cache/ResultCache.h"
 
-#include "Catalog/Catalog.h"
 #include "QueryEngine/ResultSet.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
-#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Data/EmbeddedDataUtils.h"
 
 namespace QueryRenderer {
 
@@ -267,14 +266,12 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
                      sql_selected_tables.phys_tables.end(),
                      std::back_inserter(hittest_table_info),
                      [rowid_to_unpack](const auto& used_table) {
-                       return HitTestTableInfo{
-                           used_table,
-                           {{DataTable::kDefaultIdColumnName, rowid_to_unpack}}};
+                       return HitTestTableInfo{used_table,
+                                               {{kDefaultIdColumnName, rowid_to_unpack}}};
                      });
     } else {
-      hittest_table_info.push_back(
-          {*sql_selected_tables.phys_tables.begin(),
-           {{DataTable::kDefaultIdColumnName, rowid_to_unpack}}});
+      hittest_table_info.push_back({*sql_selected_tables.phys_tables.begin(),
+                                    {{kDefaultIdColumnName, rowid_to_unpack}}});
     }
   }
 

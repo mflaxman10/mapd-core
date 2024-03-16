@@ -14,7 +14,7 @@
 #include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
-#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Data/QueryRowDataTable.h"
 #include "QueryRenderer/Marks/BaseRenderProperty.h"
 #include "QueryRenderer/Marks/Enums.h"
 #include "QueryRenderer/PerGpuData.h"
@@ -328,7 +328,7 @@ class BaseMark {
   // Used to populate new gpus when the GLSL shader is still valid
   void buildResourcesOnNewGpus();
 
-  void updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& data,
+  void updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryRowDataTableJSON>& data,
                                  const bool force_fill,
                                  const bool force_stroke);
   void updateUniformProperties();

@@ -6,8 +6,8 @@
 #include <rapidjson/pointer.h>
 
 #include "GfxDriver/TypeGLSL.h"
-#include "QueryRenderer/Data/QueryDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
+#include "QueryRenderer/Data/QueryRowDataTable.h"
 #include "QueryRenderer/Data/QuerySourceDataTable.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Marks/Enums.h"
@@ -211,7 +211,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     const auto& column_name = column_names[0];
 
     DataColumnShPtr column;
-    auto data_table = dynamic_cast<DataTable*>(data_ref);
+    auto data_table = dynamic_cast<RowDataTable*>(data_ref);
     if (data_table) {
       column = data_table->getColumn(column_name);
     } else {

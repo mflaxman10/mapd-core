@@ -5,8 +5,8 @@
 #include <memory>
 
 #include "GfxDriver/Resources/Types.h"
+#include "QueryRenderer/Data/EmbeddedDataUtils.h"
 #include "QueryRenderer/Data/PolyDataTableGpuResources.h"
-#include "QueryRenderer/Data/QueryDataTable.h"
 
 namespace QueryRenderer {
 
@@ -105,7 +105,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQ
                 const JSONLocation& json_loc,
                 DataInputFormat input_format,
                 bool build_id_column = false,
-                DataTable::VboType vbo_type = DataTable::VboType::SEQUENTIAL);
+                EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
   ~PolyDataTable() override;
 
   int numRows(const GpuId gpu_id) override { return num_rows_; }
@@ -124,7 +124,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQ
   DataColumnShPtr getColumn(const std::string& column_name);
 
  private:
-  DataTable::VboType vbo_type_;
+  EmbeddedDataVboType vbo_type_;
   int num_rows_;
 
   using ColumnMap = boost::multi_index_container<

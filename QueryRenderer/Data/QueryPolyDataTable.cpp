@@ -24,7 +24,6 @@ namespace QueryRenderer {
 
 using ::gfx::BufferAttrType;
 using ::gfx::BufferLayoutShPtr;
-using ::gfx::BufferType;
 using ::gfx::ColorRGBA;
 using ::gfx::IndirectDrawIndexData;
 using ::gfx::IndirectDrawVertexData;
@@ -1149,7 +1148,7 @@ PolyDataTable::PolyDataTable(QueryRendererContext& ctx,
                              const JSONLocation& json_loc,
                              DataInputFormat input_format,
                              bool build_id_column,
-                             DataTable::VboType vbo_type)
+                             EmbeddedDataVboType vbo_type)
     : BaseQueryPolyDataTable(input_format)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kPolys)
     , vbo_type_{vbo_type}
@@ -1360,7 +1359,7 @@ void PolyDataTable::buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
     // TODO: Support strings? bools? Anything else?
     if (col_loc.isNumber()) {
       columns_.push_back(
-          DataTable::createDataColumnFromRowMajorObj(col_name, col_loc, json_loc));
+          create_data_column_from_row_major_obj(col_name, col_loc, json_loc));
     } else if (col_loc.isString()) {
       RUNTIME_EX_ASSERT(ColorRGBA::isColorString(col_loc.getString()),
                         RapidJSONUtils::createJsonParseError(
@@ -1368,7 +1367,7 @@ void PolyDataTable::buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
                             "Unsupported string for polygonal data column \"" + col_name +
                                 "\". Only color strings are currently supported."));
       columns_.push_back(
-          DataTable::createColorDataColumnFromRowMajorObj(col_name, col_loc, json_loc));
+          create_color_data_column_from_row_major_obj(col_name, col_loc, json_loc));
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           col_loc,
@@ -1433,8 +1432,8 @@ void PolyDataTable::buildPolyDataFromJSONObj(const JSONLocation& json_loc,
   num_rows_ = (*columns_.begin())->size();
 
   if (build_id_column) {
-    TDataColumn<unsigned int>* id_column = new TDataColumn<unsigned int>(
-        std::string(DataTable::kDefaultIdColumnName), num_rows_);
+    TDataColumn<unsigned int>* id_column =
+        new TDataColumn<unsigned int>(std::string(kDefaultIdColumnName), num_rows_);
 
     for (int i = 0; i < num_rows_; ++i) {
       (*id_column)[i] = i;
@@ -1496,7 +1495,7 @@ PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const
   auto poly_data_column = getPolyDataColumn();
 
   switch (vbo_type_) {
-    case DataTable::VboType::SEQUENTIAL: {
+    case EmbeddedDataVboType::kSequential: {
       rtn_layout = std::make_shared<SequentialBufferLayout>();
       auto vbo_layout = dynamic_cast<SequentialBufferLayout*>(rtn_layout.get());
 
@@ -1535,7 +1534,7 @@ PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const
       break;
     }
 
-    case DataTable::VboType::INTERLEAVED: {
+    case EmbeddedDataVboType::kInterleaved: {
       rtn_layout = std::make_shared<InterleavedBufferLayout>();
       auto vbo_layout = dynamic_cast<InterleavedBufferLayout*>(rtn_layout.get());
 
@@ -1572,13 +1571,6 @@ PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const
 
       break;
     }
-    case DataTable::VboType::INDIVIDUAL:
-      // TODO: What kind of data structure should we do in this case? Should we do
-      // one big unordered map, but there's only one item in the SEQUENTIAL &
-      // INTERLEAVED case?
-      THROW_RUNTIME_EX(createJSONRefError(
-          "Individual buffers for poly data has yet to be implemented."));
-      break;
   }
 
   return std::make_tuple(nullptr, nullptr, 0);

@@ -1,6 +1,6 @@
 #include "RowIdHitTestOffsetData.h"
 
-#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Data/EmbeddedDataUtils.h"
 
 #include <QueryEngine/ResultSet.h>
 #include <Shared/Rendering/HitTestTypes.h>
@@ -166,7 +166,7 @@ HitTestTableContainer RowIdHitTestOffsetData::unpackRowId(
       auto curr_rowid = rowid & (static_cast<int64_t>(std::exp2(rowid_offsets[i])) - 1);
       if (curr_rowid > 0) {
         hittest_table_info.push_back(
-            {*rowid_tables[i], {{DataTable::kDefaultIdColumnName, curr_rowid}}});
+            {*rowid_tables[i], {{kDefaultIdColumnName, curr_rowid}}});
       }
       rowid = rowid >> rowid_offsets[i];
     }
@@ -176,7 +176,7 @@ HitTestTableContainer RowIdHitTestOffsetData::unpackRowId(
     // we assume the primary table from the query is the table the rowid is being from.
     auto& first_table = *used_tables.begin();
     hittest_table_info.push_back(
-        {first_table, {{DataTable::kDefaultIdColumnName, row_id_to_unpack}}});
+        {first_table, {{kDefaultIdColumnName, row_id_to_unpack}}});
   }
   return hittest_table_info;
 }

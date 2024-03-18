@@ -121,7 +121,7 @@ void PngData::create(int width,
   // necessary for palette images, which we're not doing yet png_set_packing(png_ptr);
 
   const std::byte* raw_bytes = pixels.data();
-  png_byte* row_pointers[height];
+  std::vector<png_byte*> row_pointers(height);
 
   for (int j = 0; j < height; ++j) {
     // invert j -- input pixel rows go bottom up, where pngs are
@@ -130,7 +130,7 @@ void PngData::create(int width,
         reinterpret_cast<const png_byte*>(&raw_bytes[(height - j - 1) * width * 4]));
   }
 
-  png_write_image(png_ptr, row_pointers);
+  png_write_image(png_ptr, row_pointers.data());
 
   // can alternatively write per-row, but this didn't
   // seem to make a difference. I thought that perhaps

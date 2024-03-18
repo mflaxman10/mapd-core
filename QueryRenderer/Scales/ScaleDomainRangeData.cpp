@@ -32,7 +32,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorRGBA>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& table) {
+    const BaseDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
@@ -65,7 +65,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorHSL>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& json_loc,
-    const QueryDataTableShPtr& table) {
+    const BaseDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       json_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
@@ -98,7 +98,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorLAB>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& table) {
+    const BaseDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
@@ -131,7 +131,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorHCL>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& table) {
+    const BaseDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
@@ -163,7 +163,7 @@ std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(
 template <>
 std::vector<std::string> ScaleDomainRangeData<std::string>::getDataFromEmbeddedDataRef(
     const std::vector<std::string>& column_names,
-    BaseQueryDataTable* data_ref) {
+    BaseDataTable* data_ref) {
   throw std::runtime_error(
       "String domain/ranges do not support embedded data references");
   return {};
@@ -172,7 +172,7 @@ std::vector<std::string> ScaleDomainRangeData<std::string>::getDataFromEmbeddedD
 template <>
 std::vector<std::string> ScaleDomainRangeData<std::string>::getDataFromSourcedDataRef(
     const std::vector<std::string>& column_names,
-    BaseQueryDataTable* data_ref) {
+    BaseDataTable* data_ref) {
   auto source_data = dynamic_cast<QuerySourceDataTable*>(data_ref);
   CHECK(source_data);
   const auto array_col =

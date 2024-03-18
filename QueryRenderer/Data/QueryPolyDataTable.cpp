@@ -13,6 +13,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
+#include "QueryRenderer/Data/BaseEmbeddedDataTable.h"
 #include "QueryRenderer/Data/PolyData2d.h"
 #include "QueryRenderer/Data/PolyDataTableGpuResources.h"
 #include "QueryRenderer/Data/Utils.h"
@@ -32,10 +33,6 @@ using ::gfx::SequentialBufferLayout;
 using ::gfx::ShaderBlockLayout;
 using ::gfx::ShaderBlockLayoutShPtr;
 using ::gfx::ShaderBlockType;
-
-PolyDataTableGpuResources& BaseQueryPolyDataTable::getGpuResources() const {
-  return *gpu_resources_;
-}
 
 namespace {
 
@@ -284,21 +281,10 @@ OptionalStr inject_poly_columns_for_render(Data_Namespace::DataMgr& data_mgr,
 }
 }  // namespace
 
-std::string BaseQueryPolyDataTable::x_coord_name = "x";
-std::string BaseQueryPolyDataTable::y_coord_name = "y";
-
-BaseQueryPolyDataTable::BaseQueryPolyDataTable(DataInputFormat input_format)
-    : BaseQueryDataTable(input_format, DataOutputFormat::kPolys)
-    , gpu_resources_{std::make_unique<PolyDataTableGpuResources>(input_format)} {}
-
-std::vector<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
-  return gpu_resources_->getGpuDataMap().getGpuIds();
-}
-
 SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
-    : BaseQueryPolyDataTable(DataInputFormat::kSQL)
+    : BasePolyDataTable(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kPolys)
     , just_initialized_{false}
     , query_type_changed_{true} {
@@ -1098,8 +1084,8 @@ void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json
             "Item " + std::to_string(i) +
                 " in data array must be an object for row-major-defined data."));
 
-    const auto x_loc = validateCoordinate(item_loc, PolyDataTable::x_coord_name);
-    const auto y_loc = validateCoordinate(item_loc, PolyDataTable::y_coord_name);
+    const auto x_loc = validateCoordinate(item_loc, EmbeddedPolyDataTable::x_coord_name);
+    const auto y_loc = validateCoordinate(item_loc, EmbeddedPolyDataTable::y_coord_name);
 
     // We know after validation that the objects at mitrx & mitry are arrays > 0
     RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
@@ -1141,31 +1127,31 @@ QueryDataType TDataColumn<PolyData2dDS>::getColumnType() {
   return QueryDataType::POLYGON_DOUBLE;
 }
 
-std::string PolyDataTable::kDefaultPolyDataColumnName = "__polydata__";
+std::string EmbeddedPolyDataTable::kDefaultPolyDataColumnName = "__polydata__";
 
-PolyDataTable::PolyDataTable(QueryRendererContext& ctx,
-                             const std::string& name,
-                             const JSONLocation& json_loc,
-                             DataInputFormat input_format,
-                             bool build_id_column,
-                             EmbeddedDataVboType vbo_type)
-    : BaseQueryPolyDataTable(input_format)
-    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kPolys)
+EmbeddedPolyDataTable::EmbeddedPolyDataTable(QueryRendererContext& ctx,
+                                             const std::string& name,
+                                             const JSONLocation& json_loc,
+                                             DataInputFormat input_format,
+                                             bool build_id_column,
+                                             EmbeddedDataVboType vbo_type)
+    : BasePolyDataTable(input_format)
+    , BaseEmbeddedDataTable(ctx, name, json_loc, RenderQuerySpecialtyType::kPolys)
     , vbo_type_{vbo_type}
     , num_rows_{0} {
   buildPolyDataFromJSONObj(json_loc, build_id_column);
   initGpuResources(ctx.getGlobalContext());
 }
 
-PolyDataTable::~PolyDataTable() {}
+EmbeddedPolyDataTable::~EmbeddedPolyDataTable() {}
 
-bool PolyDataTable::hasData() const {
+bool EmbeddedPolyDataTable::hasData() const {
   // only need to check for vbo data here. If that doesn't exist, there would be no
   // geom to render
   return gpu_resources_->hasVerticesForLayout(nullptr);
 }
 
-bool PolyDataTable::hasAttribute(const std::string& attr_name) const {
+bool EmbeddedPolyDataTable::hasAttribute(const std::string& attr_name) const {
   if (attr_name == x_coord_name || attr_name == y_coord_name) {
     return true;
   } else {
@@ -1174,7 +1160,7 @@ bool PolyDataTable::hasAttribute(const std::string& attr_name) const {
   }
 }
 
-std::set<std::string> PolyDataTable::getAllAttrNames() const {
+std::set<std::string> EmbeddedPolyDataTable::getAllAttrNames() const {
   std::set<std::string> rtn = {x_coord_name, y_coord_name};
   for (auto& column : columns_) {
     rtn.insert(column->column_name);
@@ -1182,7 +1168,7 @@ std::set<std::string> PolyDataTable::getAllAttrNames() const {
   return rtn;
 }
 
-QueryLayoutBufferWkPtr PolyDataTable::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr EmbeddedPolyDataTable::getAttributeDataBuffer(
     const GpuId gpu_id,
     const std::string& attr_name) {
   auto& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
@@ -1201,7 +1187,7 @@ QueryLayoutBufferWkPtr PolyDataTable::getAttributeDataBuffer(
   return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryLayoutBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> EmbeddedPolyDataTable::getAttributeDataBuffers(
     const std::string& attr_name) {
   std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
   std::map<GpuId, QueryLayoutBufferWkPtr>::iterator inserted_itr;
@@ -1229,15 +1215,18 @@ std::map<GpuId, QueryLayoutBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
   return rtn;
 }
 
-SQLTypeInfo PolyDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
+SQLTypeInfo EmbeddedPolyDataTable::getAttributeTypeInfo(
+    const std::string& attr_name) const {
   return render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
-QueryDataType PolyDataTable::getAttributeType(const std::string& attr_name) const {
+QueryDataType EmbeddedPolyDataTable::getAttributeType(
+    const std::string& attr_name) const {
   return convertToQueryDataType(getAttributeBufferType(attr_name));
 }
 
-BufferAttrType PolyDataTable::getAttributeBufferType(const std::string& attr_name) const {
+BufferAttrType EmbeddedPolyDataTable::getAttributeBufferType(
+    const std::string& attr_name) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
@@ -1258,7 +1247,8 @@ BufferAttrType PolyDataTable::getAttributeBufferType(const std::string& attr_nam
   return attr_type;
 }
 
-BufferLayoutShPtr PolyDataTable::getAttributeBufferLayout(const std::string& attr_name) {
+BufferLayoutShPtr EmbeddedPolyDataTable::getAttributeBufferLayout(
+    const std::string& attr_name) {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
@@ -1279,7 +1269,7 @@ BufferLayoutShPtr PolyDataTable::getAttributeBufferLayout(const std::string& att
   return rtn_layout;
 }
 
-DataColumnShPtr PolyDataTable::getColumn(const std::string& column_name) {
+DataColumnShPtr EmbeddedPolyDataTable::getColumn(const std::string& column_name) {
   RUNTIME_EX_ASSERT(
       column_name != x_coord_name && column_name != y_coord_name,
       createJSONRefError("\"" + column_name +
@@ -1296,12 +1286,7 @@ DataColumnShPtr PolyDataTable::getColumn(const std::string& column_name) {
   return *itr;
 }
 
-void PolyDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                              const bool force) {
-  CHECK(false) << "PolyDataTable::_updateFromJSONObj() has yet to be implemented.";
-}
-
-void PolyDataTable::readDataFromFile(const JSONLocation& data_loc) {
+void EmbeddedPolyDataTable::readDataFromFile(const JSONLocation& data_loc) {
   CHECK(data_loc.isString());
   const auto filename = data_loc.getString();
   boost::filesystem::path p(filename);  // avoid repeated path construction below
@@ -1335,7 +1320,7 @@ void PolyDataTable::readDataFromFile(const JSONLocation& data_loc) {
           "\" is not a supported poly data file."));
 }
 
-void PolyDataTable::buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
+void EmbeddedPolyDataTable::buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
   // NOTE: obj has already been verified to be an array and have at least 1 item
   const auto item_loc = json_loc[0];
   RUNTIME_EX_ASSERT(
@@ -1377,8 +1362,8 @@ void PolyDataTable::buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
   }
 }
 
-void PolyDataTable::buildPolyDataFromJSONObj(const JSONLocation& json_loc,
-                                             bool build_id_column) {
+void EmbeddedPolyDataTable::buildPolyDataFromJSONObj(const JSONLocation& json_loc,
+                                                     bool build_id_column) {
   RUNTIME_EX_ASSERT(
       json_loc.isObject(),
       RapidJSONUtils::createJsonParseError(
@@ -1443,14 +1428,14 @@ void PolyDataTable::buildPolyDataFromJSONObj(const JSONLocation& json_loc,
   }
 }
 
-DataColumnShPtr PolyDataTable::getPolyDataColumn() const {
+DataColumnShPtr EmbeddedPolyDataTable::getPolyDataColumn() const {
   const auto& nameLookup = columns_.get<DataColumn::ColumnName>();
   auto polyitr = nameLookup.find(kDefaultPolyDataColumnName);
   CHECK(polyitr != nameLookup.end());
   return *polyitr;
 }
 
-void PolyDataTable::initBuffers(PolyDataTablePerGpuData& gpu_data) const {
+void EmbeddedPolyDataTable::initBuffers(PolyDataTablePerGpuData& gpu_data) const {
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
     auto& query_buffer_mgr = qrm_gpu_data.getQueryBufferManager();
@@ -1488,7 +1473,7 @@ void PolyDataTable::initBuffers(PolyDataTablePerGpuData& gpu_data) const {
 }
 
 std::tuple<BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
-PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const {
+EmbeddedPolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const {
   BufferLayoutShPtr rtn_layout;
   QueryVertexBufferShPtr vbo;
 
@@ -1577,7 +1562,7 @@ PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const
 }
 
 std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
-PolyDataTable::createSSBOData() const {
+EmbeddedPolyDataTable::createSSBOData() const {
   ShaderBlockLayoutShPtr block_layout =
       std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
 
@@ -1650,7 +1635,7 @@ PolyDataTable::createSSBOData() const {
   return std::make_tuple(block_layout, std::move(byte_data), num_bytes);
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::createLineDrawData() const {
+std::vector<IndirectDrawVertexData> EmbeddedPolyDataTable::createLineDrawData() const {
   std::vector<IndirectDrawVertexData> data;
   auto poly_data_column = getPolyDataColumn();
 
@@ -1690,7 +1675,7 @@ std::vector<IndirectDrawVertexData> PolyDataTable::createLineDrawData() const {
   return data;
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::createPolyDrawData() const {
+std::vector<IndirectDrawVertexData> EmbeddedPolyDataTable::createPolyDrawData() const {
   std::vector<IndirectDrawVertexData> data;
   auto poly_data_column = getPolyDataColumn();
 
@@ -1732,7 +1717,7 @@ std::vector<IndirectDrawVertexData> PolyDataTable::createPolyDrawData() const {
   return data;
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::createBoundsDrawData() const {
+std::vector<IndirectDrawVertexData> EmbeddedPolyDataTable::createBoundsDrawData() const {
   std::vector<IndirectDrawVertexData> data;
   auto poly_data_column = getPolyDataColumn();
 
@@ -1773,7 +1758,7 @@ std::vector<IndirectDrawVertexData> PolyDataTable::createBoundsDrawData() const 
 }
 
 std::pair<ShaderBlockLayoutShPtr, std::vector<uint32_t>>
-PolyDataTable::createPolyRowIDsData() const {
+EmbeddedPolyDataTable::createPolyRowIDsData() const {
   // layout with a single uint32_t
   ShaderBlockLayoutShPtr layout =
       std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
@@ -1808,7 +1793,7 @@ PolyDataTable::createPolyRowIDsData() const {
   return {layout, std::move(data)};
 }
 
-bool PolyDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool EmbeddedPolyDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
   gpu_resources_->initGpuResourcesFromBuffers(global_ctx, "");
   return false;  // the actual data was not updated here, so returning false
 }

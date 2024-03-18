@@ -3,6 +3,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -44,7 +45,7 @@ BaseRenderProperty::~BaseRenderProperty() {
 }
 
 void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
-                                               const QueryDataTableShPtr& data) {
+                                               const BaseDataTableShPtr& data) {
   if (obj_loc.isObject()) {
     bool has_data = false;
     bool has_scale = false, update_scale = false;
@@ -171,12 +172,12 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
 }
 
 bool BaseRenderProperty::initializeFromData(const std::string& attr_name,
-                                            const QueryDataTableShPtr& data) {
+                                            const BaseDataTableShPtr& data) {
   return internalInitFromData(attr_name, data, false, false);
 }
 
 bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
-                                              const QueryDataTableShPtr& data,
+                                              const BaseDataTableShPtr& data,
                                               const bool has_scale,
                                               const bool updating_scale) {
   RUNTIME_EX_ASSERT(data != nullptr,
@@ -526,7 +527,7 @@ bool BaseRenderProperty::initBuffers(
 
 void BaseRenderProperty::dataRefUpdateCB(RefEventType ref_event_type,
                                          const RefObjShPtr& ref_obj) {
-  auto data = std::dynamic_pointer_cast<BaseQueryDataTable>(ref_obj);
+  auto data = std::dynamic_pointer_cast<BaseDataTable>(ref_obj);
   CHECK(data);
   switch (ref_event_type) {
     case RefEventType::kUpdate:

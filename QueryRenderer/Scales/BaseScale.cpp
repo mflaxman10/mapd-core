@@ -171,8 +171,8 @@ bool BaseScale::hasDataRef() const {
   return domain->hasDataRef() || range->hasDataRef();
 }
 
-const std::unordered_set<QueryDataTableShPtr> BaseScale::getDataRefs() const {
-  std::unordered_set<QueryDataTableShPtr> rtn;
+const std::unordered_set<BaseDataTableShPtr> BaseScale::getDataRefs() const {
+  std::unordered_set<BaseDataTableShPtr> rtn;
   auto domain = getDomainData(true);
   auto domain_data_ref = domain->getDataRef();
   if (domain_data_ref) {

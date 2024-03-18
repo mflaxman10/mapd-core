@@ -47,7 +47,7 @@ OptionalStr BaseMark::CoordAttrInfo2d::getYAttr() const {
 }
 
 JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContext* ctx,
-                                           const QueryDataTableShPtr& data,
+                                           const BaseDataTableShPtr& data,
                                            const bool data_changed,
                                            const JSONLocation& prop_loc,
                                            BaseRenderProperty* prop,
@@ -158,7 +158,7 @@ class BaseMarkPropFacadeImpl : public BaseRenderProperty::BaseMarkFacade {
   void clearAccumulatorFromScale(const ScaleShPtr scale) override {
     base_mark_.clearAccumulatorScale(scale);
   }
-  QueryDataTableShPtr getDataPtr() override { return base_mark_.getDataPtr(); }
+  BaseDataTableShPtr getDataPtr() override { return base_mark_.getDataPtr(); }
 
  private:
   BaseMark& base_mark_;
@@ -202,8 +202,8 @@ void BaseMark::initIds(const bool data_changed) {
   }
 }
 
-const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
-  std::unordered_set<QueryDataTableShPtr> rtn;
+const std::unordered_set<BaseDataTableShPtr> BaseMark::getDataRefs() const {
+  std::unordered_set<BaseDataTableShPtr> rtn;
   if (data_) {
     rtn.insert(data_);
   }
@@ -300,7 +300,7 @@ bool BaseMark::initFromJSONObj(const JSONLocation& obj_loc, bool must_use_data_r
                         obj_loc, "Definition for marks must be an object."));
 
   auto const from_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFromProp);
-  QueryDataTableShPtr curr_data;
+  BaseDataTableShPtr curr_data;
   if (from_loc.isValid()) {
     if (!ctx_.isJSONCacheUpToDate(data_ptr_json_path_, from_loc)) {
       RUNTIME_EX_ASSERT(from_loc.isObject(),
@@ -561,7 +561,7 @@ class PropBufferStateHandler {
    * that is an externally hidden prop so requires special handling. The key property is
    * also only found in the vbo of in-situ point/symbol renders.
    */
-  void handleKey(BaseRenderProperty& key, QueryDataTableShPtr data) {
+  void handleKey(BaseRenderProperty& key, BaseDataTableShPtr data) {
     bool key_added = false;
 
     // NOTE: key is only found in vbos and would be present only from in-situ point
@@ -1746,7 +1746,7 @@ void BaseMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& r
   // noop: let derived classes override if needed
 }
 
-void BaseMark::updateDataPtr(QueryDataTableShPtr& data) {
+void BaseMark::updateDataPtr(BaseDataTableShPtr& data) {
   if (data != data_) {
     unsubscribeFromDataEvent();
     data_ = data;

@@ -6,7 +6,7 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
-#include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "Shared/scope.h"
 
@@ -58,7 +58,7 @@ InteropBufferMgr::~InteropBufferMgr() {
 }
 
 InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttrs(
-    const QueryDataTableShPtr& source_data_ptr,
+    const BaseDataTableShPtr& source_data_ptr,
     const LayoutAttrInfoSet& attr_infos) {
   InteropBufferAttrSet buffer_inputs;
   std::for_each(

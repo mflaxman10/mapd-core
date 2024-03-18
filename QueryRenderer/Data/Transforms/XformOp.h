@@ -127,7 +127,7 @@ class XformOp {
   void setDirty();
   void clearCacheWithoutPropagatingDirtyFlag();
 
-  static void validateNumericAttrType(const QueryDataTableShPtr& in_data,
+  static void validateNumericAttrType(const BaseDataTableShPtr& in_data,
                                       const LayoutAttrInfoSet& inputs,
                                       const XformOp* current_op);
 

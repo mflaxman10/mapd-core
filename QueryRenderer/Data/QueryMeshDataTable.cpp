@@ -17,7 +17,7 @@ namespace QueryRenderer {
 SqlQueryMeshDataTableJSON::SqlQueryMeshDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
-    : BaseQueryDataTable(DataInputFormat::kSQL, DataOutputFormat::kMesh2d)
+    : BaseDataTable(DataInputFormat::kSQL, DataOutputFormat::kMesh2d)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kMesh2d)
     , mesh_data_format_type_{DataFormatType::kUnknown}
     , gpu_resources_{std::make_unique<MeshDataTableGpuResources>(DataInputFormat::kSQL)} {

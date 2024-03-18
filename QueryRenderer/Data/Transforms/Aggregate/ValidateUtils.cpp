@@ -1,12 +1,13 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/ValidateUtils.h"
 
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 
 namespace QueryRenderer {
 
-void ValidateUtils::validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& in_data,
+void ValidateUtils::validateNumOrDictEncodedStrInput(const BaseDataTableShPtr& in_data,
                                                      const LayoutAttrInfoSet& inputs,
                                                      const AggOp* curr_op) {
   auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(in_data);

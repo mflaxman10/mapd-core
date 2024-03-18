@@ -1,12 +1,15 @@
 #pragma once
 
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
-class BaseXform : public BaseQueryDataTable {
+class BaseXform : public BaseDataTable {
  public:
   ~BaseXform() override {}
 
@@ -29,7 +32,7 @@ class BaseXform : public BaseQueryDataTable {
   virtual std::set<std::string> getAllOutputNames() const = 0;
 
   std::string getSourceDataTableName() const;
-  const QueryDataTableShPtr getInputDataTable() const { return data_; }
+  const BaseDataTableShPtr getInputDataTable() const { return data_; }
 
   const QueryDataLayoutShPtr getOutputsDataLayout() const {
     CHECK(data_layout_);
@@ -37,13 +40,13 @@ class BaseXform : public BaseQueryDataTable {
   }
 
  protected:
-  BaseXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data)
-      : BaseQueryDataTable(DataInputFormat::kTransformed, DataOutputFormat::kRows)
+  BaseXform(const QueryRendererContext& ctx, const BaseDataTableShPtr& data)
+      : BaseDataTable(DataInputFormat::kTransformed, DataOutputFormat::kRows)
       , ctx_{ctx}
       , data_{data}
       , initialized_{false} {}
   const QueryRendererContext& ctx_;
-  QueryDataTableShPtr data_;
+  BaseDataTableShPtr data_;
   QueryDataLayoutShPtr data_layout_;
   bool initialized_;
 
@@ -59,13 +62,13 @@ class BaseXform : public BaseQueryDataTable {
   virtual void clearNonPublicFacingOpDataAfterVegaUpdateInternal() {}
 
   static void iterateThruXformHierarchy(
-      const QueryDataTableShPtr& data,
+      const BaseDataTableShPtr& data,
       std::function<void(const BaseQueryDataTableSQLJSON*)> reached_head_node_cb,
       std::function<void(BaseXform*)> reached_xform_node_cb);
   friend class QuerySourceDataTable;
   friend class XformOp;
   friend XformShPtr createTransform(const QueryRendererContext&,
-                                    const QueryDataTableShPtr&,
+                                    const BaseDataTableShPtr&,
                                     const JSONLocation&);
 };
 

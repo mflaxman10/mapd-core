@@ -58,7 +58,7 @@ void build_agg_dependency_graph(
 
 }  // namespace
 
-AggXform::AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data)
+AggXform::AggXform(const QueryRendererContext& ctx, const BaseDataTableShPtr& data)
     : BaseXform(ctx, data) {}
 
 void AggXform::initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {

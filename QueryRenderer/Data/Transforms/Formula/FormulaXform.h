@@ -7,7 +7,7 @@ namespace QueryRenderer {
 
 class FormulaXform : public BaseXform {
  public:
-  explicit FormulaXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data);
+  explicit FormulaXform(const QueryRendererContext& ctx, const BaseDataTableShPtr& data);
   ~FormulaXform() override {}
 
   bool hasData() const final { return true; }
@@ -27,7 +27,7 @@ class FormulaXform : public BaseXform {
   std::string my_output_;
 
   friend XformShPtr createTransform(const QueryRendererContext&,
-                                    const QueryDataTableShPtr&,
+                                    const BaseDataTableShPtr&,
                                     const JSONLocation&);
 };
 

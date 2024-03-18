@@ -1,6 +1,8 @@
 #pragma once
 
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Transforms/Types.h"
@@ -8,6 +10,7 @@
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interop/InteropBufferMgr.h"
 #include "QueryRenderer/QueryRendererContext.h"
+
 namespace QueryRenderer {
 
 //
@@ -16,7 +19,7 @@ namespace QueryRenderer {
 // Data table implementation that references another data table implementation
 // used by XFormOps (vega transforms) to reference the original query data table
 //
-class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON {
+class QuerySourceDataTable : public BaseDataTable, public BaseQueryDataTableSQLJSON {
  public:
   QuerySourceDataTable(QueryRendererContext& ctx,
                        const std::string& name,
@@ -42,7 +45,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   std::vector<GpuId> getUsedGpuIds() const final;
 
   // local
-  QueryDataTableShPtr getSourceDataRef() const { return data_; }
+  BaseDataTableShPtr getSourceDataRef() const { return data_; }
   std::string getSourceTableName() const;
 
   OpType getAttributeOpType(const std::string& attr_name) const;
@@ -112,7 +115,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   }
 
  private:
-  QueryDataTableShPtr data_;
+  BaseDataTableShPtr data_;
   XformShPtr xform_;
   rapidjson::Pointer json_source_path_;
 

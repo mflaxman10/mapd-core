@@ -46,7 +46,7 @@ class InteropBufferMgr : ::boost::noncopyable {
   ~InteropBufferMgr();
 
   InteropBufferAttrSet getThrustBuffersForAttrs(
-      const QueryDataTableShPtr& source_data_table,
+      const BaseDataTableShPtr& source_data_table,
       const LayoutAttrInfoSet& attr_infos);
 
  private:

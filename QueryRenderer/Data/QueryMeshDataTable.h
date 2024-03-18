@@ -1,6 +1,8 @@
 #pragma once
 
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+
 #include "QueryRenderer/Data/Enums/DataFormatType.h"
 #include "QueryRenderer/Data/MeshDataTableGpuResources.h"
 
@@ -12,15 +14,14 @@ namespace QueryRenderer {
 // Implements mesh based data table
 // Only support definition via sql, no inline vega data
 //
-class SqlQueryMeshDataTableJSON : public BaseQueryDataTable,
-                                  public BaseQueryDataTableSQLJSON {
+class SqlQueryMeshDataTableJSON : public BaseDataTable, public BaseQueryDataTableSQLJSON {
  public:
   SqlQueryMeshDataTableJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc);
   ~SqlQueryMeshDataTableJSON() override = default;
 
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
@@ -36,7 +37,7 @@ class SqlQueryMeshDataTableJSON : public BaseQueryDataTable,
   int numRows(const GpuId gpu_id) final;
   std::vector<GpuId> getUsedGpuIds() const final;
 
-  // local
+  // local methods
   const gfx::IndexBuffer* getIndexBuffer(const GpuId gpu_id) const;
 
  private:
@@ -47,10 +48,10 @@ class SqlQueryMeshDataTableJSON : public BaseQueryDataTable,
   void updateFromJSONObjInternal(const JSONLocation& json_loc,
                                  const bool force_update = false) final;
 
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 
-  // local
+  // local methods
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
                                 const bool is_initializing,
                                 const JSONLocation& json_loc);

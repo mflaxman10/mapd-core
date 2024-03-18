@@ -2,6 +2,7 @@
 
 #include <boost/algorithm/string/join.hpp>
 
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
@@ -15,7 +16,7 @@ using ::gfx::ColorRGBA;
 
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContext& ctx,
-                                              const QueryDataTableShPtr& table) {
+                                              const BaseDataTableShPtr& table) {
   JSONLocation field_loc;
   RUNTIME_EX_ASSERT(
       ((field_loc = data_loc.getMember(JSONSchema_v1::Scales::kFieldProp)).isValid() &&
@@ -72,7 +73,7 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
           "Data reference object doesn't contain a \"" +
               std::string(JSONSchema_v1::Scales::kDataProp) + "\" string property."));
   std::string data_table_name = data_loc.getString();
-  QueryDataTableShPtr table = ctx.getDataTable(data_table_name);
+  BaseDataTableShPtr table = ctx.getDataTable(data_table_name);
   RUNTIME_EX_ASSERT(
       table != nullptr,
       RapidJSONUtils::createJsonParseError(

@@ -56,7 +56,7 @@ class LineMark : public BaseMark {
 
   static void buildPrimitiveAssemblyData(const GpuId& gpu_id,
                                          const BaseRenderPropertyConstSet& vbo_props,
-                                         const QueryDataTableShPtr& data,
+                                         const BaseDataTableShPtr& data,
                                          gfx::Material& active_material,
                                          gfx::PrimitiveAssemblyAttrInfo& attr_info,
                                          const gfx::IndexBuffer*& ibo);

@@ -34,7 +34,7 @@ class AggXform : public BaseXform {
   using OperatorMap_by_Name = OperatorMap::index<OpByName>::type;
   using OperatorMap_by_NameAndType = OperatorMap::index<OpByNameAndType>::type;
 
-  explicit AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data);
+  explicit AggXform(const QueryRendererContext& ctx, const BaseDataTableShPtr& data);
   ~AggXform() override {}
 
   bool hasData() const final { return true; }
@@ -56,7 +56,7 @@ class AggXform : public BaseXform {
   std::unordered_map<std::string, std::pair<int, std::shared_ptr<XformOp>>> outputs_;
 
   friend XformShPtr createTransform(const QueryRendererContext&,
-                                    const QueryDataTableShPtr&,
+                                    const BaseDataTableShPtr&,
                                     const JSONLocation&);
 };
 

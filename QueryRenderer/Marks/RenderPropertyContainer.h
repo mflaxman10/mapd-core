@@ -67,7 +67,7 @@ class RenderPropertyContainer {
   void initFromJSONObj(const JSONLocation& obj_loc, bool data_changed);
 
   // returns ids.size changed, id values changed
-  std::pair<bool, bool> initIds(const bool data_changed, QueryDataTableShPtr data);
+  std::pair<bool, bool> initIds(const bool data_changed, BaseDataTableShPtr data);
 
   bool isFillActive() const;
   bool isStrokeActive() const;

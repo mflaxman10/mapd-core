@@ -1,6 +1,7 @@
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
 #include "GfxDriver/Resources/BufferLayout.h"
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/QueryDataLayout.h"
 
 namespace QueryRenderer {
@@ -74,7 +75,7 @@ bool BaseXform::initGpuResources(const GlobalRenderContext& global_context) {
 }
 
 void BaseXform::iterateThruXformHierarchy(
-    const QueryDataTableShPtr& data,
+    const BaseDataTableShPtr& data,
     std::function<void(const BaseQueryDataTableSQLJSON*)> reached_head_node_cb,
     std::function<void(BaseXform*)> reached_xform_node_cb) {
   CHECK(data);

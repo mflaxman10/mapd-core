@@ -565,7 +565,7 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
   auto gpu_id = gpu_data.getGpuId();
   CHECK(data_);
-  auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
+  auto poly_table = std::dynamic_pointer_cast<BasePolyDataTable>(data_);
   CHECK(poly_table);
   if (!gpu_data.fill_materials.empty()) {
     // Count fragments material
@@ -699,7 +699,7 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
 
   CHECK(data_);
-  auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
+  auto poly_table = std::dynamic_pointer_cast<BasePolyDataTable>(data_);
   CHECK(poly_table);
 
   // Get Gpu data
@@ -879,7 +879,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     auto const gpu_id = device_ctx.getGpuId();
     auto* vbo = mark_gpu_data.stroke_primitive_assemblies[0]->getVertexBuffer();
     CHECK(vbo);
-    auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
+    auto poly_table = std::dynamic_pointer_cast<BasePolyDataTable>(data_);
     CHECK(poly_table);
     auto* indvbo_lines =
         poly_table->getGpuResources().getIndirectDrawVertexBuffer_lines(gpu_id);

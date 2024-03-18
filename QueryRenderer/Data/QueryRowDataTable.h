@@ -1,5 +1,7 @@
 #pragma once
 
+#include "QueryRenderer/Data/BaseDataTable.h"
+#include "QueryRenderer/Data/BaseEmbeddedDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 
 #include <map>
@@ -20,8 +22,7 @@ namespace QueryRenderer {
 // Data table class for basic sql driven data tables
 // Handles generic row based results (point type queries)
 //
-class SqlQueryRowDataTableJSON : public BaseQueryDataTable,
-                                 public BaseQueryDataTableSQLJSON {
+class SqlQueryRowDataTableJSON : public BaseDataTable, public BaseQueryDataTableSQLJSON {
  public:
   SqlQueryRowDataTableJSON(QueryRendererContext& ctx,
                            const std::string& name,
@@ -57,7 +58,7 @@ class SqlQueryRowDataTableJSON : public BaseQueryDataTable,
   void updateFromJSONObjInternal(const JSONLocation& json_loc,
                                  const bool force_update = false) final;
 
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 
   // local
@@ -67,24 +68,24 @@ class SqlQueryRowDataTableJSON : public BaseQueryDataTable,
 };
 
 //
-// class RowDataTable
+// class EmbeddedRowDataTable
 //
 // Generic inline row based data table
 //
-class RowDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON {
+class EmbeddedRowDataTable : public BaseDataTable, public BaseEmbeddedDataTable {
  public:
-  RowDataTable(QueryRendererContext& ctx,
-               const std::string& name,
-               const JSONLocation& json_loc,
-               DataInputFormat input_format,
-               bool build_id_column = false,
-               EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
-  ~RowDataTable() override {}
+  EmbeddedRowDataTable(QueryRendererContext& ctx,
+                       const std::string& name,
+                       const JSONLocation& json_loc,
+                       DataInputFormat input_format,
+                       bool build_id_column = false,
+                       EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
+  ~EmbeddedRowDataTable() override {}
 
-  template <typename C1, typename C2>
-  std::pair<C1, C2> getExtrema(const std::string& column);
-
+  // from BaseDataTable
   bool hasData() const final;
+  int numRows(const GpuId gpu_id) final { return num_rows_; }
+
   bool hasAttribute(const std::string& attr_name) const final {
     auto const& name_lookup = columns_.get<DataColumn::ColumnName>();
     return (name_lookup.find(attr_name) != name_lookup.end());
@@ -102,9 +103,11 @@ class RowDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attr_name) final;
 
-  int numRows(const GpuId gpu_id) final { return num_rows_; }
-
   std::vector<GpuId> getUsedGpuIds() const final;
+
+  // local methods
+  template <typename C1, typename C2>
+  std::pair<C1, C2> getExtrema(const std::string& column);
 
  private:
   EmbeddedDataVboType vbo_type_;
@@ -126,8 +129,10 @@ class RowDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON
 
   ColumnMap columns_;
 
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                 const bool force_update = false) final;
+  // from BaseDataTable
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+
+  // local methods
   void buildColumnsFromJSONObj(const JSONLocation& json_loc, bool build_id_column);
   void populateColumnsFromJSONObj(const JSONLocation& json_loc);
   void readDataFromFile(const std::string& file_name);
@@ -136,11 +141,9 @@ class RowDataTable : public BaseQueryDataTable, public BaseQueryDataTableSQLJSON
   void initBuffers(RowDataTablePerGpuData& per_gpu_data) const;
   std::pair<gfx::BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
   createVBOData() const;
-
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };
 
-using DataTableUqPtr = std::unique_ptr<RowDataTable>;
-using DataTableShPtr = std::shared_ptr<RowDataTable>;
+using DataTableUqPtr = std::unique_ptr<EmbeddedRowDataTable>;
+using DataTableShPtr = std::shared_ptr<EmbeddedRowDataTable>;
 
 }  // namespace QueryRenderer

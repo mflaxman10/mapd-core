@@ -372,7 +372,7 @@ gfx::ColorType ColorRenderProperty::getColorType() const {
           ": Trying to add a color scale with an unsupported color type for its range.");
     }
   } else if (data_) {
-    auto embedded_data = std::dynamic_pointer_cast<RowDataTable>(data_);
+    auto embedded_data = std::dynamic_pointer_cast<EmbeddedRowDataTable>(data_);
     if (embedded_data) {
       auto column = embedded_data->getColumn(vbo_attr_name_);
       if (std::dynamic_pointer_cast<TDataColumn<gfx::ColorRGBA>>(column)) {

@@ -132,7 +132,7 @@ class QueryRendererContext : boost::noncopyable {
 
   // Data table
   bool hasDataTable(const std::string& table_name) const;
-  QueryDataTableShPtr getDataTable(const std::string& table_name) const;
+  BaseDataTableShPtr getDataTable(const std::string& table_name) const;
   int getDataIndex(const std::string& table_name) const;
 
   // Projections

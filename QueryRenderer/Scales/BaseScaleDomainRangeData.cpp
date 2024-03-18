@@ -30,7 +30,7 @@ std::string BaseScaleDomainRangeData::validateArrayColsFromDataRef(
   return (array_cnt ? array_cols[0] : "");
 }
 
-void BaseScaleDomainRangeData::subscribeToDataEvent(const QueryDataTableShPtr& data_ref) {
+void BaseScaleDomainRangeData::subscribeToDataEvent(const BaseDataTableShPtr& data_ref) {
   // setup callbacks for data updates
   CHECK(prnt_scale_);
   CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));
@@ -57,7 +57,7 @@ void BaseScaleDomainRangeData::unsubscribeFromDataEvent() {
 void BaseScaleDomainRangeData::dataRefUpdateCB(RefEventType ref_event_type,
                                                const RefObjShPtr& ref_obj) {
   CHECK(prnt_scale_);
-  auto data = std::dynamic_pointer_cast<BaseQueryDataTable>(ref_obj);
+  auto data = std::dynamic_pointer_cast<BaseDataTable>(ref_obj);
   CHECK(data);
 
   switch (ref_event_type) {

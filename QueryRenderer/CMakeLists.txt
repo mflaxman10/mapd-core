@@ -41,6 +41,9 @@ set(QUERY_RENDERER_SOURCES
   Data/Parsers/SqlQueryLineFormatJson.cpp
 
   Data/BaseQueryDataTable.cpp
+  Data/BaseEmbeddedDataTable.cpp
+  Data/BaseLineDataTable.cpp
+  Data/BasePolyDataTable.cpp
   Data/QueryDataTableSQL.cpp
   Data/QueryRowDataTable.cpp
   Data/RowDataTableGpuResources.cpp

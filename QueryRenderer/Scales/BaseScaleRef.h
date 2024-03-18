@@ -67,7 +67,7 @@ class BaseScaleRef {
 
   virtual void updateScaleRef(const ScaleShPtr& scale) = 0;
 
-  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
+  const std::unordered_set<BaseDataTableShPtr> getDataRefs() const;
 
   AccumulatorType getAccumulatorType() const;
   bool hasAccumulator() const;
@@ -80,7 +80,7 @@ class BaseScaleRef {
 
   std::string printInfo() const;
 
-  const QueryDataTableShPtr& getDataTablePtr();
+  const BaseDataTableShPtr& getDataTablePtr();
   std::string getDataColumnName();
   std::string getRenderPropertyName();
 

@@ -131,9 +131,9 @@ std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
   return std::make_pair(input_format, output_format);
 }
 
-QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
-                                    QueryRendererContext& ctx,
-                                    const std::string& name) {
+BaseDataTableShPtr createDataTable(const JSONLocation& json_loc,
+                                   QueryRendererContext& ctx,
+                                   const std::string& name) {
   RENDER_LOG_SCOPE() << "name: " << name;
   std::string table_name{name};
   if (!table_name.length()) {
@@ -175,28 +175,31 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
     case DataInputFormat::kURL:
       switch (output_format) {
         case DataOutputFormat::kRows:
-          return std::make_shared<RowDataTable>(ctx,
-                                                table_name,
-                                                json_loc,
-                                                input_format,
-                                                ctx.doHitTest(),
-                                                EmbeddedDataVboType::kInterleaved);
+          return std::make_shared<EmbeddedRowDataTable>(
+              ctx,
+              table_name,
+              json_loc,
+              input_format,
+              ctx.doHitTest(),
+              EmbeddedDataVboType::kInterleaved);
 
         case DataOutputFormat::kPolys:
-          return std::make_shared<PolyDataTable>(ctx,
-                                                 table_name,
-                                                 json_loc,
-                                                 input_format,
-                                                 ctx.doHitTest(),
-                                                 EmbeddedDataVboType::kInterleaved);
+          return std::make_shared<EmbeddedPolyDataTable>(
+              ctx,
+              table_name,
+              json_loc,
+              input_format,
+              ctx.doHitTest(),
+              EmbeddedDataVboType::kInterleaved);
 
         case DataOutputFormat::kLines:
-          return std::make_shared<LineDataTable>(ctx,
-                                                 table_name,
-                                                 json_loc,
-                                                 input_format,
-                                                 ctx.doHitTest(),
-                                                 EmbeddedDataVboType::kInterleaved);
+          return std::make_shared<EmbeddedLineDataTable>(
+              ctx,
+              table_name,
+              json_loc,
+              input_format,
+              ctx.doHitTest(),
+              EmbeddedDataVboType::kInterleaved);
 
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
@@ -226,7 +229,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
   return nullptr;
 }
 
-QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& in_data,
+QueryDataLayoutShPtr getDataLayoutForAttribute(const BaseDataTableShPtr& in_data,
                                                const std::string& attr_name) {
   QueryDataLayoutShPtr rtn_layout;
   auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(in_data);

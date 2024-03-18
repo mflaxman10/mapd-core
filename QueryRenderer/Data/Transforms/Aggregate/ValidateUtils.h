@@ -5,7 +5,7 @@
 namespace QueryRenderer {
 
 struct ValidateUtils {
-  static void validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& in_data,
+  static void validateNumOrDictEncodedStrInput(const BaseDataTableShPtr& in_data,
                                                const LayoutAttrInfoSet& inputs,
                                                const AggOp* curr_op);
 };

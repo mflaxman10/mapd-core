@@ -98,7 +98,7 @@ class BaseScale : public JSONRefObject {
 
   // DataRef accessor
   bool hasDataRef() const;
-  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
+  const std::unordered_set<BaseDataTableShPtr> getDataRefs() const;
 
   //
   // Shader code

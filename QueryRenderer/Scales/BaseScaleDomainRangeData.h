@@ -59,7 +59,7 @@ class BaseScaleDomainRangeData {
   // DataRef access
   //
   bool hasDataRef() const { return data_ref_ != nullptr; }
-  QueryDataTableShPtr getDataRef() const { return data_ref_; }
+  BaseDataTableShPtr getDataRef() const { return data_ref_; }
 
   // Scale binding
   void setParentScale(BaseScale* parent) { prnt_scale_ = parent; }
@@ -76,7 +76,7 @@ class BaseScaleDomainRangeData {
   const bool use_string_;
   rapidjson::Pointer json_path_;
 
-  void subscribeToDataEvent(const QueryDataTableShPtr& data_ref);
+  void subscribeToDataEvent(const BaseDataTableShPtr& data_ref);
   void unsubscribeFromDataEvent();
 
   static std::string validateArrayColsFromDataRef(
@@ -84,7 +84,7 @@ class BaseScaleDomainRangeData {
       const QuerySourceDataTable* source_data);
 
  private:
-  QueryDataTableShPtr data_ref_;
+  BaseDataTableShPtr data_ref_;
   RefCallbackId data_ref_subscription_id_;
   bool just_updated_;
 
@@ -93,7 +93,7 @@ class BaseScaleDomainRangeData {
   virtual std::pair<bool, bool> updateDataFromDataRef(
       const ScaleType type,
       const JSONLocation& data_loc,
-      const QueryDataTableShPtr& data_ref) {
+      const BaseDataTableShPtr& data_ref) {
     CHECK(false);
     return std::make_pair(false, false);
   }

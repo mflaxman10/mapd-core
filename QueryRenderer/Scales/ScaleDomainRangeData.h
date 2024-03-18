@@ -55,7 +55,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     ScaleDRChangedFlags changed_flags = ScaleDRChangedFlags::kNone;
     bool is_object = false;
     bool is_string = false;
-    QueryDataTableShPtr table;
+    BaseDataTableShPtr table;
 
     const auto domain_range_loc = json_loc.getMember(name_);
     RUNTIME_EX_ASSERT(
@@ -206,16 +206,16 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   ValidateFuncT<T> validate_val_func_;
 
   std::vector<T> getDataFromEmbeddedDataRef(const std::vector<std::string>& column_names,
-                                            BaseQueryDataTable* data_ref) {
+                                            BaseDataTable* data_ref) {
     CHECK(column_names.size() == 1);
     const auto& column_name = column_names[0];
 
     DataColumnShPtr column;
-    auto data_table = dynamic_cast<RowDataTable*>(data_ref);
+    auto data_table = dynamic_cast<EmbeddedRowDataTable*>(data_ref);
     if (data_table) {
       column = data_table->getColumn(column_name);
     } else {
-      auto poly_data_table = dynamic_cast<PolyDataTable*>(data_ref);
+      auto poly_data_table = dynamic_cast<EmbeddedPolyDataTable*>(data_ref);
 
       if (poly_data_table == nullptr) {
         throw std::runtime_error(
@@ -240,7 +240,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   }
 
   std::vector<T> getDataFromSourcedDataRef(const std::vector<std::string>& column_names,
-                                           BaseQueryDataTable* data_ref) {
+                                           BaseDataTable* data_ref) {
     auto source_data = dynamic_cast<QuerySourceDataTable*>(data_ref);
     CHECK(source_data);
     const auto array_col =
@@ -251,7 +251,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   std::pair<bool, bool> updateDataFromDataRef(const ScaleType type,
                                               const JSONLocation& data_loc,
-                                              const QueryDataTableShPtr& data_ref) final {
+                                              const BaseDataTableShPtr& data_ref) final {
     auto data_input_format = data_ref->getInputFormat();
     RUNTIME_EX_ASSERT(data_input_format == DataInputFormat::kEmbedded ||
                           data_input_format == DataInputFormat::kSourced,
@@ -364,7 +364,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<gfx::ColorRGBA>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& table);
+    const BaseDataTableShPtr& table);
 
 template <>
 void ScaleDomainRangeData<gfx::ColorRGBA>::setFromStringValue(const JSONLocation& str_loc,
@@ -383,7 +383,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<gfx::ColorHSL>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& table);
+    const BaseDataTableShPtr& table);
 
 template <>
 void ScaleDomainRangeData<gfx::ColorHSL>::setFromStringValue(const JSONLocation& str_loc,
@@ -403,7 +403,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<gfx::ColorLAB>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& table);
+    const BaseDataTableShPtr& table);
 
 template <>
 void ScaleDomainRangeData<gfx::ColorLAB>::setFromStringValue(const JSONLocation& str_loc,
@@ -423,7 +423,7 @@ template <>
 std::pair<bool, bool> ScaleDomainRangeData<gfx::ColorHCL>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& table);
+    const BaseDataTableShPtr& table);
 
 template <>
 void ScaleDomainRangeData<gfx::ColorHCL>::setFromStringValue(const JSONLocation& str_loc,
@@ -442,12 +442,12 @@ std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(
 template <>
 std::vector<std::string> ScaleDomainRangeData<std::string>::getDataFromEmbeddedDataRef(
     const std::vector<std::string>& column_names,
-    BaseQueryDataTable* data_ref);
+    BaseDataTable* data_ref);
 
 template <>
 std::vector<std::string> ScaleDomainRangeData<std::string>::getDataFromSourcedDataRef(
     const std::vector<std::string>& column_names,
-    BaseQueryDataTable* data_ref);
+    BaseDataTable* data_ref);
 
 template <>
 void ScaleDomainRangeData<std::string>::setFromStringValue(const JSONLocation& str_loc,

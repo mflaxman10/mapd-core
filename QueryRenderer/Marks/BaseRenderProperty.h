@@ -51,7 +51,7 @@ class BaseRenderProperty {
     virtual GeomType getType() = 0;
 
     // DataTable pointer required for JSON parsing
-    virtual QueryDataTableShPtr getDataPtr() = 0;
+    virtual BaseDataTableShPtr getDataPtr() = 0;
 
     // General change notification for resource dirtying (shaders, uniforms, etc)
     virtual void notifyChanged(ChangeType type) = 0;
@@ -69,10 +69,9 @@ class BaseRenderProperty {
                      const RenderPropertyFlagBits flag_bits);
   virtual ~BaseRenderProperty();
 
-  void initializeFromJSONObj(const JSONLocation& obj_loc,
-                             const QueryDataTableShPtr& data);
+  void initializeFromJSONObj(const JSONLocation& obj_loc, const BaseDataTableShPtr& data);
 
-  bool initializeFromData(const std::string& attr_name, const QueryDataTableShPtr& data);
+  bool initializeFromData(const std::string& attr_name, const BaseDataTableShPtr& data);
 
   virtual void initializeValue(const RenderPropertyValue& value) = 0;
 
@@ -144,7 +143,7 @@ class BaseRenderProperty {
 
   std::string getDataColumnName() const { return vbo_attr_name_; }
   const std::string& getDataColumnNameRef() const { return vbo_attr_name_; }
-  const QueryDataTableShPtr& getDataTablePtr() const { return data_; }
+  const BaseDataTableShPtr& getDataTablePtr() const { return data_; }
 
   bool initGpuResources(const std::vector<GpuId>& add_gpus,
                         const std::vector<GpuId>& remove_gpus);
@@ -184,7 +183,7 @@ class BaseRenderProperty {
   PerGpuDataMap per_gpu_data_;
 
   VboInitType vbo_init_type_;
-  QueryDataTableShPtr data_;
+  BaseDataTableShPtr data_;
 
   QueryRendererContext& ctx_;
 
@@ -240,7 +239,7 @@ class BaseRenderProperty {
  private:
   bool initBuffers(const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map);
   bool internalInitFromData(const std::string& attr_name,
-                            const QueryDataTableShPtr& data,
+                            const BaseDataTableShPtr& data,
                             const bool has_scale,
                             const bool updating_scale);
 

@@ -38,7 +38,7 @@ constexpr char kInterpolatorProp[] = "interpolator";
 
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContext& ctx,
-                                              const QueryDataTableShPtr& table);
+                                              const BaseDataTableShPtr& table);
 
 std::string getScaleNameFromJSONObj(const JSONLocation& json_loc);
 ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc);

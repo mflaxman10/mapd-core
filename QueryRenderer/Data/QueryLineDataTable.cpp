@@ -24,21 +24,10 @@ using ::gfx::ShaderBlockLayout;
 using ::gfx::ShaderBlockLayoutShPtr;
 using ::gfx::ShaderBlockType;
 
-const std::string BaseQueryLineDataTable::x_coord_name = "x";
-const std::string BaseQueryLineDataTable::y_coord_name = "y";
-
-BaseQueryLineDataTable::BaseQueryLineDataTable(DataInputFormat input_format)
-    : BaseQueryDataTable(input_format, DataOutputFormat::kLines)
-    , gpu_resources_{std::make_unique<LineDataTableGpuResources>(input_format)} {}
-
-LineDataTableGpuResources& BaseQueryLineDataTable::getGpuResources() const {
-  return *gpu_resources_;
-}
-
 SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
-    : BaseQueryLineDataTable(DataInputFormat::kSQL)
+    : BaseLineDataTable(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kLines)
     , just_initialized_{false} {
   RENDER_LOG_SCOPE();
@@ -476,8 +465,10 @@ void TDataColumn<ArrayData2d<double>>::initFromRowMajorJSONObj(
             "Item " + std::to_string(i) +
                 "in data array must be an object for row-major-defined data."));
 
-    const auto x_loc = validateCoordinate(array_item_loc, LineDataTable::x_coord_name);
-    const auto y_loc = validateCoordinate(array_item_loc, LineDataTable::y_coord_name);
+    const auto x_loc =
+        validateCoordinate(array_item_loc, EmbeddedLineDataTable::x_coord_name);
+    const auto y_loc =
+        validateCoordinate(array_item_loc, EmbeddedLineDataTable::y_coord_name);
 
     // We know after validation that the objects at mitrx & mitry are arrays > 0
     RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
@@ -654,16 +645,16 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
   return std::make_tuple(nullptr, -1, -1);
 }
 
-std::string LineDataTable::kDefaultLineDataColumnName = "__linedata__";
+std::string EmbeddedLineDataTable::kDefaultLineDataColumnName = "__linedata__";
 
-LineDataTable::LineDataTable(QueryRendererContext& ctx,
-                             const std::string& name,
-                             const JSONLocation& json_loc,
-                             DataInputFormat input_format,
-                             bool build_id_column,
-                             EmbeddedDataVboType vbo_type)
-    : BaseQueryLineDataTable(input_format)
-    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kLines)
+EmbeddedLineDataTable::EmbeddedLineDataTable(QueryRendererContext& ctx,
+                                             const std::string& name,
+                                             const JSONLocation& json_loc,
+                                             DataInputFormat input_format,
+                                             bool build_id_column,
+                                             EmbeddedDataVboType vbo_type)
+    : BaseLineDataTable(input_format)
+    , BaseEmbeddedDataTable(ctx, name, json_loc, RenderQuerySpecialtyType::kLines)
     , vbo_type_{vbo_type}
     , num_rows_{0}
     , num_verts_{0}
@@ -672,19 +663,19 @@ LineDataTable::LineDataTable(QueryRendererContext& ctx,
   initGpuResources(ctx.getGlobalContext());
 }
 
-LineDataTable::~LineDataTable() {}
+EmbeddedLineDataTable::~EmbeddedLineDataTable() {}
 
-bool LineDataTable::hasData() const {
+bool EmbeddedLineDataTable::hasData() const {
   // NOTE: only checking the vbo here because that's needed to
   // draw anything. No need to check the ssbo here.
   return gpu_resources_->hasVerticesForLayout(nullptr);
 }
 
-std::vector<GpuId> LineDataTable::getUsedGpuIds() const {
+std::vector<GpuId> EmbeddedLineDataTable::getUsedGpuIds() const {
   return gpu_resources_->getGpuDataMap().getGpuIds();
 }
 
-bool LineDataTable::hasAttribute(const std::string& attr_name) const {
+bool EmbeddedLineDataTable::hasAttribute(const std::string& attr_name) const {
   if (attr_name == x_coord_name || attr_name == y_coord_name) {
     return true;
   } else {
@@ -693,7 +684,7 @@ bool LineDataTable::hasAttribute(const std::string& attr_name) const {
   }
 }
 
-std::set<std::string> LineDataTable::getAllAttrNames() const {
+std::set<std::string> EmbeddedLineDataTable::getAllAttrNames() const {
   std::set<std::string> rtn = {x_coord_name, y_coord_name};
   for (auto& column : columns_) {
     rtn.insert(column->column_name);
@@ -701,7 +692,7 @@ std::set<std::string> LineDataTable::getAllAttrNames() const {
   return rtn;
 }
 
-QueryLayoutBufferWkPtr LineDataTable::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr EmbeddedLineDataTable::getAttributeDataBuffer(
     const GpuId gpu_id,
     const std::string& attr_name) {
   auto& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
@@ -719,7 +710,7 @@ QueryLayoutBufferWkPtr LineDataTable::getAttributeDataBuffer(
   return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryLayoutBufferWkPtr> LineDataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> EmbeddedLineDataTable::getAttributeDataBuffers(
     const std::string& attr_name) {
   std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
   std::map<GpuId, QueryLayoutBufferWkPtr>::iterator inserted_itr;
@@ -745,15 +736,18 @@ std::map<GpuId, QueryLayoutBufferWkPtr> LineDataTable::getAttributeDataBuffers(
   return rtn;
 }
 
-SQLTypeInfo LineDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
+SQLTypeInfo EmbeddedLineDataTable::getAttributeTypeInfo(
+    const std::string& attr_name) const {
   return render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
-QueryDataType LineDataTable::getAttributeType(const std::string& attr_name) const {
+QueryDataType EmbeddedLineDataTable::getAttributeType(
+    const std::string& attr_name) const {
   return convertToQueryDataType(getAttributeBufferType(attr_name));
 }
 
-BufferAttrType LineDataTable::getAttributeBufferType(const std::string& attr_name) const {
+BufferAttrType EmbeddedLineDataTable::getAttributeBufferType(
+    const std::string& attr_name) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
@@ -774,7 +768,8 @@ BufferAttrType LineDataTable::getAttributeBufferType(const std::string& attr_nam
   return attr_type;
 }
 
-BufferLayoutShPtr LineDataTable::getAttributeBufferLayout(const std::string& attr_name) {
+BufferLayoutShPtr EmbeddedLineDataTable::getAttributeBufferLayout(
+    const std::string& attr_name) {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
@@ -795,7 +790,7 @@ BufferLayoutShPtr LineDataTable::getAttributeBufferLayout(const std::string& att
   return layout;
 }
 
-DataColumnShPtr LineDataTable::getColumn(const std::string& column_name) {
+DataColumnShPtr EmbeddedLineDataTable::getColumn(const std::string& column_name) {
   RUNTIME_EX_ASSERT(
       column_name != x_coord_name && column_name != y_coord_name,
       createJSONRefError("\"" + column_name +
@@ -812,12 +807,7 @@ DataColumnShPtr LineDataTable::getColumn(const std::string& column_name) {
   return *itr;
 }
 
-void LineDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                              const bool force) {
-  CHECK(false) << "LineDataTable::_updateFromJSONObj() has yet to be implemented.";
-}
-
-void LineDataTable::buildLineRowsFromJSONObj(const JSONLocation& json_loc) {
+void EmbeddedLineDataTable::buildLineRowsFromJSONObj(const JSONLocation& json_loc) {
   // NOTE: obj has already been verified to be an array and have at least 1 item
 
   const auto item_loc = json_loc[0];
@@ -862,8 +852,8 @@ void LineDataTable::buildLineRowsFromJSONObj(const JSONLocation& json_loc) {
   }
 }
 
-void LineDataTable::buildLineDataFromJSONObj(const JSONLocation& json_loc,
-                                             bool build_id_column) {
+void EmbeddedLineDataTable::buildLineDataFromJSONObj(const JSONLocation& json_loc,
+                                                     bool build_id_column) {
   RUNTIME_EX_ASSERT(
       json_loc.isObject(),
       RapidJSONUtils::createJsonParseError(
@@ -927,14 +917,14 @@ void LineDataTable::buildLineDataFromJSONObj(const JSONLocation& json_loc,
   }
 }
 
-DataColumnShPtr LineDataTable::getLineDataColumn() const {
+DataColumnShPtr EmbeddedLineDataTable::getLineDataColumn() const {
   const auto& name_lookup = columns_.get<DataColumn::ColumnName>();
   auto lineitr = name_lookup.find(kDefaultLineDataColumnName);
   CHECK(lineitr != name_lookup.end());
   return *lineitr;
 }
 
-void LineDataTable::initBuffers(LineDataTablePerGpuData& gpu_data) const {
+void EmbeddedLineDataTable::initBuffers(LineDataTablePerGpuData& gpu_data) const {
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
     auto& query_buffer_mgr = qrm_gpu_data.getQueryBufferManager();
@@ -967,7 +957,7 @@ void LineDataTable::initBuffers(LineDataTablePerGpuData& gpu_data) const {
 }
 
 std::tuple<BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
-LineDataTable::createVBOData() const {
+EmbeddedLineDataTable::createVBOData() const {
   BufferLayoutShPtr rtn_layout;
   QueryVertexBufferShPtr vbo;
 
@@ -1053,7 +1043,7 @@ LineDataTable::createVBOData() const {
 }
 
 std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
-LineDataTable::createSSBOData() const {
+EmbeddedLineDataTable::createSSBOData() const {
   ShaderBlockLayoutShPtr block_layout =
       std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
 
@@ -1126,7 +1116,7 @@ LineDataTable::createSSBOData() const {
   return std::make_tuple(block_layout, std::move(byte_data), bytes_in_block);
 }
 
-std::vector<unsigned int> LineDataTable::createIBOData() const {
+std::vector<unsigned int> EmbeddedLineDataTable::createIBOData() const {
   std::vector<unsigned int> combined_idxs;
   auto line_data_column = getLineDataColumn();
   switch (line_data_column->getColumnType()) {
@@ -1157,7 +1147,7 @@ std::vector<unsigned int> LineDataTable::createIBOData() const {
   return combined_idxs;
 }
 
-std::vector<IndirectDrawVertexData> LineDataTable::createLineVertexData() const {
+std::vector<IndirectDrawVertexData> EmbeddedLineDataTable::createLineVertexData() const {
   std::vector<IndirectDrawVertexData> vertex_data;
   auto line_data_column = getLineDataColumn();
 
@@ -1185,7 +1175,7 @@ std::vector<IndirectDrawVertexData> LineDataTable::createLineVertexData() const 
   return vertex_data;
 }
 
-std::vector<IndirectDrawIndexData> LineDataTable::createLineIndexData() const {
+std::vector<IndirectDrawIndexData> EmbeddedLineDataTable::createLineIndexData() const {
   std::vector<IndirectDrawIndexData> index_data;
   auto line_data_column = getLineDataColumn();
 
@@ -1216,7 +1206,7 @@ std::vector<IndirectDrawIndexData> LineDataTable::createLineIndexData() const {
   return index_data;
 }
 
-bool LineDataTable::initGpuResources(const GlobalRenderContext& globalContext) {
+bool EmbeddedLineDataTable::initGpuResources(const GlobalRenderContext& globalContext) {
   gpu_resources_->initGpuResourcesFromBuffers(globalContext,
                                               /*use_index_buffer=*/true);
   return false;  // data was not updated here, so returning false

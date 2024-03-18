@@ -50,11 +50,11 @@ std::string getDataTableNameFromJSONObj(const JSONLocation& json_loc);
 std::string getSourcedDataTableNameFromJSONObj(const JSONLocation& json_loc);
 std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
     const JSONLocation& json_loc);
-QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
-                                    QueryRendererContext& ctx,
-                                    const std::string& name = "");
+BaseDataTableShPtr createDataTable(const JSONLocation& json_loc,
+                                   QueryRendererContext& ctx,
+                                   const std::string& name = "");
 
-QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& in_data,
+QueryDataLayoutShPtr getDataLayoutForAttribute(const BaseDataTableShPtr& in_data,
                                                const std::string& attr_name);
 
 }  // namespace QueryRenderer

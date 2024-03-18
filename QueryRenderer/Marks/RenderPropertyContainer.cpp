@@ -494,7 +494,7 @@ const std::vector<BaseRenderProperty*>& RenderPropertyContainer::getCoordPropert
 }
 
 std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
-                                                       QueryDataTableShPtr data) {
+                                                       BaseDataTableShPtr data) {
   RENDER_LOG_SCOPE();
   bool ids_changed = data_changed;
   auto const prev_size = ids.size();

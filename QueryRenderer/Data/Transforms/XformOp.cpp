@@ -2,6 +2,7 @@
 
 #include <boost/algorithm/string/join.hpp>
 
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
@@ -31,7 +32,7 @@ namespace QueryRenderer {
 using ::gfx::BufferAttrType;
 using ::gfx::BufferLayoutShPtr;
 
-void XformOp::validateNumericAttrType(const QueryDataTableShPtr& in_data_ptr,
+void XformOp::validateNumericAttrType(const BaseDataTableShPtr& in_data_ptr,
                                       const LayoutAttrInfoSet& inputs,
                                       const XformOp* current_op) {
   for (auto const& input_info : inputs) {

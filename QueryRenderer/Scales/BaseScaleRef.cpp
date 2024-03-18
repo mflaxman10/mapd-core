@@ -1,5 +1,6 @@
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/QueryDataTableSQL.h"
 #include "QueryRenderer/Marks/BaseRenderProperty.h"  // for getPrimaryTableName
@@ -79,7 +80,7 @@ void BaseScaleRef::verifyScalePointer() const {
       std::string(*this) + ": The scale reference object is uninitialized.");
 }
 
-const QueryDataTableShPtr& BaseScaleRef::getDataTablePtr() {
+const BaseDataTableShPtr& BaseScaleRef::getDataTablePtr() {
   return rndr_prop_->getDataTablePtr();
 }
 
@@ -194,8 +195,8 @@ bool BaseScaleRef::hasAccumulator() const {
   return scale_->hasAccumulator();
 }
 
-const std::unordered_set<QueryDataTableShPtr> BaseScaleRef::getDataRefs() const {
-  return (scale_ ? scale_->getDataRefs() : std::unordered_set<QueryDataTableShPtr>());
+const std::unordered_set<BaseDataTableShPtr> BaseScaleRef::getDataRefs() const {
+  return (scale_ ? scale_->getDataRefs() : std::unordered_set<BaseDataTableShPtr>());
 }
 
 }  // namespace QueryRenderer

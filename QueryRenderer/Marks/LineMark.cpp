@@ -237,7 +237,7 @@ void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
 
 void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
                                           const BaseRenderPropertyConstSet& vbo_props,
-                                          const QueryDataTableShPtr& data,
+                                          const BaseDataTableShPtr& data,
                                           gfx::Material& active_material,
                                           gfx::PrimitiveAssemblyAttrInfo& attr_info,
                                           const gfx::IndexBuffer*& ibo) {
@@ -263,8 +263,7 @@ void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
   }
 
   CHECK(data);
-  QueryLineDataTableShPtr line_table =
-      std::dynamic_pointer_cast<BaseQueryLineDataTable>(data);
+  auto line_table = std::dynamic_pointer_cast<BaseLineDataTable>(data);
   CHECK(line_table);
   ibo = line_table->getGpuResources().getIndexBuffer(gpu_id);
 }
@@ -395,8 +394,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
   CHECK(data_);
-  QueryLineDataTableShPtr line_table =
-      std::dynamic_pointer_cast<BaseQueryLineDataTable>(data_);
+  auto line_table = std::dynamic_pointer_cast<BaseLineDataTable>(data_);
   CHECK(line_table);
 
   // draw lines

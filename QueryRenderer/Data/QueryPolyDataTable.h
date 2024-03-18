@@ -1,8 +1,10 @@
 #pragma once
 
+#include "QueryRenderer/Data/BaseEmbeddedDataTable.h"
+#include "QueryRenderer/Data/BasePolyDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 
-#include <memory>
+#include <vector>
 
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/EmbeddedDataUtils.h"
@@ -11,32 +13,11 @@
 namespace QueryRenderer {
 
 //
-// class BaseQueryPolyDataTable
-//
-// Base class for SqlPolyDataTableJSON (query based) and
-// PolyDataTable (inline data)
-class BaseQueryPolyDataTable : public BaseQueryDataTable {
- public:
-  static std::string x_coord_name;
-  static std::string y_coord_name;
-
-  BaseQueryPolyDataTable(DataInputFormat input_format);
-  ~BaseQueryPolyDataTable() override = default;
-
-  std::vector<GpuId> getUsedGpuIds() const override;
-
-  PolyDataTableGpuResources& getGpuResources() const;
-
- protected:
-  std::unique_ptr<PolyDataTableGpuResources> gpu_resources_;
-};
-
-//
 // class SqlQueryPolyDataTableJSON
 //
 // Data table class for sql driven poly data tables
 //
-class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
+class SqlQueryPolyDataTableJSON : public BasePolyDataTable,
                                   public BaseQueryDataTableSQLJSON {
  public:
   SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
@@ -44,7 +25,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
                             const JSONLocation& json_loc);
   ~SqlQueryPolyDataTableJSON() override = default;
 
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
@@ -61,6 +42,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 
   bool jsonNeedsUpdating() const final { return true; }
 
+  // local methods
   bool hasQueryTypeChanged() const { return query_type_changed_; }
 
  private:
@@ -79,10 +61,10 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
                                  const bool force_update = false) final;
   void postSceneGraphUpdate() final;
 
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 
-  // local
+  // local methods
   const std::string& getSqlStrToUseRef() const;
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
                                 bool is_initializing,
@@ -92,22 +74,23 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 };
 
 //
-// class PolyDataTable
+// class EmbeddedPolyDataTable
 //
-// Data table class for inline poly data
+// Data table class for embedded poly data
 //
-class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQLJSON {
+class EmbeddedPolyDataTable : public BasePolyDataTable, public BaseEmbeddedDataTable {
  public:
   static std::string kDefaultPolyDataColumnName;
 
-  PolyDataTable(QueryRendererContext& ctx,
-                const std::string& name,
-                const JSONLocation& json_loc,
-                DataInputFormat input_format,
-                bool build_id_column = false,
-                EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
-  ~PolyDataTable() override;
+  EmbeddedPolyDataTable(QueryRendererContext& ctx,
+                        const std::string& name,
+                        const JSONLocation& json_loc,
+                        DataInputFormat input_format,
+                        bool build_id_column = false,
+                        EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
+  ~EmbeddedPolyDataTable() override;
 
+  // from BaseDataTable
   int numRows(const GpuId gpu_id) override { return num_rows_; }
 
   bool hasData() const final;
@@ -121,6 +104,8 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQ
   QueryDataType getAttributeType(const std::string& attr_name) const final;
   gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
+
+  // local methods
   DataColumnShPtr getColumn(const std::string& column_name);
 
  private:
@@ -142,9 +127,10 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQ
 
   ColumnMap columns_;
 
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                 const bool force_update = false) final;
+  // from BaseDataTable
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 
+  // local methods
   void buildPolyRowsFromJSONObj(const JSONLocation& json_loc);
   void buildPolyDataFromJSONObj(const JSONLocation& json_loc, bool build_id_column);
 
@@ -162,8 +148,6 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableSQ
   std::vector<gfx::IndirectDrawVertexData> createBoundsDrawData() const;
   std::pair<gfx::ShaderBlockLayoutShPtr, std::vector<uint32_t>> createPolyRowIDsData()
       const;
-
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };
 
 }  // namespace QueryRenderer

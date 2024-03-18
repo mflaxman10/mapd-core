@@ -66,8 +66,8 @@ class BaseMark {
 
   bool isVisible() const { return is_visible_; }
 
-  const QueryDataTableShPtr getDataPtr() const { return data_; }
-  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
+  const BaseDataTableShPtr getDataPtr() const { return data_; }
+  const std::unordered_set<BaseDataTableShPtr> getDataRefs() const;
   const std::unordered_set<ScaleShPtr> getScaleRefs() const;
 
   bool hasProjection() const;
@@ -137,7 +137,7 @@ class BaseMark {
   using ValidateFunc = std::function<void(const std::string&, const JSONLocation&)>;
   using JSONParseCBFunc = std::function<void(const JSONLocation&)>;
   static JSONLocation initPropFromJSONObj(const QueryRendererContext* ctx,
-                                          const QueryDataTableShPtr& data,
+                                          const BaseDataTableShPtr& data,
                                           const bool data_changed,
                                           const JSONLocation& prop_loc,
                                           BaseRenderProperty* prop,
@@ -157,7 +157,7 @@ class BaseMark {
 
   int64_t invalid_key_;
 
-  QueryDataTableShPtr data_;
+  BaseDataTableShPtr data_;
 
   struct ShaderCacheInfo {
     std::string tracking_string;
@@ -372,7 +372,7 @@ class BaseMark {
   void clearProjection();
   void clearTransforms();
 
-  void updateDataPtr(QueryDataTableShPtr& data);
+  void updateDataPtr(BaseDataTableShPtr& data);
   void unsubscribeFromDataEvent();
   void subscribeToDataEvent();
 

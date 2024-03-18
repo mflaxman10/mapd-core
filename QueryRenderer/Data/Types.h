@@ -57,9 +57,9 @@ enum class QDTLayoutChangedFlags : uint8_t {
 bool isExternallySourcedInputFormat(const DataInputFormat);
 std::string getDataInputFormatsAsStr();
 
-class BaseQueryDataTable;
-using QueryDataTableUqPtr = std::unique_ptr<BaseQueryDataTable>;
-using QueryDataTableShPtr = std::shared_ptr<BaseQueryDataTable>;
+class BaseDataTable;
+using BaseDataTableUqPtr = std::unique_ptr<BaseDataTable>;
+using BaseDataTableShPtr = std::shared_ptr<BaseDataTable>;
 
 class BaseQueryDataTableSQLJSON;
 using QueryDataTableSQLJSONUqPtr = std::unique_ptr<BaseQueryDataTableSQLJSON>;
@@ -67,17 +67,8 @@ using QueryDataTableSQLJSONShPtr = std::shared_ptr<BaseQueryDataTableSQLJSON>;
 
 class QueryDataTableSQL;
 
-class BaseQueryDataTableVBO;
-using QueryDataTableVBOUqPtr = std::unique_ptr<BaseQueryDataTableVBO>;
-using QueryDataTableVBOShPtr = std::shared_ptr<BaseQueryDataTableVBO>;
-
-class BaseQueryPolyDataTable;
-using QueryPolyDataTableUqPtr = std::unique_ptr<BaseQueryPolyDataTable>;
-using QueryPolyDataTableShPtr = std::shared_ptr<BaseQueryPolyDataTable>;
-
-class BaseQueryLineDataTable;
-using QueryLineDataTableUqPtr = std::unique_ptr<BaseQueryLineDataTable>;
-using QueryLineDataTableShPtr = std::shared_ptr<BaseQueryLineDataTable>;
+class BasePolyDataTable;
+class BaseLineDataTable;
 
 class SqlQueryPolyDataTableJSON;
 using SqlQueryPolyDataTableShPtr = std::shared_ptr<SqlQueryPolyDataTableJSON>;

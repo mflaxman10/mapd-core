@@ -9,7 +9,7 @@
 namespace QueryRenderer {
 
 XformShPtr createTransform(const QueryRendererContext& ctx,
-                           const QueryDataTableShPtr& source_data_ptr,
+                           const BaseDataTableShPtr& source_data_ptr,
                            const JSONLocation& obj_loc) {
   RENDER_LOG_SCOPE();
   CHECK(source_data_ptr);
@@ -62,7 +62,7 @@ XformShPtr createTransform(const QueryRendererContext& ctx,
     }
 
     curr_xform->initialize(curr_xform, obj_item_loc);
-    curr_src_data = std::dynamic_pointer_cast<BaseQueryDataTable>(curr_xform);
+    curr_src_data = std::dynamic_pointer_cast<BaseDataTable>(curr_xform);
   }
 
   return curr_xform;

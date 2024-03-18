@@ -39,7 +39,7 @@ namespace QueryRenderer {
 QueryRendererContext::DataTableTypeKey::result_type
 QueryRendererContext::DataTableTypeKey::operator()(
     const QueryDataTableSQLJSONShPtr& table) const {
-  auto const* data_table = dynamic_cast<const BaseQueryDataTable*>(table.get());
+  auto const* data_table = dynamic_cast<const BaseDataTable*>(table.get());
   return static_cast<result_type>(data_table == nullptr ? DataInputFormat::kUnsupported
                                                         : data_table->getInputFormat());
 }
@@ -99,7 +99,7 @@ const CudaMgr_Namespace::CudaMgr* QueryRendererContext::getCudaMgr() const {
 void QueryRendererContext::updateConfigGpuResources() {
   RENDER_LOG_SCOPE();
   for (auto data_table : data_table_map_) {
-    auto base_data_table = std::dynamic_pointer_cast<BaseQueryDataTable>(data_table);
+    auto base_data_table = std::dynamic_pointer_cast<BaseDataTable>(data_table);
     CHECK(base_data_table);
     if (base_data_table->initGpuResources(getGlobalContext())) {
       auto json_ref_obj = std::dynamic_pointer_cast<JSONRefObject>(base_data_table);
@@ -203,14 +203,14 @@ bool QueryRendererContext::hasDataTable(const std::string& table_name) const {
   return (name_lookup.find(table_name) != name_lookup.end());
 }
 
-QueryDataTableShPtr QueryRendererContext::getDataTable(
+BaseDataTableShPtr QueryRendererContext::getDataTable(
     const std::string& table_name) const {
-  QueryDataTableShPtr rtn;
+  BaseDataTableShPtr rtn;
   RENDER_LOG_SCOPE() << "table_name: " << table_name;
   auto& name_lookup = data_table_map_.get<DataTableName>();
   auto itr = name_lookup.find(table_name);
   if (itr != name_lookup.end()) {
-    rtn = std::dynamic_pointer_cast<BaseQueryDataTable>(*itr);
+    rtn = std::dynamic_pointer_cast<BaseDataTable>(*itr);
     CHECK(rtn);
   }
 

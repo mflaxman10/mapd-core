@@ -1,39 +1,20 @@
 #pragma once
 
+#include "QueryRenderer/Data/BaseEmbeddedDataTable.h"
+#include "QueryRenderer/Data/BaseLineDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/EmbeddedDataUtils.h"
-#include "QueryRenderer/Data/LineDataTableGpuResources.h"
 
 namespace QueryRenderer {
-
-//
-// class BaseQueryLineDataTable
-//
-// Base class for SqlLineDataTableJSON (query based) and
-// LineDataTable (inline data)
-//
-class BaseQueryLineDataTable : public BaseQueryDataTable {
- public:
-  static const std::string x_coord_name;
-  static const std::string y_coord_name;
-
-  BaseQueryLineDataTable(DataInputFormat input_format);
-  ~BaseQueryLineDataTable() override = default;
-
-  LineDataTableGpuResources& getGpuResources() const;
-
- protected:
-  std::unique_ptr<LineDataTableGpuResources> gpu_resources_;
-};
 
 //
 // class SqlQueryLineDataTableJSON
 //
 // Data table class for sql driven line data tables
 //
-class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
+class SqlQueryLineDataTableJSON : public BaseLineDataTable,
                                   public BaseQueryDataTableSQLJSON {
  public:
   SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
@@ -41,7 +22,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
                             const JSONLocation& json_loc);
   ~SqlQueryLineDataTableJSON() override = default;
 
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
@@ -71,32 +52,33 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   bool isInternalCacheUpToDate() final;
   void updateFromJSONObjInternal(const JSONLocation& json_loc,
                                  const bool force_update = false) final;
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
-  // local
+
+  // local methods
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
                                 bool is_initializing,
                                 const JSONLocation& json_loc);
 };
 
 //
-// class LineDataTable
+// class EmbeddedLineDataTable
 //
-// Data table class for inline line data
+// Data table class for embedded line data tables
 //
-class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableSQLJSON {
+class EmbeddedLineDataTable : public BaseLineDataTable, public BaseEmbeddedDataTable {
  public:
   static std::string kDefaultLineDataColumnName;
 
-  LineDataTable(QueryRendererContext& ctx,
-                const std::string& name,
-                const JSONLocation& json_loc,
-                DataInputFormat input_format,
-                bool build_id_column = false,
-                EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
-  ~LineDataTable() override;
+  EmbeddedLineDataTable(QueryRendererContext& ctx,
+                        const std::string& name,
+                        const JSONLocation& json_loc,
+                        DataInputFormat input_format,
+                        bool build_id_column = false,
+                        EmbeddedDataVboType vbo_type = EmbeddedDataVboType::kSequential);
+  ~EmbeddedLineDataTable() override;
 
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
@@ -108,11 +90,13 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableSQ
   QueryDataType getAttributeType(const std::string& attr_name) const final;
   gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
-  DataColumnShPtr getColumn(const std::string& column_name);
 
   int numRows(const GpuId gpu_id) override { return num_rows_; }
 
   std::vector<GpuId> getUsedGpuIds() const override;
+
+  // local methods
+  DataColumnShPtr getColumn(const std::string& column_name);
 
  private:
   EmbeddedDataVboType vbo_type_;
@@ -135,13 +119,10 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableSQ
 
   ColumnMap columns_;
 
-  // from BaseQueryDataTableSQLJSON
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                 const bool force_update = false) final;
-  // from BaseQueryDataTable
+  // from BaseDataTable
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 
-  // local
+  // local methods
   void buildLineRowsFromJSONObj(const JSONLocation& json_loc);
   void buildLineDataFromJSONObj(const JSONLocation& json_loc, bool build_id_column);
 

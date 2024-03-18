@@ -21,7 +21,7 @@ using ::gfx::SequentialBufferLayout;
 SqlQueryRowDataTableJSON::SqlQueryRowDataTableJSON(QueryRendererContext& ctx,
                                                    const std::string& name,
                                                    const JSONLocation& json_loc)
-    : BaseQueryDataTable(DataInputFormat::kSQL, DataOutputFormat::kRows)
+    : BaseDataTable(DataInputFormat::kSQL, DataOutputFormat::kRows)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
     , just_initialized_(false)
     , gpu_resources_{std::make_unique<RowDataTableGpuResources>(DataInputFormat::kSQL)} {
@@ -207,14 +207,14 @@ bool SqlQueryRowDataTableJSON::initGpuResources(const GlobalRenderContext& globa
   return data_updated;
 }
 
-RowDataTable::RowDataTable(QueryRendererContext& ctx,
-                           const std::string& name,
-                           const JSONLocation& json_loc,
-                           DataInputFormat input_format,
-                           bool build_id_column,
-                           EmbeddedDataVboType vbo_type)
-    : BaseQueryDataTable(input_format, DataOutputFormat::kRows)
-    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
+EmbeddedRowDataTable::EmbeddedRowDataTable(QueryRendererContext& ctx,
+                                           const std::string& name,
+                                           const JSONLocation& json_loc,
+                                           DataInputFormat input_format,
+                                           bool build_id_column,
+                                           EmbeddedDataVboType vbo_type)
+    : BaseDataTable(input_format, DataOutputFormat::kRows)
+    , BaseEmbeddedDataTable(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
     , vbo_type_{vbo_type}
     , num_rows_{0}
     , gpu_resources_{std::make_unique<RowDataTableGpuResources>(input_format)} {
@@ -222,7 +222,7 @@ RowDataTable::RowDataTable(QueryRendererContext& ctx,
   buildColumnsFromJSONObj(json_loc, build_id_column);
 }
 
-void RowDataTable::readFromCsvFile(const std::string& file_name) {
+void EmbeddedRowDataTable::readFromCsvFile(const std::string& file_name) {
   // // typedef boost::escaped_list_separator<char> char_separator;
   // // typedef boost::tokenizer<char_separator> tokenizer;
 
@@ -278,7 +278,7 @@ void RowDataTable::readFromCsvFile(const std::string& file_name) {
   // inFile.close();
 }
 
-void RowDataTable::readDataFromFile(const std::string& file_name) {
+void EmbeddedRowDataTable::readDataFromFile(const std::string& file_name) {
   boost::filesystem::path p(file_name);  // avoid repeated path construction below
 
   RUNTIME_EX_ASSERT(boost::filesystem::exists(p),
@@ -307,8 +307,8 @@ void RowDataTable::readDataFromFile(const std::string& file_name) {
   }
 }
 
-void RowDataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
-                                           bool build_id_column) {
+void EmbeddedRowDataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
+                                                   bool build_id_column) {
   RUNTIME_EX_ASSERT(
       json_loc.isObject(),
       RapidJSONUtils::createJsonParseError(
@@ -399,11 +399,11 @@ void RowDataTable::buildColumnsFromJSONObj(const JSONLocation& json_loc,
   }
 }
 
-bool RowDataTable::hasData() const {
+bool EmbeddedRowDataTable::hasData() const {
   return gpu_resources_->hasVerticesForLayout(nullptr);
 }
 
-std::set<std::string> RowDataTable::getAllAttrNames() const {
+std::set<std::string> EmbeddedRowDataTable::getAllAttrNames() const {
   std::set<std::string> rtn;
   for (auto& item : columns_) {
     rtn.insert(item->column_name);
@@ -411,11 +411,12 @@ std::set<std::string> RowDataTable::getAllAttrNames() const {
   return rtn;
 }
 
-SQLTypeInfo RowDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
+SQLTypeInfo EmbeddedRowDataTable::getAttributeTypeInfo(
+    const std::string& attr_name) const {
   return render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
-QueryDataType RowDataTable::getAttributeType(const std::string& attr_name) const {
+QueryDataType EmbeddedRowDataTable::getAttributeType(const std::string& attr_name) const {
   auto const& name_lookup = columns_.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
@@ -426,7 +427,8 @@ QueryDataType RowDataTable::getAttributeType(const std::string& attr_name) const
   return (*itr)->getColumnType();
 }
 
-BufferAttrType RowDataTable::getAttributeBufferType(const std::string& attr_name) const {
+BufferAttrType EmbeddedRowDataTable::getAttributeBufferType(
+    const std::string& attr_name) const {
   // all vbos should have the same set of columns, so only need to check the first one.
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
   CHECK(gpu_data);
@@ -434,7 +436,8 @@ BufferAttrType RowDataTable::getAttributeBufferType(const std::string& attr_name
   return gpu_data->vbo->getAttributeType(attr_name);
 }
 
-BufferLayoutShPtr RowDataTable::getAttributeBufferLayout(const std::string& attr_name) {
+BufferLayoutShPtr EmbeddedRowDataTable::getAttributeBufferLayout(
+    const std::string& attr_name) {
   auto* gpu_data = gpu_resources_->getGpuDataMap().getFirstData();
   CHECK(gpu_data);
   initBuffers(*gpu_data);
@@ -449,7 +452,7 @@ BufferLayoutShPtr RowDataTable::getAttributeBufferLayout(const std::string& attr
   return layout;
 }
 
-DataColumnShPtr RowDataTable::getColumn(const std::string& column_name) {
+DataColumnShPtr EmbeddedRowDataTable::getColumn(const std::string& column_name) {
   ColumnMap_by_name& name_lookup = columns_.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
@@ -460,7 +463,7 @@ DataColumnShPtr RowDataTable::getColumn(const std::string& column_name) {
   return *itr;
 }
 
-void RowDataTable::initBuffers(RowDataTablePerGpuData& per_gpu_data) const {
+void EmbeddedRowDataTable::initBuffers(RowDataTablePerGpuData& per_gpu_data) const {
   if (per_gpu_data.vbo == nullptr) {
     auto const& root_gpu_data = per_gpu_data.getRootPerGpuData();
 
@@ -476,7 +479,7 @@ void RowDataTable::initBuffers(RowDataTablePerGpuData& per_gpu_data) const {
 }
 
 std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
-RowDataTable::createVBOData() const {
+EmbeddedRowDataTable::createVBOData() const {
   BufferLayoutShPtr rtn_layout;
   QueryVertexBufferShPtr vbo;
 
@@ -609,12 +612,12 @@ RowDataTable::createVBOData() const {
   return std::make_pair(nullptr, std::make_pair(nullptr, 0));
 }
 
-bool RowDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool EmbeddedRowDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
   gpu_resources_->initGpuResourcesFromBuffers(global_ctx, nullptr);
   return false;  // the data has not been updated at this point, so returning false
 }
 
-QueryLayoutBufferWkPtr RowDataTable::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr EmbeddedRowDataTable::getAttributeDataBuffer(
     const GpuId gpu_id,
     const std::string& attr_name) {
   RUNTIME_EX_ASSERT(
@@ -633,7 +636,7 @@ QueryLayoutBufferWkPtr RowDataTable::getAttributeDataBuffer(
   return gpu_data.vbo;
 }
 
-std::map<GpuId, QueryLayoutBufferWkPtr> RowDataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> EmbeddedRowDataTable::getAttributeDataBuffers(
     const std::string& attr_name) {
   std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
 
@@ -648,14 +651,8 @@ std::map<GpuId, QueryLayoutBufferWkPtr> RowDataTable::getAttributeDataBuffers(
   return rtn;
 }
 
-std::vector<GpuId> RowDataTable::getUsedGpuIds() const {
+std::vector<GpuId> EmbeddedRowDataTable::getUsedGpuIds() const {
   return gpu_resources_->getGpuDataMap().getGpuIds();
-}
-
-void RowDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                             const bool force) {
-  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-      json_loc, "Updating a JSON-embedded data table is not yet supported."));
 }
 
 }  // namespace QueryRenderer

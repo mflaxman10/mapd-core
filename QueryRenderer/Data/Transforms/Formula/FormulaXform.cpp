@@ -14,7 +14,7 @@ using ::gfx::InterleavedBufferLayout;
 using ::gfx::InterleavedBufferLayoutShPtr;
 
 FormulaXform::FormulaXform(const QueryRendererContext& ctx,
-                           const QueryDataTableShPtr& data)
+                           const BaseDataTableShPtr& data)
     : BaseXform(ctx, data) {}
 
 void FormulaXform::initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {

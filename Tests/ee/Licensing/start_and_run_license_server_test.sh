@@ -4,6 +4,15 @@
 set -e
 set -m
 
+function shutdown_license_server() {
+  if [[ -n $$LICENSE_SERVER_PID ]]; then
+    echo "Stopping license server ($LICENSE_SERVER_PID)"
+    sudo kill $LICENSE_SERVER_PID
+  fi
+}
+
+trap shutdown_license_server ERR SIGINT
+
 PRIVATE_KEY_FILE_NAME=license_private_key.pem
 PUBLIC_KEY_FILE_NAME=license_public_key.pem
 
@@ -36,5 +45,4 @@ cd Tests
 echo "Executing integration tests"
 sudo ./LicenseServerIntegrationTest --license-gen-private-key-file-path $PRIVATE_KEY_PATH
 
-echo "Stopping license server ($LICENSE_SERVER_PID)"
-sudo kill $LICENSE_SERVER_PID
+shutdown_license_server

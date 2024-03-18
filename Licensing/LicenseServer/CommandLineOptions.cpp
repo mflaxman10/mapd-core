@@ -72,7 +72,7 @@ void CommandLineOptions::parseCommandLineArgs(int32_t argc, char** argv) {
   }
 
   // Automatically create a storage directory if one has not been specified and created.
-  if (!vm.count("storage") && !std::filesystem::exists(storage_path_)) {
+  if (vm["storage"].defaulted() && !std::filesystem::exists(storage_path_)) {
     std::filesystem::create_directory(storage_path_);
   }
 

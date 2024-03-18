@@ -214,6 +214,7 @@ TEST_F(LicenseServerIntegrationTest, ValidateNodeLockedValidationTypeInLicenseCl
 
   auto claims = getTestLicenseClaims();
   claims.validation_type = "NODE_LOCKED";
+  claims.host_id = Licensing::get_host_id();
   request.license_key = license_util_.generateLicense(claims);
   validateLicenseAndAssertException(
       request, "License key cannot be used for license server validation.");

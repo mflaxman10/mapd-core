@@ -23,16 +23,21 @@
 #include "DataMgr/ChunkMetadata.h"
 #include "DataMgr/ForeignStorage/ee/RasterDataWrapper.h"
 #include "Logger/Logger.h"
-
+#include "Shared/ee/Encryption.h"
 #include "Tests/DBHandlerTestHelpers.h"
-
-extern bool g_raster_logging;
-extern bool g_enable_legacy_raster_import;
+#if defined(HAVE_AWS_S3)
+#include "DataMgr/HeavyDbAwsSdk.h"
+#include "Tests/AwsHelpers.h"
+#endif  // defined(HAVE_AWS_S3)
 
 using namespace foreign_storage;
 using ADW = AbstractFileStorageDataWrapper;
 using RDW = RasterDataWrapper;
 using FT = ForeignTable;
+
+extern bool g_enable_legacy_raster_import;
+extern bool g_raster_logging;
+extern bool g_enable_s3_fsi;
 
 // TODO(Misiu): Create a suite of raster files that have the same data buf use different
 // file types so that we can perform the same tests with different file types.
@@ -43,7 +48,7 @@ const std::string raster_prefix{"../../Tests/Import/datafiles/raster/"};
 // These are set at runtime based on the executable's path.
 std::string raster_data_dir, small_tiff_file_name, png_file_name, geo_tiff_file_name,
     hdf5_file_name, geo_tiff_dir, grip_file_name, zarr_archive, zarr_file_name,
-    simple_tiff_file_name, geo_tiff_null_file_name;
+    simple_tiff_file_name, geo_tiff_null_file_name, remote_tiff_file_name, tmp_dir;
 
 namespace {
 template <class T>
@@ -128,7 +133,7 @@ ChunkMetadata create_placeholder_meta_compressed_array(size_t num_elems) {
                                   false});
 }
 
-std::string json_from_map(const std::map<std::string, std::string>& map) {
+std::string json_from_map(const OptionsMap& map) {
   std::stringstream ss;
   ss << "{";
   std::string separator;
@@ -174,6 +179,29 @@ struct FragmentBuffers {
   }
 
   ForeignStorageBuffer& at(const ChunkKey& key) { return *(buffer_containers.at(key)); }
+
+  bool operator==(const FragmentBuffers& other) const {
+    if (buffer_containers.size() != other.buffer_containers.size()) {
+      return false;
+    }
+    for (const auto& [key, ptr] : buffer_containers) {
+      if (auto it = other.buffer_containers.find(key);
+          it == other.buffer_containers.end()) {
+        return false;
+      } else {
+        if (ptr->size() != it->second->size()) {
+          return false;
+        } else {
+          for (auto i = 0U; i < ptr->size(); ++i) {
+            if (ptr->getMemoryPtr()[i] != it->second->getMemoryPtr()[i]) {
+              return false;
+            }
+          }
+        }
+      }
+    }
+    return true;
+  }
 
   template <class T>
   void printBuffer(const ChunkKey& key) {
@@ -297,12 +325,20 @@ std::unique_ptr<ForeignTable> create_foreign_table() {
   ft->mutex_ = std::make_shared<std::mutex>();
   return ft;
 }
+
+std::string create_wrapper_file(const std::string& wrapper_string) {
+  std::string serial_wrapper_file{"tmp_serial_wrapper.txt"};
+  std::ofstream ofs(serial_wrapper_file);
+  if (!ofs) {
+    throw std::runtime_error{"Error trying to create file"};
+  }
+  ofs << wrapper_string;
+  return serial_wrapper_file;
+}
 }  // namespace
 
 class RasterTableUnitTest : public ::testing::Test {
  public:
-  using OptionsMap = std::map<std::string, std::string>;
-
   inline static int32_t db_id_;
   inline static std::shared_ptr<Catalog_Namespace::Catalog> cat_ptr_;
   inline static Catalog_Namespace::SysCatalog* sys_cat_ptr_;
@@ -420,7 +456,7 @@ class RasterTableUnitTest : public ::testing::Test {
 
     cat_ptr_->createTable(*foreign_table_, columns, {}, true);
 
-    user_mapping_ = std::make_unique<UserMapping>();
+    user_mapping_ = nullptr;
     wrapper_ = std::make_unique<RasterDataWrapper>(
         db_id_, foreign_table_.get(), user_mapping_.get());
 
@@ -434,18 +470,22 @@ class RasterTableUnitTest : public ::testing::Test {
                      const size_t width,
                      const size_t height,
                      const std::list<ColumnDescriptor>& param_columns = {},
-                     const OptionsMap& options = {{}}) {
-    auto options_copy = options;
-    options_copy[ADW::FILE_PATH_KEY] = file_name;
-    options_copy[RDW::RASTER_WIDTH_KEY] = std::to_string(width);
-    options_copy[RDW::RASTER_HEIGHT_KEY] = std::to_string(height);
+                     const OptionsMap& extra_options = {{}}) {
+    OptionsMap options;
+    options[ADW::FILE_PATH_KEY] = file_name;
+    options[RDW::RASTER_WIDTH_KEY] = std::to_string(width);
+    options[RDW::RASTER_HEIGHT_KEY] = std::to_string(height);
     // Refresh options are not used intesting, but required for a valid foreign table.
-    options_copy[FT::REFRESH_TIMING_TYPE_KEY] = FT::MANUAL_REFRESH_TIMING_TYPE;
-    options_copy[FT::REFRESH_UPDATE_TYPE_KEY] = FT::ALL_REFRESH_UPDATE_TYPE;
+    options[FT::REFRESH_TIMING_TYPE_KEY] = FT::MANUAL_REFRESH_TIMING_TYPE;
+    options[FT::REFRESH_UPDATE_TYPE_KEY] = FT::ALL_REFRESH_UPDATE_TYPE;
+
+    for (auto& [key, val] : extra_options) {
+      options[key] = val;
+    }
 
     const auto columns =
         (param_columns.size() > 0) ? param_columns : createDefaultSchema();
-    createWrapper(columns, options_copy);
+    createWrapper(columns, options);
   }
 
   virtual void createWrapper(const size_t width,
@@ -696,6 +736,170 @@ TEST_F(SmallTiffTest, Auto) {
   wrapper_->populateChunkMetadata(meta_vec);
   // 10 fragments because block size for this file is 200x20 (file size is 200x200).
   ASSERT_EQ(30U, meta_vec.size());
+}
+
+TEST_F(SmallTiffTest, RestoreWrapperMeta) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  auto wrapper_string = wrapper_->getSerializedDataWrapper();
+  auto wrapper_file = create_wrapper_file(wrapper_string);
+  ScopeGuard file_guard = [wrapper_file]() { std::filesystem::remove(wrapper_file); };
+
+  wrapper_->restoreDataWrapperInternals(wrapper_file, meta_vec);
+  EXPECT_EQ(wrapper_->getCurrentMetadata(), meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+}
+
+TEST_F(SmallTiffTest, RestoreWrapperData) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  auto wrapper_string = wrapper_->getSerializedDataWrapper();
+  auto wrapper_file = create_wrapper_file(wrapper_string);
+  ScopeGuard file_guard = [wrapper_file]() { std::filesystem::remove(wrapper_file); };
+
+  wrapper_->restoreDataWrapperInternals(wrapper_file, meta_vec);
+  EXPECT_EQ(wrapper_->getCurrentMetadata(), meta_vec);
+  FragmentBuffers buffer_wrappers2(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers2.buffers, {}, nullptr);
+  EXPECT_EQ(buffer_wrappers, buffer_wrappers2);
+}
+
+class S3TiffTest : public RasterTableUnitTest {
+ public:
+  inline static const std::string server_name{"s3_raster_server"};
+
+  static void SetUpTestSuite() {
+    heavydb_aws_sdk::init_sdk();
+    g_allow_s3_server_privileges = true;
+    RasterTableUnitTest::SetUpTestSuite();
+  }
+
+  static void TearDownTestSuite() {
+    RasterTableUnitTest::TearDownTestSuite();
+    g_allow_s3_server_privileges = false;
+    heavydb_aws_sdk::shutdown_sdk();
+  }
+
+  void TearDown() override {
+    RasterTableUnitTest::TearDown();
+    cat_ptr_->dropForeignServer(server_name);
+  }
+
+  OptionsMap getS3Credentials() const {
+    const auto& env_key = get_aws_keys_from_env();
+    return {{"S3_ACCESS_KEY", env_key.first}, {"S3_SECRET_KEY", env_key.second}};
+  }
+
+  OptionsMap getS3CredentialsSts(const ForeignServer* server) const {
+    CHECK(server);
+    const auto& env_key = get_aws_keys_from_env();
+    const auto& sts_credentials = generate_sts_credentials(env_key, server);
+    return {{"S3_ACCESS_KEY", sts_credentials.GetAccessKeyId()},
+            {"S3_SECRET_KEY", sts_credentials.GetSecretAccessKey()},
+            {"S3_SESSION_TOKEN", sts_credentials.GetSessionToken()}};
+  }
+
+  const ForeignServer* createServer(const std::string& bucket) const {
+    auto server = std::make_unique<foreign_storage::ForeignServer>(
+        server_name,
+        foreign_storage::DataWrapperType::RASTER,
+        std::map<std::string, std::string, std::less<>>{{"STORAGE_TYPE", "AWS_S3"},
+                                                        {"S3_BUCKET", bucket},
+                                                        {"AWS_REGION", "us-west-1"}},
+        shared::kRootUserId);
+    server->validate();
+    cat_ptr_->createForeignServer(std::move(server), false);
+    return cat_ptr_->getForeignServer(server_name);
+  }
+
+  std::unique_ptr<UserMapping> createUserMapping(const ForeignServer* server,
+                                                 const OptionsMap& options) const {
+    CHECK(server);
+    auto user_mapping = std::make_unique<UserMapping>();
+    user_mapping->setOptions(options);
+    user_mapping->foreign_server_id = server->id;
+    user_mapping->user_id = shared::kRootUserId;
+    user_mapping->type = UserMappingType::PUBLIC;
+    user_mapping->validate(server);
+    return user_mapping;
+  }
+
+  void createWrapper(const size_t width,
+                     const size_t height,
+                     const std::list<ColumnDescriptor>& columns = {},
+                     const OptionsMap& extra_options = {{}}) override {
+    auto server = createServer("omnisci-fsi-test-public/FsiDataFiles");
+    createS3Wrapper(width, height, server, nullptr, columns, extra_options);
+  }
+
+  void createS3Wrapper(const size_t width,
+                       const size_t height,
+                       const ForeignServer* server,
+                       const UserMapping* user_mapping,
+                       const std::list<ColumnDescriptor>& columns = {},
+                       const OptionsMap& table_options = {{}}) {
+    std::string file_name{"s1b_small.tiff"};
+    OptionsMap options{};
+    options[AbstractFileStorageDataWrapper::FILE_PATH_KEY] = file_name;
+    options[RasterDataWrapper::RASTER_WIDTH_KEY] = std::to_string(width);
+    options[RasterDataWrapper::RASTER_HEIGHT_KEY] = std::to_string(height);
+    // Refresh options are not used in testing, but required for a valid foreign table.
+    options[ForeignTable::REFRESH_TIMING_TYPE_KEY] =
+        ForeignTable::MANUAL_REFRESH_TIMING_TYPE;
+    options[ForeignTable::REFRESH_UPDATE_TYPE_KEY] =
+        ForeignTable::ALL_REFRESH_UPDATE_TYPE;
+
+    for (auto& [key, val] : table_options) {
+      options[key] = val;
+    }
+
+    foreign_table_ = std::make_unique<ForeignTable>();
+    foreign_table_->populateOptionsMap(json_from_map(options));
+    foreign_table_->foreign_server = server;
+
+    cat_ptr_->createTable(*foreign_table_,
+                          (columns.size() < 1) ? createDefaultSchema() : columns,
+                          {},
+                          true);
+
+    wrapper_ =
+        std::make_unique<RasterDataWrapper>(db_id_, foreign_table_.get(), user_mapping);
+  }
+};
+
+TEST_F(S3TiffTest, Public) {
+  createWrapper(20, 40);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(150U, meta_vec.size());
+}
+
+TEST_F(S3TiffTest, Data20x80) {
+  createWrapper(20, 80);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers({{db_id_, foreign_table_->tableId, 3, 0},
+                                   {db_id_, foreign_table_->tableId, 3, 9},
+                                   {db_id_, foreign_table_->tableId, 3, 29}});
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+  ASSERT_EQ(buffer1.size(), 6400U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer1.getMemoryPtr())[1599], 0);
+  auto& buffer2 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 9});
+  ASSERT_EQ(buffer2.size(), 6400U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer2.getMemoryPtr())[1599], 287);
+  auto& buffer3 =
+      buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 29});  // 20x40 fragment.
+  ASSERT_EQ(buffer3.size(), 3200U);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[0], 0);
+  ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[799], 201);
 }
 
 class PngTest : public RasterTableUnitTest {
@@ -1183,19 +1387,129 @@ class GeoTiffDirTest : public RasterTableUnitTest {
     columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kTINYINT, db_id_));
     return columns;
   }
 };
 
-TEST_F(GeoTiffDirTest, NumFragments20x40) {
-  GTEST_SKIP() << "Directory globbing not implemented yet.";
+TEST_F(GeoTiffDirTest, NumFragments) {
   createWrapper(216, 216);
   ChunkMetadataVector meta_vec;
-  // TODO(Misiu): Need to handle multiple files and globbing.
   wrapper_->populateChunkMetadata(meta_vec);
   // 3 columns, and two fragments (one for each file).
   ASSERT_EQ(6U, meta_vec.size());
+}
+
+TEST_F(GeoTiffDirTest, NumFragmentsPartial) {
+  createWrapper(100, 100);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  // 3 columns, and 18 fragments (9 for each file).
+  ASSERT_EQ(54U, meta_vec.size());
+}
+
+TEST_F(GeoTiffDirTest, OneFileNumFragments) {
+  createWrapper(216,
+                216,
+                {},
+                {{AbstractFileStorageDataWrapper::FILE_PATH_KEY,
+                  raster_prefix + "geotif/USGS_13_n33*.tif"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  // 3 columns (only one file).
+  ASSERT_EQ(3U, meta_vec.size());
+}
+
+TEST_F(GeoTiffDirTest, PathFilter) {
+  createWrapper(216, 216, {}, {{"REGEX_PATH_FILTER", ".*n33.*"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  // One file
+  ASSERT_EQ(3U, meta_vec.size());
+}
+
+TEST_F(GeoTiffDirTest, Metadata) {
+  createWrapper(216, 216);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(46656, -116.00055555555799, -115.00407921372494, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 1}),
+            create_meta<double>(46656, -125.00055555629299, -124.00407921777249, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 0}),
+            create_default_meta<float>(46656));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 1}),
+            create_default_meta<float>(46656));
+}
+
+TEST_F(GeoTiffDirTest, FileSortOrder) {
+  createWrapper(
+      216,
+      216,
+      {},
+      {{"FILE_SORT_ORDER_BY", "REGEX"}, {"FILE_SORT_REGEX", ".*w1[0-9]([0-9])"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  // The regex should reverse the sort order.
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 1}),
+            create_meta<double>(46656, -116.00055555555799, -115.00407921372494, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(46656, -125.00055555629299, -124.00407921777249, false));
+}
+
+TEST_F(GeoTiffDirTest, MetadataPartial) {
+  createWrapper(100, 100);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  const auto meta_map = create_meta_map(meta_vec);
+  // First file
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 0}),
+            create_meta<double>(10000, -116.00055555555799, -115.5417129609465, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 8}),
+            create_meta<double>(256, -115.07360081896911, -115.00407921372494, false));
+  // Second file
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 9}),
+            create_meta<double>(10000, -125.00055555629299, -124.54171296320681, false));
+  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 1, 17}),
+            create_meta<double>(256, -124.07360082278554, -124.00407921777249, false));
+}
+
+TEST_F(GeoTiffDirTest, Data) {
+  createWrapper(216, 216);
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  FragmentBuffers buffer_wrappers(meta_vec);
+  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 1, 0});
+    ASSERT_EQ(buffer.size(), 46656 * sizeof(double));
+    EXPECT_DOUBLE_EQ(reinterpret_cast<double*>(buffer.getMemoryPtr())[0],
+                     -116.00055555555799);
+    EXPECT_DOUBLE_EQ(reinterpret_cast<double*>(buffer.getMemoryPtr())[46655],
+                     -115.00407921372494);
+  }
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 1, 1});
+    ASSERT_EQ(buffer.size(), 46656 * sizeof(double));
+    EXPECT_DOUBLE_EQ(reinterpret_cast<double*>(buffer.getMemoryPtr())[0],
+                     -125.00055555629299);
+    EXPECT_DOUBLE_EQ(reinterpret_cast<double*>(buffer.getMemoryPtr())[46655],
+                     -124.00407921777249);
+  }
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
+    ASSERT_EQ(buffer.size(), 46656 * sizeof(float));
+    EXPECT_FLOAT_EQ(reinterpret_cast<float*>(buffer.getMemoryPtr())[0], 318.570709);
+    EXPECT_FLOAT_EQ(reinterpret_cast<float*>(buffer.getMemoryPtr())[46655],
+                    1.17549435e-38);
+  }
+  {
+    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 1});
+    ASSERT_EQ(buffer.size(), 46656 * sizeof(float));
+    EXPECT_FLOAT_EQ(reinterpret_cast<float*>(buffer.getMemoryPtr())[0], 0);
+    EXPECT_FLOAT_EQ(reinterpret_cast<float*>(buffer.getMemoryPtr())[46655], 657.200684);
+  }
 }
 
 class GripTest : public RasterTableUnitTest {
@@ -1474,13 +1788,180 @@ TEST_F(CreateTest, Auto) {
   sqlAndCompareResult("select count(*) from " + raster_ft, {{i(40000)}});
 }
 
+class S3IntegrationTest : public DBHandlerTestFixture {
+ public:
+  inline static const std::string private_server{"private_s3_raster_server"};
+  inline static const std::string public_server{"public_s3_raster_server"};
+
+  static void SetUpTestSuite() {
+    g_allow_s3_server_privileges = true;
+    heavydb_aws_sdk::init_sdk();
+    DBHandlerTestFixture::SetUpTestSuite();
+    sql("DROP SERVER IF EXISTS " + public_server);
+    sql("DROP SERVER IF EXISTS " + private_server);
+    sql(createServer(public_server, "omnisci-fsi-test-public/FsiDataFiles/"));
+    sql(createServer(private_server, "omnisci-fsi-test/FsiDataFiles/"));
+  }
+
+  static void TearDownTestSuite() {
+    sql("DROP SERVER IF EXISTS " + public_server);
+    sql("DROP SERVER IF EXISTS " + private_server);
+    heavydb_aws_sdk::shutdown_sdk();
+    g_allow_s3_server_privileges = false;
+    DBHandlerTestFixture::TearDownTestSuite();
+  }
+
+  void SetUp() override {
+    DBHandlerTestFixture::SetUp();
+    sql("DROP FOREIGN TABLE IF EXISTS raster_ft");
+    sql("DROP TABLE IF EXISTS raster_table");
+    sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER " + private_server + ";");
+  }
+
+  void TearDown() override {
+    sql("DROP FOREIGN TABLE IF EXISTS raster_ft");
+    sql("DROP TABLE IF EXISTS raster_table");
+    sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER " + private_server + ";");
+    DBHandlerTestFixture::TearDown();
+  }
+
+  static bool insufficientPrivateCredentials() {
+    return !is_valid_aws_key(get_aws_keys_from_env());
+  }
+
+  static std::string createServer(const std::string& name, const std::string& bucket) {
+    std::stringstream ss;
+    ss << "CREATE SERVER " << name << " FOREIGN DATA WRAPPER raster_file "
+       << "WITH (storage_type = 'AWS_S3', s3_bucket = '" << bucket
+       << "', AWS_REGION = 'us-west-1');";
+    return ss.str();
+  }
+
+  static void createForeignTable(const std::string& server,
+                                 const std::string& file_name = "s1b_small.tiff",
+                                 const std::string& options = "") {
+    std::stringstream ss;
+    ss << "CREATE FOREIGN TABLE raster_ft (x DOUBLE, y DOUBLE, band_1 INTEGER) SERVER "
+       << server << " WITH (file_path = '" << file_name << "'";
+    if (options != "") {
+      ss << ", " << options;
+    }
+    ss << ")";
+    sql(ss.str());
+  }
+
+  static void createUserMappingForS3(const std::string& server_name,
+                                     const std::string& access_key,
+                                     const std::string& secret_key,
+                                     const std::string session_token = "") {
+    sql("CREATE USER MAPPING FOR PUBLIC SERVER " + server_name +
+        " WITH (s3_access_key='" + access_key + "', s3_secret_key='" + secret_key +
+        (session_token.empty() ? "" : "', s3_session_token='" + session_token) + "');");
+  }
+
+  static void createTable() {
+    sql("create table raster_table (x DOUBLE, y DOUBLE, band_1 INTEGER)");
+  }
+
+  static void importTableS3() {
+    sql("COPY raster_table FROM "
+        "'s3://omnisci-fsi-test-public/FsiDataFiles/s1b_small.tiff' WITH "
+        "(source_type='raster_file', s3_region='us-west-1');");
+  }
+};
+
+TEST_F(S3IntegrationTest, Public) {
+  createForeignTable(public_server);
+  sqlAndCompareResult("select count(*) from raster_ft;", {{i(40000)}});
+}
+
+TEST_F(S3IntegrationTest, Private) {
+  if (insufficientPrivateCredentials()) {
+    GTEST_SKIP() << "Insufficient private credentials to run test";
+  }
+  const auto& env_key = get_aws_keys_from_env();
+  createUserMappingForS3(private_server, env_key.first, env_key.second);
+  createForeignTable(private_server);
+  sqlAndCompareResult("select count(*) from raster_ft;", {{i(40000)}});
+}
+
+TEST_F(S3IntegrationTest, STS) {
+  if (insufficientPrivateCredentials()) {
+    GTEST_SKIP() << "Insufficient private credentials to run test";
+  }
+  const auto& env_key = get_aws_keys_from_env();
+  const auto& server = getCatalog().getForeignServer(private_server);
+  const auto& sts_credentials = generate_sts_credentials(env_key, server);
+  createUserMappingForS3(private_server,
+                         sts_credentials.GetAccessKeyId(),
+                         sts_credentials.GetSecretAccessKey(),
+                         sts_credentials.GetSessionToken());
+  createForeignTable(private_server);
+  sqlAndCompareResult("select count(*) from raster_ft;", {{i(40000)}});
+}
+
+TEST_F(S3IntegrationTest, Import) {
+  createTable();
+  importTableS3();
+  sqlAndCompareResult("select count(*) from raster_table", {{i(40000)}});
+}
+
+TEST_F(S3IntegrationTest, MultipleFiles) {
+  createForeignTable(public_server, "geotif");
+  sqlAndCompareResult("select count(*) from raster_ft;", {{i(93312)}});
+}
+
+TEST_F(S3IntegrationTest, PathFilter) {
+  createForeignTable(public_server, "geotif", "REGEX_PATH_FILTER='.*n33.*'");
+  sqlAndCompareResult("select count(*) from raster_ft;", {{i(46656)}});
+}
+
+TEST_F(S3IntegrationTest, FileSortOrder) {
+  createForeignTable(public_server,
+                     "geotif",
+                     "FILE_SORT_ORDER_BY='REGEX', FILE_SORT_REGEX='.*w1[0-9]([0-9])'");
+  // This isnt' really testing anything beyond that the option does not error out.
+  sqlAndCompareResult("select count(*) from raster_ft;", {{i(93312)}});
+}
+
+class AppendTest : public DBHandlerTestFixture {
+ public:
+  void SetUp() override {
+    DBHandlerTestFixture::SetUp();
+    std::filesystem::remove_all(tmp_dir);
+    std::filesystem::create_directory(tmp_dir);
+    std::filesystem::copy(geo_tiff_dir + "/USGS_13_n33w116.tif", tmp_dir);
+    sql("drop foreign table if exists raster_ft");
+  }
+
+  void TearDown() override {
+    sql("drop foreign table if exists raster_ft");
+    std::filesystem::remove_all(tmp_dir);
+    DBHandlerTestFixture::TearDown();
+  }
+};
+
+TEST_F(AppendTest, Append) {
+  sql("create foreign table raster_ft (x double, y double, band_1 float) server "
+      "default_local_raster with (file_path='" +
+      tmp_dir + "', " + RDW::RASTER_WIDTH_KEY + "=216, " + RDW::RASTER_HEIGHT_KEY +
+      "=216, "
+      "refresh_update_type='append', refresh_timing_type='manual')");
+  sqlAndCompareResult("select count(*) from raster_ft", {{i(46656)}});
+  std::filesystem::copy(geo_tiff_dir + "/USGS_13_n41w125.tif", tmp_dir);
+  sql("refresh foreign tables raster_ft");
+  sqlAndCompareResult("select count(*) from raster_ft", {{i(93312)}});
+}
+
 int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);
 
   g_raster_logging = true;
 
   testing::InitGoogleTest(&argc, argv);
+  PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
 
+  tmp_dir = std::filesystem::canonical(argv[0]).parent_path().string() + "/tmp_dir";
   raster_data_dir =
       std::filesystem::canonical(argv[0]).parent_path().string() + "/" + raster_prefix;
   // 200x200, 1 band
@@ -1508,7 +1989,7 @@ int main(int argc, char** argv) {
   // Found Band 'band_1_1', with dimensions 216x216, block size 216x9, float
   // Notes: These files are interleaved, so we are reading both files into one set of
   // columns.
-  geo_tiff_dir = raster_prefix + "geotif/*.tif";
+  geo_tiff_dir = raster_prefix + "geotif";
 
   // 49 bands:
   // 'Maximum___Composite_radar_reflectivity__dB_', 20x20, block size 20x1, type: double
@@ -1574,7 +2055,11 @@ int main(int argc, char** argv) {
   // 0 is all '0's, block 1 is all '1's, etc...)
   simple_tiff_file_name = raster_data_dir + "Simple/simple.tif";
 
+  remote_tiff_file_name = "omnisci-fsi-test-public/FsiDataFiles/s1b_small.tiff";
+
   g_enable_legacy_raster_import = false;  // Use new import for comparison with HC.
+  g_raster_logging = true;
+  g_enable_s3_fsi = true;
 
   int err = 0;
   try {

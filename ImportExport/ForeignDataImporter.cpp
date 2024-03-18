@@ -948,7 +948,13 @@ ImportStatus ForeignDataImporter::importParquet(
 
 ImportStatus ForeignDataImporter::import(
     const Catalog_Namespace::SessionInfo* session_info) {
-  if (shared::is_s3_uri(copy_from_source_)) {
+  if (shared::is_s3_uri(copy_from_source_)
+#ifdef MAPD_EDITION_EE
+      // Raster DW can handle S3 without needing special help, so we want to go down the
+      // regular import path.
+      && copy_params_.source_type != SourceType::kRasterFile
+#endif
+  ) {
     return importGeneralS3(session_info);
   }
   return importGeneral(session_info);

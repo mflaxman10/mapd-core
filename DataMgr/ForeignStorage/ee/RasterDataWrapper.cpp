@@ -28,7 +28,9 @@
 #include "Geospatial/Compression.h"
 #include "Geospatial/GDAL.h"
 #include "ImportExport/DelimitedParserUtils.h"
+#include "ImportExport/Importer.h"  // Needed for gdalGetAllFilesInArchive().
 #include "ImportExport/RasterImporter.h"
+#include "Shared/JsonUtils.h"
 #include "Shared/import_helpers.h"
 #include "Shared/misc.h"
 #include "Shared/scope.h"
@@ -388,36 +390,14 @@ std::unique_ptr<T[]> cast_double_array(double* in_array, int32_t num_elems) {
   return out_array;
 }
 
-}  // namespace
-
-const std::set<std::string_view> RasterDataWrapper::supported_table_options_{
-    FILE_PATH_KEY,
-    RASTER_WIDTH_KEY,
-    RASTER_HEIGHT_KEY,
-    RASTER_POINT_ANGLE_KEY,
-    RASTER_FILTER_BANDS_KEY,
-    RASTER_POINT_TRANSFORM_KEY};
-
-const std::set<std::string_view> RasterDataWrapper::supported_user_mapping_options_{};
-
-RasterDataWrapper::RasterDataWrapper()
-    : db_id_{-1}, foreign_table_{nullptr}, user_mapping_{nullptr} {}
-
-RasterDataWrapper::RasterDataWrapper(const int db_id,
-                                     const ForeignTable* foreign_table,
-                                     const UserMapping* user_mapping)
-    : db_id_{db_id}, foreign_table_{foreign_table}, user_mapping_{user_mapping} {
-  // Dummy checks to disable unused warning for now.
-  CHECK(user_mapping_ == nullptr || user_mapping != nullptr);
-}
-
-void RasterDataWrapper::initializeChunkBoundingBoxes(const RasterShape& raster_shape,
-                                                     const ChunkShape& chunk_shape,
-                                                     int32_t num_fragments) {
-  const auto [raster_width, raster_height] = raster_shape;
-  const auto [chunk_width, chunk_height] = chunk_shape;
-  chunk_bounding_boxes_.clear();
-  chunk_bounding_boxes_.reserve(num_fragments);
+std::vector<ChunkBoundingBox> map_raster_shape_to_bounding_boxes(
+    const RasterDataWrapper::RasterShape& raster_shape,
+    const RasterDataWrapper::ChunkShape& chunk_shape,
+    const int32_t num_fragments) {
+  std::vector<ChunkBoundingBox> chunk_boxes;
+  chunk_boxes.reserve(num_fragments);
+  const auto& [raster_width, raster_height] = raster_shape;
+  const auto& [chunk_width, chunk_height] = chunk_shape;
   // The last fragment in each row/column may be smaller than the others if the raster
   // size and the chunk size are not exact multiples, so we need to re-calculate the
   // width/height for these custom fragment sizes.
@@ -427,19 +407,124 @@ void RasterDataWrapper::initializeChunkBoundingBoxes(const RasterShape& raster_s
                   y = (frag / width_in_frags) * chunk_height,
                   width = std::min(raster_width - x, chunk_width),
                   height = std::min(raster_height - y, chunk_height);
-    chunk_bounding_boxes_.emplace_back(ChunkBoundingBox(x, y, width, height));
+    chunk_boxes.emplace_back(ChunkBoundingBox(x, y, width, height));
+  }
+  return chunk_boxes;
+}
+
+RasterDataWrapper::RasterShape get_raster_shape(
+    import_export::RasterImporter& raster_importer) {
+  const auto raster_width = raster_importer.getBandsWidth();
+  const auto raster_height = raster_importer.getBandsHeight();
+  return {raster_width, raster_height};
+}
+
+std::string get_as_string(const OptionsMap& map, const std::string& key) {
+  auto it = map.find(key);
+  return (it == map.end()) ? "" : it->second;
+}
+
+std::vector<int32_t> get_file_fragment_borders_from_json(rapidjson::Document& doc) {
+  const auto& file_frag_obj = json_utils::get_member(doc, "file_fragment_borders");
+  return json_utils::get_int_vector(file_frag_obj);
+}
+
+std::vector<ChunkBoundingBox> get_chunk_bounding_boxes_from_json(
+    rapidjson::Document& doc) {
+  const auto& chunk_boxes_obj = json_utils::get_member(doc, "chunk_bounding_boxes");
+  CHECK(chunk_boxes_obj.IsArray())
+      << "value '" << chunk_boxes_obj.GetString() << "' is not an array.";
+
+  std::vector<ChunkBoundingBox> chunk_boxes;
+  for (rapidjson::SizeType i = 0; i < chunk_boxes_obj.Size(); ++i) {
+    const auto& chunk_obj = chunk_boxes_obj[i];
+    chunk_boxes.emplace_back(json_utils::get_int_member(chunk_obj, "x"),
+                             json_utils::get_int_member(chunk_obj, "y"),
+                             json_utils::get_int_member(chunk_obj, "width"),
+                             json_utils::get_int_member(chunk_obj, "height"));
+  }
+  return chunk_boxes;
+}
+}  // namespace
+
+const std::set<std::string_view> RasterDataWrapper::supported_table_options_{
+    RASTER_WIDTH_KEY,
+    RASTER_HEIGHT_KEY,
+    RASTER_POINT_ANGLE_KEY,
+    RASTER_FILTER_BANDS_KEY,
+    RASTER_POINT_TRANSFORM_KEY};
+
+RasterDataWrapper::RasterDataWrapper()
+    : db_id_{-1}, foreign_table_{nullptr}, user_mapping_{nullptr} {}
+
+RasterDataWrapper::RasterDataWrapper(const int db_id,
+                                     const ForeignTable* foreign_table,
+                                     const UserMapping* user_mapping)
+    : db_id_{db_id}, foreign_table_{foreign_table}, user_mapping_{user_mapping} {}
+
+void RasterDataWrapper::initializeRasterImporter(
+    import_export::RasterImporter& raster_importer,
+    const std::string& file) {
+  auto& server = foreign_table_->foreign_server;
+  try {
+    gdal::init();
+    if (user_mapping_) {
+      CHECK(server);
+      using ADW = AbstractFileStorageDataWrapper;
+      const auto& options = user_mapping_->getUnencryptedOptions();
+      const auto aws_region = server->getOptionAsString(ADW::AWS_REGION_KEY);
+      const auto s3_endpoint = server->getOptionAsString(ADW::S3_ENDPOINT);
+      const auto s3_access_key = get_as_string(options, ADW::S3_ACCESS_KEY);
+      const auto s3_secret_key = get_as_string(options, ADW::S3_SECRET_KEY);
+      const auto s3_session_token = get_as_string(options, ADW::S3_SESSION_TOKEN);
+      gdal::setAuthorizationTokens(
+          aws_region, s3_endpoint, s3_access_key, s3_secret_key, s3_session_token);
+    }
+
+    raster_importer.detect(file,
+                           getRasterFilterBands(),  // specified band names
+                           "",                      // specified band dimensions
+                           getPointType(),
+                           getRasterPointTransform(),
+                           hasComputeAngle(),
+                           true,  // throw on error
+                           {}     // metadata column info
+    );
+
+    // TODO(Misiu): Single thread for now.
+    // This doesn't import band data, it's loading things like transformation functions
+    // which we will need to generate point data.
+    size_t max_threads{1};
+    raster_importer.import(max_threads, true);
+  } catch (const std::runtime_error& e) {
+    throw ForeignStorageException(e.what());
+  }
+
+  if (g_raster_logging) {
+    const auto point_names_and_sql_types = raster_importer.getPointNamesAndSQLTypes();
+    const auto band_names_and_types = raster_importer.getBandNamesAndSQLTypes();
+    std::stringstream ss;
+    ss << "col names and sql types in raster file: {";
+    for (const auto& names_and_sql_types :
+         {point_names_and_sql_types, band_names_and_types}) {
+      for (const auto& [col_name, sql_type] : names_and_sql_types) {
+        ss << col_name << ": " << sql_type << ", ";
+      }
+    }
+    LOG_IF(INFO, g_raster_logging) << ss.str() << "}";
   }
 }
 
 std::pair<ProjectedPoint, ProjectedPoint> RasterDataWrapper::getPointChunkMinMax(
-    const ChunkBoundingBox& chunk_box) const {
+    const ChunkBoundingBox& chunk_box,
+    import_export::RasterImporter& raster_importer) const {
   ProjectedLon lon_min = std::numeric_limits<double_t>::max(),
                lon_max = std::numeric_limits<double_t>::lowest();
   ProjectedLat lat_min = std::numeric_limits<double_t>::max(),
                lat_max = std::numeric_limits<double_t>::lowest();
   const auto boarder_points = get_boarder_points(chunk_box);
   for (const auto& [x, y] : boarder_points) {
-    const auto& [dx, dy] = raster_importer_.getProjectedPixelCoord(0, x, y);
+    const auto& [dx, dy] = raster_importer.getProjectedPixelCoord(0, x, y);
     lon_min = std::min(dx, lon_min);
     lon_max = std::max(dx, lon_max);
     lat_min = std::min(dy, lat_min);
@@ -460,6 +545,7 @@ RasterDataWrapper::createPointChunkMetadata(const ChunkKey& first_key,
   const auto frag_id = first_key[CHUNK_KEY_FRAGMENT_IDX];
   const auto chunk_box = chunk_bounding_boxes_.at(frag_id);
   const auto num_pixels = chunk_box.num_pixels;
+  auto& raster_importer = getRasterImporter(frag_id);
 
   if (first_type.get_type() == kPOINT) {
     CHECK_EQ(second_type.get_type(), kARRAY);
@@ -474,7 +560,8 @@ RasterDataWrapper::createPointChunkMetadata(const ChunkKey& first_key,
             get_placeholder_metadata(second_type, num_pixels)};
   } else {
     CHECK_EQ(first_type.get_type(), second_type.get_type());
-    const auto [lon_min_max, lat_min_max] = getPointChunkMinMax(chunk_box);
+    const auto [lon_min_max, lat_min_max] =
+        getPointChunkMinMax(chunk_box, raster_importer);
     if (first_type.get_type() == kDOUBLE) {
       return std::make_pair(
           create_metadata_from_double<double_t>(first_type, num_pixels, lon_min_max),
@@ -557,67 +644,95 @@ void RasterDataWrapper::initializeColumns() {
   }
 }
 
+std::vector<std::string> RasterDataWrapper::getFilesFromPath() const {
+  auto timer = DEBUG_TIMER(__func__);
+  std::vector<std::string> found_file_paths;
+  const auto file_path = getFullFilePath(foreign_table_);
+  const auto file_path_options = getFilePathOptions(foreign_table_);
+  return shared::local_glob_filter_sort_files(file_path, file_path_options);
+}
+
+std::vector<std::string> RasterDataWrapper::getS3FilteredFiles() const {
+  CHECK(foreign_table_);
+  auto server = foreign_table_->foreign_server;
+  CHECK(server);
+  CHECK_EQ(server->getOptionAsString(STORAGE_TYPE_KEY), S3_STORAGE_TYPE);
+
+  std::vector<std::string> file_paths;
+  auto file_path = "/vsis3/" + getFullFilePath(foreign_table_);
+  using ADW = AbstractFileStorageDataWrapper;
+  import_export::CopyParams copy_params;
+  if (user_mapping_) {
+    const auto& options = user_mapping_->getUnencryptedOptions();
+    copy_params.s3_region = server->getOptionAsString(ADW::AWS_REGION_KEY);
+    copy_params.s3_endpoint = server->getOptionAsString(ADW::S3_ENDPOINT);
+    copy_params.s3_access_key = get_as_string(options, ADW::S3_ACCESS_KEY);
+    copy_params.s3_secret_key = get_as_string(options, ADW::S3_SECRET_KEY);
+    copy_params.s3_session_token = get_as_string(options, ADW::S3_SESSION_TOKEN);
+  }
+  if (!Geospatial::GDAL::supportsNetworkFileAccess()) {
+    throw ForeignStorageException{
+        "S3 geo file import not supported! Update to GDAL 2.2 or later!"};
+  }
+  auto s3_files =
+      import_export::Importer::gdalGetAllFilesInArchive(file_path, copy_params);
+  if (s3_files.empty()) {
+    // File was not a directory, so assume single file.
+    file_paths.emplace_back(file_path);
+  } else {
+    auto filtered_files =
+        shared::glob_filter_sort_files(s3_files, getFilePathOptions(foreign_table_));
+    for (const auto& file : filtered_files) {
+      file_paths.emplace_back(file_path + "/" + file);
+    }
+  }
+  return file_paths;
+}
+
 void RasterDataWrapper::populateChunkMetadata(
     ChunkMetadataVector& chunk_metadata_vector) {
+  clearWrapperData();
+
   // Needs a list of columns and will identify which of them are point vs band columns.
   initializeColumns();
 
-  // TODO(Misiu): Multiple files.
-  try {
-    raster_importer_.detect(getFilePath(),
-                            getRasterFilterBands(),  // specified band names
-                            "",                      // specified band dimensions
-                            getPointType(),
-                            getRasterPointTransform(),
-                            hasComputeAngle(),
-                            true,  // throw on error
-                            {}     // metadata column info
-    );
+  std::vector<std::string> file_paths =
+      (foreign_table_->foreign_server->getOptionAsString(STORAGE_TYPE_KEY) ==
+       S3_STORAGE_TYPE)
+          ? getS3FilteredFiles()
+          : getFilesFromPath();
 
-    // TODO(Misiu): Single thread for now.
-    // This doesn't import band data, it's loading things like transformation functions
-    // which we will need to generate point data.
-    size_t max_threads{1};
-    raster_importer_.import(max_threads, true);
-  } catch (const std::runtime_error& e) {
-    throw ForeignStorageException(e.what());
-  }
-
-  if (g_raster_logging) {
-    const auto point_names_and_sql_types = raster_importer_.getPointNamesAndSQLTypes();
-    const auto band_names_and_types = raster_importer_.getBandNamesAndSQLTypes();
-    std::stringstream ss;
-    ss << "col names and sql types in raster file:\n";
-    for (const auto& names_and_sql_types :
-         {point_names_and_sql_types, band_names_and_types}) {
-      for (const auto& [col_name, sql_type] : names_and_sql_types) {
-        ss << "  " << col_name << ": " << sql_type << "\n";
-      }
-    }
-    LOG_IF(INFO, g_raster_logging) << ss.str();
-  }
-
-  const ChunkShape chunk_shape{getChunkWidth(), getChunkHeight()};
-
-  LOG_IF(INFO, g_raster_logging) << "chunk_width = " << chunk_shape.width
-                                 << ", chunk_height = " << chunk_shape.height
-                                 << " raster_point_compute_angle = " << hasComputeAngle();
-
-  const auto raster_shape = getRasterShape();
-
-  LOG_IF(INFO, g_raster_logging)
-      << "num_pixels_per_chunk = " << chunk_shape.getNumPixels() << ", "
-      << "raster_num_pixels = " << raster_shape.getNumPixels();
-
-  const auto num_fragments = how_many_chunks_fit_into_raster(raster_shape, chunk_shape);
-  initializeChunkBoundingBoxes(raster_shape, chunk_shape, num_fragments);
-
+  auto num_fragments = mapFilesToWrapper(file_paths);
   initializeMetadataMap(num_fragments);
 
   // Copy the output.
   for (const auto& [key, metadata] : chunk_metadata_map_) {
     chunk_metadata_vector.emplace_back(std::make_pair(key, metadata));
   }
+}
+
+import_export::RasterImporter& RasterDataWrapper::getRasterImporter(
+    int32_t frag_id) const {
+  CHECK_EQ(file_fragment_borders_.size(), importers_.size())
+      << "mismatch between number of files and number of importers.";
+  for (auto i = 0U; i < file_fragment_borders_.size(); ++i) {
+    if (frag_id < file_fragment_borders_.at(i)) {
+      return *(importers_.at(i));
+    }
+  }
+  return *(importers_.at(importers_.size() - 1));
+}
+
+std::map<UnprojectedPoint, import_export::RasterImporter::CoordBuffers>&
+RasterDataWrapper::getCoordinateCache(int32_t frag_id) {
+  CHECK_EQ(file_fragment_borders_.size(), coordinate_caches_.size())
+      << "mismatch between number of files and number of coordinate caches.";
+  for (auto i = 0U; i < file_fragment_borders_.size(); ++i) {
+    if (frag_id < file_fragment_borders_.at(i)) {
+      return coordinate_caches_.at(i);
+    }
+  }
+  return coordinate_caches_.at(coordinate_caches_.size() - 1);
 }
 
 void RasterDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_buffers,
@@ -630,7 +745,9 @@ void RasterDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_bu
       continue;
     }
 
-    if (const auto col_id = key[CHUNK_KEY_COLUMN_IDX]; isPointColumn(col_id)) {
+    const auto& [db_id, tb_id, col_id, frag_id] = split_key(key);
+
+    if (isPointColumn(col_id)) {
       AbstractBuffer* idx_buffer = nullptr;
       if (is_varlen_data_key(key)) {
         ChunkKey idx_key = key;
@@ -658,15 +775,89 @@ ChunkMetadataVector RasterDataWrapper::getCurrentMetadata() const {
 }
 
 std::string RasterDataWrapper::getSerializedDataWrapper() const {
-  return "";
+  std::stringstream ss;
+  ss << "{";
+  ss << "\"file_fragment_borders\": [";
+  std::string delim = "";
+  for (const auto& border : file_fragment_borders_) {
+    ss << delim << border;
+    delim = ", ";
+  }
+  ss << "], ";
+
+  ss << "\"chunk_bounding_boxes\": [";
+  delim = "";
+  for (const auto& chunk_box : chunk_bounding_boxes_) {
+    ss << delim << "{"
+       << "\"x\": " << chunk_box.x_offset << ", \"y\": " << chunk_box.y_offset
+       << ", \"width\": " << chunk_box.width << ", \"height\": " << chunk_box.height
+       << "}";
+    delim = ", ";
+  }
+  ss << "]";
+  ss << "}";
+  return ss.str();
+}
+
+import_export::RasterImporter* RasterDataWrapper::createNewImporter() {
+  // We need a coordinate cache for every importer.
+  coordinate_caches_.emplace_back(
+      std::map<UnprojectedPoint, import_export::RasterImporter::CoordBuffers>{});
+  auto raster_importer_ptr =
+      importers_.emplace_back(std::make_unique<import_export::RasterImporter>()).get();
+  CHECK_EQ(importers_.size(), coordinate_caches_.size());
+  return raster_importer_ptr;
 }
 
 void RasterDataWrapper::restoreDataWrapperInternals(
-    const std::string& file_path,
-    const ChunkMetadataVector& chunk_metadata) {}
+    const std::string& wrapper_file_path,
+    const ChunkMetadataVector& chunk_metadata) {
+  clearWrapperData();
+  // TODO(Misiu): Validate schema before initializing columns.
+  initializeColumns();
+
+  // Read recoverable fields from the serialized json file.
+  auto doc = json_utils::read_from_file(wrapper_file_path);
+  if (!doc.IsObject()) {
+    throw json_utils::json_schema_error("Document is not an object.");
+  }
+  file_fragment_borders_ = get_file_fragment_borders_from_json(doc);
+  chunk_bounding_boxes_ = get_chunk_bounding_boxes_from_json(doc);
+
+  // Create new importers for each file.
+  std::vector<std::string> file_paths =
+      (foreign_table_->foreign_server->getOptionAsString(STORAGE_TYPE_KEY) ==
+       S3_STORAGE_TYPE)
+          ? getS3FilteredFiles()
+          : getFilesFromPath();
+
+  for (auto file : file_paths) {
+    auto raster_importer = createNewImporter();
+    initializeRasterImporter(*raster_importer, file);
+  }
+
+  // Restore metadata.
+  for (const auto& [key, meta] : chunk_metadata) {
+    chunk_metadata_map_[key] = meta;
+  }
+
+  // Check that the objects we recovered match what we expect in the metadata.
+  if (importers_.size() != file_fragment_borders_.size()) {
+    throw std::runtime_error{"Unexpected number of files mapped in restored wrapper."};
+  }
+  if (coordinate_caches_.size() != file_fragment_borders_.size()) {
+    throw std::runtime_error{
+        "Unexpected number of caches maped to files in restored wrapper."};
+  }
+  if (chunk_bounding_boxes_.size() * cds_.size() != chunk_metadata.size()) {
+    throw std::runtime_error{"Unexpected metadata mapping when restoring wrapper."};
+  }
+
+  is_restored_ = true;
+}
 
 bool RasterDataWrapper::isRestored() const {
-  return false;
+  return is_restored_;
 }
 
 void RasterDataWrapper::validateSchema(const std::list<ColumnDescriptor>& columns,
@@ -678,9 +869,6 @@ void RasterDataWrapper::validateSchema(const std::list<ColumnDescriptor>& column
   validate_raster_point_transform_option(columns, *foreign_table);
 }
 
-void RasterDataWrapper::validateServerOptions(const ForeignServer* foreign_server) const {
-}
-
 void RasterDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
   CHECK(foreign_table);
   AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
@@ -689,16 +877,17 @@ void RasterDataWrapper::validateTableOptions(const ForeignTable* foreign_table) 
 }
 
 const std::set<std::string_view>& RasterDataWrapper::getSupportedTableOptions() const {
-  return supported_table_options_;
+  static const auto supported_table_options = getAllTableOptions();
+  return supported_table_options;
 }
 
-void RasterDataWrapper::validateUserMappingOptions(
-    const UserMapping* user_mapping,
-    const ForeignServer* foreign_server) const {}
-
-const std::set<std::string_view>& RasterDataWrapper::getSupportedUserMappingOptions()
-    const {
-  return supported_user_mapping_options_;
+std::set<std::string_view> RasterDataWrapper::getAllTableOptions() const {
+  std::set<std::string_view> supported_table_options(
+      AbstractFileStorageDataWrapper::getSupportedTableOptions().begin(),
+      AbstractFileStorageDataWrapper::getSupportedTableOptions().end());
+  supported_table_options.insert(supported_table_options_.begin(),
+                                 supported_table_options_.end());
+  return supported_table_options;
 }
 
 void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& key) {
@@ -708,6 +897,7 @@ void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& 
   const auto& type = cd_type.get_type();
   const auto& num_pixels = chunk_box.num_pixels;
   const auto band_idx = col_id - num_point_columns_ - 1;  // -1 to start at base 0.
+  auto& raster_importer = getRasterImporter(frag_id);
 
   buffer->setSqlType(cd_type);
   buffer->initEncoder(cd_type);
@@ -718,13 +908,13 @@ void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& 
   auto byte_buffer = byte_buf_ptr.get();
 
   try {
-    raster_importer_.getRawPixelsFineGrained(0, band_idx, chunk_box, type, byte_buffer);
+    raster_importer.getRawPixelsFineGrained(0, band_idx, chunk_box, type, byte_buffer);
   } catch (std::runtime_error& e) {
     LOG(ERROR) << "could not get raw pixels: " << e.what();
     return;
   }
 
-  const auto [null_value, null_value_valid] = raster_importer_.getBandNullValue(band_idx);
+  const auto [null_value, null_value_valid] = raster_importer.getBandNullValue(band_idx);
   if (null_value_valid) {
     replace_raster_nulls(byte_buffer, num_pixels, null_value, type);
   }
@@ -804,25 +994,22 @@ void RasterDataWrapper::importPointChunk(AbstractBuffer* buffer,
   }
 }
 
-std::string RasterDataWrapper::getFilePath() const {
-  CHECK(foreign_table_);
-  return foreign_table_->getOption(FILE_PATH_KEY).value();
-}
-
-int32_t RasterDataWrapper::getChunkWidth() const {
+int32_t RasterDataWrapper::getChunkWidth(
+    const import_export::RasterImporter& raster_importer) const {
   CHECK(foreign_table_);
   auto option = foreign_table_->getOption(RASTER_WIDTH_KEY);
   if (!option.has_value()) {
-    return raster_importer_.getBlockWidth();
+    return raster_importer.getBlockWidth();
   }
   return std::stoi(foreign_table_->getOption(RASTER_WIDTH_KEY).value());
 }
 
-int32_t RasterDataWrapper::getChunkHeight() const {
+int32_t RasterDataWrapper::getChunkHeight(
+    const import_export::RasterImporter& raster_importer) const {
   CHECK(foreign_table_);
   auto option = foreign_table_->getOption(RASTER_HEIGHT_KEY);
   if (!option.has_value()) {
-    return raster_importer_.getBlockHeight();
+    return raster_importer.getBlockHeight();
   }
   return std::stoi(foreign_table_->getOption(RASTER_HEIGHT_KEY).value());
 }
@@ -843,10 +1030,47 @@ std::string RasterDataWrapper::getRasterFilterBands() const {
   return filter_option.has_value() ? filter_option.value() : "";
 }
 
-RasterDataWrapper::RasterShape RasterDataWrapper::getRasterShape() const {
-  const auto raster_width = raster_importer_.getBandsWidth();
-  const auto raster_height = raster_importer_.getBandsHeight();
-  return {raster_width, raster_height};
+void RasterDataWrapper::clearWrapperData() {
+  importers_.clear();
+  file_fragment_borders_.clear();
+  cds_.clear();
+  chunk_bounding_boxes_.clear();
+  coordinate_caches_.clear();
+  chunk_metadata_map_.clear();
+}
+
+int32_t RasterDataWrapper::mapFilesToWrapper(const std::vector<std::string>& files) {
+  int32_t total_num_fragments = 0;
+  for (auto file : files) {
+    auto raster_importer = createNewImporter();
+    initializeRasterImporter(*raster_importer, file);
+
+    const ChunkShape chunk_shape{getChunkWidth(*raster_importer),
+                                 getChunkHeight(*raster_importer)};
+
+    const auto raster_shape = get_raster_shape(*raster_importer);
+
+    LOG_IF(INFO, g_raster_logging)
+        << "Chunk Shape: {"
+        << "width = " << chunk_shape.width << ", height = " << chunk_shape.height
+        << ", num_pixels = " << chunk_shape.getNumPixels()
+        << ", point_compute_angle = " << hasComputeAngle() << "}";
+    LOG_IF(INFO, g_raster_logging)
+        << "Raster Shape: {"
+        << "width = " << raster_shape.width << ", height = " << raster_shape.height
+        << ", num_pixels = " << raster_shape.getNumPixels() << "}";
+
+    auto num_fragments = how_many_chunks_fit_into_raster(raster_shape, chunk_shape);
+    total_num_fragments += num_fragments;
+    file_fragment_borders_.emplace_back(total_num_fragments);
+
+    auto new_boxes =
+        map_raster_shape_to_bounding_boxes(raster_shape, chunk_shape, num_fragments);
+    for (const auto& chunk_box : new_boxes) {
+      chunk_bounding_boxes_.emplace_back(chunk_box);
+    }
+  }
+  return total_num_fragments;
 }
 
 bool RasterDataWrapper::isPointColumn(int32_t column_idx) const {
@@ -869,9 +1093,11 @@ void RasterDataWrapper::cacheMetadata(const ChunkKey& key,
 CoordBuffers& RasterDataWrapper::getCoords(const ChunkBoundingBox& chunk_box,
                                            const int32_t frag_id) {
   const auto [x_start, y_start, width, height, num_pixels] = chunk_box;
+  auto& raster_importer = getRasterImporter(frag_id);
+  auto& coordinate_cache = getCoordinateCache(frag_id);
   // Cache point data as x and y are created simultaneously.
   auto cached_point = UnprojectedPoint(x_start, y_start);
-  if (cached_coords_.count(cached_point) < 1) {
+  if (coordinate_cache.count(cached_point) < 1) {
     if (hasComputeAngle()) {
       // Calculating the compute angle is dependent on all x values before it (back to
       // 0), so if we are calculating a compute angle we need to also do all x values
@@ -885,41 +1111,41 @@ CoordBuffers& RasterDataWrapper::getCoords(const ChunkBoundingBox& chunk_box,
         const auto uniform_width = chunk_bounding_boxes_.at(frag_id - 1).width;
         auto cur_point = UnprojectedPoint(0, y_start);
         ChunkBoundingBox cur_chunk_box(0, y_start, uniform_width, height);
-        if (cached_coords_.count(cur_point) < 1) {
-          cached_coords_.emplace(std::make_pair(
+        if (coordinate_cache.count(cur_point) < 1) {
+          coordinate_cache.emplace(std::make_pair(
               cur_point,
-              raster_importer_.getProjectedPixelCoordChunks(cur_chunk_box, true)));
+              raster_importer.getProjectedPixelCoordChunks(cur_chunk_box, true)));
         }
         // Iterate through rest of the chunks in this scanline up to the current one.
         for (int x = uniform_width; x < x_start; x += uniform_width) {
-          auto& [prev_lons, prev_lats, _] = cached_coords_.at(cur_point);
+          auto& [prev_lons, prev_lats, _] = coordinate_cache.at(cur_point);
           cur_point = UnprojectedPoint(x, y_start);
           ChunkBoundingBox prev_chunk_box = cur_chunk_box;
           cur_chunk_box = ChunkBoundingBox(x, y_start, uniform_width, height);
-          if (cached_coords_.count(cur_point) < 1) {
-            cached_coords_.emplace(std::make_pair(
+          if (coordinate_cache.count(cur_point) < 1) {
+            coordinate_cache.emplace(std::make_pair(
                 cur_point,
-                raster_importer_.getProjectedPixelCoordChunks(cur_chunk_box,
-                                                              true,
-                                                              prev_lons.get(),
-                                                              prev_lats.get(),
-                                                              &prev_chunk_box)));
+                raster_importer.getProjectedPixelCoordChunks(cur_chunk_box,
+                                                             true,
+                                                             prev_lons.get(),
+                                                             prev_lats.get(),
+                                                             &prev_chunk_box)));
           }
         }
         // Finally cache the actual chunk we are fetching (which may have a unique width).
-        auto& [prev_lons, prev_lats, _] = cached_coords_.at(cur_point);
-        cached_coords_.emplace(std::make_pair(
+        auto& [prev_lons, prev_lats, _] = coordinate_cache.at(cur_point);
+        coordinate_cache.emplace(std::make_pair(
             cached_point,
-            raster_importer_.getProjectedPixelCoordChunks(
+            raster_importer.getProjectedPixelCoordChunks(
                 chunk_box, true, prev_lons.get(), prev_lats.get(), &cur_chunk_box)));
-        return cached_coords_.at(cached_point);
+        return coordinate_cache.at(cached_point);
       }
     }
-    cached_coords_.emplace(std::make_pair(
+    coordinate_cache.emplace(std::make_pair(
         cached_point,
-        raster_importer_.getProjectedPixelCoordChunks(chunk_box, hasComputeAngle())));
+        raster_importer.getProjectedPixelCoordChunks(chunk_box, hasComputeAngle())));
   }
-  return cached_coords_.at(cached_point);
+  return coordinate_cache.at(cached_point);
 }
 
 import_export::RasterImporter::PointTransform RasterDataWrapper::getRasterPointTransform()

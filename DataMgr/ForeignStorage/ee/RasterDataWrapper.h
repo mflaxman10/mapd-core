@@ -53,6 +53,9 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   // safety.
   struct RasterShape : public Shape {
     using Shape::Shape;
+    bool operator==(const RasterShape& other) {
+      return (width == other.width) && (height == other.height);
+    }
   };
 
   struct ChunkShape : public Shape {
@@ -73,38 +76,35 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   bool isRestored() const override;
   void validateSchema(const std::list<ColumnDescriptor>& columns,
                       const ForeignTable* foreign_table) const override;
-  void validateServerOptions(const ForeignServer* foreign_server) const override;
   void validateTableOptions(const ForeignTable* foreign_table) const override;
   const std::set<std::string_view>& getSupportedTableOptions() const override;
-  void validateUserMappingOptions(const UserMapping* user_mapping,
-                                  const ForeignServer* foreign_server) const override;
-  const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
   ChunkMetadataVector getCurrentMetadata() const;
 
  private:
   static const std::set<std::string_view> supported_table_options_;
-  static const std::set<std::string_view> supported_user_mapping_options_;
 
   void initializeChunkBoundingBoxes(const RasterShape& raster_shape,
                                     const ChunkShape& chunk_shape,
                                     int32_t num_fragments);
 
-  std::string getFilePath() const;
-  int32_t getChunkWidth() const;
-  int32_t getChunkHeight() const;
+  int32_t getChunkWidth(const import_export::RasterImporter&) const;
+  int32_t getChunkHeight(const import_export::RasterImporter&) const;
   import_export::RasterImporter::PointType getPointType() const;
   bool hasComputeAngle() const;
-  RasterShape getRasterShape() const;
   bool isPointColumn(int32_t column_idx) const;
   bool isAngleColumn(int32_t column_idx) const;
   std::string getRasterFilterBands() const;
   import_export::RasterImporter::PointTransform getRasterPointTransform() const;
+  std::vector<std::string> getFilesFromPath() const;
+  std::vector<std::string> getS3FilteredFiles() const;
+  import_export::RasterImporter& getRasterImporter(int32_t frag_id) const;
 
   void validateHeight(const ForeignTable*) const;
   void validateWidth(const ForeignTable*) const;
 
   std::pair<ProjectedPoint, ProjectedPoint> getPointChunkMinMax(
-      const import_export::RasterImporter::ChunkBoundingBox& chunk_box) const;
+      const import_export::RasterImporter::ChunkBoundingBox& chunk_box,
+      import_export::RasterImporter& raster_importer) const;
   std::pair<std::shared_ptr<ChunkMetadata>, std::shared_ptr<ChunkMetadata>>
   createPointChunkMetadata(const ChunkKey& first_key,
                            const SQLTypeInfo& first_type,
@@ -125,6 +125,16 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
 
   void cacheMetadata(const ChunkKey& key, const std::shared_ptr<ChunkMetadata>& meta);
 
+  void clearWrapperData();
+  int32_t mapFilesToWrapper(const std::vector<std::string>& files);
+  void initializeRasterImporter(import_export::RasterImporter& raster_importer,
+                                const std::string& file);
+
+  import_export::RasterImporter* createNewImporter();
+  std::map<UnprojectedPoint, import_export::RasterImporter::CoordBuffers>&
+  getCoordinateCache(int32_t frag_id);
+  std::set<std::string_view> getAllTableOptions() const;
+
   // TODO(Misiu): It would be good to turn these all into const references, except
   // that the ForeignDataWrapperFactory expects to create "abstract" wrappers with no
   // foreign table attached.
@@ -132,12 +142,15 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   const ForeignTable* foreign_table_;
   const UserMapping* user_mapping_;
 
-  import_export::RasterImporter raster_importer_;
+  std::vector<std::unique_ptr<import_export::RasterImporter>> importers_;
+  std::vector<int32_t> file_fragment_borders_;
   std::vector<const ColumnDescriptor*> cds_;
   std::vector<import_export::RasterImporter::ChunkBoundingBox> chunk_bounding_boxes_;
-  std::map<UnprojectedPoint, import_export::RasterImporter::CoordBuffers> cached_coords_;
+  std::vector<std::map<UnprojectedPoint, import_export::RasterImporter::CoordBuffers>>
+      coordinate_caches_;  // Each raster file has a separate cache, hence vector of map.
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
 
   int32_t num_point_columns_{0};
+  bool is_restored_{false};
 };
 }  // namespace foreign_storage

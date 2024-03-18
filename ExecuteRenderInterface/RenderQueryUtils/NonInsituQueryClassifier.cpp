@@ -1,8 +1,6 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
 
-#include <optional>
-#include <variant>
-
+#include "GfxDriver/RenderLogger.h"
 #include "QueryEngine/Visitors/RelRexDagVisitor.h"
 
 namespace QueryRenderer {
@@ -44,6 +42,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
    * forced, or direct
    */
   void classify(const RelScanTree& rel_scan_tree) {
+    RENDER_LOG_SCOPE();
     if (!rel_scan_tree.size()) {
       // no direct table scan nodes are found in the tree, which means all outputs are
       // descendants of aggregates, so we are able to say this is a non-insitu render.
@@ -76,9 +75,21 @@ class NonInsituClassifier : public RelRexDagVisitor {
    * or RelCompound node
    */
   void visitTopLevelNode(const RelProject& top_level_project) {
+    // Check for simple projections where the input is a RelSort node
+    // These queries will end up in CPU memory so should be treated as non-insitu
+    // See [QE-1148] for motivation
+    if (top_level_project.isSimple()) {
+      CHECK_EQ(size_t(1), top_level_project.inputCount());
+      auto const input_ra = top_level_project.getInput(0);
+      if (dynamic_cast<const RelSort*>(input_ra)) {
+        render_info_.setNonInSitu();
+        return;
+      }
+    }
+
     CHECK_EQ(output_column_aggregate_deps_.size(), 0u);
 
-    // get the size of the RexScalar outputs of the projec/compound
+    // get the size of the RexScalar outputs of the project/compound
     auto const scalar_size = top_level_project.size();
     CHECK_EQ(top_level_project.getFields().size(), scalar_size);
 

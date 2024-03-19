@@ -42,8 +42,11 @@ struct SQLSelectedTablesBuilder {
   // sql_selected_tables is the resulting list of selected-from tables
   ::QueryRenderer::SQLSelectedTableContainer& sql_selected_tables;
 
-  SQLSelectedTablesBuilder() = delete;
-  SQLSelectedTablesBuilder(const SQLSelectedTablesBuilder&) = delete;
+  explicit SQLSelectedTablesBuilder(
+      RenderQueryRunner& parent_render_query_runner,
+      QueryRenderer::SQLSelectedTableContainer& sql_selected_tables)
+      : parent_render_query_runner{parent_render_query_runner}
+      , sql_selected_tables{sql_selected_tables} {}
   SQLSelectedTablesBuilder& operator=(const SQLSelectedTablesBuilder&) = delete;
 
   // pushes a new selected-from table onto the back of the list

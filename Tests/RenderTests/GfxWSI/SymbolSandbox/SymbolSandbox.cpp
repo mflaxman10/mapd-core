@@ -844,9 +844,8 @@ void SymbolSandbox::drawSymbolEditor() {
     ImGui::PopItemWidth();
 
     // Vertex table
-    static constexpr ImGuiTableFlags flags = ImGuiTableColumnFlags_WidthStretch |
-                                             ImGuiTableFlags_Borders |
-                                             ImGuiTableFlags_RowBg;
+    static constexpr ImGuiTableFlags flags =
+        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg;
     const int kNumColumns = 2;
     const int kColumnWidth = 200;
     if (ImGui::BeginTable("Symbol Definition", kNumColumns, flags)) {

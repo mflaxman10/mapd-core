@@ -50,14 +50,24 @@ class StagingContext : boost::noncopyable {
 
   void getBufferData(const Buffer& src_buffer, void* dst_data, const uint64_t num_bytes);
 
+  struct LockedStagingBuffer {
+    void* buffer;
+    std::unique_lock<std::mutex> lock;
+  };
+
   // Get a host visible staging buffer that can be mapped
-  [[nodiscard]] void* acquireStagingBuffer(uint64_t size);
+  // The returned object contains a lock which ensures that only
+  // one buffer can be acquired from this context at a time
+  [[nodiscard]] LockedStagingBuffer acquireStagingBuffer(uint64_t size);
 
   // Release the staging buffer, automatically copying the data to
   // the destination buffer/image, which must be device local
   // pass nullptr to skip copy
-  void releaseStagingBuffer(Buffer* dest_buffer, uint64_t dst_offset);
-  void releaseStagingBuffer(Texture* dest_texture);
+  void releaseStagingBuffer(LockedStagingBuffer&& locked_staging_buffer,
+                            Buffer* dest_buffer,
+                            uint64_t dst_offset);
+  void releaseStagingBuffer(LockedStagingBuffer&& locked_staging_buffer,
+                            Texture* dest_texture);
 
   void waitForCompletion();
 
@@ -73,6 +83,7 @@ class StagingContext : boost::noncopyable {
   void* staging_buffer_small_mapped_ptr_;
   StagingBuffer active_buffer_;
   uint64_t acquire_size_;
+  std::mutex staging_buffer_mutex_;
 
   VulkanCommandBuffer* beginCommandRecording(SubmitQueue submit_queue);
   void submitCommandSequence(
@@ -95,7 +106,7 @@ class StagingContext : boost::noncopyable {
                             const uint32_t layer_count,
                             ImageLayout final_layout);
 
-  void releaseActiveBuffer();
+  void releaseActiveBuffer(LockedStagingBuffer&& locked_staging_buffer);
   HostVisibleBufferWrapper* getActiveBuffer() const;
 };
 

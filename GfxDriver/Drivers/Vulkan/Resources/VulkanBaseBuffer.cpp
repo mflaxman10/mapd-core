@@ -278,11 +278,16 @@ void VulkanBaseBuffer::updateSubData(const void* data,
   // map buffer
   void* buffer_data = nullptr;
 
+  StagingContext::LockedStagingBuffer locked_staging_buffer;
   if (isMappable()) {
+    // @TODO(se) we may need a way to lock HV buffers but not yet
+    // StagingContext uses one internally for the "small" buffer
+    // so beware of nested locks when this is done
     VulkanHostVisibleBufferWrapper::mapImpl(*this, &buffer_data);
     buffer_data = (void*)((unsigned char*)buffer_data + byte_offset);
   } else {
-    buffer_data = vk_device.getStagingContext().acquireStagingBuffer(num_bytes);
+    locked_staging_buffer = vk_device.getStagingContext().acquireStagingBuffer(num_bytes);
+    buffer_data = locked_staging_buffer.buffer;
   }
   CHECK(buffer_data);
 
@@ -291,7 +296,8 @@ void VulkanBaseBuffer::updateSubData(const void* data,
     if (isMappable()) {
       VulkanHostVisibleBufferWrapper::unmapImpl(*this);
     } else {
-      vk_device.getStagingContext().releaseStagingBuffer(this, byte_offset);
+      vk_device.getStagingContext().releaseStagingBuffer(
+          std::move(locked_staging_buffer), this, byte_offset);
     }
   };
 

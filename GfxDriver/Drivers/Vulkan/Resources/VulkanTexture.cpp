@@ -427,11 +427,13 @@ void VulkanTexture::setPixels(const uint32_t width,
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
 
-  auto* buffer_data = staging.acquireStagingBuffer(num_bytes);
+  auto locked_staging_buffer = staging.acquireStagingBuffer(num_bytes);
+  auto* buffer_data = locked_staging_buffer.buffer;
   CHECK(buffer_data);
 
   ScopeGuard release_staging = [&] {
-    vk_device.getStagingContext().releaseStagingBuffer(this);
+    vk_device.getStagingContext().releaseStagingBuffer(std::move(locked_staging_buffer),
+                                                       this);
   };
 
   auto const src_line_bytes = width * pixel_size;
@@ -531,11 +533,13 @@ void VulkanTexture::setPixelsInternal(const uint32_t width,
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
 
-  auto* buffer_data = staging.acquireStagingBuffer(num_bytes);
+  auto locked_staging_buffer = staging.acquireStagingBuffer(num_bytes);
+  auto* buffer_data = locked_staging_buffer.buffer;
   CHECK(buffer_data);
 
   ScopeGuard release_staging = [&] {
-    vk_device.getStagingContext().releaseStagingBuffer(this);
+    vk_device.getStagingContext().releaseStagingBuffer(std::move(locked_staging_buffer),
+                                                       this);
   };
 
   auto const src_line_bytes = width * pixel_size;

@@ -1245,9 +1245,13 @@ void set_pixels(StagingContext& staging_context,
                 const uint32_t full_width,
                 const uint32_t full_height) {
   CHECK(texture);
-  auto* buffer_data = staging_context.acquireStagingBuffer(full_image_size_bytes);
+  auto locked_staging_buffer =
+      staging_context.acquireStagingBuffer(full_image_size_bytes);
+  auto* buffer_data = locked_staging_buffer.buffer;
   CHECK(buffer_data);
-  ScopeGuard release_staging = [&] { staging_context.releaseStagingBuffer(texture); };
+  ScopeGuard release_staging = [&] {
+    staging_context.releaseStagingBuffer(std::move(locked_staging_buffer), texture);
+  };
   auto const src_line_bytes = set_width * 4;
   auto const dst_line_bytes = full_width * 4;
   auto const src_layer_bytes = set_width * set_height * 4;

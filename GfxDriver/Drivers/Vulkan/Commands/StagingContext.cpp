@@ -304,10 +304,13 @@ void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
 void StagingContext::getBufferData(const Buffer& src_buffer,
                                    void* dst_data,
                                    const uint64_t num_bytes) {
-  auto* buffer_data = acquireStagingBuffer(num_bytes);
+  auto locked_staging_buffer = acquireStagingBuffer(num_bytes);
+  auto* buffer_data = locked_staging_buffer.buffer;
   CHECK(buffer_data);
 
-  ScopeGuard release_staging_buffer = [&] { releaseActiveBuffer(); };
+  ScopeGuard release_staging_buffer = [&] {
+    releaseActiveBuffer(std::move(locked_staging_buffer));
+  };
 
   copyBuffer(reinterpret_cast<VkBuffer>(src_buffer.getResourceHandle()),
              reinterpret_cast<VkBuffer>(
@@ -319,14 +322,18 @@ void StagingContext::getBufferData(const Buffer& src_buffer,
   std::memcpy(dst_data, buffer_data, num_bytes);
 }
 
-void* StagingContext::acquireStagingBuffer(uint64_t size) {
+StagingContext::LockedStagingBuffer StagingContext::acquireStagingBuffer(uint64_t size) {
+  // take the lock immediately
+  // other threads will be blocked here
+  std::unique_lock<std::mutex> lock(staging_buffer_mutex_);
+
   CHECK_EQ(acquire_size_, 0u)
       << "Attempted to acquire staging buffer when already in use";
   CHECK_GT(size, 0u);
   acquire_size_ = size;
   if (size < kSmallStagingBufferSize) {
     active_buffer_ = StagingBuffer::kSmall;
-    return staging_buffer_small_mapped_ptr_;
+    return {staging_buffer_small_mapped_ptr_, std::move(lock)};
   }
 
   active_buffer_ = StagingBuffer::kDynamic;
@@ -336,10 +343,10 @@ void* StagingContext::acquireStagingBuffer(uint64_t size) {
   // we require a host visible coherent buffer for staging purposes
   staging_buffer_dynamic_ = resource_mgr.createHostVisibleBuffer(
       "Dynamic staging buffer", {BufferType::kUnspecified, size});
-  return staging_buffer_dynamic_->map();
+  return {staging_buffer_dynamic_->map(), std::move(lock)};
 }
 
-void StagingContext::releaseActiveBuffer() {
+void StagingContext::releaseActiveBuffer(LockedStagingBuffer&& locked_staging_buffer) {
   if (active_buffer_ == StagingBuffer::kDynamic && staging_buffer_dynamic_) {
     if (staging_buffer_dynamic_->isMapped()) {
       staging_buffer_dynamic_->unmap();
@@ -348,6 +355,7 @@ void StagingContext::releaseActiveBuffer() {
         std::move(staging_buffer_dynamic_));
   }
   acquire_size_ = 0;
+  // lock will be released automatically
 }
 
 HostVisibleBufferWrapper* StagingContext::getActiveBuffer() const {
@@ -358,9 +366,13 @@ HostVisibleBufferWrapper* StagingContext::getActiveBuffer() const {
   return rtn;
 }
 
-void StagingContext::releaseStagingBuffer(Buffer* dest_buffer, uint64_t dst_offset) {
+void StagingContext::releaseStagingBuffer(LockedStagingBuffer&& locked_staging_buffer,
+                                          Buffer* dest_buffer,
+                                          uint64_t dst_offset) {
   auto* staging_buffer = getActiveBuffer();
-  ScopeGuard release_staging_buffer = [&] { releaseActiveBuffer(); };
+  ScopeGuard release_staging_buffer = [&] {
+    releaseActiveBuffer(std::move(locked_staging_buffer));
+  };
   if (dest_buffer != nullptr) {
     CHECK(buffer_access_type_to_memory_properties_bits(dest_buffer->getAccessType()) &
           VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
@@ -377,8 +389,11 @@ void StagingContext::releaseStagingBuffer(Buffer* dest_buffer, uint64_t dst_offs
   }
 }
 
-void StagingContext::releaseStagingBuffer(Texture* dest_texture) {
-  ScopeGuard release_staging_buffer = [&] { releaseActiveBuffer(); };
+void StagingContext::releaseStagingBuffer(LockedStagingBuffer&& locked_staging_buffer,
+                                          Texture* dest_texture) {
+  ScopeGuard release_staging_buffer = [&] {
+    releaseActiveBuffer(std::move(locked_staging_buffer));
+  };
 
   if (dest_texture != nullptr) {
     // Ensure image and buffer sizes match

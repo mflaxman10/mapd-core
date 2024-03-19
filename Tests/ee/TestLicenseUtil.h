@@ -51,6 +51,7 @@ class TestLicenseUtil {
                                createClaim(claims.license_server_port))
             .set_payload_claim("max_release_version",
                                createClaim(claims.max_release_version))
+            .set_payload_claim("license_version", createClaim(claims.license_version))
             .set_payload_claim("uid", createClaim(claims.user_id))
             .set_payload_claim("is_trial", createClaim(claims.is_trial))
             .set_payload_claim("nonce", createClaim(claims.nonce))
@@ -71,6 +72,8 @@ class TestLicenseUtil {
   }
 
   static jwt::claim createClaim(int32_t claim) { return createClaim(int64_t(claim)); }
+
+  static jwt::claim createClaim(uint32_t claim) { return createClaim(int64_t(claim)); }
 
   void setPrivateKey(const std::string& private_key_path) {
     std::ifstream file(private_key_path);

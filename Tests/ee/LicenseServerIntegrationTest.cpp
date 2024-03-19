@@ -60,6 +60,7 @@ class LicenseServerIntegrationTest : public testing::Test {
     Licensing::Claims claims;
     claims.edition = "enterprise";
     claims.issuer = "HEAVYAI";
+    claims.license_version = 2;
     claims.validation_type = "LICENSE_SERVER";
     claims.license_server_host_id = Licensing::get_host_id();
     CHECK(!claims.license_server_host_id.empty());

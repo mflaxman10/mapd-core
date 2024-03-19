@@ -84,6 +84,7 @@ class LicensingIntegrationTest : public testing::Test {
     Licensing::Claims claims;
     claims.edition = "enterprise";
     claims.issuer = "HEAVYAI";
+    claims.license_version = 2;
 
     const auto current_epoch = getCurrentEpoch();
     claims.not_before = current_epoch - kDayInSeconds;
@@ -403,6 +404,20 @@ TEST_F(LicensingIntegrationTest, LicenseServerLicenseWithInvalidLicenseServerHos
     setLicenseAndAssertException(
         claims,
         "License error: License server error: License key has the wrong host ID.");
+  });
+}
+
+TEST_F(LicensingIntegrationTest, InvalidLicenseVersion) {
+  auto claims = getTestLicenseClaims();
+  claims.license_version = 0;
+  assertLicenseNotChangedByLambdaExecution([this, &claims] {
+    std::stringstream error_message;
+    error_message << "Your license version is incompatible with the "
+                  << MAPD_VERSION_MAJOR << "." << MAPD_VERSION_MINOR << "."
+                  << MAPD_VERSION_PATCH
+                  << " release. Please contact HEAVY.AI support to request a version "
+                     "compatible license.";
+    setLicenseAndAssertException(claims, "License error: " + error_message.str());
   });
 }
 

@@ -147,6 +147,7 @@ constexpr int32_t kProductSerialFileId{1};
 constexpr int32_t kProductUuidFileId{2};
 constexpr uint32_t kCpuIdManufacturerInfoLevel{0};
 constexpr uint32_t kCpuIdProcessorInfoLevel{1};
+constexpr uint32_t kMinLicenseVersion{2};
 
 void validate_host_id(const std::string& host_id_claim) {
   auto host_id = get_host_id();
@@ -285,6 +286,19 @@ void License::updateClaims(const std::string& token,
   auto nbf = document["nbf"].GetInt64();
   auto exp = document["exp"].GetInt64();
   std::string iss = document["iss"].GetString();
+
+  bool has_valid_license_version{false};
+  if (document.HasMember("license_version")) {
+    const uint32_t license_version = document["license_version"].GetUint();
+    has_valid_license_version = (license_version >= kMinLicenseVersion);
+  }
+
+  if (!has_valid_license_version) {
+    throw std::runtime_error("Your license version is incompatible with the " +
+                             join(current_product_version_, ".") +
+                             " release. Please contact HEAVY.AI support to request a "
+                             "version compatible license.");
+  }
 
   if (!validate_server(iss)) {
     throw std::runtime_error("license not valid for this machine / instance type");

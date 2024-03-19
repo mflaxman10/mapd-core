@@ -5,7 +5,7 @@ set -e
 set -m
 
 function shutdown_license_server() {
-  if [[ -n $$LICENSE_SERVER_PID ]]; then
+  if [[ -n $LICENSE_SERVER_PID ]]; then
     echo "Stopping license server ($LICENSE_SERVER_PID)"
     sudo kill $LICENSE_SERVER_PID
   fi

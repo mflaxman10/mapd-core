@@ -8,6 +8,20 @@ if [[ "${PWD##*/}" != "build" ]]; then
   exit 1
 fi
 
+function shutdown_servers() {
+  if [[ -n $HEAVYDB_SERVER_PID ]]; then
+    echo "Stopping HeavyDB server ($HEAVYDB_SERVER_PID)"
+    sudo kill $HEAVYDB_SERVER_PID
+  fi
+
+  if [[ -n $LICENSE_SERVER_PID ]]; then
+    echo "Stopping license server ($LICENSE_SERVER_PID)"
+    sudo kill $LICENSE_SERVER_PID
+  fi
+}
+
+trap shutdown_servers ERR SIGINT
+
 PRIVATE_KEY_FILE_NAME=license_private_key.pem
 PUBLIC_KEY_FILE_NAME=license_public_key.pem
 
@@ -56,8 +70,4 @@ cd Tests
 echo "Executing integration tests"
 sudo ./LicensingIntegrationTest --license-gen-private-key-file-path $PRIVATE_KEY_PATH
 
-echo "Stopping HeavyDB server ($HEAVYDB_SERVER_PID)"
-sudo kill $HEAVYDB_SERVER_PID
-
-echo "Stopping license server ($LICENSE_SERVER_PID)"
-sudo kill $LICENSE_SERVER_PID
+shutdown_servers

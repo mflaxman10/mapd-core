@@ -41,6 +41,7 @@ struct Claims {
   std::string license_server_host_id;
   std::string license_server_hostname;
   int32_t license_server_port;
+  uint32_t license_version;
 
   Claims()
       : edition("ce")
@@ -66,7 +67,8 @@ struct Claims {
       , max_release_version("")
       , license_server_host_id("")
       , license_server_hostname("")
-      , license_server_port(-1) {}
+      , license_server_port(-1)
+      , license_version(0) {}
 };
 
 class License {

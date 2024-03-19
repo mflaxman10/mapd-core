@@ -1876,6 +1876,19 @@ void CommandLineOptions::validate() {
   }
 
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#ifdef ENABLE_LICENSE_TESTING
+  if (vm.count("license-test-public-key-file-path")) {
+    LOG(INFO) << "License test public key file path set to '"
+              << license_test_public_key_path << "'";
+    if (boost::filesystem::exists(license_test_public_key_path)) {
+      license_claims.setTestPublicKey(license_test_public_key_path);
+    } else {
+      throw std::runtime_error("License test public key file path '" +
+                               license_test_public_key_path + "' does not exist.");
+    }
+  }
+#endif
+
   const auto deployment_dir =
       boost::filesystem::path(base_path) / shared::kDeploymentDirectoryName;
   if (!boost::filesystem::exists(deployment_dir)) {
@@ -1933,18 +1946,7 @@ void CommandLineOptions::validate() {
   if (vm.count("license-path")) {
     LOG(INFO) << "License key path set to '" << license_path << "'";
   }
-#ifdef ENABLE_LICENSE_TESTING
-  if (vm.count("license-test-public-key-file-path")) {
-    LOG(INFO) << "License test public key file path set to '"
-              << license_test_public_key_path << "'";
-    if (boost::filesystem::exists(license_test_public_key_path)) {
-      license_claims.setTestPublicKey(license_test_public_key_path);
-    } else {
-      throw std::runtime_error("License test public key file path '" +
-                               license_test_public_key_path + "' does not exist.");
-    }
-  }
-#endif
+
 #if defined(HAVE_DISTRIBUTED_5_0)
   if (vm.count(cluster_command_line_arg)) {
     LOG(INFO) << "Cluster file specified at '" << cluster_topology_file << "'";

@@ -124,6 +124,7 @@ type MapDClaims struct {
 	LicenseServerHostID   string `json:"license_server_host_id"`
 	LicenseServerHostname string `json:"license_server_hostname"`
 	LicenseServerPort     int32  `json:"license_server_port"`
+	LicenseVersion        int32  `json:"license_version"`
 	jwt.StandardClaims
 }
 

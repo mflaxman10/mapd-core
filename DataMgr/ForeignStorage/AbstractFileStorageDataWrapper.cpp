@@ -70,6 +70,16 @@ void AbstractFileStorageDataWrapper::validateServerOptions(
       throw std::runtime_error{"Foreign server S3 Region option must not be empty."};
     }
   }
+
+  if (auto option = foreign_server->getOption(S3_USE_VIRTUAL_ADDRESSING_KEY)) {
+    if (option.has_value()) {
+      const auto upper_option = to_upper(option.value());
+      if (upper_option != "TRUE" && upper_option != "FALSE") {
+        throw std::runtime_error{S3_USE_VIRTUAL_ADDRESSING_KEY +
+                                 " must be a boolean value, or unspecified."};
+      }
+    }
+  }
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 }
 
@@ -317,11 +327,13 @@ const std::set<std::string_view> AbstractFileStorageDataWrapper::supported_table
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 const std::set<std::string_view>
-    AbstractFileStorageDataWrapper::supported_server_options_{STORAGE_TYPE_KEY,
-                                                              BASE_PATH_KEY,
-                                                              S3_BUCKET_KEY,
-                                                              AWS_REGION_KEY,
-                                                              S3_ENDPOINT};
+    AbstractFileStorageDataWrapper::supported_server_options_{
+        STORAGE_TYPE_KEY,
+        BASE_PATH_KEY,
+        S3_BUCKET_KEY,
+        AWS_REGION_KEY,
+        S3_ENDPOINT,
+        S3_USE_VIRTUAL_ADDRESSING_KEY};
 
 const std::set<std::string_view>
     AbstractFileStorageDataWrapper::supported_user_mapping_options_{S3_ACCESS_KEY,

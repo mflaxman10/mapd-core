@@ -74,6 +74,8 @@ extern std::optional<size_t> g_detect_test_sample_size;
 std::string test_binary_file_path;
 std::string test_temp_dir;
 bool g_run_odbc{false};
+bool g_run_minio{false};
+std::string g_minio_hostname{"localhost"};
 
 namespace bp = boost::process;
 namespace bf = boost::filesystem;
@@ -4312,6 +4314,80 @@ INSTANTIATE_TEST_SUITE_P(S3QueryTest,
 
 INSTANTIATE_TEST_SUITE_P(S3QueryTest,
                          S3WithPrivateCredentialsTest,
+                         ::testing::ValuesIn(s3_wrappers),
+                         [](const auto& param_info) { return param_info.param; });
+
+class VirtualAddressingTest : public S3WithPublicCredentialsTest {
+ public:
+  inline static const std::string minio_server_name{"minio_server"};
+
+  // TODO(Misiu):  GTest adds support for GTEST_SKIP() in SetUpTestSuite in v.14 (we are
+  // currently on v.10).  Once we bump the version we can simplify this and make the
+  // output less noisy.
+  static void SetUpTestSuite() {
+    if (!g_run_minio) {
+      return;
+    }
+    S3WithPublicCredentialsTest::SetUpTestSuite();
+  }
+
+  static void TearDownTestSuite() {
+    if (!g_run_minio) {
+      return;
+    }
+    S3WithPublicCredentialsTest::TearDownTestSuite();
+  }
+
+  void SetUp() override {
+    if (!g_run_minio) {
+      GTEST_SKIP() << "Minio tests disabled";
+    }
+    sql("DROP FOREIGN TABLE IF EXISTS " + default_table_name);
+    sql("DROP SERVER IF EXISTS " + minio_server_name);
+    S3WithPublicCredentialsTest::SetUp();
+  }
+
+  void TearDown() override {
+    if (!g_run_minio) {
+      return;
+    }
+    sql("DROP FOREIGN TABLE IF EXISTS " + default_table_name);
+    sql("DROP SERVER IF EXISTS " + minio_server_name);
+    S3WithPublicCredentialsTest::TearDown();
+  }
+
+  void createMinioServer(const std::string& use_virtual_addressing) {
+    std::stringstream ss;
+    ss << "CREATE SERVER " << minio_server_name << " FOREIGN DATA WRAPPER "
+       << get_data_wrapper_name(wrapper_type_)
+       << " WITH (storage_type = 'AWS_S3', s3_bucket = 'omnisci-fsi-test-public', "
+          "AWS_REGION = 'us-east-1', S3_USE_VIRTUAL_ADDRESSING='"
+       << use_virtual_addressing << "'"
+       << ", S3_ENDPOINT = 'http://" + g_minio_hostname + ":9000');";
+    sql(ss.str());
+  }
+};
+
+TEST_P(VirtualAddressingTest, False) {
+  if (GetParam() == "csv_s3_select") {
+    GTEST_SKIP() << "S3_SELECT is not supported when using custom s3 endpoints.";
+  }
+  createMinioServer("false");
+  createForeignTable(minio_server_name, getExample2FileName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(VirtualAddressingTest, True) {
+  if (GetParam() == "csv_s3_select") {
+    GTEST_SKIP() << "S3_SELECT is not supported when using custom s3 endpoints.";
+  }
+  createMinioServer("true");
+  createForeignTable(minio_server_name, getExample2FileName());
+  queryAndAssertExample2Result();
+}
+
+INSTANTIATE_TEST_SUITE_P(VirtualAddressingTest,
+                         VirtualAddressingTest,
                          ::testing::ValuesIn(s3_wrappers),
                          [](const auto& param_info) { return param_info.param; });
 
@@ -12955,6 +13031,14 @@ int main(int argc, char** argv) {
 
   po::options_description desc("Options");
   desc.add_options()("run-odbc-tests", "Run ODBC DML tests.");
+  desc.add_options()(
+      "run-minio-tests",
+      po::bool_switch(&g_run_minio)->default_value(g_run_minio)->implicit_value(true),
+      "Run Minio tests.");
+  desc.add_options()(
+      "minio-hostname",
+      po::value<std::string>(&g_minio_hostname)->default_value(g_minio_hostname),
+      "the hostname of the Minio storage server, only used by tests using it.");
   po::variables_map vm = DBHandlerTestFixture::initTestArgs(argc, argv, desc);
   g_run_odbc = (vm.count("run-odbc-tests"));
 

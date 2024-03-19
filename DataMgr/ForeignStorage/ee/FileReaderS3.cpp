@@ -19,6 +19,12 @@
 
 namespace foreign_storage {
 
+bool get_s3_use_virtual_addressing(const ForeignServer* server) {
+  return server->getOptionAsBool(
+      AbstractFileStorageDataWrapper::S3_USE_VIRTUAL_ADDRESSING_KEY,
+      /*default_value=*/true);
+}
+
 FileReaderS3::FileReaderS3(const std::string& obj_key,
                            size_t file_size,
                            const import_export::CopyParams& copy_params,
@@ -33,8 +39,11 @@ FileReaderS3::FileReaderS3(const std::string& obj_key,
     , header_offset_(0) {
   bucket_name_ =
       server_options->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
-  s3_client_.reset(new Aws::S3::S3Client(get_credentials(user_mapping),
-                                         get_s3_config(server_options)));
+  s3_client_.reset(
+      new Aws::S3::S3Client(get_credentials(user_mapping),
+                            get_s3_config(server_options),
+                            Aws::Client::AWSAuthV4Signer::PayloadSigningPolicy::Never,
+                            get_s3_use_virtual_addressing(server_options)));
   skipHeader();
   if (header_offset_ >= file_size_) {
     scan_finished_ = true;
@@ -55,8 +64,11 @@ FileReaderS3::FileReaderS3(const std::string& obj_key,
     , header_offset_(0) {
   bucket_name_ =
       server_options->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
-  s3_client_.reset(new Aws::S3::S3Client(get_credentials(user_mapping),
-                                         get_s3_config(server_options)));
+  s3_client_.reset(
+      new Aws::S3::S3Client(get_credentials(user_mapping),
+                            get_s3_config(server_options),
+                            Aws::Client::AWSAuthV4Signer::PayloadSigningPolicy::Never,
+                            get_s3_use_virtual_addressing(server_options)));
   scan_finished_ = true;
   json_utils::get_value_from_object(value, header_offset_, "header_offset");
   json_utils::get_value_from_object(value, file_size_, "file_size");
@@ -177,10 +189,11 @@ MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
   CHECK(foreign_table);
   auto foreign_server = foreign_table->foreign_server;
   CHECK(foreign_server);
-
-  auto credentials = get_credentials(user_mapping);
-  auto config = get_s3_config(foreign_server);
-  s3_client_.reset(new Aws::S3::S3Client(credentials, config));
+  s3_client_.reset(
+      new Aws::S3::S3Client(get_credentials(user_mapping),
+                            get_s3_config(foreign_server),
+                            Aws::Client::AWSAuthV4Signer::PayloadSigningPolicy::Never,
+                            get_s3_use_virtual_addressing(foreign_server)));
   bucket_name_ =
       foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   auto file_infos =
@@ -206,9 +219,11 @@ MultiS3Reader::MultiS3Reader(const std::string& file_path,
                              const UserMapping* user_mapping,
                              const rapidjson::Value& value)
     : MultiFileReader(file_path, copy_params, value) {
-  auto credentials = get_credentials(user_mapping);
-  auto config = get_s3_config(foreign_server);
-  s3_client_.reset(new Aws::S3::S3Client(credentials, config));
+  s3_client_.reset(
+      new Aws::S3::S3Client(get_credentials(user_mapping),
+                            get_s3_config(foreign_server),
+                            Aws::Client::AWSAuthV4Signer::PayloadSigningPolicy::Never,
+                            get_s3_use_virtual_addressing(foreign_server)));
   bucket_name_ =
       foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   // reconstruct files from metadata

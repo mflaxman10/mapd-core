@@ -23,6 +23,8 @@ struct ForeignServer;
 struct UserMapping;
 struct ForeignTable;
 
+bool get_s3_use_virtual_addressing(const ForeignServer* server);
+
 Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_options);
 
 Aws::S3::Model::GetObjectRequest create_request(const std::string& bucket_name,

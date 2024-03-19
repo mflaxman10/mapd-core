@@ -26,8 +26,12 @@ S3SelectClient::S3SelectClient(
     : obj_key_(obj_key), copy_params_(copy_params) {
   bucket_name_ =
       server_options->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
-  s3_client_ =
-      std::make_unique<Aws::S3::S3Client>(aws_credentials, get_s3_config(server_options));
+  s3_client_ = std::make_unique<Aws::S3::S3Client>(
+      aws_credentials,
+      get_s3_config(server_options),
+      Aws::Client::AWSAuthV4Signer::PayloadSigningPolicy::Never,
+      server_options->getOptionAsBool(
+          AbstractFileStorageDataWrapper::S3_USE_VIRTUAL_ADDRESSING_KEY, true));
 }
 
 Aws::S3::Model::SelectObjectContentRequest S3SelectClient::createRequest(

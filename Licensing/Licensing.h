@@ -73,9 +73,9 @@ struct Claims {
 
 class License {
  public:
-  License(){};
+  License() : num_gpus_in_use_(0){};
   License(const std::string& license_path);
-  License(const Claims& claims) : claims_(claims){};
+  License(const Claims& claims) : claims_(claims), num_gpus_in_use_(0){};
   virtual ~License() = default;
   Claims claims_;
   boost::filesystem::path license_path_;
@@ -99,14 +99,22 @@ class License {
   void setDeploymentIds(const std::optional<std::string>& old_deployment_id,
                         const std::string& deployment_id);
   void deregisterDeployment();
+  void setNumGpusInUse(uint32_t num_gpus_in_use);
+  void validateWithLicenseServer();
 
  private:
+  void sendLicenseServerValidationRequest(const std::string& hostname,
+                                          int32_t port,
+                                          const std::string& token);
+
   static constexpr std::array<int32_t, 3> current_product_version_{MAPD_VERSION_MAJOR,
                                                                    MAPD_VERSION_MINOR,
                                                                    MAPD_VERSION_PATCH};
 
   std::optional<std::string> old_deployment_id_;
   std::string deployment_id_;
+  std::string license_key_;
+  uint32_t num_gpus_in_use_;
 };
 
 std::string get_host_id();

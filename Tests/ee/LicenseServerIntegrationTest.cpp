@@ -84,10 +84,14 @@ class LicenseServerIntegrationTest : public testing::Test {
   }
 
   void deregisterDeploymentAndAssertException(const std::string& deployment_id,
+                                              const std::string& license_key,
                                               const std::string& error_message) {
     executeLambdaAndAssertLicenseServerException(
-        [this, &deployment_id] {
-          license_server_client_.deregister_deployment(deployment_id);
+        [this, &deployment_id, &license_key] {
+          TDeregisterRequest deregister_request;
+          deregister_request.deployment_id = deployment_id;
+          deregister_request.license_key = license_key;
+          license_server_client_.deregister_deployment(deregister_request);
         },
         error_message);
   }
@@ -131,8 +135,9 @@ TEST_F(LicenseServerIntegrationTest, ValidateSingleDeploymentWithOldDeploymentId
   request.old_deployment_id = "";
 
   // An attempt to use the old deployment ID again should fail.
-  validateLicenseAndAssertException(
-      request, "Multiple deployments are not allowed for this license key.");
+  validateLicenseAndAssertException(request,
+                                    "The maximum number of allowed deployments has been "
+                                    "exceeded for this license key.");
 }
 
 TEST_F(LicenseServerIntegrationTest,
@@ -145,16 +150,133 @@ TEST_F(LicenseServerIntegrationTest,
   EXPECT_NO_THROW(license_server_client_.validate_license(request));
 }
 
-TEST_F(LicenseServerIntegrationTest, ValidateMultipleDeploymentsWithTheSameLicense) {
-  TValidationRequest request;
-  request.deployment_id = generateUUID();
-  request.license_key = generateLicenseKey();
+TEST_F(LicenseServerIntegrationTest, ValidateMaxNumberOfNodesExceeded) {
+  auto claims = getTestLicenseClaims();
+  claims.num_nodes = 2;
+  claims.num_gpus = -1;
 
-  EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  TValidationRequest request;
+  request.license_key = license_util_.generateLicense(claims);
+
+  for (int32_t i = 0; i < claims.num_nodes; i++) {
+    request.deployment_id = generateUUID();
+    EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  }
+
+  request.deployment_id = generateUUID();
+  validateLicenseAndAssertException(request,
+                                    "The maximum number of allowed deployments has been "
+                                    "exceeded for this license key.");
+}
+
+TEST_F(LicenseServerIntegrationTest, ValidateMaxNumberOfNodesForSameDeployment) {
+  auto claims = getTestLicenseClaims();
+  claims.num_nodes = 2;
+  claims.num_gpus = -1;
+
+  TValidationRequest request;
+  request.license_key = license_util_.generateLicense(claims);
+  request.deployment_id = generateUUID();
+
+  for (int32_t i = 0; i < claims.num_nodes + 1; i++) {
+    EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  }
+}
+
+TEST_F(LicenseServerIntegrationTest, ValidateMaxNumberOfGpusExceeded) {
+  auto claims = getTestLicenseClaims();
+  claims.num_gpus = 2;
+  claims.num_nodes = -1;
+
+  TValidationRequest request;
+  request.license_key = license_util_.generateLicense(claims);
+  request.num_gpus_in_use = 1;
+
+  for (int32_t i = 0; i < claims.num_gpus; i++) {
+    request.deployment_id = generateUUID();
+    EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  }
 
   request.deployment_id = generateUUID();
   validateLicenseAndAssertException(
-      request, "Multiple deployments are not allowed for this license key.");
+      request,
+      "The maximum number of allowed GPUs across all deployments has been exceeded for "
+      "this license key.");
+}
+
+TEST_F(LicenseServerIntegrationTest, ValidateMaxNumberOfGpusForSameDeployment) {
+  auto claims = getTestLicenseClaims();
+  claims.num_gpus = 2;
+  claims.num_nodes = -1;
+
+  TValidationRequest request;
+  request.license_key = license_util_.generateLicense(claims);
+  request.num_gpus_in_use = 1;
+  request.deployment_id = generateUUID();
+
+  for (int32_t i = 0; i < claims.num_gpus + 1; i++) {
+    EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  }
+}
+
+TEST_F(LicenseServerIntegrationTest, ValidateNumberOfNodesCappedByMaxNumberOfGpus) {
+  auto claims = getTestLicenseClaims();
+  claims.num_nodes = 5;
+  claims.num_gpus = 2;
+  ASSERT_LT(claims.num_gpus, claims.num_nodes);
+
+  TValidationRequest request;
+  request.license_key = license_util_.generateLicense(claims);
+  request.num_gpus_in_use = 1;
+
+  for (int32_t i = 0; i < claims.num_gpus; i++) {
+    request.deployment_id = generateUUID();
+    EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  }
+
+  request.deployment_id = generateUUID();
+  validateLicenseAndAssertException(
+      request,
+      "The maximum number of allowed GPUs across all deployments has been exceeded for "
+      "this license key.");
+}
+
+TEST_F(LicenseServerIntegrationTest, ValidateNumberOfGpusCappedByMaxNumberOfNodes) {
+  auto claims = getTestLicenseClaims();
+  claims.num_nodes = 2;
+  claims.num_gpus = 5;
+  ASSERT_LT(claims.num_nodes, claims.num_gpus);
+
+  TValidationRequest request;
+  request.license_key = license_util_.generateLicense(claims);
+  request.num_gpus_in_use = 1;
+
+  for (int32_t i = 0; i < claims.num_nodes; i++) {
+    request.deployment_id = generateUUID();
+    EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  }
+
+  request.deployment_id = generateUUID();
+  validateLicenseAndAssertException(request,
+                                    "The maximum number of allowed deployments has been "
+                                    "exceeded for this license key.");
+}
+
+TEST_F(LicenseServerIntegrationTest, ValidateUnlimitedNumberOfNodesAndGpus) {
+  auto claims = getTestLicenseClaims();
+  claims.num_nodes = -1;
+  claims.num_gpus = -1;
+
+  TValidationRequest request;
+  request.license_key = license_util_.generateLicense(claims);
+  request.num_gpus_in_use = 1;
+
+  // The value of deployment_count is arbitrary.
+  constexpr size_t deployment_count{10};
+  for (size_t i = 0; i < deployment_count; i++) {
+    request.deployment_id = generateUUID();
+    EXPECT_NO_THROW(license_server_client_.validate_license(request));
+  }
 }
 
 TEST_F(LicenseServerIntegrationTest, ValidateMultipleDeploymentsWithDifferentLicenses) {
@@ -249,6 +371,16 @@ TEST_F(LicenseServerIntegrationTest, ValidateMissingLicenseKey) {
   validateLicenseAndAssertException(request, "License key cannot be empty.");
 }
 
+TEST_F(LicenseServerIntegrationTest, ValidateInvalidNumGpusInUse) {
+  TValidationRequest request;
+  request.deployment_id = generateUUID();
+  request.license_key = generateLicenseKey();
+  request.num_gpus_in_use = -1;
+
+  validateLicenseAndAssertException(request,
+                                    "Invalid num_gpus_in_use value (-1) set in request.");
+}
+
 TEST_F(LicenseServerIntegrationTest, DeregisterExistingDeploymentId) {
   TValidationRequest request;
   request.deployment_id = generateUUID();
@@ -256,7 +388,10 @@ TEST_F(LicenseServerIntegrationTest, DeregisterExistingDeploymentId) {
 
   EXPECT_NO_THROW(license_server_client_.validate_license(request));
 
-  EXPECT_NO_THROW(license_server_client_.deregister_deployment(request.deployment_id));
+  TDeregisterRequest deregister_request;
+  deregister_request.deployment_id = request.deployment_id;
+  deregister_request.license_key = request.license_key;
+  EXPECT_NO_THROW(license_server_client_.deregister_deployment(deregister_request));
 }
 
 TEST_F(LicenseServerIntegrationTest, DeregisterAndReValidateExistingDeploymentId) {
@@ -266,15 +401,40 @@ TEST_F(LicenseServerIntegrationTest, DeregisterAndReValidateExistingDeploymentId
 
   EXPECT_NO_THROW(license_server_client_.validate_license(request));
 
-  EXPECT_NO_THROW(license_server_client_.deregister_deployment(request.deployment_id));
+  TDeregisterRequest deregister_request;
+  deregister_request.deployment_id = request.deployment_id;
+  deregister_request.license_key = request.license_key;
+  EXPECT_NO_THROW(license_server_client_.deregister_deployment(deregister_request));
 
   EXPECT_NO_THROW(license_server_client_.validate_license(request));
 }
 
 TEST_F(LicenseServerIntegrationTest, DeregisterNonExistentDeploymentId) {
-  const auto deployment_id = generateUUID();
+  TValidationRequest request;
+  request.deployment_id = generateUUID();
+  request.license_key = generateLicenseKey();
+
+  EXPECT_NO_THROW(license_server_client_.validate_license(request));
+
+  const auto non_existent_deployment_id = generateUUID();
   deregisterDeploymentAndAssertException(
-      deployment_id, "No entry found for deployment ID: " + deployment_id);
+      non_existent_deployment_id,
+      request.license_key,
+      "No entry found for deployment ID: " + non_existent_deployment_id);
+}
+
+TEST_F(LicenseServerIntegrationTest, DeregisterNonExistentLicenseKey) {
+  TValidationRequest request;
+  request.deployment_id = generateUUID();
+  request.license_key = generateLicenseKey();
+
+  EXPECT_NO_THROW(license_server_client_.validate_license(request));
+
+  const auto non_existent_license_key = generateLicenseKey();
+  deregisterDeploymentAndAssertException(
+      request.deployment_id,
+      non_existent_license_key,
+      "No entry found for deployment ID: " + request.deployment_id);
 }
 
 int main(int argc, char** argv) {

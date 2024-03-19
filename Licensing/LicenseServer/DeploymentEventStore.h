@@ -7,39 +7,39 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 class DeploymentEventStore {
  public:
   struct DeploymentEvent {
     std::string deployment_id;
     std::string license_key;
+    uint32_t num_gpus;
   };
 
   virtual ~DeploymentEventStore() {}
 
   virtual void addEntry(const DeploymentEvent& deployment_event) = 0;
-  virtual void deleteEntry(const DeploymentEvent& deployment_event) = 0;
-  virtual void updateDeploymentId(const std::string& old_deployment_id,
-                                  const std::string& new_deployment_id) = 0;
-  virtual std::optional<DeploymentEvent> getEntryForLicenseKey(
-      const std::string& license_key) const = 0;
-  virtual std::optional<DeploymentEvent> getEntryForDeploymentId(
-      const std::string& deployment_id) const = 0;
+  virtual bool deleteEntryForDeploymentAndLicense(
+      const DeploymentEvent& deployment_event) = 0;
+  virtual const std::vector<DeploymentEvent>& getEntriesForLicenseKey(
+      const std::string& license_key) = 0;
+  virtual std::optional<DeploymentEvent> getEntryForDeploymentAndLicense(
+      const DeploymentEvent& deployment_event) const = 0;
 };
 
 class LocalDeploymentEventStore : public DeploymentEventStore {
  public:
   void addEntry(const DeploymentEvent& deployment_event) override;
-  void deleteEntry(const DeploymentEvent& deployment_event) override;
-  void updateDeploymentId(const std::string& old_deployment_id,
-                          const std::string& new_deployment_id) override;
-  std::optional<DeploymentEvent> getEntryForLicenseKey(
-      const std::string& license_key) const override;
-  std::optional<DeploymentEvent> getEntryForDeploymentId(
-      const std::string& deployment_id) const override;
+  bool deleteEntryForDeploymentAndLicense(
+      const DeploymentEvent& deployment_event) override;
+  const std::vector<DeploymentEvent>& getEntriesForLicenseKey(
+      const std::string& license_key) override;
+  std::optional<DeploymentEvent> getEntryForDeploymentAndLicense(
+      const DeploymentEvent& deployment_event) const override;
 
  private:
-  std::map<std::string, DeploymentEvent> store_;
+  std::map<std::string, std::vector<DeploymentEvent>> store_;
 };
 
 // TODO: Add a store for the cloud use case.

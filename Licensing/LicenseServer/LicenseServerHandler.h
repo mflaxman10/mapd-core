@@ -14,7 +14,7 @@ class LicenseServerHandler : public LicenseServerIf {
                        std::unique_ptr<DeploymentEventStore> store);
 
   void validate_license(const TValidationRequest& request) override;
-  void deregister_deployment(const std::string& deployment_id) override;
+  void deregister_deployment(const TDeregisterRequest& request) override;
 
  private:
   const Licensing::License license_;

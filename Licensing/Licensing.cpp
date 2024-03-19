@@ -47,6 +47,7 @@ static heavyai::shared_mutex claims_mutex_;
 #endif
 
 License::License(const std::string& license_path) {
+  num_gpus_in_use_ = 0;
 #ifndef _WIN32
   license_path_ = boost::filesystem::path(license_path);
   updateClaimsFromPath(license_path_.string());
@@ -330,14 +331,6 @@ void License::updateClaims(const std::string& token,
     validate_host_id(host_id);
   } else if (validation_type == kLicenseServerValidationType &&
              !skip_license_server_validation) {
-    TValidationRequest request;
-    if (old_deployment_id_.has_value()) {
-      request.old_deployment_id = old_deployment_id_.value();
-      old_deployment_id_ = {};
-    }
-    request.deployment_id = deployment_id_;
-    request.license_key = token;
-
     std::string hostname;
     if (document.HasMember("license_server_hostname")) {
       hostname = document["license_server_hostname"].GetString();
@@ -358,15 +351,7 @@ void License::updateClaims(const std::string& token,
       throw std::runtime_error(
           "Invalid license. License server validated license does not have a port.");
     }
-
-    try {
-      LicenseServerClient license_server_client{create_thrift_protocol(hostname, port)};
-      license_server_client.validate_license(request);
-    } catch (const TLicenseServerException& e) {
-      throw std::runtime_error("License server error: " + e.error_msg);
-    } catch (const apache::thrift::TException& e) {
-      throw std::runtime_error("License server error: " + std::string{e.what()});
-    }
+    sendLicenseServerValidationRequest(hostname, port, token);
   }
 
   if (document.HasMember("max_release_version")) {
@@ -475,6 +460,8 @@ void License::updateClaims(const std::string& token,
     }
   }
 
+  license_key_ = token;
+
   VLOG(1) << "License claims:";
   VLOG(1) << "    Edition: " << claims_.edition;
   VLOG(1) << "    Issuer: " << claims_.issuer;
@@ -568,12 +555,54 @@ void License::deregisterDeployment() {
     try {
       LicenseServerClient license_server_client{create_thrift_protocol(
           claims_.license_server_hostname, claims_.license_server_port)};
-      license_server_client.deregister_deployment(deployment_id_);
+      TDeregisterRequest request;
+      request.deployment_id = deployment_id_;
+      request.license_key = license_key_;
+      license_server_client.deregister_deployment(request);
     } catch (const std::exception& e) {
       LOG(WARNING) << "A error occurred while attempting to deregister deployment from "
                       "the license server. Error message: "
                    << e.what();
     }
+  }
+#endif
+}
+
+void License::setNumGpusInUse(uint32_t num_gpus_in_use) {
+  num_gpus_in_use_ = num_gpus_in_use;
+}
+
+void License::validateWithLicenseServer() {
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+  if (claims_.validation_type == kLicenseServerValidationType) {
+    CHECK(!claims_.license_server_hostname.empty());  // ptodo
+    CHECK(!license_key_.empty());                     // ptodo
+    sendLicenseServerValidationRequest(
+        claims_.license_server_hostname, claims_.license_server_port, license_key_);
+  }
+#endif
+}
+
+void License::sendLicenseServerValidationRequest(const std::string& hostname,
+                                                 int32_t port,
+                                                 const std::string& token) {
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+  TValidationRequest request;
+  if (old_deployment_id_.has_value()) {
+    request.old_deployment_id = old_deployment_id_.value();
+    old_deployment_id_ = {};
+  }
+  request.deployment_id = deployment_id_;
+  request.num_gpus_in_use = num_gpus_in_use_;
+  request.license_key = token;
+
+  try {
+    LicenseServerClient license_server_client{create_thrift_protocol(hostname, port)};
+    license_server_client.validate_license(request);
+  } catch (const TLicenseServerException& e) {
+    throw std::runtime_error("License server error: " + e.error_msg);
+  } catch (const apache::thrift::TException& e) {
+    throw std::runtime_error("License server error: " + std::string{e.what()});
   }
 #endif
 }

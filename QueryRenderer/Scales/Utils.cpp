@@ -72,8 +72,8 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
           (data_loc.isValid() ? data_loc : json_loc),
           "Data reference object doesn't contain a \"" +
               std::string(JSONSchema_v1::Scales::kDataProp) + "\" string property."));
-  std::string data_table_name = data_loc.getString();
-  BaseDataTableShPtr table = ctx.getDataTable(data_table_name);
+  auto data_table_name = data_loc.getString();
+  auto table = ctx.getDataTable(data_table_name);
   RUNTIME_EX_ASSERT(
       table != nullptr,
       RapidJSONUtils::createJsonParseError(

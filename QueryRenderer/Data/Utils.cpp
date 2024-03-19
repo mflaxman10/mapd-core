@@ -1,6 +1,9 @@
 #include "QueryRenderer/Data/Utils.h"
 
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Data/EmbeddedLineDataTable.h"
+#include "QueryRenderer/Data/EmbeddedPolyDataTable.h"
+#include "QueryRenderer/Data/EmbeddedRowDataTable.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Data/QueryMeshDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"

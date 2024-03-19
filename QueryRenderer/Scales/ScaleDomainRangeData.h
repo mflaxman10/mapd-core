@@ -6,8 +6,8 @@
 #include <rapidjson/pointer.h>
 
 #include "GfxDriver/TypeGLSL.h"
-#include "QueryRenderer/Data/QueryPolyDataTable.h"
-#include "QueryRenderer/Data/QueryRowDataTable.h"
+#include "QueryRenderer/Data/EmbeddedPolyDataTable.h"
+#include "QueryRenderer/Data/EmbeddedRowDataTable.h"
 #include "QueryRenderer/Data/QuerySourceDataTable.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Marks/Enums.h"

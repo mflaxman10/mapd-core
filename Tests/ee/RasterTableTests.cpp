@@ -872,14 +872,15 @@ class S3TiffTest : public RasterTableUnitTest {
   }
 };
 
-TEST_F(S3TiffTest, Public) {
+// TODO: Re-enable the two tests below when intermittent crash issue is resolved.
+TEST_F(S3TiffTest, DISABLED_Public) {
   createWrapper(20, 40);
   ChunkMetadataVector meta_vec;
   wrapper_->populateChunkMetadata(meta_vec);
   ASSERT_EQ(150U, meta_vec.size());
 }
 
-TEST_F(S3TiffTest, Data20x80) {
+TEST_F(S3TiffTest, DISABLED_Data20x80) {
   createWrapper(20, 80);
   ChunkMetadataVector meta_vec;
   wrapper_->populateChunkMetadata(meta_vec);

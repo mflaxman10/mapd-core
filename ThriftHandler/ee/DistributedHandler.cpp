@@ -444,7 +444,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
             ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
             .first.plan_result;
     auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
-    RelAlgExecutor ra_executor(executor.get(), query_ra);
+    RelAlgExecutor ra_executor(executor.get(), query_ra, *session_ptr);
     auto result = ra_executor.executeRelAlgQuery(CompilationOptions::defaults(),
                                                  ExecutionOptions::defaults(),
                                                  /*just_explain_plan=*/true,
@@ -663,7 +663,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
           db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
-      RelAlgExecutor ra_executor(executor, query_ra);
+      RelAlgExecutor ra_executor(executor, query_ra, *session_ptr);
       bool is_aggregator_only_table = false;
       auto physical_table_ids = ra_executor.getPhysicalTableIds();
       for (auto [db_id, table_id] : physical_table_ids) {
@@ -769,7 +769,7 @@ int64_t HeavyDBLeafHandler::query_get_outer_fragment_count(
                                       calciteQueryParsingOption,
                                       calciteOptimizationOption)
                             .plan_result;
-  RelAlgExecutor ra_executor(executor.get(), query_ra);
+  RelAlgExecutor ra_executor(executor.get(), query_ra, *session_ptr);
   CompilationOptions co = {device_type, true, ExecutorOptLevel::Default, false};
   ExecutionOptions eo = {false,
                          false,
@@ -846,6 +846,7 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
   auto ra_executor = std::make_unique<RelAlgExecutor>(
       executor.get(),
       Serializer::deserializeRelAlgDag(serialized_rel_alg_dag),
+      session_info,
       nullptr,
       nullptr);
   auto is_in_memory_system_table_query =

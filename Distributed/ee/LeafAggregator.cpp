@@ -768,7 +768,7 @@ AggregatedResult LeafAggregator::execute(
         query_start_time_str,
         QuerySessionStatus::QueryStatus::RUNNING_QUERY_KERNEL);
   }
-  RelAlgExecutor ra_executor(executor, query_ra);
+  RelAlgExecutor ra_executor(executor, query_ra, parent_session_info);
   ra_executor.prepareLeafExecution(
       ThriftSerializers::column_ranges_from_thrift(column_ranges),
       ThriftSerializers::string_dictionary_generations_from_thrift(

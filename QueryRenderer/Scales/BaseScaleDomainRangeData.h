@@ -6,9 +6,10 @@
 #include <rapidjson/pointer.h>
 
 #include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Events/RefEvent.h"
+#include "QueryRenderer/Events/Types.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Scales/Types.h"
-#include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
 

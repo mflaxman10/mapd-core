@@ -1,8 +1,10 @@
 #pragma once
 
-#include <unordered_set>
+#include <any>
 
+#include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Scales/Types.h"
 

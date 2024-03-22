@@ -97,7 +97,7 @@ void BaseScaleDomainRangeData::dataRefUpdateCB(RefEventType ref_event_type,
         // NOTE: not doing a vals changed validation here as that is currently being done
         // in the above _updateDataFromDataRef() call
       }
-      ctx_.fireRefEvent(RefEventType::kUpdate, prnt_scale_);
+      ctx_.notifyRefEvent(RefEventType::kUpdate, prnt_scale_);
       break;
     }
     case RefEventType::kRemove:

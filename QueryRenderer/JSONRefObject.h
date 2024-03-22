@@ -1,6 +1,5 @@
 #pragma once
 
-#include <functional>
 #include <memory>
 
 #include <rapidjson/pointer.h>
@@ -8,7 +7,6 @@
 
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/JSONRefErrorLogger.h"
-#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -49,18 +47,8 @@ class JSONRefObject {
 using RefObjWkPtr = std::shared_ptr<JSONRefObject>;
 using RefObjShPtr = std::shared_ptr<JSONRefObject>;
 
-enum class RefEventType { kUpdate, kRemove, kReplace, kAll };
-using RefEventCallback = std::function<void(RefEventType, const RefObjShPtr&)>;
-using RefCallbackId = uint32_t;
-using PropUpdateCallbackId = uint32_t;
-
-std::string to_string(const RefEventType ref_event_type);
 std::string to_string(const RefType ref_type);
-std::string to_string(const RefEventType ref_event_type);
 
 }  // namespace QueryRenderer
 
-std::ostream& operator<<(std::ostream& os,
-                         const ::QueryRenderer::RefEventType ref_event_type);
 std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::RefType ref_type);
-std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::RefEventType ref_type);

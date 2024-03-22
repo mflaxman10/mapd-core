@@ -13,6 +13,7 @@
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/Data/QuerySourceDataTable.h"
+#include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Projections/Projection.h"
@@ -55,7 +56,6 @@ QueryRendererContext::QueryRendererContext(const RenderSessionKey& render_sessio
     , hit_test_buffers_{std::make_unique<HitTestBuffers>(*this)}
     , json_cache_{nullptr}
     , curr_write_mode_{DistribDataAggMode::kPostAggregation}
-    , curr_callback_id_{0}
     , curr_prop_callback_id_{0}
     , width_{0}
     , height_{0}
@@ -82,7 +82,7 @@ void QueryRendererContext::clear() {
   projection_config_map_.clear();
   scale_config_map_.clear();
   mark_configs_.clear();
-  event_callbacks_map_.clear();
+  ref_event_callbacks_map_.clear();
   json_cache_ = nullptr;
   num_required_accumulator_textures_ = 0;
   force_mark_uniform_update_ = false;
@@ -104,7 +104,7 @@ void QueryRendererContext::updateConfigGpuResources() {
     if (base_data_table->initGpuResources(getGlobalContext())) {
       auto json_ref_obj = std::dynamic_pointer_cast<JSONRefObject>(base_data_table);
       if (json_ref_obj) {
-        fireRefEvent(RefEventType::kUpdate, json_ref_obj);
+        notifyRefEvent(RefEventType::kUpdate, json_ref_obj);
       }
     }
   }
@@ -521,22 +521,20 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
       RUNTIME_EX_ASSERT(hasDataTable(event_obj_name),
                         "QueryRendererContext " + std::string(render_session_key_) +
                             ": Cannot subscribe to event for data table \"" +
-                            event_obj->getNameRef() +
-                            "\". The data table does not exist.");
+                            event_obj_name + "\". The data table does not exist.");
       break;
     }
     case RefType::kScale:
       RUNTIME_EX_ASSERT(hasScale(event_obj_name),
                         "QueryRendererContext " + std::string(render_session_key_) +
-                            ": Cannot subscribe to event for scale \"" +
-                            event_obj->getNameRef() + "\". The scale does not exist.");
+                            ": Cannot subscribe to event for scale \"" + event_obj_name +
+                            "\". The scale does not exist.");
       break;
     case RefType::kProjection:
       RUNTIME_EX_ASSERT(hasProjection(event_obj_name),
                         "QueryRendererContext " + std::string(render_session_key_) +
                             ": Cannot subscribe to event for projection \"" +
-                            event_obj->getNameRef() +
-                            "\". The projection does not exist.");
+                            event_obj_name + "\". The projection does not exist.");
       break;
     default:
       THROW_RUNTIME_EX("QueryRendererContext " + std::string(render_session_key_) +
@@ -545,73 +543,13 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
                        " is an unsupported type.");
   }
 
-  auto ref_type_conv = static_cast<int>(ref_type);
-  auto id = ++curr_callback_id_;
-
-  EventCallbacksByNameMap::iterator name_itr;
-  EventCallbacksMap::iterator type_itr;
-
-  if ((type_itr = event_callbacks_map_.find(ref_type_conv)) ==
-      event_callbacks_map_.end()) {
-    EventCallbacksByNameMap name_map = {{event_obj_name, EventCallbacksArray()}};
-    type_itr = event_callbacks_map_.insert(
-        type_itr, std::make_pair(ref_type_conv, std::move(name_map)));
-    name_itr = type_itr->second.begin();
-  } else if ((name_itr = type_itr->second.find(event_obj_name)) ==
-             type_itr->second.end()) {
-    name_itr = type_itr->second.insert(
-        name_itr, std::make_pair(event_obj_name, EventCallbacksArray()));
-  }
-
-  size_t idx = static_cast<size_t>(event_type);
-  if (event_type == RefEventType::kAll) {
-    for (size_t i = 0; i < idx; ++i) {
-      CHECK(name_itr->second[i].emplace(id, callback).second);
-    }
-  } else {
-    CHECK(name_itr->second[idx].emplace(id, callback).second);
-  }
-
-  return id;
+  return ref_event_callbacks_map_.subscribe(event_type, event_obj, callback);
 }
 
 void QueryRendererContext::unsubscribeFromRefEvent(const RefEventType event_type,
                                                    const RefObjShPtr& event_obj,
                                                    const RefCallbackId callback_id) {
-  EventCallbacksByNameMap::iterator name_itr;
-  EventCallbacksMap::iterator mitr;
-  EventCallbackMap::iterator sitr;
-
-  const std::string& event_obj_name = event_obj->getNameRef();
-  auto ref_type = static_cast<int>(event_obj->getRefType());
-
-  if ((mitr = event_callbacks_map_.find(ref_type)) != event_callbacks_map_.end() &&
-      (name_itr = mitr->second.find(event_obj_name)) != mitr->second.end()) {
-    size_t idx = static_cast<size_t>(event_type);
-
-    if (event_type == RefEventType::kAll) {
-      for (size_t i = 0; i < idx; ++i) {
-        if ((sitr = name_itr->second[i].find(callback_id)) != name_itr->second[i].end()) {
-          name_itr->second[i].erase(sitr);
-        }
-      }
-    } else {
-      if ((sitr = name_itr->second[idx].find(callback_id)) !=
-          name_itr->second[idx].end()) {
-        name_itr->second[idx].erase(sitr);
-      }
-    }
-
-    if (!name_itr->second[0].size() && !name_itr->second[1].size() &&
-        !name_itr->second[2].size()) {
-      mitr->second.erase(event_obj_name);
-    }
-    if (!mitr->second.size()) {
-      event_callbacks_map_.erase(ref_type);
-    }
-  }
-
-  // TODO(croot): throw an error or warning?
+  ref_event_callbacks_map_.unsubscribe(event_type, event_obj, callback_id);
 }
 
 PropUpdateCallbackId QueryRendererContext::subscribeToPropEvent(
@@ -834,7 +772,7 @@ void QueryRendererContext::setAggDataMap(const AggDataMap& agg_map,
         auto source_data_table = dynamic_cast<QuerySourceDataTable*>(data_itr->get());
         CHECK(source_data_table);
         source_data_table->markAggXformsDirtyAfterRenderStep();
-        fireRefEvent(RefEventType::kUpdate, *data_itr);
+        notifyRefEvent(RefEventType::kUpdate, *data_itr);
       }
     }
     postJSONUpdate();  // clear out any post-update flags that might have been set
@@ -901,48 +839,19 @@ std::string QueryRendererContext::serializeToVega() const {
   return s.GetString();
 }
 
-void QueryRendererContext::fireRefEvent(const RefEventType event_type,
-                                        const RefObjShPtr& event_obj) {
-  CHECK(event_type != RefEventType::kAll);
-
-  EventCallbacksByNameMap::iterator name_itr;
-  EventCallbacksMap::iterator mitr;
-
-  auto ref_type = static_cast<int>(event_obj->getRefType());
-  auto& event_obj_name = event_obj->getNameRef();
-
-  if ((mitr = event_callbacks_map_.find(ref_type)) != event_callbacks_map_.end() &&
-      (name_itr = mitr->second.find(event_obj_name)) != mitr->second.end()) {
-    size_t idx = static_cast<size_t>(event_type);
-
-    std::vector<RefEventCallback> callbacks_to_call(name_itr->second[idx].size());
-
-    int i = 0;
-    for (auto& cb : name_itr->second[idx]) {
-      // callbacks have the ability to subscribe and unsubscribe from the events
-      // so we can't just call them here while looping through the data structure
-      // that holds the callbacks as that data structure can be modified mid-stream.
-      // So we'll store an additional data structure for all callbacks that need
-      // calling and call them.
-      callbacks_to_call[i++] = cb.second;
-    }
-
-    for (auto& cb : callbacks_to_call) {
-      cb(event_type, event_obj);
-    }
-  }
-
-  // TODO(croot): throw an error or warning if eventObj not found in map?
+void QueryRendererContext::notifyRefEvent(const RefEventType event_type,
+                                          const RefObjShPtr& event_obj) {
+  ref_event_callbacks_map_.notify(event_type, event_obj);
 }
 
-void QueryRendererContext::fireRefEvent(const RefEventType event_type,
-                                        const JSONRefObject* event_obj) {
+void QueryRendererContext::notifyRefEvent(const RefEventType event_type,
+                                          const JSONRefObject* event_obj) {
   auto const* scale = dynamic_cast<const BaseScale*>(event_obj);
   if (scale) {
     auto& scale_lookup = scale_config_map_.get<ScaleName>();
     auto scale_itr = scale_lookup.find(event_obj->getName());
     CHECK(scale_itr != scale_lookup.end());
-    fireRefEvent(event_type, *scale_itr);
+    notifyRefEvent(event_type, *scale_itr);
   } else {
     auto const* data_table = dynamic_cast<const BaseQueryDataTableSQLJSON*>(event_obj);
     RUNTIME_EX_ASSERT(data_table,
@@ -953,7 +862,7 @@ void QueryRendererContext::fireRefEvent(const RefEventType event_type,
     auto& data_lookup = data_table_map_.get<DataTableName>();
     auto data_itr = data_lookup.find(event_obj->getName());
 
-    fireRefEvent(event_type, *data_itr);
+    notifyRefEvent(event_type, *data_itr);
   }
 }
 

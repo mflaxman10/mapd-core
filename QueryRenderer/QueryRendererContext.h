@@ -1,6 +1,6 @@
 #pragma once
 
-#include <unordered_map>
+#include <vector>
 
 #include <boost/multi_index/mem_fun.hpp>
 #include <boost/multi_index_container.hpp>
@@ -8,6 +8,10 @@
 
 #include "GfxDriver/Math/Matrix2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Events/EventedProperty.h"
+#include "QueryRenderer/Events/RefEvent.h"
+#include "QueryRenderer/Events/RefEventCallbacksMap.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
@@ -218,8 +222,8 @@ class QueryRendererContext : boost::noncopyable {
   void unsubscribeFromRefEvent(const RefEventType event_type,
                                const RefObjShPtr& event_obj,
                                const RefCallbackId callback_id);
-  void fireRefEvent(const RefEventType event_type, const RefObjShPtr& event_obj);
-  void fireRefEvent(const RefEventType event_type, const JSONRefObject* event_obj);
+  void notifyRefEvent(const RefEventType event_type, const RefObjShPtr& event_obj);
+  void notifyRefEvent(const RefEventType event_type, const JSONRefObject* event_obj);
 
   PropUpdateCallbackId subscribeToPropEvent(
       const std::string& prop_name,
@@ -370,54 +374,8 @@ class QueryRendererContext : boost::noncopyable {
   //
   // Events
   //
-  using EventCallbackMap = std::unordered_map<RefCallbackId, RefEventCallback>;
-  using EventCallbacksArray =
-      std::array<EventCallbackMap, static_cast<size_t>(RefEventType::kAll)>;
-
-  using EventCallbacksByNameMap = std::unordered_map<std::string, EventCallbacksArray>;
-  using EventCallbacksMap = std::unordered_map<int, EventCallbacksByNameMap>;
-
-  RefCallbackId curr_callback_id_;
-  EventCallbacksMap event_callbacks_map_;
+  RefEventCallbacksMap ref_event_callbacks_map_;
   PropUpdateCallbackId curr_prop_callback_id_;
-
-  template <typename T>
-  class EventedProperty {
-    using TParam = typename std::conditional_t<std::is_fundamental_v<T>, T, T&>;
-    using CallbackFunc = std::function<void(const TParam, const TParam)>;
-
-   public:
-    EventedProperty() : curr_value_() {}
-    EventedProperty(const TParam prop_default) : curr_value_{prop_default} {}
-
-    EventedProperty& operator=(const TParam new_value) {
-      if (new_value != curr_value_) {
-        auto old_value = curr_value_;
-        curr_value_ = new_value;
-        for (auto& itr : callbacks_) {
-          itr.second(curr_value_, old_value);
-        }
-      }
-      return *this;
-    }
-
-    const T& getDataRef() const { return curr_value_; }
-
-    operator T() const { return curr_value_; }
-
-    void addCallback(const PropUpdateCallbackId callback_id, CallbackFunc callback_func) {
-      CHECK(callbacks_.find(callback_id) == callbacks_.end());
-      callbacks_.insert({callback_id, callback_func});
-    }
-
-    bool removeCallback(const PropUpdateCallbackId callback_id) {
-      return callbacks_.erase(callback_id) > 0;
-    }
-
-   private:
-    T curr_value_;
-    std::unordered_map<PropUpdateCallbackId, CallbackFunc> callbacks_;
-  };
 
   EventedProperty<uint32_t> width_;
   EventedProperty<uint32_t> height_;

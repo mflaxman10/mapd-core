@@ -1,10 +1,9 @@
 #pragma once
 
-#include <array>
 #include <string>
 
-#include "QueryRenderer/JSONRefObject.h"
-#include "QueryRenderer/Projections/Types.h"
+#include "Events/NotifyRefEventQueue.h"
+#include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Scales/Types.h"
 #include "Utils/RapidJSONUtils.h"
 
@@ -20,14 +19,11 @@ class VegaParser {
   void parse(const std::string& json_str);
 
  private:
-  using DataEvents = std::array<std::vector<QueryDataTableSQLJSONShPtr>,
-                                static_cast<size_t>(RefEventType::kAll)>;
-  using ProjectionEvents =
-      std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::kAll)>;
-  using ScaleEvents =
-      std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::kAll)>;
-
   QueryRendererContext& ctx_;
+
+  using DataEvents = NotifyRefEventQueue<QueryDataTableSQLJSONShPtr>;
+  using ProjectionEvents = NotifyRefEventQueue<ProjectionShPtr>;
+  using ScaleEvents = NotifyRefEventQueue<ScaleShPtr>;
 
   void parseInternal(const std::string& json_str);
 

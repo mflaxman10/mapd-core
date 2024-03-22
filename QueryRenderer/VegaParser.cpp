@@ -7,6 +7,7 @@
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
@@ -162,7 +163,12 @@ void VegaParser::parseViewRenderOptions(const JSONLocation& root_loc) {
 
 VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
   RENDER_LOG_SCOPE();
-  DataEvents data_events;
+
+  DataEvents data_events(
+      [this](const RefEventType event_type, const RefObjShPtr& event_obj) {
+        ctx_.notifyRefEvent(event_type, event_obj);
+      });
+
   auto data_loc =
       root_loc.getMember(JSONSchema_v1::kDataProp, JSONValueType::kArray, false);
   if (data_loc.isValid()) {
@@ -202,16 +208,15 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
           CHECK(data_table_json);
           name_lookup.replace(itr, data_table_json);
 
-          data_events[static_cast<size_t>(RefEventType::kReplace)].push_back(
-              data_table_json);
+          data_events.push_back(data_table_json, RefEventType::kReplace);
         } else {
           auto data_table_json =
               std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
           CHECK(data_table_json);
           RENDER_LOG() << "calling updateFromJSONObj()";
           if (data_table_json->updateFromJSONObj(data_element.json_location, force)) {
-            data_events[static_cast<size_t>(RefEventType::kUpdate)].push_back(
-                data_table_json);
+            // NOTE: All Marks pass this through to kReplace
+            data_events.push_back(data_table_json, RefEventType::kUpdate);
           }
         }
       }
@@ -297,15 +302,8 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
           // the to-be-fired data events looking for the dependency. If a
           // replace/update event for the dependency is found, we'll force update the
           // sourced table.
-          for (const auto& updated_tables : data_events) {
-            if (std::find_if(updated_tables.begin(),
-                             updated_tables.end(),
-                             [&sourced_table_name](const auto& data_table) {
-                               return data_table->getName() == sourced_table_name;
-                             }) != updated_tables.end()) {
-              force = true;
-              break;
-            }
+          if (data_events.contains(sourced_table_name)) {
+            force = true;
           }
         }
       }
@@ -321,7 +319,7 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
       auto data_table_json =
           std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);
-      data_events[static_cast<size_t>(RefEventType::kRemove)].push_back(data_table_json);
+      data_events.push_back(data_table_json, RefEventType::kRemove);
       name_lookup.erase(itr);
     }
   } else {
@@ -331,7 +329,7 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
       auto data_table_json =
           std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);
-      data_events[static_cast<size_t>(RefEventType::kRemove)].push_back(data_table_json);
+      data_events.push_back(data_table_json, RefEventType::kRemove);
     }
     ctx_.data_table_map_.clear();
   }
@@ -341,7 +339,10 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
 
 VegaParser::ProjectionEvents VegaParser::parseProjections(const JSONLocation& root_loc) {
   RENDER_LOG_SCOPE();
-  ProjectionEvents projection_events;
+  ProjectionEvents projection_events(
+      [this](const RefEventType event_type, const RefObjShPtr& event_obj) {
+        ctx_.notifyRefEvent(event_type, event_obj);
+      });
   auto proj_loc =
       root_loc.getMember(JSONSchema_v1::kProjProp, JSONValueType::kArray, false);
   if (proj_loc.isValid()) {
@@ -371,8 +372,7 @@ VegaParser::ProjectionEvents VegaParser::parseProjections(const JSONLocation& ro
         // TODO(adb): if we template the projection based on data type, we may need to
         // match the scale ptr type checking below
         if (projection->updateFromJSONObj(proj_item_loc)) {
-          projection_events[static_cast<size_t>(RefEventType::kUpdate)].push_back(
-              projection);
+          projection_events.push_back(projection, RefEventType::kUpdate);
         }
       }
 
@@ -385,13 +385,13 @@ VegaParser::ProjectionEvents VegaParser::parseProjections(const JSONLocation& ro
     for (const auto& unvisited_name : unvisited_names) {
       projection = ctx_.getProjection(unvisited_name);
       proj_name_lookup.erase(unvisited_name);
-      projection_events[static_cast<size_t>(RefEventType::kRemove)].push_back(projection);
+      projection_events.push_back(projection, RefEventType::kRemove);
     }
 
   } else {
     for (const auto& kv : ctx_.projection_config_map_) {
       const auto projection = ctx_.getProjection(kv->getNameRef());
-      projection_events[static_cast<size_t>(RefEventType::kRemove)].push_back(projection);
+      projection_events.push_back(projection, RefEventType::kRemove);
     }
     ctx_.projection_config_map_.clear();
   }
@@ -428,7 +428,10 @@ void VegaParser::parseMarks(const JSONLocation& root_loc) {
 
 VegaParser::ScaleEvents VegaParser::parseScales(const JSONLocation& root_loc) {
   RENDER_LOG_SCOPE();
-  ScaleEvents scale_events;
+  VegaParser::ScaleEvents scale_events(
+      [this](const RefEventType event_type, const RefObjShPtr& event_obj) {
+        ctx_.notifyRefEvent(event_type, event_obj);
+      });
   auto scale_loc =
       root_loc.getMember(JSONSchema_v1::kScaleProp, JSONValueType::kArray, false);
   if (scale_loc.isValid()) {
@@ -488,10 +491,10 @@ VegaParser::ScaleEvents VegaParser::parseScales(const JSONLocation& root_loc) {
           name_lookup.replace(itr, scale);
           prev_scale->markForDeletion();
 
-          scale_events[static_cast<size_t>(RefEventType::kReplace)].push_back(scale);
+          scale_events.push_back(scale, RefEventType::kReplace);
         } else {
           if (scale->updateFromJSONObj(scale_item_loc)) {
-            scale_events[static_cast<size_t>(RefEventType::kUpdate)].push_back(scale);
+            scale_events.push_back(scale, RefEventType::kUpdate);
           }
         }
       }
@@ -507,14 +510,14 @@ VegaParser::ScaleEvents VegaParser::parseScales(const JSONLocation& root_loc) {
       scale = ctx_.getScale(unvisited_name);
       scale->markForDeletion();
       scale_name_lookup.erase(unvisited_name);
-      scale_events[static_cast<size_t>(RefEventType::kRemove)].push_back(scale);
+      scale_events.push_back(scale, RefEventType::kRemove);
     }
 
   } else {
     for (auto& kv : ctx_.scale_config_map_) {
       const auto scale = ctx_.getScale(kv->getNameRef());
       scale->markForDeletion();
-      scale_events[static_cast<size_t>(RefEventType::kRemove)].push_back(scale);
+      scale_events.push_back(scale, RefEventType::kRemove);
     }
     ctx_.scale_config_map_.clear();
   }
@@ -567,24 +570,10 @@ void VegaParser::parseInternal(const std::string& json_str) {
     // NOTE: json_document should not be used after this point
     ctx_.json_cache_ = std::move(json_document);
 
-    // now fire events so dependencies are cleaned and validated
-    for (size_t i = 0; i < data_events.size(); ++i) {
-      for (auto& data : data_events[i]) {
-        ctx_.fireRefEvent(static_cast<RefEventType>(i), data);
-      }
-    }
-
-    for (size_t i = 0; i < projection_events.size(); ++i) {
-      for (auto& projection : projection_events[i]) {
-        ctx_.fireRefEvent(static_cast<RefEventType>(i), projection);
-      }
-    }
-
-    for (size_t i = 0; i < scale_events.size(); ++i) {
-      for (auto& scale : scale_events[i]) {
-        ctx_.fireRefEvent(static_cast<RefEventType>(i), scale);
-      }
-    }
+    // broadcast notification events so dependencies are cleaned and validated
+    data_events.notify();
+    projection_events.notify();
+    scale_events.notify();
 
     // validate the render order after all updates
     std::unordered_set<std::string> visited_accumulators;

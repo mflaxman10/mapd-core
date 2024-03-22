@@ -28,6 +28,9 @@ set(QUERY_RENDERER_SOURCES
   QueryBufferManager.cpp
   QueryBufferAllocator.cpp
 
+  Events/RefEvent.cpp
+  Events/RefEventCallbacksMap.cpp
+
   Cache/LineMgr.cpp
   Cache/PolyMgr.cpp
   Cache/RasterMeshMgr.cpp

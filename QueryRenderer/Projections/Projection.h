@@ -5,11 +5,13 @@
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
 
+#include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Projections/ProjectionShader.h"
 #include "QueryRenderer/Projections/Types.h"
 #include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 

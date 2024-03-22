@@ -5,16 +5,19 @@
 
 #include <rapidjson/pointer.h>
 
+#include "GfxDriver/Colors/ColorUnion.h"
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/TypeGLSL.h"
 #include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Events/RefEvent.h"
+#include "QueryRenderer/Events/Types.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/JSONRefObject.h"  // for RefCallbackId
+#include "QueryRenderer/Marks/Enums.h"
 #include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/Types.h"
-#include "QueryRenderer/Types.h"
 #include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {

@@ -886,7 +886,9 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
       auto const& query_sql = sql_data_table->getQuerySQL();
       auto result_cache_id = query_sql.getResultCacheId();
       // Offset +1 to handle case where data index not found (-1), which will CHECK
-      auto vega_data_id = ctx_.getDataIndex(sql_data_table->getNameRef());
+      auto opt_vega_data_id = ctx_.getDataIndex(sql_data_table->getNameRef());
+      CHECK(opt_vega_data_id);
+      auto vega_data_id = *opt_vega_data_id;
       CHECK(vega_data_id >= 0 && vega_data_id < 32)
           << "Invalid vega data index: " << vega_data_id;
       auto node_id = static_cast<uint32_t>(ctx_.getNodeIdx() + 1);

@@ -1,18 +1,18 @@
 #pragma once
 
+#include <memory>
+#include <optional>
 #include <vector>
 
-#include <boost/multi_index/mem_fun.hpp>
-#include <boost/multi_index_container.hpp>
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Math/Matrix2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Events/EventedProperty.h"
 #include "QueryRenderer/Events/RefEvent.h"
 #include "QueryRenderer/Events/RefEventCallbacksMap.h"
-#include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/JSONRefObject.h"
@@ -22,24 +22,12 @@
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
+#include "QueryRenderer/VegaMetaData.h"
 
 namespace QueryRenderer {
 
-using MarkConfigVector = std::vector<BaseMark*>;
-
-struct VegaMetaData {
-  // Unique short name use for naming test artifacts
-  // Distinct from standard "Title" vega property which has no constraints
-  std::string short_name;
-
-  // Debug / Test data
-  gfx::ShaderArtifactTypeBits shader_artifacts_to_save =
-      gfx::ShaderArtifactTypeBits::kNone;
-
-  // if true, will attempt to clear caches of a current render session to do a fresh
-  // render.
-  bool clear_caches = false;
-};
+class VegaElements;
+class AggregationContext;
 
 // @TODO(se) here for now
 // default to premultiplied so that existing Vega does not change behavior
@@ -52,13 +40,6 @@ struct ViewRenderOptions {
 //
 class QueryRendererContext : boost::noncopyable {
  public:
-  // different write-modes for storing distributed aggregation data
-  // kPreAggregation refers to the mode where the leaves are generating
-  // aggregated data per-leaf, but hasn't been fully merged with the
-  // other leaves' data.
-  // kPostAggregation refers to leaf-merging has been performed, and
-  // the aggregated data has been set by the aggregator.
-  enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
   explicit QueryRendererContext(const RenderSessionKey& render_session_key,
                                 GlobalRenderContext& global_context,
                                 bool do_hit_test = false);
@@ -133,11 +114,13 @@ class QueryRendererContext : boost::noncopyable {
   //
   // Renderable entities
   //
+  const VegaElements& getVegaElements() const { return *vega_elements_; }
 
   // Data table
   bool hasDataTable(const std::string& table_name) const;
   BaseDataTableShPtr getDataTable(const std::string& table_name) const;
-  int getDataIndex(const std::string& table_name) const;
+  QueryDataTableSQLJSONShPtr getDataTableSQLJSON(const std::string& table_name) const;
+  std::optional<int> getDataIndex(const std::string& table_name) const;
 
   // Projections
   bool hasProjection(const std::string& projection_name) const;
@@ -148,7 +131,8 @@ class QueryRendererContext : boost::noncopyable {
   ScaleShPtr getScale(const std::string& scale_name) const;
 
   // Marks
-  const MarkConfigVector getMarkConfigsForPassIndex(const uint16_t pass_index) const;
+  const std::vector<BaseMark*> getMarkConfigsForPassIndex(
+      const uint16_t pass_index) const;
   size_t getNumTotalMarks() const;
   void buildMarkShaders(BaseMark& mark,
                         const MarkGpuResourceSlot slot,
@@ -170,43 +154,16 @@ class QueryRendererContext : boost::noncopyable {
   // Per-pixel linked list requirements
   bool usesPerPixelLinkedLists() const;
 
+  std::set<GpuId> getUsedGpus() const;
+
   //
   // Aggregation
   //
-  size_t getNumAggRenderableMarks() const;
-  size_t getNumSoloAggRenderableMarks() const;
-
-  std::set<GpuId> getUsedGpus() const;
-
   bool isLeafRender() const;
   bool isAggregatorRender() const;
-  void setAggWriteMode(const DistribDataAggMode agg_mode) { curr_write_mode_ = agg_mode; }
 
-  const AggDataMap& getAggDataMapRef(const DistribDataAggMode agg_mode) const;
-  AggDataMap getAggDataMapAndClearOpp();
-
-  bool hasAggData(const DistribDataAggMode agg_mode) const;
-  bool hasAggData(const std::string& evaluator_name,
-                  const DistribDataAggMode agg_mode) const;
-  bool hasAggData(const std::string& evaluator_name,
-                  const std::string& table_name,
-                  const std::string& attr_name,
-                  const std::string& op_type,
-                  const DistribDataAggMode agg_mode) const;
-  const AggDataList& getAggData(const std::string& evaluator_name,
-                                const std::string& table_name,
-                                const std::string& attr_name,
-                                const std::string& op_type,
-                                const DistribDataAggMode agg_mode) const;
-  void setAggDataMap(const AggDataMap& agg_map, const DistribDataAggMode agg_mode);
-  void setAggData(const std::string& evaluator_name,
-                  const std::string& table_name,
-                  const std::string& attr_name,
-                  const std::string& op_type,
-                  const AggDataList& value,
-                  const DistribDataAggMode agg_mode);
-
-  void clearAggDataForEvaluator(const std::string& evaluator_name);
+  AggregationContext& getAggregationContext() { return *agg_context_; }
+  const AggregationContext& getAggregationContext() const { return *agg_context_; }
 
   //
   // Vega serialization
@@ -236,79 +193,11 @@ class QueryRendererContext : boost::noncopyable {
 
   void unsubscribeFromPropEvent(const PropUpdateCallbackId callback_id);
 
-  friend class Renderer;
-  friend class VegaParser;
-
  private:
-  //
-  // Vega embedded metadata (usermeta)
-  //
-  using VegaMetaDataUqPtr = std::unique_ptr<VegaMetaData>;
-
   //
   // Renderable entities
   //
-  using MarkUqPtrVector = std::vector<BaseMarkUqPtr>;
-
-  struct ProjectionName {};
-  using ProjectionConfigMap = boost::multi_index_container<
-      ProjectionShPtr,
-      boost::multi_index::indexed_by<
-          boost::multi_index::random_access<>,
-          // hashed on name
-          boost::multi_index::hashed_unique<
-              boost::multi_index::tag<ProjectionName>,
-              boost::multi_index::
-                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>;
-  using ProjectionConfigMap_by_name = ProjectionConfigMap::index<ProjectionName>::type;
-
-  struct ScaleName {};
-  using ScaleConfigMap = boost::multi_index_container<
-      ScaleShPtr,
-      boost::multi_index::indexed_by<
-          boost::multi_index::random_access<>,
-
-          // hashed on name
-          boost::multi_index::hashed_unique<
-              boost::multi_index::tag<ScaleName>,
-              boost::multi_index::
-                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>;
-
-  using ScaleConfigMap_by_name = ScaleConfigMap::index<ScaleName>::type;
-
-  // extracts a data table's type as a key
-  struct DataTableTypeKey {
-    // result_type typedef required by boost
-    using result_type = int;
-    result_type operator()(
-        const QueryDataTableSQLJSONShPtr& table) const;  // operator() must be const
-  };
-
-  struct DataTableName {};
-  struct DataTableType {};
-  using DataTableMap = boost::multi_index_container<
-      QueryDataTableSQLJSONShPtr,
-      boost::multi_index::indexed_by<
-          boost::multi_index::random_access<>,
-
-          // hashed on name
-          boost::multi_index::hashed_unique<
-              boost::multi_index::tag<DataTableName>,
-              boost::multi_index::
-                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>,
-
-          boost::multi_index::hashed_non_unique<boost::multi_index::tag<DataTableType>,
-                                                DataTableTypeKey>>>;
-
-  using DataTableMap_by_name = DataTableMap::index<DataTableName>::type;
-  using DataTableMap_by_type = DataTableMap::index<DataTableType>::type;
-
-  VegaMetaDataUqPtr vega_meta_data_;
-  DataTableMap data_table_map_;
-  ProjectionConfigMap projection_config_map_;
-  ScaleConfigMap scale_config_map_;
-  MarkUqPtrVector mark_configs_;
-
+  std::unique_ptr<VegaElements> vega_elements_;
   uint32_t num_required_accumulator_textures_;
   bool uses_per_pixel_linked_lists_;
 
@@ -332,34 +221,10 @@ class QueryRendererContext : boost::noncopyable {
 
   std::unique_ptr<rapidjson::Document> json_cache_;
 
-  DistribDataAggMode curr_write_mode_;
-  AggDataMap pre_agg_data_;
-  AggDataMap post_agg_data_;
+  // Aggregation
+  std::unique_ptr<AggregationContext> agg_context_;
 
-  inline const AggDataMap* const getAggMapFromMode(
-      const DistribDataAggMode agg_mode) const {
-    switch (agg_mode) {
-      case DistribDataAggMode::kPreAggregation:
-        return &pre_agg_data_;
-      case DistribDataAggMode::kPostAggregation:
-        return &post_agg_data_;
-    }
-    CHECK(false);
-    return &pre_agg_data_;
-  }
-
-  inline std::pair<AggDataMap*, AggDataMap*> getAggMapAndOppositeFromMode(
-      const DistribDataAggMode agg_mode) {
-    switch (agg_mode) {
-      case DistribDataAggMode::kPreAggregation:
-        return std::make_pair(&pre_agg_data_, &post_agg_data_);
-      case DistribDataAggMode::kPostAggregation:
-        return std::make_pair(&post_agg_data_, &pre_agg_data_);
-    }
-    CHECK(false);
-    return std::make_pair(&pre_agg_data_, &post_agg_data_);
-  }
-
+  // View options
   void setViewRenderOptions(const ViewRenderOptions& view_render_options);
 
   void clear();
@@ -385,6 +250,11 @@ class QueryRendererContext : boost::noncopyable {
   ViewRenderOptions view_render_options_;
 
   bool force_mark_uniform_update_;
+
+  friend class Renderer;
+  // TODO(scb): remove
+  friend class AggregationContext;
+  friend class VegaParser;
 };
 
 }  // namespace QueryRenderer

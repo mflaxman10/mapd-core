@@ -1,6 +1,7 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXform.h"
 
 #include "GfxDriver/Resources/BufferLayout.h"
+#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountDistinctOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
@@ -339,8 +340,8 @@ void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_lo
 }
 
 void AggXform::markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluator_name) {
-  auto const& agg_map =
-      ctx_.getAggDataMapRef(QueryRendererContext::DistribDataAggMode::kPostAggregation);
+  auto const& agg_map = ctx_.getAggregationContext().getAggDataMapRef(
+      AggregationContext::DistribDataAggMode::kPostAggregation);
 
   auto& op_name_type_map = ops_.get<OpByNameAndType>();
   auto& tmp_op_name_type_map = tmp_ops_.get<OpByNameAndType>();

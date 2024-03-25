@@ -1,4 +1,5 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
+#include "QueryRenderer/AggregationContext.h"
 
 #ifdef HAVE_CUDA
 #include <cuda_runtime.h>
@@ -135,22 +136,24 @@ XformOp::OpResult OpExecuteUtils::executeThrustDependencyOp(
   CHECK_EQ(inputs.size(), 1u);
   auto const input_itr = inputs.begin();
   XformOp::OpResult eval_result{true, {}};
+  auto& agg_context = ctx.getAggregationContext();
 
   try {
     std::string serialized_op_str;
     auto const is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
     if (is_distrib_render &&
-        ctx.hasAggData(evaluator_name,
-                       parent_xform->getSourceDataTableName(),
-                       input_itr->attr_name,
-                       (serialized_op_str = XformOp::serializeOperatorProps(dep_op)),
-                       QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
-      eval_result.op_results =
-          ctx.getAggData(evaluator_name,
-                         parent_xform->getSourceDataTableName(),
-                         input_itr->attr_name,
-                         serialized_op_str,
-                         QueryRendererContext::DistribDataAggMode::kPostAggregation);
+        agg_context.hasAggData(
+            evaluator_name,
+            parent_xform->getSourceDataTableName(),
+            input_itr->attr_name,
+            (serialized_op_str = XformOp::serializeOperatorProps(dep_op)),
+            AggregationContext::DistribDataAggMode::kPostAggregation)) {
+      eval_result.op_results = agg_context.getAggData(
+          evaluator_name,
+          parent_xform->getSourceDataTableName(),
+          input_itr->attr_name,
+          serialized_op_str,
+          AggregationContext::DistribDataAggMode::kPostAggregation);
     } else {
       if (dependency_results.size() && dependency_results.begin()->second.size()) {
 #ifdef HAVE_CUDA
@@ -174,14 +177,15 @@ XformOp::OpResult OpExecuteUtils::executeThrustDependencyOp(
         }
 
         if (is_distrib_render) {
-          ctx.setAggData(evaluator_name,
-                         parent_xform->getSourceDataTableName(),
-                         input_itr->attr_name,
-                         serialized_op_str,
-                         eval_result.op_results,
-                         ctx.isAggregatorRender()
-                             ? QueryRendererContext::DistribDataAggMode::kPostAggregation
-                             : QueryRendererContext::DistribDataAggMode::kPreAggregation);
+          agg_context.setAggData(
+              evaluator_name,
+              parent_xform->getSourceDataTableName(),
+              input_itr->attr_name,
+              serialized_op_str,
+              eval_result.op_results,
+              ctx.isAggregatorRender()
+                  ? AggregationContext::DistribDataAggMode::kPostAggregation
+                  : AggregationContext::DistribDataAggMode::kPreAggregation);
           eval_result.is_execution_complete = ctx.isAggregatorRender();
         }
       } else {
@@ -210,22 +214,24 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
   auto const input_itr = inputs.begin();
   XformOp::OpResult eval_result = {true, {}};
   auto const is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
+  auto& agg_context = ctx.getAggregationContext();
 
   try {
     std::string serialized_op_str;
     if (is_distrib_render &&
-        ctx.hasAggData(evaluator_name,
-                       parent_xform->getSourceDataTableName(),
-                       input_itr->attr_name,
-                       (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
-                       QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
+        agg_context.hasAggData(
+            evaluator_name,
+            parent_xform->getSourceDataTableName(),
+            input_itr->attr_name,
+            (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
+            AggregationContext::DistribDataAggMode::kPostAggregation)) {
       // NOTE: this does an intentional copy
-      eval_result.op_results =
-          ctx.getAggData(evaluator_name,
-                         parent_xform->getSourceDataTableName(),
-                         input_itr->attr_name,
-                         serialized_op_str,
-                         QueryRendererContext::DistribDataAggMode::kPostAggregation);
+      eval_result.op_results = agg_context.getAggData(
+          evaluator_name,
+          parent_xform->getSourceDataTableName(),
+          input_itr->attr_name,
+          serialized_op_str,
+          AggregationContext::DistribDataAggMode::kPostAggregation);
     } else {
       auto buffer_info = mapped_buffers->getThrustBuffersForAttrs(
           parent_xform->getInputDataTable(), inputs);
@@ -280,14 +286,15 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
         }
 
         if (is_distrib_render) {
-          ctx.setAggData(evaluator_name,
-                         parent_xform->getSourceDataTableName(),
-                         itr->attr_name,
-                         serialized_op_str,
-                         eval_result.op_results,
-                         ctx.isAggregatorRender()
-                             ? QueryRendererContext::DistribDataAggMode::kPostAggregation
-                             : QueryRendererContext::DistribDataAggMode::kPreAggregation);
+          agg_context.setAggData(
+              evaluator_name,
+              parent_xform->getSourceDataTableName(),
+              itr->attr_name,
+              serialized_op_str,
+              eval_result.op_results,
+              ctx.isAggregatorRender()
+                  ? AggregationContext::DistribDataAggMode::kPostAggregation
+                  : AggregationContext::DistribDataAggMode::kPreAggregation);
           eval_result.is_execution_complete = ctx.isAggregatorRender();
         }
       } else {
@@ -295,12 +302,12 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
           eval_result.is_execution_complete = false;
           eval_result.op_results =
               create_null_results_for_op(agg_op.getOpType(), *input_itr);
-          ctx.setAggData(evaluator_name,
-                         parent_xform->getSourceDataTableName(),
-                         input_itr->attr_name,
-                         serialized_op_str,
-                         eval_result.op_results,
-                         QueryRendererContext::DistribDataAggMode::kPreAggregation);
+          agg_context.setAggData(evaluator_name,
+                                 parent_xform->getSourceDataTableName(),
+                                 input_itr->attr_name,
+                                 serialized_op_str,
+                                 eval_result.op_results,
+                                 AggregationContext::DistribDataAggMode::kPreAggregation);
         } else {
           eval_result.op_results =
               create_empty_results_for_op(agg_op.getOpType(), *input_itr);

@@ -14,6 +14,7 @@ set(QUERY_RENDERER_SOURCES
   QueryRenderManager.cpp
   Renderer.cpp
   QueryRendererContext.cpp
+  AggregationContext.cpp
   VegaParser.cpp
   PerGpuData.cpp
   GlobalRenderContext.cpp

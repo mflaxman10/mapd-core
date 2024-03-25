@@ -7,6 +7,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
+#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Cache/LineMgr.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
@@ -393,15 +394,17 @@ void QueryRenderManager::executeDistributedParseInternal(
 AggDataMap QueryRenderManager::getDistributedMergeData(
     const RenderSession& render_session) const {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  return render_session.getRenderContext().getAggDataMapAndClearOpp();
+  return render_session.getRenderContext()
+      .getAggregationContext()
+      .getAggDataMapAndClearOpp();
 }
 
 void QueryRenderManager::setDistributedMergeData(const RenderSession& render_session,
                                                  const AggDataMap& mergedData) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   command_queue_->submit([&] {
-    render_session.getRenderContext().setAggDataMap(
-        mergedData, QueryRendererContext::DistribDataAggMode::kPostAggregation);
+    render_session.getRenderContext().getAggregationContext().setAggDataMap(
+        mergedData, AggregationContext::DistribDataAggMode::kPostAggregation);
   });
 }
 

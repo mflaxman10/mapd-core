@@ -2,25 +2,30 @@
 
 #include <png.h>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 #include <rapidjson/error/en.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/AggregationContext.h"
+#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
-#include "QueryRenderer/Data/QuerySourceDataTable.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRenderManager.h"  // for enums only
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"
+#include "QueryRenderer/VegaElements.h"
 
 #define LOG_MEMORY_SUMMARY false
 #define LOG_MARK_MATERIAL_STATS false
@@ -37,25 +42,18 @@ static gfx::StatsMap<uint64_t> g_mark_build_material_stats_map;
 
 namespace QueryRenderer {
 
-QueryRendererContext::DataTableTypeKey::result_type
-QueryRendererContext::DataTableTypeKey::operator()(
-    const QueryDataTableSQLJSONShPtr& table) const {
-  auto const* data_table = dynamic_cast<const BaseDataTable*>(table.get());
-  return static_cast<result_type>(data_table == nullptr ? DataInputFormat::kUnsupported
-                                                        : data_table->getInputFormat());
-}
-
 QueryRendererContext::QueryRendererContext(const RenderSessionKey& render_session_key,
                                            GlobalRenderContext& global_context,
                                            bool do_hit_test)
-    : num_required_accumulator_textures_{0}
+    : vega_elements_{std::make_unique<VegaElements>()}
+    , num_required_accumulator_textures_{0}
     , uses_per_pixel_linked_lists_{false}
     , global_context_{global_context}
     , render_session_key_{render_session_key}
     , do_hit_test_{do_hit_test}
     , hit_test_buffers_{std::make_unique<HitTestBuffers>(*this)}
     , json_cache_{nullptr}
-    , curr_write_mode_{DistribDataAggMode::kPostAggregation}
+    , agg_context_{std::make_unique<AggregationContext>(*this)}
     , curr_prop_callback_id_{0}
     , width_{0}
     , height_{0}
@@ -78,10 +76,7 @@ void QueryRendererContext::clear() {
   // clear internals
   width_ = 0;
   height_ = 0;
-  data_table_map_.clear();
-  projection_config_map_.clear();
-  scale_config_map_.clear();
-  mark_configs_.clear();
+  vega_elements_->clear();
   ref_event_callbacks_map_.clear();
   json_cache_ = nullptr;
   num_required_accumulator_textures_ = 0;
@@ -98,7 +93,7 @@ const CudaMgr_Namespace::CudaMgr* QueryRendererContext::getCudaMgr() const {
 
 void QueryRendererContext::updateConfigGpuResources() {
   RENDER_LOG_SCOPE();
-  for (auto data_table : data_table_map_) {
+  for (auto data_table : vega_elements_->getDataTableMap()) {
     auto base_data_table = std::dynamic_pointer_cast<BaseDataTable>(data_table);
     CHECK(base_data_table);
     if (base_data_table->initGpuResources(getGlobalContext())) {
@@ -110,7 +105,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   }
 
   num_required_accumulator_textures_ = 0;
-  for (auto& scale : scale_config_map_) {
+  for (auto& scale : vega_elements_->getScaleMap()) {
     auto* accum_state = scale->getAccumState();
     auto* accum_render_state = scale->getAccumRenderState();
     if (accum_state && accum_render_state) {
@@ -121,7 +116,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   }
 
   uses_per_pixel_linked_lists_ = false;
-  for (auto& mark : mark_configs_) {
+  for (auto& mark : vega_elements_->getMarkVector()) {
     uses_per_pixel_linked_lists_ =
         uses_per_pixel_linked_lists_ | mark->usesPerPixelLinkedLists();
     mark->initGpuResources();
@@ -130,11 +125,11 @@ void QueryRendererContext::updateConfigGpuResources() {
 
 void QueryRendererContext::postJSONUpdate() {
   RENDER_LOG_SCOPE();
-  for (auto data_table : data_table_map_) {
+  for (auto data_table : vega_elements_->getDataTableMap()) {
     data_table->postJSONUpdate();
   }
 
-  for (auto& scale : scale_config_map_) {
+  for (auto& scale : vega_elements_->getScaleMap()) {
     scale->postJSONUpdate();
   }
 }
@@ -199,67 +194,45 @@ const rapidjson::Value* QueryRendererContext::getJsonCachePtr() const {
 }
 
 bool QueryRendererContext::hasDataTable(const std::string& table_name) const {
-  auto& name_lookup = data_table_map_.get<DataTableName>();
-  return (name_lookup.find(table_name) != name_lookup.end());
+  return vega_elements_->getDataTableMap().contains(table_name);
 }
 
 BaseDataTableShPtr QueryRendererContext::getDataTable(
     const std::string& table_name) const {
-  BaseDataTableShPtr rtn;
   RENDER_LOG_SCOPE() << "table_name: " << table_name;
-  auto& name_lookup = data_table_map_.get<DataTableName>();
-  auto itr = name_lookup.find(table_name);
-  if (itr != name_lookup.end()) {
-    rtn = std::dynamic_pointer_cast<BaseDataTable>(*itr);
-    CHECK(rtn);
-  }
-
-  return rtn;
+  auto rtn = vega_elements_->getDataTableMap().find(table_name);
+  return rtn ? std::dynamic_pointer_cast<BaseDataTable>(*rtn) : nullptr;
 }
 
-int QueryRendererContext::getDataIndex(const std::string& table_name) const {
-  auto& name_lookup = data_table_map_.get<DataTableName>();
-  auto itr = name_lookup.find(table_name);
-  if (itr != name_lookup.end()) {
-    auto seqitr = data_table_map_.project<0>(itr);
-    return seqitr - data_table_map_.begin();
-  }
-  return -1;
+QueryDataTableSQLJSONShPtr QueryRendererContext::getDataTableSQLJSON(
+    const std::string& table_name) const {
+  RENDER_LOG_SCOPE() << "table_name: " << table_name;
+  auto rtn = vega_elements_->getDataTableMap().find(table_name);
+  return rtn ? *rtn : nullptr;
+}
+
+std::optional<int> QueryRendererContext::getDataIndex(
+    const std::string& table_name) const {
+  return vega_elements_->getDataTableMap().get_index(table_name);
 }
 
 bool QueryRendererContext::hasProjection(const std::string& projection_name) const {
-  auto& name_lookup = projection_config_map_.get<ProjectionName>();
-  return (name_lookup.find(projection_name) != name_lookup.end());
+  return vega_elements_->getProjectionMap().contains(projection_name);
 }
 
 ProjectionShPtr QueryRendererContext::getProjection(
     const std::string& projection_name) const {
-  ProjectionShPtr rtn;
-
-  auto& name_lookup = projection_config_map_.get<ProjectionName>();
-  auto itr = name_lookup.find(projection_name);
-  if (itr != name_lookup.end()) {
-    rtn = *itr;
-  }
-
-  return rtn;
+  auto rtn = vega_elements_->getProjectionMap().find(projection_name);
+  return rtn ? *rtn : nullptr;
 }
 
 bool QueryRendererContext::hasScale(const std::string& scale_name) const {
-  auto& name_lookup = scale_config_map_.get<ScaleName>();
-  return (name_lookup.find(scale_name) != name_lookup.end());
+  return vega_elements_->getScaleMap().contains(scale_name);
 }
 
 ScaleShPtr QueryRendererContext::getScale(const std::string& scale_name) const {
-  ScaleShPtr rtn;
-
-  auto& name_lookup = scale_config_map_.get<ScaleName>();
-  auto itr = name_lookup.find(scale_name);
-  if (itr != name_lookup.end()) {
-    rtn = *itr;
-  }
-
-  return rtn;
+  auto rtn = vega_elements_->getScaleMap().find(scale_name);
+  return rtn ? *rtn : nullptr;
 }
 
 bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
@@ -281,11 +254,11 @@ JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& obj_path
 
 bool QueryRendererContext::jsonNeedsUpdating(const JSONLocation& root_json) const {
   if (!json_cache_ || *json_cache_ != root_json.getValueRef() ||
-      (vega_meta_data_ && vega_meta_data_->clear_caches)) {
+      (vega_elements_->getMetaData() && vega_elements_->getMetaData()->clear_caches)) {
     return true;
   }
 
-  for (auto data_table : data_table_map_) {
+  for (auto const& data_table : vega_elements_->getDataTableMap()) {
     if (data_table->jsonNeedsUpdating()) {
       return true;
     }
@@ -293,20 +266,21 @@ bool QueryRendererContext::jsonNeedsUpdating(const JSONLocation& root_json) cons
   return false;
 }
 
-const MarkConfigVector QueryRendererContext::getMarkConfigsForPassIndex(
+const std::vector<BaseMark*> QueryRendererContext::getMarkConfigsForPassIndex(
     const uint16_t pass_index) const {
-  MarkConfigVector rtn;
+  std::vector<BaseMark*> rtn;
 
-  RUNTIME_EX_ASSERT(pass_index <= mark_configs_.size(),
+  auto& mark_vector = vega_elements_->getMarkVector();
+  RUNTIME_EX_ASSERT(pass_index <= mark_vector.size(),
                     "Invalid pass index: " + std::to_string(pass_index) +
-                        ". There is at most " + std::to_string(mark_configs_.size()) +
+                        ". There is at most " + std::to_string(mark_vector.size()) +
                         " passes.");
 
   uint16_t pass_count{0};
   std::string active_accumulator, curr_accumulator;
-  for (size_t i = 0; i < mark_configs_.size(); ++i) {
-    if (mark_configs_[i]->hasAccumulator()) {
-      curr_accumulator = mark_configs_[i]->getAccumulatorScaleName();
+  for (size_t i = 0; i < mark_vector.size(); ++i) {
+    if (mark_vector[i]->hasAccumulator()) {
+      curr_accumulator = mark_vector[i]->getAccumulatorScaleName();
       if (active_accumulator != curr_accumulator) {
         pass_count++;
         active_accumulator = curr_accumulator;
@@ -317,7 +291,7 @@ const MarkConfigVector QueryRendererContext::getMarkConfigsForPassIndex(
     }
 
     if (pass_count == pass_index + 1) {
-      rtn.push_back(mark_configs_[i].get());
+      rtn.push_back(mark_vector[i].get());
     } else if (pass_count > pass_index) {
       break;
     }
@@ -327,7 +301,7 @@ const MarkConfigVector QueryRendererContext::getMarkConfigsForPassIndex(
 }
 
 size_t QueryRendererContext::getNumTotalMarks() const {
-  return mark_configs_.size();
+  return vega_elements_->getMarkVector().size();
 }
 
 void QueryRendererContext::buildMarkShaders(
@@ -336,12 +310,12 @@ void QueryRendererContext::buildMarkShaders(
     const std::string& resource_tracking_string,
     gfx::ShaderManager::BuilderUqPtrVector builders) const {
   RENDER_LOG_SCOPE();
-  if (vega_meta_data_ &&
-      (vega_meta_data_->shader_artifacts_to_save != gfx::ShaderArtifactTypeBits::kNone)) {
+  auto* vega_meta_data = vega_elements_->getMetaData();
+  if (vega_meta_data &&
+      (vega_meta_data->shader_artifacts_to_save != gfx::ShaderArtifactTypeBits::kNone)) {
     for (auto const& builder : builders) {
-      getShaderManager().saveArtifacts(*builder,
-                                       vega_meta_data_->short_name,
-                                       vega_meta_data_->shader_artifacts_to_save);
+      getShaderManager().saveArtifacts(
+          *builder, vega_meta_data->short_name, vega_meta_data->shader_artifacts_to_save);
     }
   }
 
@@ -380,8 +354,9 @@ bool QueryRendererContext::drawMark(const uint32_t mark_config_index,
                                     const gfx::DeviceContext& device_context,
                                     gfx::Framebuffer& framebuffer,
                                     const int accumulator_index) const {
-  CHECK(mark_config_index < mark_configs_.size());
-  auto& mark = *mark_configs_[mark_config_index];
+  auto& mark_vector = vega_elements_->getMarkVector();
+  CHECK(mark_config_index < mark_vector.size());
+  auto& mark = *mark_vector[mark_config_index];
   if (mark.is_empty_ || !mark.isVisible()) {
     return false;
   }
@@ -405,11 +380,12 @@ HitInfo QueryRendererContext::getIdAt(uint32_t x, uint32_t y, uint32_t pixel_rad
 }
 
 std::string QueryRendererContext::getVegaDataNameFromIndex(const int8_t data_id) const {
-  if (data_id < 0 || static_cast<size_t>(data_id) >= data_table_map_.size()) {
+  auto const& data_table_map = vega_elements_->getDataTableMap();
+  if (data_id < 0 || static_cast<size_t>(data_id) >= data_table_map.size()) {
     return "";
   }
 
-  return data_table_map_[data_id]->getName();
+  return data_table_map[data_id]->getName();
 }
 
 void QueryRendererContext::setQueryExecutionParams(
@@ -435,7 +411,7 @@ void QueryRendererContext::unsetQueryExecutionParams() {
 void QueryRendererContext::releaseLineOrPolyBuffers() {
   // first tell all the data tables to release their shared ptrs to any
   // line/poly buffers, so that they are then ONLY owned by their pools
-  for (auto data : data_table_map_) {
+  for (auto data : vega_elements_->getDataTableMap()) {
     auto line_data = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(data);
     if (line_data) {
       line_data->getGpuResources().resetDataPointers();
@@ -453,61 +429,6 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
   for (auto& gpu_data : qrm_per_gpu_data) {
     gpu_data->releaseLineAndPolyBuffers();
   }
-}
-
-namespace {
-bool is_agg_renderable_mark(const BaseQueryDataTableSQLJSON* query_data) {
-  if (!query_data || (query_data->getResultSet() && query_data->isNonInSitu())) {
-    return true;
-  }
-  return false;
-}
-}  // namespace
-
-size_t QueryRendererContext::getNumAggRenderableMarks() const {
-  // TODO(croot): Improve the logic here to determine what's determined an agg query and
-  // what's not. Perhaps add a bool to BaseQueryDataTableJSON that is true if it's an agg
-  // query or not.
-  // TODO(scb): elaborating on the above, I would generalize this even further by having
-  // some way to pass along query properties. A set of bit flags for boolean stuff, and if
-  // needed a lightweight class or struct that carries additional information / has
-  // useful functions. Another use case is the sql string parsing I had to add to symbols
-  // to handle the binning case.
-  return std::count_if(
-      mark_configs_.begin(), mark_configs_.end(), [](const BaseMarkUqPtr& mark) {
-        auto data_table = mark->getDataPtr();
-        if (data_table) {
-          auto query_data =
-              std::dynamic_pointer_cast<const BaseQueryDataTableSQLJSON>(data_table);
-          return is_agg_renderable_mark(query_data.get());
-        } else {
-          return true;
-        }
-        return false;
-      });
-}
-
-size_t QueryRendererContext::getNumSoloAggRenderableMarks() const {
-  return std::count_if(
-      mark_configs_.begin(), mark_configs_.end(), [](const BaseMarkUqPtr& mark) {
-        const auto data_refs = mark->getDataRefs();
-        for (const auto& data_ref : data_refs) {
-          auto* query_data = dynamic_cast<BaseQueryDataTableSQLJSON*>(data_ref.get());
-          if (!is_agg_renderable_mark(query_data)) {
-            return false;
-          } else if (!query_data) {
-            auto* query_source_data = dynamic_cast<QuerySourceDataTable*>(data_ref.get());
-            if (query_source_data) {
-              auto source = query_source_data->getSourceDataRef();
-              query_data = dynamic_cast<BaseQueryDataTableSQLJSON*>(source.get());
-              if (!is_agg_renderable_mark(query_data)) {
-                return false;
-              }
-            }
-          }
-        }
-        return true;
-      });
 }
 
 RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event_type,
@@ -595,7 +516,7 @@ void QueryRendererContext::unsubscribeFromPropEvent(
 std::set<GpuId> QueryRendererContext::getUsedGpus() const {
   std::set<GpuId> rtn;
 
-  for (auto& mark : mark_configs_) {
+  for (auto& mark : vega_elements_->getMarkVector()) {
     if (mark->isVisible()) {
       for (auto gpu_id : mark->getUsedGpus()) {
         rtn.insert(gpu_id);
@@ -627,7 +548,7 @@ bool QueryRendererContext::isReadyForRenderInternal(const BaseScale& scale) cons
   for (auto data_ref : data_refs) {
     auto json_data_ref = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_ref);
     if (json_data_ref) {
-      if (pre_agg_data_.find(json_data_ref->getNameRef()) != pre_agg_data_.end()) {
+      if (agg_context_->hasPreAggDataForTable(json_data_ref->getNameRef())) {
         return false;
       }
     }
@@ -655,156 +576,6 @@ bool QueryRendererContext::isReadyForRender(const BaseMark& mark) const {
   return true;
 }
 
-const AggDataMap& QueryRendererContext::getAggDataMapRef(
-    const DistribDataAggMode agg_mode) const {
-  auto const* used_agg_data = getAggMapFromMode(agg_mode);
-  return *used_agg_data;
-}
-
-AggDataMap QueryRendererContext::getAggDataMapAndClearOpp() {
-  auto [curr_agg_data, opp_agg_data] = getAggMapAndOppositeFromMode(
-      isAggregatorRender() ? DistribDataAggMode::kPostAggregation
-                           : DistribDataAggMode::kPreAggregation);
-  opp_agg_data->clear();
-  return *curr_agg_data;
-}
-
-bool QueryRendererContext::hasAggData(const DistribDataAggMode agg_mode) const {
-  auto const* used_agg_data = getAggMapFromMode(agg_mode);
-  return used_agg_data->size();
-}
-
-bool QueryRendererContext::hasAggData(const std::string& evaluator_name,
-                                      const DistribDataAggMode agg_mode) const {
-  auto const* used_agg_data = getAggMapFromMode(agg_mode);
-  if (used_agg_data->size()) {
-    auto itr = used_agg_data->find(evaluator_name);
-    return (itr != used_agg_data->end() && itr->second.size());
-  }
-  return false;
-}
-
-bool QueryRendererContext::hasAggData(const std::string& evaluator_name,
-                                      const std::string& table_name,
-                                      const std::string& attr_name,
-                                      const std::string& op_type,
-                                      const DistribDataAggMode agg_mode) const {
-  auto const* used_agg_data = getAggMapFromMode(agg_mode);
-
-  try {
-    auto& eval_map = used_agg_data->at(evaluator_name);
-    auto& attr_map = eval_map.at(table_name);
-    auto& op_map = attr_map.at(attr_name);
-    op_map.at(op_type);
-  } catch (std::out_of_range& err) {
-    return false;
-  }
-
-  return true;
-}
-
-namespace {
-std::string to_string(const QueryRendererContext::DistribDataAggMode mode) {
-  switch (mode) {
-    case QueryRendererContext::DistribDataAggMode::kPreAggregation:
-      return "pre";
-    case QueryRendererContext::DistribDataAggMode::kPostAggregation:
-      return "post";
-  }
-  CHECK(false);
-  return "";
-}
-}  // namespace
-
-const AggDataList& QueryRendererContext::getAggData(
-    const std::string& evaluator_name,
-    const std::string& table_name,
-    const std::string& attr_name,
-    const std::string& op_type,
-    const DistribDataAggMode agg_mode) const {
-  auto const* used_agg_data = getAggMapFromMode(agg_mode);
-  try {
-    auto& table_map = used_agg_data->at(evaluator_name);
-    try {
-      auto& attr_map = table_map.at(table_name);
-      try {
-        auto& op_map = attr_map.at(attr_name);
-        try {
-          return op_map.at(op_type);
-        } catch (std::out_of_range& err) {
-          THROW_RUNTIME_EX("Cannot get " + to_string(agg_mode) +
-                           " aggregate data for operator " + op_type + " for attr \"" +
-                           attr_name + "\" in table \"" + table_name +
-                           "\" for evaluator \"" + evaluator_name + "\".");
-        }
-      } catch (std::out_of_range& err) {
-        THROW_RUNTIME_EX("Cannot get " + to_string(agg_mode) +
-                         " aggregate data for attr \"" + attr_name + "\" in table \"" +
-                         table_name + "\" for evaluator \"" + evaluator_name + "\".");
-      }
-    } catch (std::out_of_range& err) {
-      THROW_RUNTIME_EX("Cannot get " + to_string(agg_mode) +
-                       " aggregate data for table \"" + table_name +
-                       "\" for evaluator \"" + evaluator_name + "\".");
-    }
-  } catch (std::out_of_range& err) {
-    THROW_RUNTIME_EX("Cannot get " + to_string(agg_mode) +
-                     " aggregate data for evaluator \"" + evaluator_name + "\".");
-  }
-
-  CHECK(false);
-  return used_agg_data->begin()->second.begin()->second.begin()->second.begin()->second;
-}
-
-void QueryRendererContext::setAggDataMap(const AggDataMap& agg_map,
-                                         const DistribDataAggMode agg_mode) {
-  auto [curr_agg_data, opp_agg_data] = getAggMapAndOppositeFromMode(agg_mode);
-  opp_agg_data->clear();  // clear out the other map
-  *curr_agg_data = agg_map;
-  curr_write_mode_ = agg_mode;
-
-  if (agg_mode == DistribDataAggMode::kPostAggregation) {
-    // force an update of any marks/scales that reference the data tables in the agg map.
-    auto& data_lookup = data_table_map_.get<DataTableName>();
-    for (auto& eval_item : agg_map) {
-      auto data_itr = data_lookup.find(eval_item.first);
-      if (data_itr != data_lookup.end()) {
-        auto source_data_table = dynamic_cast<QuerySourceDataTable*>(data_itr->get());
-        CHECK(source_data_table);
-        source_data_table->markAggXformsDirtyAfterRenderStep();
-        notifyRefEvent(RefEventType::kUpdate, *data_itr);
-      }
-    }
-    postJSONUpdate();  // clear out any post-update flags that might have been set
-                       // in the above UPDATE event fire.
-  }
-}
-
-void QueryRendererContext::setAggData(const std::string& evaluator_name,
-                                      const std::string& table_name,
-                                      const std::string& attr_name,
-                                      const std::string& op_type,
-                                      const AggDataList& value,
-                                      const DistribDataAggMode agg_mode) {
-  AggDataMap* used_agg_data = nullptr;
-  switch (agg_mode) {
-    case DistribDataAggMode::kPreAggregation:
-      used_agg_data = &pre_agg_data_;
-      break;
-    case DistribDataAggMode::kPostAggregation:
-      used_agg_data = &post_agg_data_;
-      break;
-  }
-  CHECK(used_agg_data);
-  (*used_agg_data)[evaluator_name][table_name][attr_name][op_type] = value;
-  curr_write_mode_ = agg_mode;
-}
-
-void QueryRendererContext::clearAggDataForEvaluator(const std::string& evaluator_name) {
-  auto* agg_map = isAggregatorRender() ? &post_agg_data_ : &pre_agg_data_;
-  agg_map->erase(evaluator_name);
-}
-
 std::string QueryRendererContext::serializeToVega() const {
   rapidjson::StringBuffer s;
   rapidjson::Writer<rapidjson::StringBuffer> writer(s);
@@ -815,8 +586,9 @@ std::string QueryRendererContext::serializeToVega() const {
   d.SetObject();
   std::unique_ptr<rapidjson::Value> array_val;
   std::unordered_set<std::string> visited_scales;
-  std::for_each(mark_configs_.begin(),
-                mark_configs_.end(),
+  auto const& mark_vector = vega_elements_->getMarkVector();
+  std::for_each(mark_vector.begin(),
+                mark_vector.end(),
                 [&array_val, &allocator, &visited_scales](const BaseMarkUqPtr& mark) {
                   const auto scales = mark->getScaleRefs();
                   for (const auto& scale : scales) {
@@ -847,28 +619,29 @@ void QueryRendererContext::notifyRefEvent(const RefEventType event_type,
 void QueryRendererContext::notifyRefEvent(const RefEventType event_type,
                                           const JSONRefObject* event_obj) {
   auto const* scale = dynamic_cast<const BaseScale*>(event_obj);
+  auto const& scale_map = vega_elements_->getScaleMap();
+  auto const& data_table_map = vega_elements_->getDataTableMap();
   if (scale) {
-    auto& scale_lookup = scale_config_map_.get<ScaleName>();
-    auto scale_itr = scale_lookup.find(event_obj->getName());
-    CHECK(scale_itr != scale_lookup.end());
-    notifyRefEvent(event_type, *scale_itr);
+    auto scale = scale_map.find(event_obj->getName());
+    CHECK(scale);
+    notifyRefEvent(event_type, *scale);
   } else {
-    auto const* data_table = dynamic_cast<const BaseQueryDataTableSQLJSON*>(event_obj);
-    RUNTIME_EX_ASSERT(data_table,
+    auto const* data_table_json =
+        dynamic_cast<const BaseQueryDataTableSQLJSON*>(event_obj);
+    RUNTIME_EX_ASSERT(data_table_json,
                       "Cannot find the JSON object \"" + event_obj->getName() +
                           "\" as either a valid scale or data json object. Cannot fire "
                           "reference event type " +
                           to_string(event_type) + ".");
-    auto& data_lookup = data_table_map_.get<DataTableName>();
-    auto data_itr = data_lookup.find(event_obj->getName());
-
-    notifyRefEvent(event_type, *data_itr);
+    auto data_table = data_table_map.find(event_obj->getName());
+    CHECK(data_table);
+    notifyRefEvent(event_type, *data_table);
   }
 }
 
 void QueryRendererContext::updateSceneGraph() {
   RENDER_LOG_SCOPE();
-  for (auto& mark : mark_configs_) {
+  for (auto& mark : vega_elements_->getMarkVector()) {
     if (force_mark_uniform_update_) {
       mark->setUniformsDirty();
     }
@@ -880,7 +653,7 @@ void QueryRendererContext::updateSceneGraph() {
   // graph is green-lit to render, so any per-frame state can be cleared.
   // TODO(croot): use a proper signal/slot for this - use boost::signals2
   // TODO(croot): handle scales/projections/marks?
-  for (auto data_table : data_table_map_) {
+  for (auto data_table : vega_elements_->getDataTableMap()) {
     data_table->postSceneGraphUpdate();
   }
 

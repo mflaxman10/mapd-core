@@ -1,4 +1,5 @@
 #include "QueryRenderer/Data/QuerySourceDataTable.h"
+#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 #include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Data/Utils.h"
@@ -148,7 +149,7 @@ void QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_lo
 
   if (ctx_.isAggregatorRender()) {
     // Be sure to clear out the cached distributed agg xform data on a data change
-    ctx_.clearAggDataForEvaluator(name_);
+    ctx_.getAggregationContext().clearAggDataForEvaluator(name_);
   }
   xform_ = createTransform(ctx_, data_, xform_loc);
 }

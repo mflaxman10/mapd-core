@@ -15,6 +15,7 @@
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/Scales/BaseScale.h"
+#include "QueryRenderer/VegaElements.h"
 #include "QueryRenderer/VegaParser.h"
 
 #define USE_SSE_UNPREMULT 0
@@ -55,8 +56,9 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
 
   RENDER_LOG_SCOPE_P(used_gpus);
 
-  for (size_t i = 0; i < ctx.mark_configs_.size(); ++i) {
-    auto curr_accum_scale = ctx.mark_configs_[i]->getAccumulatorScale();
+  auto const& mark_vector = ctx.vega_elements_->getMarkVector();
+  for (size_t i = 0; i < mark_vector.size(); ++i) {
+    auto curr_accum_scale = mark_vector[i]->getAccumulatorScale();
     ScaleAccumRenderState* next_accum_render_state =
         curr_accum_scale ? curr_accum_scale->getAccumRenderState() : nullptr;
     if (active_accum_render_state) {

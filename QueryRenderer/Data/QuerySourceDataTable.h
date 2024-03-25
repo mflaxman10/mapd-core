@@ -1,5 +1,6 @@
 #pragma once
 
+#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 
@@ -135,6 +136,7 @@ class QuerySourceDataTable : public BaseDataTable, public BaseQueryDataTableSQLJ
   }
 
   friend class QueryRendererContext;
+  friend class AggregationContext;
 };
 
 // specializations

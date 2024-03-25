@@ -22,6 +22,7 @@
 #include "ThriftHandler/DBHandler.h"
 
 #ifdef HAVE_RENDERING
+#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/QueryRenderManager.h"
@@ -1066,12 +1067,14 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
   auto render_result = render_manager->executeCustomDistributedRenderInternal(
       render_session,
       [&render_manager, &run_leaf_renders, &rerun_agg_render](auto& active_ctx) {
-        auto num_agg_layers = active_ctx.getNumAggRenderableMarks();
+        auto num_agg_layers =
+            active_ctx.getAggregationContext().getNumAggRenderableMarks();
 
         // retrieves the number of aggregator marks that only reference agg data. A mark
         // that uses aggregated query data could also reference non-agg query data via a
         // data reference in a scale.
-        auto num_agg_solo_layers = active_ctx.getNumSoloAggRenderableMarks();
+        auto num_agg_solo_layers =
+            active_ctx.getAggregationContext().getNumSoloAggRenderableMarks();
 
         auto num_total_layers = active_ctx.getNumTotalMarks();
         CHECK_LE(num_agg_solo_layers, num_agg_layers);

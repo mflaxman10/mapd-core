@@ -1,10 +1,10 @@
 #include "QueryRenderer/Marks/BaseMark.h"
 
 #include <algorithm>
+#include <optional>
 #include <regex>
 #include <set>
 
-#include "Analyzer/Analyzer.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -13,38 +13,14 @@
 #include "QueryRenderer/Marks/GlslPropWriters.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderProperty.h"  // For setColorConvertSubroutines
+#include "QueryRenderer/Marks/RenderPropertyBufferStateHandler.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRendererContext.h"
-#include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"
-#include "QueryRenderer/Scales/Utils.h"
 
 namespace QueryRenderer {
-
-OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
-    const BaseRenderProperty& coord_prop) {
-  auto const& coord_attr = coord_prop.getDataColumnNameRef();
-  if (coord_attr.size()) {
-    return coord_attr;
-  }
-  return OptionalStr();
-}
-
-OptionalStr BaseMark::CoordAttrInfo2d::getXAttr() const {
-  if (x_prop) {
-    return constructOptFromPropCoord(*x_prop);
-  }
-  return OptionalStr();
-}
-
-OptionalStr BaseMark::CoordAttrInfo2d::getYAttr() const {
-  if (y_prop) {
-    return constructOptFromPropCoord(*y_prop);
-  }
-  return OptionalStr();
-}
 
 JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContext* ctx,
                                            const BaseDataTableShPtr& data,
@@ -429,243 +405,6 @@ void BaseMark::initTransformsFromJSONObj(
   }
 }
 
-BaseRenderPropertyConstSet BaseMark::PropBufferState::getAllUsedProps() const {
-  BaseRenderPropertyConstSet rtn;
-  rtn.insert(vbo_props.begin(), vbo_props.end());
-  rtn.insert(ssbo_props.begin(), ssbo_props.end());
-  rtn.insert(uniform_props.begin(), uniform_props.end());
-
-  // NOTE: not adding any of the decimal props because all those properties will be found
-  // in the vbo, ssbo, or ubo
-
-  return rtn;
-}
-
-namespace {
-
-/**
- * PropBufferStateHandler manages the updating of an active mark property's buffer state,
- * which can be in either a vbo, ssbo, or ubo. It also handles managing props driven by
- * decimal types. Decimals require special handling as they require additional uniform
- * attributes to handle the conversion from decimal to floating-pt in the shaders. When a
- * prop is newly added or removed from a buffer state, the overall state is marked as
- * dirty. The dirty flag can be used to handle state management further up-stream (in this
- * case marking a shader as dirty)
- */
-class PropBufferStateHandler {
- public:
-  PropBufferStateHandler(const GeomType in_type,
-                         BaseMark::PropBufferState& in_prop_buf_state,
-                         const QueryDataLayout* in_vbo_layout,
-                         const QueryDataLayout* in_ssbo_layout)
-      : type_{in_type}
-      , is_empty_{false}
-      , is_dirty_{false}
-      , vbo_count_{0}
-      , ssbo_count_{0}
-      , prop_buf_state_{in_prop_buf_state}
-      , vbo_layout_{in_vbo_layout}
-      , ssbo_layout_{in_ssbo_layout}
-      , unvisited_props_{in_prop_buf_state.getAllUsedProps()}
-      , finished_{false} {}
-
-  // not moveable/copy-constructable.
-  PropBufferStateHandler() = delete;
-  PropBufferStateHandler(const PropBufferStateHandler&) = delete;
-
-  /**
-   * State update handler for used mark properties.
-   * This method handles setting the buffer state for the property. A property can only
-   * exist in a vbo, ssbo, or ubo. If a property ever switches between buffer state, the
-   * shader is marked as dirty. This method also handles validation of property data, for
-   * instance, if a property is completely empty, then all properties must be empty.
-   */
-  void handleProp(const BaseRenderProperty* prop) {
-    RENDER_LOG_SCOPE() << prop->getName() << "  hasVboPtr=" << prop->hasVboPtr();
-    const QueryDataLayout* layout_to_use = nullptr;
-    if (prop->hasVboPtr()) {
-      // Polys can have vbos even when they're technically "empty" since their vbo
-      // data can be cached.
-      // TODO(croot): are there other mark types that need this
-      // specification? Should we handle this logic in derived classes?
-      CHECK(!is_empty_ || type_ == GeomType::kPolys)
-          << " (isEmpty? " << is_empty_ << ") - property: " << prop->getName();
-
-      ++vbo_count_;
-
-      if (prop_buf_state_.vbo_props.insert(prop).second) {
-        // This prop was newly added to the vbo, so mark ourselves as dirty
-        // and remove the prop from the ssbo or ubo.
-        is_dirty_ = true;
-        if (!prop_buf_state_.ssbo_props.erase(prop)) {
-          prop_buf_state_.uniform_props.erase(prop);
-        }
-      }
-      layout_to_use = vbo_layout_;
-    } else if (prop->hasSsboPtr()) {
-      CHECK(!is_empty_) << " (isEmpty? " << is_empty_
-                        << ") - property: " << prop->getName();
-
-      ++ssbo_count_;
-
-      if (prop_buf_state_.ssbo_props.insert(prop).second) {
-        // This prop was newly added to the ssbo, so mark ourselves as dirty
-        // and remove the prop from the vbo or ubo.
-        is_dirty_ = true;
-        if (!prop_buf_state_.vbo_props.erase(prop)) {
-          prop_buf_state_.uniform_props.erase(prop);
-        }
-      }
-      layout_to_use = ssbo_layout_;
-    } else {
-      if (prop->isUndefined()) {
-        // If we hit this state, then all properties should be marked as undefined.
-        // Validating that here.
-
-        // NOTE: Polys can have vbos even when they're technically "empty"
-        // since that data can be cached, so we need to handle that special case.
-        // TODO(croot): are there other mark types that need this
-        // specification? Should we handle this logic in derived classes?
-        CHECK(is_empty_ || (!ssbo_count_ && (!vbo_count_ || type_ == GeomType::kPolys)))
-            << "(isEmpty? " << is_empty_ << ") - property: \"" << prop->getName()
-            << "\", vbo prop size: " << vbo_count_ << ", ssbo prop size: " << ssbo_count_;
-        is_empty_ = true;
-      }
-
-      if (prop_buf_state_.uniform_props.insert(prop).second) {
-        // This prop was newly added to the ubo, so mark ourselves as dirty
-        // and remove the prop from the vbo or ssbo.
-        is_dirty_ = true;
-        if (!prop_buf_state_.vbo_props.erase(prop)) {
-          prop_buf_state_.ssbo_props.erase(prop);
-        }
-      }
-    }
-
-    // Handle the 'decimal' state of the driving data ptr. This is required as special
-    // uniform attributes are used for decimals to handle the decimal->floating pt
-    // conversion in the shaders
-    if (layout_to_use && layout_to_use->isDecimalAttr(prop->getDataColumnName())) {
-      if (prop_buf_state_.decimal_props.insert(prop).second) {
-        is_dirty_ = true;
-      }
-    } else if (prop_buf_state_.decimal_props.erase(prop)) {
-      is_dirty_ = true;
-    }
-
-    _postPropHandle(prop);
-  }
-
-  /**
-   * Special handler for the key property. The key property is a special-case property
-   * that is an externally hidden prop so requires special handling. The key property is
-   * also only found in the vbo of in-situ point/symbol renders.
-   */
-  void handleKey(BaseRenderProperty& key, BaseDataTableShPtr data) {
-    bool key_added = false;
-
-    // NOTE: key is only found in vbos and would be present only from in-situ point
-    // queries. Insitu lines/polys filter out empty keys in ExecuteRenderInterface when
-    // building out the render buffers.
-    if (prop_buf_state_.vbo_props.size()) {
-      auto key_name = key.getName();
-      auto& vbo_props = prop_buf_state_.vbo_props;
-
-      // only look at the first vbo prop that has been visited. Unvisited props are to be
-      // removed from the vbo list at a later step.
-      auto itr = std::find_if(vbo_props.begin(), vbo_props.end(), [&](auto const prop) {
-        return unvisited_props_.find(prop) == unvisited_props_.end();
-      });
-
-      if (itr != vbo_props.end()) {
-        auto vbo = (*itr)->getVboPtr();
-        if (vbo && data && data->getInputFormat() == DataInputFormat::kSQL &&
-            vbo->hasAttribute(key_name, vbo_layout_)) {
-          key.initializeFromData(key_name, data);
-          if (vbo_props.insert(&key).second) {
-            is_dirty_ = true;
-          }
-          key_added = true;
-        }
-      }
-    }
-
-    if (!key_added) {
-      key.initializeValue(0);
-      if (prop_buf_state_.vbo_props.erase(&key)) {
-        is_dirty_ = true;
-      }
-    }
-
-    _postPropHandle(&key);
-  }
-
-  /**
-   * This method is called after all props have been processed. At this point, if there
-   * were any props from the original state that were not processed, then those props are
-   * removed from the state, and we mark ourselves as dirty.
-   */
-  void propHandlingFinished() {
-    if (unvisited_props_.size()) {
-      for (auto const& prop : unvisited_props_) {
-        if (!prop_buf_state_.vbo_props.erase(prop)) {
-          if (!prop_buf_state_.ssbo_props.erase(prop)) {
-            prop_buf_state_.uniform_props.erase(prop);
-          }
-        }
-        prop_buf_state_.decimal_props.erase(prop);
-      }
-      unvisited_props_.clear();
-      is_dirty_ = true;
-    }
-
-    finished_ = true;
-  }
-
-  bool isEmpty() {
-    CHECK(finished_);
-    return is_empty_;
-  }
-
-  bool isDirty() {
-    CHECK(finished_);
-    return is_dirty_;
-  }
-
- private:
-  // Parent mark type, used for type handling
-  GeomType type_;
-
-  // True when all props do not have data (i.e. query was empty)
-  bool is_empty_;
-
-  // True when at least 1 prop switches state
-  bool is_dirty_;
-
-  // Counters used for validating 'empty' state
-  uint16_t vbo_count_;
-  uint16_t ssbo_count_;
-
-  BaseMark::PropBufferState& prop_buf_state_;
-
-  // Parent mark's buffer layouts.
-  const QueryDataLayout* vbo_layout_;
-  const QueryDataLayout* ssbo_layout_;
-
-  // Captures unhandled props.
-  BaseRenderPropertyConstSet unvisited_props_;
-
-  // True when all props are handled.
-  bool finished_;
-
-  inline void _postPropHandle(const BaseRenderProperty* prop) {
-    // set prop as visited.
-    unvisited_props_.erase(prop);
-  }
-};
-
-}  // namespace
-
 void BaseMark::updateProps(const BaseRenderPropertyConstSet& used_props) {
   // Now update which props are vbo/ssbo/ubo-defined,
   // while auto adding the invalid key property along the way
@@ -844,7 +583,7 @@ void BaseMark::createPendingGpuData() {
   }
 }
 
-std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordPropAttrInfos() const {
+std::vector<CoordAttrInfo2d> BaseMark::getCoordPropAttrInfos() const {
   return {{render_props_->getProperty(RenderPropertyContainer::PropId::kX),
            render_props_->getProperty(RenderPropertyContainer::PropId::kY)}};
 }
@@ -1176,12 +915,12 @@ CommonRenderPassTypeBits BaseMark::getRequiredCommonRenderPassTypes() const {
   return CommonRenderPassTypeBits::kAllAttachments;
 }
 
-void BaseMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+void BaseMark::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(false) << "Unsupported";
   return;
 }
 
-void BaseMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
+void BaseMark::buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(false) << "Unsupported";
   return;
 }
@@ -1848,7 +1587,7 @@ void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
 }
 
 void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
-    const PerGpuData& mark_gpu_data,
+    const MarkPerGpuData& mark_gpu_data,
     const std::vector<std::string_view>& prop_names) const {
   //
   // computes a bit pattern for the provided properties
@@ -1908,7 +1647,7 @@ void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
 }
 
 void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
-    const PerGpuData& mark_gpu_data) const {
+    const MarkPerGpuData& mark_gpu_data) const {
   std::vector<std::string_view> coord_prop_names;
   auto const& coord_props = render_props_->getCoordProperties();
   for (auto const* prop : coord_props) {

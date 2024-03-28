@@ -2,7 +2,6 @@
 
 #include <boost/algorithm/string/find.hpp>
 
-#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -11,8 +10,6 @@
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
-#include "QueryRenderer/Projections/Projection.h"
-#include "Shared/scope.h"
 
 namespace QueryRenderer {
 
@@ -769,7 +766,7 @@ void SymbolMark::buildPipelineDescriptors() {
       {gfx::PushConstantRange{ShaderStageBits::kVertex, 0, sizeof(uint32_t)}});
 }
 
-void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
+void SymbolMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
   per_gpu_data.destroyPipelines();
   per_gpu_data.graphics_pipelines.resize(4);
 
@@ -841,7 +838,7 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
   }
 }
 
-void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+void SymbolMark::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(!gpu_data.fill_materials.empty());
   auto& rsrc_mgr = gpu_data.getResourceManager();
   auto gpu_id = gpu_data.getGpuId();
@@ -949,7 +946,7 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
 //      shader, and the second shader will be the shader that generates geometry for
 //      all the other symbol shapes
 
-void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
+void SymbolMark::buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(!gpu_data.stroke_materials.empty());
   auto& rsrc_mgr = gpu_data.getResourceManager();
   auto gpu_id = gpu_data.getGpuId();
@@ -1146,7 +1143,7 @@ void SymbolMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_
   }
 }
 
-void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
+void SymbolMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
   // now draw symbols, starting with fill
   auto const gpu_id = gpu_data.getGpuId();
   auto const is_static_shape = isEnumExplicitlyDefined(shape_, gpu_id);
@@ -1202,7 +1199,7 @@ void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
 }
 
 bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
-                      const PerGpuData& mark_gpu_data,
+                      const MarkPerGpuData& mark_gpu_data,
                       gfx::Framebuffer& framebuffer,
                       const int accumulator_index) {
   auto const gpu_id = device_ctx.getGpuId();
@@ -1377,7 +1374,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
   return true;
 }
 
-std::vector<BaseMark::CoordAttrInfo2d> SymbolMark::getCoordPropAttrInfos() const {
+std::vector<CoordAttrInfo2d> SymbolMark::getCoordPropAttrInfos() const {
   std::vector<CoordAttrInfo2d> rtn;
   using PropId = RenderPropertyContainer::PropId;
   rtn.emplace_back(getPropFromCoordType(pos_dim_types_.x_type,

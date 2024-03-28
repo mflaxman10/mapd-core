@@ -1,12 +1,12 @@
 #pragma once
 
-#include <boost/optional.hpp>
 #include <memory>
+#include <optional>
 
 namespace QueryRenderer {
 
 template <typename T>
-using OptionalT = ::boost::optional<T>;
+using OptionalT = std::optional<T>;
 
 using OptionalStr = OptionalT<std::string>;
 

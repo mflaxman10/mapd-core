@@ -1,18 +1,15 @@
 #include "QueryRenderer/Marks/PolyMark.h"
 
 #include <algorithm>
-#include <regex>
 #include <vector>
 
 #include "GfxDriver/Commands/CommandList.h"
-#include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
@@ -21,10 +18,7 @@
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
-#include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRendererContext.h"
-#include "QueryRenderer/Utils/ProfUtils.h"
-#include "Shared/scope.h"
 
 #include "Shared/measure.h"
 
@@ -136,7 +130,7 @@ void PolyMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
   }
 }
 
-void PolyMark::initPPLLPerGpuData(PerGpuData& gpu_data) {
+void PolyMark::initPPLLPerGpuData(MarkPerGpuData& gpu_data) {
   gpu_data.ppll_render =
       std::make_unique<gfx::PPLLRender>(gpu_data.getDeviceContext(),
                                         gpu_data.getRootPerGpuData().getPPLLResources(),
@@ -391,7 +385,7 @@ void PolyMark::buildPipelineDescriptors() {
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 
-void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
+void PolyMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
   per_gpu_data.destroyPipelines();
   // reset the cached overflow specialization size
   per_gpu_data.graphics_pipelines.resize(static_cast<int>(kNumGraphicsPipelines));
@@ -515,7 +509,7 @@ void PolyMark::buildAttrMap(const GpuId& gpu_id,
   }
 }
 
-void PolyMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+void PolyMark::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(!gpu_data.fill_materials.empty());
   gpu_data.fill_primitive_assemblies.clear();
   auto gpu_id = gpu_data.getGpuId();
@@ -544,7 +538,7 @@ void PolyMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
       nullptr));
 }
 
-void PolyMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
+void PolyMark::buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(!gpu_data.stroke_materials.empty());
   gfx::PrimitiveAssemblyAttrInfo attr_info_stroke;
   buildAttrMap(gpu_data.getGpuId(),
@@ -561,7 +555,7 @@ void PolyMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
           nullptr));
 }
 
-void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
+void PolyMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
   auto gpu_id = gpu_data.getGpuId();
   CHECK(data_);
@@ -693,7 +687,7 @@ CommonRenderPassTypeBits PolyMark::getRequiredCommonRenderPassTypes() const {
 }
 
 void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
-                        PerGpuData& mark_gpu_data,
+                        MarkPerGpuData& mark_gpu_data,
                         gfx::Framebuffer& framebuffer,
                         const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
@@ -837,7 +831,7 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
 
 #define PROFILE_FILL false
 bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
-                    const PerGpuData& mark_gpu_data,
+                    const MarkPerGpuData& mark_gpu_data,
                     gfx::Framebuffer& framebuffer,
                     const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
@@ -854,7 +848,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   if (!mark_gpu_data.fill_materials.empty()) {
     VLOG(1) << "Drawing poly fill";
     drawFill(device_ctx,
-             const_cast<PerGpuData&>(mark_gpu_data),
+             const_cast<MarkPerGpuData&>(mark_gpu_data),
              framebuffer,
              accumulator_index);
   }

@@ -216,7 +216,7 @@ void LineMark::buildPipelineDescriptors() {
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 
-void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
+void LineMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
   CHECK(per_gpu_data.stroke_primitive_assemblies.size());
   CHECK(per_gpu_data.stroke_primitive_assemblies[0]);
   CHECK(per_gpu_data.stroke_materials.size());
@@ -268,7 +268,7 @@ void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
   ibo = line_table->getGpuResources().getIndexBuffer(gpu_id);
 }
 
-void LineMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
+void LineMark::buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(!gpu_data.stroke_materials.empty());
   gfx::PrimitiveAssemblyAttrInfo attr_info;
   const gfx::IndexBuffer* ibo = nullptr;
@@ -317,7 +317,7 @@ void LineMark::buildSubroutineBindings(ShaderBuilder& builder) {
       builder, render_props_->getProperty(RenderPropertyContainer::PropId::kStrokeColor));
 }
 
-void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
+void LineMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
   auto& active_material = *gpu_data.stroke_materials[0];
   auto const& props = used_props_const_;
@@ -388,7 +388,7 @@ void LineMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gp
 }
 
 bool LineMark::draw(const gfx::DeviceContext& device_ctx,
-                    const PerGpuData& mark_gpu_data,
+                    const MarkPerGpuData& mark_gpu_data,
                     gfx::Framebuffer& framebuffer,
                     const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());

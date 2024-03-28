@@ -7,17 +7,15 @@
 #include <rapidjson/pointer.h>
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "GfxDriver/Render/PPLLRender.h"
-#include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/VertexBufferRef.h"
 #include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Data/QueryRowDataTable.h"
 #include "QueryRenderer/Marks/BaseRenderProperty.h"
+#include "QueryRenderer/Marks/CoordAttrInfo2d.h"
 #include "QueryRenderer/Marks/Enums.h"
-#include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Marks/MarkPerGpuData.h"
+#include "QueryRenderer/Marks/RenderPropertyBufferState.h"
 #include "QueryRenderer/Types.h"
 #include "Shared/EnumBitmaskOps.h"
 
@@ -27,9 +25,6 @@ class MarkProjectionShaderPolicy;
 class RenderPropertyContainer;
 
 class BaseMark {
- protected:
-  class PerGpuData;
-
  public:
   BaseMark(GeomType geom_type,
            QueryRendererContext& ctx,
@@ -40,7 +35,7 @@ class BaseMark {
 
   GeomType getType() { return type_; }
 
-  // NOTE: Mark PerGpuData is built lazily and is not guaranteed to exist for all gpus in
+  // NOTE: MarkPerGpuData is built lazily and is not guaranteed to exist for all gpus in
   // the vector
   std::vector<GpuId> getUsedGpus() const { return used_gpus_; }
 
@@ -86,7 +81,7 @@ class BaseMark {
   void clearAccumulatorScale(const ScaleShPtr& scale);
 
   virtual bool draw(const gfx::DeviceContext& device_ctx,
-                    const PerGpuData& mark_gpu_data,
+                    const MarkPerGpuData& mark_gpu_data,
                     gfx::Framebuffer& framebuffer,
                     const int accumulator_index) = 0;
 
@@ -95,37 +90,9 @@ class BaseMark {
   bool updateFromJSONObj(const JSONLocation& obj_loc);
   void update();
 
-  struct CoordAttrInfo2d {
-    const BaseRenderProperty* const x_prop;
-    const BaseRenderProperty* const y_prop;
-
-    CoordAttrInfo2d(const BaseRenderProperty* in_x_prop,
-                    const BaseRenderProperty* in_y_prop)
-        : x_prop{in_x_prop}, y_prop{in_y_prop} {}
-
-    static OptionalStr constructOptFromPropCoord(const BaseRenderProperty& coord_prop);
-
-    OptionalStr getXAttr() const;
-    OptionalStr getYAttr() const;
-  };
   virtual std::vector<CoordAttrInfo2d> getCoordPropAttrInfos() const;
 
   virtual operator std::string() const = 0;
-
-  struct PropBufferState {
-    BaseRenderPropertyConstSet vbo_props;
-    BaseRenderPropertyConstSet ssbo_props;
-    BaseRenderPropertyConstSet uniform_props;
-    BaseRenderPropertyConstSet decimal_props;
-
-    BaseRenderPropertyConstSet getAllUsedProps() const;
-    void clear() {
-      vbo_props.clear();
-      ssbo_props.clear();
-      uniform_props.clear();
-      decimal_props.clear();
-    }
-  };
 
  protected:
   enum class CoordPackingTypeBits {
@@ -173,57 +140,7 @@ class BaseMark {
   std::vector<ShaderCacheInfo> fill_shader_caches_;
   std::vector<ShaderCacheInfo> stroke_shader_caches_;
 
-  class PerGpuData : public BasePerGpuData {
-   public:
-    // Standard Mark components
-    std::vector<gfx::MaterialUqPtr> fill_materials;
-    std::vector<gfx::MaterialUqPtr> stroke_materials;
-    std::vector<gfx::PrimitiveAssemblyUqPtr> fill_primitive_assemblies;
-    std::vector<gfx::PrimitiveAssemblyUqPtr> stroke_primitive_assemblies;
-
-    std::vector<gfx::resource_ptr<gfx::GraphicsPipeline>> graphics_pipelines;
-    std::vector<gfx::resource_ptr<gfx::ComputePipeline>> compute_pipelines;
-
-    // PPLL rendering
-    std::unique_ptr<gfx::PPLLRender> ppll_render;
-
-    // Legacy Symbols (geometry) only
-    gfx::BufferWrapperUqPtr instanced_geom_vbo;
-    gfx::BufferWrapperUqPtr instanced_geom_ibo;
-    gfx::VertexBufferRefs vertex_buffer_refs_cache;
-
-    explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData{root_data} {}
-
-    ~PerGpuData() override {
-      if (instanced_geom_vbo) {
-        getDeviceContext().getResourceManager().destroyBuffer(
-            std::move(instanced_geom_vbo));
-      }
-      if (instanced_geom_ibo) {
-        getDeviceContext().getResourceManager().destroyBuffer(
-            std::move(instanced_geom_ibo));
-      }
-      destroyPipelines();
-    }
-
-    void destroyPipelines() {
-      for (auto& pipeline : graphics_pipelines) {
-        if (pipeline) {
-          getDeviceContext().getResourceManager().destroyPipeline(std::move(pipeline));
-        }
-      }
-      graphics_pipelines.clear();
-
-      for (auto& pipeline : compute_pipelines) {
-        if (pipeline) {
-          getDeviceContext().getResourceManager().destroyPipeline(std::move(pipeline));
-        }
-      }
-      compute_pipelines.clear();
-    }
-  };
-
-  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
+  using PerGpuDataMap = std::map<GpuId, MarkPerGpuData>;
   using ShaderBuilder = ::gfx::ShaderManager::Builder;
   using ShaderBuilderVector = ::gfx::ShaderManager::BuilderUqPtrVector;
 
@@ -237,10 +154,10 @@ class BaseMark {
   rapidjson::Pointer json_path_;
 
   // Gpus used by input data
-  // Will not have valid PerGpuData until the Mark is visible and has been updated
+  // Will not have valid MarkPerGpuData until the Mark is visible and has been updated
   std::vector<GpuId> used_gpus_;
 
-  // Pending PerGpuData additions
+  // Pending MarkPerGpuData additions
   std::vector<GpuId> pending_gpu_data_additions_;
 
   bool is_empty_;
@@ -249,7 +166,7 @@ class BaseMark {
   bool pipelines_dirty_;
   bool uniforms_dirty_;
 
-  PropBufferState prop_buf_loc_state_;
+  RenderPropertyBufferState prop_buf_loc_state_;
 
   // common mark properties
   std::unique_ptr<BaseRenderProperty::BaseMarkFacade> prop_mark_facade_;
@@ -311,17 +228,17 @@ class BaseMark {
                      gfx::Framebuffer& framebuffer) const;
 
   void updateSlabAddressTableAndPropCompressionBitsUniforms(
-      const PerGpuData& mark_gpu_data,
+      const MarkPerGpuData& mark_gpu_data,
       const std::vector<std::string_view>& prop_names) const;
 
   // Wraps above automatically pulling all coord props from RenderPropertyContainer
   void updateSlabAddressTableAndPropCompressionBitsUniforms(
-      const PerGpuData& mark_gpu_data) const;
+      const MarkPerGpuData& mark_gpu_data) const;
 
  private:
-  // Create new PerGpuData struct for gpus in pending_gpu_data_additions_
+  // Create new MarkPerGpuData struct for gpus in pending_gpu_data_additions_
   void createPendingGpuData();
-  virtual void initPPLLPerGpuData(PerGpuData& gpu_data) {}
+  virtual void initPPLLPerGpuData(MarkPerGpuData& gpu_data) {}
 
   // Build Material, PrimitiveAssemblies, and Pipelines for gpus in
   // pending_gpu_data_additions_ using ShaderCaches from ShaderCacheInfo
@@ -351,14 +268,14 @@ class BaseMark {
                       gfx::ShaderCacheShPtrVector& caches,
                       const std::vector<GpuId>& gpus);
 
-  virtual void setUniformAttributes(PerGpuData& gpu_data) = 0;
+  virtual void setUniformAttributes(MarkPerGpuData& gpu_data) = 0;
 
   virtual void updatePipelines();
 
   virtual void buildPipelineDescriptors() = 0;
-  virtual void buildPipelines(PerGpuData& gpu_data) = 0;
-  virtual void buildFillPrimitiveAssemblies(PerGpuData& gpu_data);
-  virtual void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data);
+  virtual void buildPipelines(MarkPerGpuData& gpu_data) = 0;
+  virtual void buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data);
+  virtual void buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data);
 
   virtual void updateRenderPropertyGpuResources(
       const std::vector<GpuId>& add_gpus,

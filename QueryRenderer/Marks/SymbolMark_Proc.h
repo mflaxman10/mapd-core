@@ -13,7 +13,7 @@ class SymbolMark_Proc : public BaseMark {
   ~SymbolMark_Proc() override;
 
   bool draw(const gfx::DeviceContext& device_ctx,
-            const PerGpuData& mark_gpu_data,
+            const MarkPerGpuData& mark_gpu_data,
             gfx::Framebuffer& framebuffer,
             const int accumulator_index) final;
 
@@ -67,11 +67,11 @@ class SymbolMark_Proc : public BaseMark {
   void updateIsBinnedHeatmap();
 
   void updateShader() final;
-  void setUniformAttributes(PerGpuData& mark_gpu_data) final;
+  void setUniformAttributes(MarkPerGpuData& mark_gpu_data) final;
 
   void buildPipelineDescriptors() final;
-  void buildPipelines(PerGpuData& gpu_data) final;
-  void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
+  void buildPipelines(MarkPerGpuData& gpu_data) final;
+  void buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) final;
   void updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
                                         const std::vector<GpuId>& remove_gpus) final;
 };

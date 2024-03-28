@@ -14,7 +14,7 @@ class PolyMark : public BaseMark {
   bool usesPerPixelLinkedLists() const final { return true; }
 
   bool draw(const gfx::DeviceContext& device_ctx,
-            const PerGpuData& mark_gpu_data,
+            const MarkPerGpuData& mark_gpu_data,
             gfx::Framebuffer& framebuffer,
             const int accumulator_index) final;
 
@@ -58,7 +58,7 @@ class PolyMark : public BaseMark {
                                  const bool data_changed,
                                  const bool init) final;
 
-  void initPPLLPerGpuData(PerGpuData& gpu_data) final;
+  void initPPLLPerGpuData(MarkPerGpuData& gpu_data) final;
 
   CoordPackingTypeBits getSupportedCoordPackingTypes() const final {
     return CoordPackingTypeBits::kCompressedGeo;
@@ -71,12 +71,12 @@ class PolyMark : public BaseMark {
                     const std::string& ubo_block_string);
 
   void updateShader() final;
-  void setUniformAttributes(PerGpuData& gpu_data) final;
+  void setUniformAttributes(MarkPerGpuData& gpu_data) final;
 
   void buildPipelineDescriptors() final;
-  void buildPipelines(PerGpuData& gpu_data) final;
-  void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
-  void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) final;
+  void buildPipelines(MarkPerGpuData& gpu_data) final;
+  void buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) final;
+  void buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data) final;
 
   // Only the vertex shader uses subroutines
   void buildSubroutineBindings(ShaderBuilder& builder,
@@ -93,7 +93,7 @@ class PolyMark : public BaseMark {
   CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const final;
 
   void drawFill(const gfx::DeviceContext& device_ctx,
-                PerGpuData& mark_gpu_data,
+                MarkPerGpuData& mark_gpu_data,
                 gfx::Framebuffer& framebuffer,
                 const int accumulator_index);
 

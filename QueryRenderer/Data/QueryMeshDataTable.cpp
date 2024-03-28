@@ -200,7 +200,7 @@ bool SqlQueryMeshDataTableJSON::runQueryAndInitResources(
 
   // first run the sql query, then initialize resources
   auto const query_execd =
-      executeQuery(&json_loc, boost::none, heavyai::InSituFlags::kForcedNonInSitu);
+      executeQuery(&json_loc, std::nullopt, heavyai::InSituFlags::kForcedNonInSitu);
 
   gpu_resources_->initGpuResourcesFromBuffers(global_ctx, name_);
 

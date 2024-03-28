@@ -168,6 +168,7 @@ endif()
 
 list(APPEND QUERY_RENDERER_SOURCES
   Marks/BaseMark.cpp
+  Marks/MarkPerGpuData.cpp
   Marks/PointMark.cpp
   Marks/PolyMark.cpp
   Marks/LineMark.cpp
@@ -181,6 +182,9 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/BaseRenderProperty.cpp
   Marks/RenderProperty.cpp
   Marks/RenderPropertyContainer.cpp
+  Marks/RenderPropertyBufferState.cpp
+  Marks/RenderPropertyBufferStateHandler.cpp
+  Marks/CoordAttrInfo2d.cpp
   Marks/Utils.cpp
   Marks/Enums.cpp
   Marks/MarkProjectionShaderPolicy.cpp)

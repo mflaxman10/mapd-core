@@ -13,7 +13,7 @@ class LineMark : public BaseMark {
   ~LineMark() override;
 
   bool draw(const gfx::DeviceContext& device_ctx,
-            const PerGpuData& mark_gpu_data,
+            const MarkPerGpuData& mark_gpu_data,
             gfx::Framebuffer& framebuffer,
             const int accumulator_index) final;
 
@@ -43,11 +43,11 @@ class LineMark : public BaseMark {
                     const std::string& ssbo_instance_name);
 
   void updateShader() final;
-  void setUniformAttributes(PerGpuData& gpu_data) final;
+  void setUniformAttributes(MarkPerGpuData& gpu_data) final;
 
   void buildPipelineDescriptors() final;
-  void buildPipelines(PerGpuData& gpu_data) final;
-  void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) final;
+  void buildPipelines(MarkPerGpuData& gpu_data) final;
+  void buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data) final;
 
   void buildSubroutineBindings(ShaderBuilder& builder);
 

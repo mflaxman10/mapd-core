@@ -11,9 +11,6 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
-#include "QueryRenderer/Projections/Projection.h"
-#include "QueryRenderer/Scales/BaseScaleRef.h"
-#include "Shared/scope.h"
 
 // NOTE: Validation layers must be disabled or set to non-fatal to test device lost
 #define DO_DEVICE_LOST_TEST 0
@@ -202,7 +199,7 @@ void PointMark::buildPipelineDescriptors() {
   pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
 }
 
-void PointMark::buildPipelines(PerGpuData& per_gpu_data) {
+void PointMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
   CHECK(per_gpu_data.fill_primitive_assemblies.size());
   CHECK(per_gpu_data.fill_primitive_assemblies[0]);
   CHECK(per_gpu_data.fill_materials.size());
@@ -222,7 +219,7 @@ void PointMark::buildPipelines(PerGpuData& per_gpu_data) {
           CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
-void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+void PointMark::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   CHECK(!gpu_data.fill_materials.empty());
 
   gfx::PrimitiveAssemblyAttrInfo attr_info;
@@ -258,7 +255,7 @@ void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
           attr_info));
 }
 
-void PointMark::setUniformAttributes(PerGpuData& gpu_data) {
+void PointMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
   auto& material = *gpu_data.fill_materials[0];
 
@@ -314,7 +311,7 @@ void PointMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_g
 }
 
 bool PointMark::draw(const gfx::DeviceContext& device_ctx,
-                     const PerGpuData& mark_gpu_data,
+                     const MarkPerGpuData& mark_gpu_data,
                      gfx::Framebuffer& framebuffer,
                      const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());

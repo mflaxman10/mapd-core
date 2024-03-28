@@ -5,6 +5,7 @@
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/QueryRendererContext.h"
 
 namespace QueryRenderer {
 
@@ -134,7 +135,7 @@ void Mesh2dMark::updateShader() {
   setPropsDirty();
 }
 
-void Mesh2dMark::setUniformAttributes(PerGpuData& per_gpu_data) {
+void Mesh2dMark::setUniformAttributes(MarkPerGpuData& per_gpu_data) {
   RENDER_LOG_SCOPE_P(per_gpu_data.getGpuId());
   auto& active_material = *per_gpu_data.fill_materials[0];
   auto viewport_width = ctx_.getWidth();
@@ -181,7 +182,7 @@ void Mesh2dMark::buildPipelineDescriptors() {
   pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
 }
 
-void Mesh2dMark::buildPipelines(PerGpuData& per_gpu_data) {
+void Mesh2dMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
   RENDER_LOG_SCOPE_P(per_gpu_data.getGpuId());
   CHECK(per_gpu_data.fill_primitive_assemblies.size());
   CHECK(per_gpu_data.fill_primitive_assemblies[0]);
@@ -200,7 +201,7 @@ void Mesh2dMark::buildPipelines(PerGpuData& per_gpu_data) {
           CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
-void Mesh2dMark::buildFillPrimitiveAssemblies(PerGpuData& per_gpu_data) {
+void Mesh2dMark::buildFillPrimitiveAssemblies(MarkPerGpuData& per_gpu_data) {
   RENDER_LOG_SCOPE_P(per_gpu_data.getGpuId());
   auto gpu_id = per_gpu_data.getGpuId();
   CHECK(!per_gpu_data.fill_materials.empty());
@@ -251,7 +252,7 @@ void Mesh2dMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_
 }
 
 bool Mesh2dMark::draw(const gfx::DeviceContext& device_ctx,
-                      const PerGpuData& per_gpu_data,
+                      const MarkPerGpuData& per_gpu_data,
                       gfx::Framebuffer& framebuffer,
                       const int accumulator_index) {
   RENDER_LOG_SCOPE_P(per_gpu_data.getGpuId());

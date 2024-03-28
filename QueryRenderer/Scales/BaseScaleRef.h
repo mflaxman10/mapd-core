@@ -8,6 +8,7 @@
 #include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
 
 namespace QueryRenderer {
 

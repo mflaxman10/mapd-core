@@ -1,8 +1,5 @@
 #include "QueryRenderer/Marks/WindBarbMark.h"
 
-#include <iterator>
-#include <regex>
-
 #include <boost/algorithm/string/find.hpp>
 
 #include "GfxDriver/Pipeline/Material.h"
@@ -15,8 +12,6 @@
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Marks/WindBarbDefinitions.h"
-#include "QueryRenderer/Projections/Projection.h"
-#include "Shared/scope.h"
 
 namespace QueryRenderer {
 
@@ -306,7 +301,7 @@ void WindBarbMark::buildPipelineDescriptors() {
   pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
 }
 
-void WindBarbMark::buildPipelines(PerGpuData& per_gpu_data) {
+void WindBarbMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
   CHECK(per_gpu_data.fill_primitive_assemblies.size());
   CHECK(per_gpu_data.fill_primitive_assemblies[0]);
   CHECK(per_gpu_data.fill_materials.size());
@@ -324,7 +319,7 @@ void WindBarbMark::buildPipelines(PerGpuData& per_gpu_data) {
           CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
-void WindBarbMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+void WindBarbMark::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   auto gpu_id = gpu_data.getGpuId();
   CHECK(!gpu_data.fill_materials.empty());
 
@@ -360,7 +355,7 @@ void WindBarbMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
           attr_info));
 }
 
-void WindBarbMark::setUniformAttributes(PerGpuData& mark_gpu_data) {
+void WindBarbMark::setUniformAttributes(MarkPerGpuData& mark_gpu_data) {
   RENDER_LOG_SCOPE();
   auto& active_material = *mark_gpu_data.fill_materials[0];
   auto viewport_width = ctx_.getWidth();
@@ -429,7 +424,7 @@ void WindBarbMark::updateRenderPropertyGpuResources(
 }
 
 bool WindBarbMark::draw(const gfx::DeviceContext& device_ctx,
-                        const PerGpuData& mark_gpu_data,
+                        const MarkPerGpuData& mark_gpu_data,
                         gfx::Framebuffer& framebuffer,
                         const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());

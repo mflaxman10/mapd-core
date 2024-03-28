@@ -1,6 +1,5 @@
 #include "QueryRenderer/Marks/SymbolMark_Proc.h"
 
-#include <iterator>
 #include <regex>
 
 #include <boost/algorithm/string/find.hpp>
@@ -16,8 +15,6 @@
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/SymbolDefinitions.h"
 #include "QueryRenderer/Marks/Utils.h"
-#include "QueryRenderer/Projections/Projection.h"
-#include "Shared/scope.h"
 
 namespace QueryRenderer {
 
@@ -611,7 +608,7 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
                                                             : gfx::BlendEquation::kAdd);
 }
 
-void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
+void SymbolMark_Proc::buildPipelines(MarkPerGpuData& per_gpu_data) {
   CHECK(per_gpu_data.fill_primitive_assemblies.size());
   CHECK(per_gpu_data.fill_primitive_assemblies[0]);
   CHECK(per_gpu_data.fill_materials.size());
@@ -629,7 +626,7 @@ void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
           CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
-void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+void SymbolMark_Proc::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
   auto gpu_id = gpu_data.getGpuId();
   CHECK(!gpu_data.fill_materials.empty());
 
@@ -665,7 +662,7 @@ void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
           attr_info));
 }
 
-void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {
+void SymbolMark_Proc::setUniformAttributes(MarkPerGpuData& mark_gpu_data) {
   RENDER_LOG_SCOPE();
   auto& active_material = *mark_gpu_data.fill_materials[0];
   auto viewport_width = ctx_.getWidth();
@@ -741,7 +738,7 @@ void SymbolMark_Proc::updateRenderPropertyGpuResources(
 }
 
 bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
-                           const PerGpuData& mark_gpu_data,
+                           const MarkPerGpuData& mark_gpu_data,
                            gfx::Framebuffer& framebuffer,
                            const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
@@ -767,7 +764,7 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
   return true;
 }
 
-std::vector<BaseMark::CoordAttrInfo2d> SymbolMark_Proc::getCoordPropAttrInfos() const {
+std::vector<CoordAttrInfo2d> SymbolMark_Proc::getCoordPropAttrInfos() const {
   std::vector<CoordAttrInfo2d> rtn;
   using PropId = RenderPropertyContainer::PropId;
   rtn.emplace_back(getPropFromCoordType(pos_dim_types_.x_type,

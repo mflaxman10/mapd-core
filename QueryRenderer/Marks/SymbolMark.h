@@ -13,7 +13,7 @@ class SymbolMark : public BaseMark {
   ~SymbolMark() override;
 
   bool draw(const gfx::DeviceContext& device_ctx,
-            const PerGpuData& mark_gpu_data,
+            const MarkPerGpuData& mark_gpu_data,
             gfx::Framebuffer& framebuffer,
             const int accumulator_index) final;
   std::vector<CoordAttrInfo2d> getCoordPropAttrInfos() const final;
@@ -74,14 +74,14 @@ class SymbolMark : public BaseMark {
                                const BaseRenderPropertyConstSet& props);
 
   void updateShader() final;
-  void setUniformAttributes(PerGpuData& mark_gpu_data) final;
+  void setUniformAttributes(MarkPerGpuData& mark_gpu_data) final;
   void setUniformAttributes(const BaseRenderPropertyConstSet& props,
                             gfx::Material& active_material);
 
   void buildPipelineDescriptors() final;
-  void buildPipelines(PerGpuData& gpu_data) final;
-  void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
-  void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) final;
+  void buildPipelines(MarkPerGpuData& gpu_data) final;
+  void buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) final;
+  void buildStrokePrimitiveAssemblies(MarkPerGpuData& gpu_data) final;
 
   void updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
                                         const std::vector<GpuId>& remove_gpus) final;

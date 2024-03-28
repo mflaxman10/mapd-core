@@ -2856,6 +2856,8 @@ boost::optional<int> CommandLineOptions::parse_command_line(
   boost::algorithm::trim_if(authMetadata.samlSpTargetUrl, boost::is_any_of("\"'"));
 #endif
 
+  boost::algorithm::trim_if(Geospatial::g_importer_additional_proj_data_path,
+                            boost::is_any_of("\"'"));
   if (Geospatial::g_importer_additional_proj_data_path.length() &&
       !boost::filesystem::is_directory(
           Geospatial::g_importer_additional_proj_data_path)) {

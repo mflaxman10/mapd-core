@@ -7,6 +7,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Render/shaders/PPLL/ppllCommon.h"
+#include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Utils/LoggingUtils.h"
@@ -365,7 +366,7 @@ void PPLLRender::prepareStorage(size_t payload_size) {
   //
   // Compute fragment buffer sizes (full render vs tiled)
   //
-  uint32_t image_fragment_count_to_use = payload_size
+  uint64_t image_fragment_count_to_use = payload_size
                                              ? fragment_stats_.total_fragment_count
                                              : fragment_stats_.deep_pixel_fragment_count;
   uint32_t num_render_pixels = render_width_ * render_height_;
@@ -430,6 +431,41 @@ void PPLLRender::prepareStorage(size_t payload_size) {
 
   if constexpr (kPrintPPLLStats) {
     log_stats(print_stat);
+  }
+
+  //
+  // sanity check buffer sizes
+  //
+  auto max_ssbo_size = device_.getLimits().max_shader_storage_buffer_size;
+  RUNTIME_EX_ASSERT(list_buffer_size <= max_ssbo_size,
+                    "PPLL list buffer size of " + std::to_string(list_buffer_size) +
+                        " exceeds max SSBO size of " + std::to_string(max_ssbo_size));
+
+  RUNTIME_EX_ASSERT(payload_buffer_size <= max_ssbo_size,
+                    "PPLL payload buffer size of " + std::to_string(payload_buffer_size) +
+                        " exceeds max SSBO size of " + std::to_string(max_ssbo_size));
+
+  // Check against available memory
+  // If insufficient, throw an OutOfGpuMemory error to trigger a renderer clear_gpu
+  auto mem_budget = device_.getMemoryBudget();
+  if (list_buffer_size > mem_budget.available) {
+    throw gfx::OutOfGpuMemoryError("PPLL list buffer size of " +
+                                   std::to_string(list_buffer_size) +
+                                   " exceeds currently available GPU memory: " +
+                                   std::to_string(mem_budget.available));
+  }
+  if (payload_buffer_size > mem_budget.available) {
+    throw gfx::OutOfGpuMemoryError("PPLL payload buffer size of " +
+                                   std::to_string(payload_buffer_size) +
+                                   " exceeds currently available GPU memory: " +
+                                   std::to_string(mem_budget.available));
+  }
+  if (list_buffer_size + payload_buffer_size > mem_budget.available) {
+    throw gfx::OutOfGpuMemoryError(
+        "Combined PPLL list buffer size and payload buffer size of " +
+        std::to_string(list_buffer_size + payload_buffer_size) +
+        " exceeds currently available GPU memory: " +
+        std::to_string(mem_budget.available));
   }
 
   //

@@ -168,6 +168,8 @@ class BaseRenderProperty {
   std::string vbo_attr_name_;
   int real_col_id_;
   int real_table_id_;
+  SQLTypes real_col_type_;
+  EncodingType real_col_encoding_;
 
   class PerGpuData : public BasePerGpuData {
    public:

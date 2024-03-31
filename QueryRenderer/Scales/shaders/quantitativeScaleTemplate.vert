@@ -164,7 +164,11 @@ rangeType_<name> evalQuantitativeScale_<name>(in domainType_<name> domainVal) {
 #if supportsGeoAccum == 1
   gAccumIdx = 0;
 #else
+#if IS_MESH_SHADER
+  v_out[g_output_index].accumIdx = 0;
+#else
   accumIdx = 0;
+#endif
 #endif
   return uRanges_<name>[0];
 #else

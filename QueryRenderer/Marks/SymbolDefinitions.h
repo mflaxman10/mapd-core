@@ -41,6 +41,7 @@ void generate_fast_symbol_interface_blocks(
     gfx::GlslStructBuilder& fragment_inputs,
     std::optional<gfx::GlslStructBuilder>& geometry_inputs,
     bool is_angle_uniform,
-    bool has_accumulator);
+    bool has_accumulator,
+    bool use_mesh_shader);
 
 }  // namespace QueryRenderer

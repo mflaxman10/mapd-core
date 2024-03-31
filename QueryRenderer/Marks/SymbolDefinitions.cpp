@@ -130,7 +130,8 @@ void generate_fast_symbol_interface_blocks(
     gfx::GlslStructBuilder& fragment_inputs,
     std::optional<gfx::GlslStructBuilder>& geometry_inputs,
     bool is_angle_uniform,
-    bool has_accumulator) {
+    bool has_accumulator,
+    bool use_mesh_shader) {
   std::vector<gfx::GlslStructBuilder::Qualifier> quals = {
       gfx::GlslStructBuilder::Qualifier::kFlat};
 
@@ -152,7 +153,7 @@ void generate_fast_symbol_interface_blocks(
   fragment_inputs.addMember("fStrokeColor", gfx::BufferAttrType::kVec4f, quals);
   fragment_inputs.addMember("fStrokeWidth", gfx::BufferAttrType::kFloat, quals);
   fragment_inputs.addMember("fApproxMaxCoverage", gfx::BufferAttrType::kFloat, quals);
-  if (geometry_inputs) {
+  if (use_mesh_shader || geometry_inputs) {
     fragment_inputs.addMember("fUV", gfx::BufferAttrType::kVec2f);
   }
   if (has_accumulator) {

@@ -120,6 +120,7 @@ class GlobalRenderContext : private boost::noncopyable {
 
   bool alwaysGenerateBoundsForPolyRendering() const;  // value defined in .cpp
   bool generateTotalTrianglesForPPLL() const;         // value defined in .cpp
+  bool canUseMeshShaders() const;
 
   void updateSlabAddressTableAndBuffers(const int gpu_id);
 

@@ -587,6 +587,9 @@ struct QueryRenderManager::RendererStatusJSONWriter {
     // Vulkan
     status["driver_type"] =
         std::string(render_manager.gfx_context_->getPrimaryDriver().getName());
+    // MULTIPOINT enabled?
+    // depends purely on the availability of mesh shaders
+    status["multipoint_rendering_enabled"] = render_manager.canUseMeshShaders();
     return status;
   }
 };
@@ -700,6 +703,10 @@ bool QueryRenderManager::alwaysGenerateBoundsForPolyRendering() const {
 
 bool QueryRenderManager::generateTotalTrianglesForPPLL() const {
   return global_context_->generateTotalTrianglesForPPLL();
+}
+
+bool QueryRenderManager::canUseMeshShaders() const {
+  return global_context_->canUseMeshShaders();
 }
 
 }  // namespace QueryRenderer

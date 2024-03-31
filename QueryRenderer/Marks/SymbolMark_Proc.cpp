@@ -11,10 +11,17 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/SymbolDefinitions.h"
 #include "QueryRenderer/Marks/Utils.h"
+#include "Shared/scope.h"
+
+#define PROFILE_MESH_DRAW 0
+#if PROFILE_MESH_DRAW
+#include "Shared/measure.h"
+#endif
 
 namespace QueryRenderer {
 
@@ -283,7 +290,14 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     used_props.insert(&width_);
     used_props.insert(&height_);
 
-    if (do_angle) {
+    // we use the mesh shader path for MULTIPOINT, and the vert shader path for POINT
+    // for now we need to do all this here too, so that useMeshShader() is valid
+    // do it after we've processed all the coord props, obviously
+    // @TODO refactor this so we don't have to do it ALL in three different places
+    updateGeoPropInfoAndPropCompressionBits({kPOINT, kMULTIPOINT});
+    updateUseMeshShader({kMULTIPOINT});
+
+    if (useMeshShader() || do_angle) {
       used_props.insert(&angle_);
       used_props.insert(&angle_unit_);
     }
@@ -401,9 +415,16 @@ void SymbolMark_Proc::updateShader() {
   auto do_angle = doAngle();
   auto has_accumulator = hasAccumulator();
 
+  // we use the mesh shader path for MULTIPOINT, and the vert shader path for POINT
+  updateGeoPropInfoAndPropCompressionBits({kPOINT, kMULTIPOINT});
+  updateUseMeshShader({kMULTIPOINT});
+
   // Create builders and replace tags
   ShaderManager::BuilderUqPtrVector builders;
-  if (do_angle) {
+  if (useMeshShader()) {
+    builders = shader_mgr.createBuilderVector(
+        {{"Marks/fastSymbolTemplate.mesh"}, {"Marks/fastSymbolTemplate.frag"}});
+  } else if (do_angle) {
     builders = shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
                                                {"Marks/fastSymbolTemplate.frag"},
                                                {"Marks/fastSymbolTemplate.geom"}});
@@ -418,13 +439,16 @@ void SymbolMark_Proc::updateShader() {
 
   // Build vertex shader uniform render props
   gfx::GlslStructBuilder ubo_struct_builder("FAST_SYMBOL_VERT_UBO_TYPE");
-  if (!do_angle) {
+  if (!useMeshShader() && !do_angle) {
     ubo_struct_builder.addMember("uVPmatrix", gfx::BufferAttrType::kMat3x2f);
     ubo_struct_builder.addMember("uPivotx", gfx::BufferAttrType::kFloat);
     ubo_struct_builder.addMember("uPivoty", gfx::BufferAttrType::kFloat);
   }
   ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
   ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
+  if (useMeshShader()) {
+    ubo_struct_builder.addMember("vboDeviceAddress", gfx::BufferAttrType::kUint64);
+  }
 
   addCommonRenderPropUniforms(ubo_struct_builder);
 
@@ -438,12 +462,13 @@ void SymbolMark_Proc::updateShader() {
   generate_fast_symbol_interface_blocks(fragment_inputs,
                                         geometry_inputs,
                                         prop_buf_loc_state_.uniform_props.count(&angle_),
-                                        has_accumulator);
+                                        has_accumulator,
+                                        useMeshShader());
 
   auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
   builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
 
-  if (do_angle) {
+  if (!useMeshShader() && do_angle) {
     builders[0]->replaceFirstTag("GeometryShaderInputs",
                                  geometry_inputs->createInterfaceBlockString(true));
     builders[2]->replaceFirstTag(
@@ -452,11 +477,12 @@ void SymbolMark_Proc::updateShader() {
     builders[2]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
   } else {
     builders[0]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
-    builders[1]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
   }
 
-  // Vertex shader render prop inputs
-  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
+  // Vertex/mesh shader render prop inputs
+  builders[0]->replaceFirstTag(
+      "VertexProperties",
+      useMeshShader() ? buildMeshShaderInputs() : buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
   builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
@@ -484,9 +510,11 @@ void SymbolMark_Proc::updateShader() {
   builders[1]->replaceFirstTag("isMultiSampling",
                                std::to_string(needsMultisampleEnabled()));
 
-  // Fragment shader needs to switch out fUV for gl_PointCoord when using geometry
+  // Fragment shader needs to use fUV instead of gl_PointCoord when using geometry
   // shader billboards
-  builders[1]->replaceFirstTag("usingGeomShader", std::to_string(do_angle));
+  const bool using_geom_or_mesh_shader = useMeshShader() || do_angle;
+  builders[1]->replaceFirstTag("usingGeomOrMeshShader",
+                               std::to_string(using_geom_or_mesh_shader));
 
   // Vertex / geometry shaders need to expand billboard by 0.1 pixels if rendering a
   // heatmap in order to avoid edge artifacts. This grows the symbol as well, it is
@@ -497,7 +525,7 @@ void SymbolMark_Proc::updateShader() {
   auto has_fill_accumulator =
       render_props_->getProperty(RenderPropertyContainer::PropId::kFillColor)
           ->hasAccumulator();
-  if (do_angle) {
+  if (!useMeshShader() && do_angle) {
     // Insert accumIdx passthrough in the geometry shader for accumulation support
     builders[2]->replaceFirstTag("doAccumIndex", std::to_string(has_fill_accumulator));
     // Heatmap pad
@@ -508,12 +536,26 @@ void SymbolMark_Proc::updateShader() {
         "useUangle", prop_buf_loc_state_.uniform_props.count(&angle_) == 0 ? "0" : "1");
   }
 
+  if (useMeshShader()) {
+    // subgroup size
+    auto const subgroup_size =
+        ctx_.getGlobalContext().getGfxContext().getDeviceLimits().subgroup_size;
+    auto const subgroup_size_bits = uint32_t(log2(subgroup_size));
+    builders[0]->replaceFirstTag("workgroupSize", std::to_string(subgroup_size));
+    builders[0]->replaceFirstTag("workgroupSizeBits", std::to_string(subgroup_size_bits));
+
+    // vertex attribute fetches
+    // WIP
+    auto attr_fetch_str = buildVertexAttributeFetches();
+    builders[0]->replaceFirstTag("VertexAttributeFetches", attr_fetch_str);
+  }
+
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     auto const& scale_ref = prop->getScaleReference();
     if (scale_ref != nullptr) {
       scale_ref->buildSubroutineBindings(*builders[0], "_" + prop->getName());
       scale_ref->buildSubroutineBindings(*builders[1], "_" + prop->getName());
-      if (do_angle) {
+      if (!useMeshShader() && do_angle) {
         scale_ref->buildSubroutineBindings(*builders[2], "_" + prop->getName());
       }
     }
@@ -524,7 +566,7 @@ void SymbolMark_Proc::updateShader() {
     if (scale_ref != nullptr) {
       scale_ref->buildSubroutineBindings(*builders[0], "_" + prop->getName());
       scale_ref->buildSubroutineBindings(*builders[1], "_" + prop->getName());
-      if (do_angle) {
+      if (!useMeshShader() && do_angle) {
         scale_ref->buildSubroutineBindings(*builders[2], "_" + prop->getName());
       }
     }
@@ -606,11 +648,20 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
 
   pipeline_descriptor_->setBlendEquation(is_binned_heatmap_ ? gfx::BlendEquation::kMax
                                                             : gfx::BlendEquation::kAdd);
+
+  pipeline_descriptor_->getPushConstantRanges().clear();
+  pipeline_descriptor_->getPushConstantRanges().insert(
+      gfx::ShaderStageBits::kMesh, 0, sizeof(uint32_t));
 }
 
 void SymbolMark_Proc::buildPipelines(MarkPerGpuData& per_gpu_data) {
-  CHECK(per_gpu_data.fill_primitive_assemblies.size());
-  CHECK(per_gpu_data.fill_primitive_assemblies[0]);
+  const gfx::PrimitiveAssembly* primitive_assembly_to_use{};
+  if (!useMeshShader()) {
+    CHECK(per_gpu_data.fill_primitive_assemblies.size());
+    CHECK(per_gpu_data.fill_primitive_assemblies[0]);
+    primitive_assembly_to_use = per_gpu_data.fill_primitive_assemblies[0].get();
+  }
+
   CHECK(per_gpu_data.fill_materials.size());
   CHECK(per_gpu_data.fill_materials[0]);
 
@@ -620,46 +671,48 @@ void SymbolMark_Proc::buildPipelines(MarkPerGpuData& per_gpu_data) {
           "SymbolMark Fill",
           *per_gpu_data.fill_materials[0],
           *pipeline_descriptor_,
-          per_gpu_data.fill_primitive_assemblies[0].get()));
+          primitive_assembly_to_use));
   per_gpu_data.graphics_pipelines[0]->create(
       per_gpu_data.getRootPerGpuData().getCommonRenderPass(
           CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
 void SymbolMark_Proc::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
-  auto gpu_id = gpu_data.getGpuId();
-  CHECK(!gpu_data.fill_materials.empty());
+  if (!useMeshShader()) {
+    auto gpu_id = gpu_data.getGpuId();
+    CHECK(!gpu_data.fill_materials.empty());
 
-  gfx::PrimitiveAssemblyAttrInfo attr_info;
-  int attr_count = 0;
-  int vbo_size = 0;
-  int prop_size = 0;
-  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
-    if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
-      continue;
+    gfx::PrimitiveAssemblyAttrInfo attr_info;
+    int attr_count = 0;
+    int vbo_size = 0;
+    int prop_size = 0;
+    for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+      if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
+        continue;
+      }
+      attr_count++;
+      prop_size = prop->size(gpu_id);
+      if (attr_count == 1) {
+        vbo_size = prop_size;
+      } else {
+        RUNTIME_EX_ASSERT(prop_size == vbo_size,
+                          std::string(*this) +
+                              ": Invalid symbol mark. The sizes of the vertex buffer "
+                              "attributes do not match for gpuId " +
+                              std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
+                              "!=" + std::to_string(prop_size));
+      }
+      prop->addToPrimitiveAssemblyAttrInfo(gpu_id, attr_info);
     }
-    attr_count++;
-    prop_size = prop->size(gpu_id);
-    if (attr_count == 1) {
-      vbo_size = prop_size;
-    } else {
-      RUNTIME_EX_ASSERT(prop_size == vbo_size,
-                        std::string(*this) +
-                            ": Invalid symbol mark. The sizes of the vertex buffer "
-                            "attributes do not match for gpuId " +
-                            std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
-                            "!=" + std::to_string(prop_size));
-    }
-    prop->addToPrimitiveAssemblyAttrInfo(gpu_id, attr_info);
+
+    gpu_data.fill_primitive_assemblies.clear();
+    gpu_data.fill_primitive_assemblies.push_back(
+        gpu_data.getResourceManager().createPrimitiveAssembly(
+            "SymbolMark_Proc",
+            gfx::PrimitiveTopology::kPointList,
+            *gpu_data.fill_materials[0],
+            attr_info));
   }
-
-  gpu_data.fill_primitive_assemblies.clear();
-  gpu_data.fill_primitive_assemblies.push_back(
-      gpu_data.getResourceManager().createPrimitiveAssembly(
-          "SymbolMark_Proc",
-          gfx::PrimitiveTopology::kPointList,
-          *gpu_data.fill_materials[0],
-          attr_info));
 }
 
 void SymbolMark_Proc::setUniformAttributes(MarkPerGpuData& mark_gpu_data) {
@@ -711,7 +764,7 @@ void SymbolMark_Proc::setUniformAttributes(MarkPerGpuData& mark_gpu_data) {
   active_material.setUniformAttribute("uPivotx", pivotx);
   active_material.setUniformAttribute("uPivoty", pivoty);
 
-  if (doAngle()) {
+  if (useMeshShader() || doAngle()) {
     active_material.setUniformAttribute("uInvViewportWidth",
                                         1.0f / (float)viewport_width);
     active_material.setUniformAttribute("uInvViewportHeight",
@@ -725,6 +778,9 @@ void SymbolMark_Proc::setUniformAttributes(MarkPerGpuData& mark_gpu_data) {
       active_material.setUniformAttribute("uCosAngle", std::cos(angle));
     }
   }
+
+  // update prop compression bits again for the case where only the compression changes
+  updateGeoPropInfoAndPropCompressionBits({kPOINT, kMULTIPOINT});
 
   updateSlabAddressTableAndPropCompressionBitsUniforms(mark_gpu_data);
 }
@@ -742,15 +798,93 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
                            gfx::Framebuffer& framebuffer,
                            const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
-  // NOTE: shader should have been updated before calling this
 
-  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
+  // NOTE: shader should have been updated before calling this
+  CHECK(!mark_gpu_data.fill_materials.empty());
+
+  auto& render_pass =
+      selectDrawRenderPass(mark_gpu_data.getRootPerGpuData(), accumulator_index);
+
+  if (useMeshShader()) {
+    drawWithMeshShader(device_ctx, mark_gpu_data, framebuffer, render_pass);
+  } else {
+    drawWithVertexShader(device_ctx, mark_gpu_data, framebuffer, render_pass);
+  }
+
+  return true;
+}
+
+void SymbolMark_Proc::drawWithMeshShader(const gfx::DeviceContext& device_ctx,
+                                         const MarkPerGpuData& mark_gpu_data,
+                                         gfx::Framebuffer& framebuffer,
+                                         gfx::RenderPass& render_pass) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
+
+#if PROFILE_MESH_DRAW
+  LOG(INFO) << "DEBUG: starting mesh shader draw";
+  auto total_timer = timer_start();
+  auto start_mesh_draw_timer = timer_start();
+#endif
+
+  // start
+  // this does the count pass on the recognized geo prop, builds the work
+  // units buffer, and returns the number of work units (mesh shader warps)
+
+  auto const num_work_units = startMeshShaderDraw(mark_gpu_data);
+  if (num_work_units == 0U) {
+    // nothing to draw
+    return;
+  }
+
+  ScopeGuard end_mesh_shader_draw = [&]() { endMeshShaderDraw(mark_gpu_data); };
+
+#if PROFILE_MESH_DRAW
+  LOG(INFO) << "DEBUG: start mesh draw took " << timer_stop(start_mesh_draw_timer)
+            << "ms, num_work_units = " << num_work_units;
+#endif
+
+  // finalize
+  mark_gpu_data.fill_materials[0]->updateDescriptorSets();
+
+  // draw in batches of max workgroup count / 4
+  // this is an arbitrary safety factor, considering the ease of triggering
+  // a DL during testing when approaching the full workgroup count
+  auto const batch_workgroup_count =
+      device_ctx.getLimits().max_mesh_workgroup_count[0] / 4;
+  uint32_t first_work_unit = 0u;
+  auto& command_list = device_ctx.getCommandList();
+  command_list.pushLabel("Symbol_Proc Draw (Mesh Shader)")
+      .beginRenderPass(render_pass, framebuffer);
+  while (first_work_unit < num_work_units) {
+    auto const group_count_x =
+        std::min(batch_workgroup_count, num_work_units - first_work_unit);
+    command_list
+        .setPushConstantUInt32(*mark_gpu_data.graphics_pipelines[0],
+                               "firstWorkUnit",
+                               gfx::ShaderStageBits::kMesh,
+                               first_work_unit)
+        .drawMeshTasks(*mark_gpu_data.graphics_pipelines[0], group_count_x, 1u, 1u);
+    first_work_unit += group_count_x;
+  }
+  command_list.endRenderPass().popLabel().flush("Symbol_Proc Draw (Mesh Shader)");
+
+  // can do more draw passes in here with the same work units buffer
+
+#if PROFILE_MESH_DRAW
+  LOG(INFO) << "DEBUG: ending mesh shader draw, took " << timer_stop(total_timer) << "ms";
+#endif
+}
+
+void SymbolMark_Proc::drawWithVertexShader(const gfx::DeviceContext& device_ctx,
+                                           const MarkPerGpuData& mark_gpu_data,
+                                           gfx::Framebuffer& framebuffer,
+                                           gfx::RenderPass& render_pass) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
+
   auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
   mark_gpu_data.fill_materials[0]->updateDescriptorSets();
 
-  auto& render_pass = selectDrawRenderPass(root_gpu_data, accumulator_index);
-
-  root_gpu_data.getCommandList()
+  device_ctx.getCommandList()
       .pushLabel("Symbol proc draw")
       .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.graphics_pipelines[0],
@@ -760,8 +894,6 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
       .endRenderPass()
       .popLabel()
       .flush("SymbolMark_Proc draw", gfx::CommandList::SubmitType::kImmediateReturn);
-
-  return true;
 }
 
 std::vector<CoordAttrInfo2d> SymbolMark_Proc::getCoordPropAttrInfos() const {

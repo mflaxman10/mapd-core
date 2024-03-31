@@ -355,8 +355,10 @@ void BaseScale::buildSubroutineBindings(gfx::ShaderManager::Builder& builder,
   // the stack), have to call down here with both vertex and fragment builders as
   // a result. If a scale ever needs to modify the fragment shader as well we'll need
   // to improve this
-  if (is_accum_final_pass || builder.getShaderStage() == gfx::ShaderStage::kVertex ||
-      builder.getShaderStage() == gfx::ShaderStage::kCompute) {
+  auto shader_stage = builder.getShaderStage();
+  if (is_accum_final_pass || shader_stage == gfx::ShaderStage::kVertex ||
+      shader_stage == gfx::ShaderStage::kMesh ||
+      shader_stage == gfx::ShaderStage::kCompute) {
     impl_->bindImplementationSubroutines(builder, extra_suffix, is_accum_final_pass);
 
     // Handle null value test

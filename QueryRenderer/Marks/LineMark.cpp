@@ -177,6 +177,8 @@ void LineMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& r
 void LineMark::updateShader() {
   RENDER_LOG_SCOPE() << "building glsl shaders";
 
+  updateGeoPropInfoAndPropCompressionBits({kPOINT});
+
   auto const use_fill_below_geom_template = fill_below_line_.getUniformValue<int>() != 0;
 
   auto& shader_mgr = ctx_.getShaderManager();
@@ -376,6 +378,9 @@ void LineMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
   // set the viewport in the shader, the viewport is
   // needed to do screen-space line widths
   active_material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
+
+  // update prop compression bits again for the case where only the compression changes
+  updateGeoPropInfoAndPropCompressionBits({kPOINT});
 
   updateSlabAddressTableAndPropCompressionBitsUniforms(gpu_data);
 }

@@ -766,6 +766,11 @@ bool GlobalRenderContext::generateTotalTrianglesForPPLL() const {
   return false;  // flip this
 }
 
+bool GlobalRenderContext::canUseMeshShaders() const {
+  return getGfxContext().queryDeviceCapabilities(gfx::DeviceCapabilityBits::kMeshShaders |
+                                                 gfx::DeviceCapabilityBits::kTaskShaders);
+}
+
 void GlobalRenderContext::updateSlabAddressTableAndBuffers(const int gpu_id) {
 #ifdef HAVE_CUDA
   // get GPU Data for this ID

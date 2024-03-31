@@ -502,6 +502,8 @@ void SymbolMark::updateShader() {
   ShaderManager::BuilderUqPtrVector circle_fill_builders, geom_fill_builders;
   ShaderManager::BuilderUqPtrVector circle_stroke_builders, geom_stroke_builders;
 
+  updateGeoPropInfoAndPropCompressionBits({kPOINT});
+
   const bool is_static_shape = isEnumExplicitlyDefined(shape_);
   const bool do_fill = render_props_->isFillActive();
   bool requires_circle_shaders =
@@ -1194,6 +1196,9 @@ void SymbolMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
       mat1->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
     }
   }
+
+  // update prop compression bits again for the case where only the compression changes
+  updateGeoPropInfoAndPropCompressionBits({kPOINT});
 
   updateSlabAddressTableAndPropCompressionBitsUniforms(gpu_data);
 }

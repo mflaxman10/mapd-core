@@ -202,6 +202,8 @@ class BaseMark {
   void bindKeyPropUniformAttributes(gfx::Material& active_material);
 
   std::string buildVertexShaderInputs() const;
+  std::string buildMeshShaderInputs() const;
+  std::string buildVertexAttributeFetches() const;
   void addCommonRenderPropUniforms(gfx::GlslStructBuilder& ubo_struct_builder) const;
 
   void insertPropertyCodeInShaderBuilders(
@@ -227,13 +229,16 @@ class BaseMark {
                      const int accumulator_index,
                      gfx::Framebuffer& framebuffer) const;
 
-  void updateSlabAddressTableAndPropCompressionBitsUniforms(
-      const MarkPerGpuData& mark_gpu_data,
-      const std::vector<std::string_view>& prop_names) const;
-
-  // Wraps above automatically pulling all coord props from RenderPropertyContainer
+  void updateGeoPropInfoAndPropCompressionBits(
+      const std::set<SQLTypes> supported_geo_types);
   void updateSlabAddressTableAndPropCompressionBitsUniforms(
       const MarkPerGpuData& mark_gpu_data) const;
+
+  void updateUseMeshShader(const std::set<SQLTypes> supported_geo_types);
+  const bool useMeshShader() const;
+
+  const uint32_t startMeshShaderDraw(const MarkPerGpuData& mark_gpu_data);
+  void endMeshShaderDraw(const MarkPerGpuData& mark_gpu_data);
 
  private:
   // Create new MarkPerGpuData struct for gpus in pending_gpu_data_additions_
@@ -300,6 +305,18 @@ class BaseMark {
   ProjectionWkPtr active_projection_;
   RefCallbackId projection_ref_subscription_id_ = 0;
   RefCallbackId data_ref_subscription_id_ = 0;
+
+  struct GeoPropInfo {
+    uint32_t prop_compression_bits = 0u;
+    std::string prop_name_to_render;
+    SQLTypes prop_type = kNULLT;
+    EncodingType prop_encoding = EncodingType::kENCODING_NONE;
+  };
+
+  GeoPropInfo geo_prop_info_;
+
+  const bool can_use_mesh_shader_;
+  bool use_mesh_shader_;
 
   friend class QueryRendererContext;
 };

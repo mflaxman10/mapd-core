@@ -6,6 +6,7 @@
 #include <set>
 
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Render/GeoCountResources.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
@@ -157,7 +158,9 @@ BaseMark::BaseMark(GeomType geom_type,
     , pipelines_dirty_{true}
     , uniforms_dirty_{true}
     , prop_mark_facade_{std::make_unique<BaseMarkPropFacadeImpl>(*this)}
-    , is_visible_{false} {
+    , is_visible_{false}
+    , can_use_mesh_shader_{ctx.getGlobalContext().canUseMeshShaders()}
+    , use_mesh_shader_{false} {
   initFromJSONObj(obj_loc, must_use_data_ref);
 }
 
@@ -1041,6 +1044,45 @@ std::string BaseMark::buildVertexShaderInputs() const {
   return ss.str();
 }
 
+std::string BaseMark::buildMeshShaderInputs() const {
+  //
+  // For a vertex shader, we require the property names with incrementing locations.
+  // The actual mapping from VBO column to vertex attribute is done in the primitive
+  // assembly.
+  //
+  // In the mesh shader case, there is no primitive assembly, so this struct must
+  // be of the actual VBO columns directly from the layout.
+  //
+
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+  // TODO: what do we do if the dynamic cast fails?
+  CHECK(data) << "Mark must have a valid BaseQueryDataTableSQLJSON data object";
+  auto const* layout = data->getVboBufferLayout().get();
+  CHECK(layout);
+  auto num_layout_attrs = layout->numAttributes();
+
+  std::stringstream ss;
+  ss << "struct VertexData {" << std::endl;
+  for (int i = 0; i < num_layout_attrs; ++i) {
+    auto const& attr_info = (*layout)[i];
+    ss << "  " << attr_info.type_info->declString() << " " << attr_info.name << ";"
+       << std::endl;
+  }
+  ss << "};";
+
+  return ss.str();
+}
+
+std::string BaseMark::buildVertexAttributeFetches() const {
+  std::stringstream ss;
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    ss << prop->getInTypeGLSL()->declString() << " " << prop->getName()
+       << " = VERTEX_DATA(vboDeviceAddress).vertex_data[vbo_index]."
+       << prop->getDataColumnNameRef() << ";" << std::endl;
+  }
+  return ss.str();
+}
+
 void BaseMark::addCommonRenderPropUniforms(
     gfx::GlslStructBuilder& ubo_struct_builder) const {
   auto check_for_decimal = [&](const BaseRenderProperty* prop) {
@@ -1586,54 +1628,79 @@ void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
   cmd_list.popLabel();
 }
 
-void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
-    const MarkPerGpuData& mark_gpu_data,
-    const std::vector<std::string_view>& prop_names) const {
+void BaseMark::updateGeoPropInfoAndPropCompressionBits(
+    const std::set<SQLTypes> supported_geo_types) {
   //
   // computes a bit pattern for the provided properties
   // each bit will be 1 if the property is a compressed geo
   // bit positions are in order of the provided prop names
   // must match #defines in shader
   //
-  uint32_t prop_compression_bits = 0u;
-  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
-  auto const* qrb = root_gpu_data.getQueryResultBuffer();
-  CHECK(qrb) << "QueryResultBuffer not found!";
-  auto const qdl = qrb->getQueryDataLayout();
-  if (qdl) {
-    auto const aai = qdl->getAllAttrInfo();
-    CHECK(aai.size()) << "No Attributes found!";
-    uint32_t bit{1u};
-    for (auto const& prop_name : prop_names) {
-      if (prop_name.length()) {
-        for (auto const& ai : aai) {
-          if (ai.attr_alias == prop_name) {
-            auto const& ti = ai.type_info;
-            if (IS_GEO(ti.get_type())) {
-              if (ti.get_compression() == kENCODING_GEOINT) {
-                CHECK_EQ(ti.get_comp_param(), 32)
-                    << "Unsupported geo compression param value!";
-                prop_compression_bits |= bit;
-              }
+
+  // reset
+  auto& gpi = geo_prop_info_;
+  gpi.prop_compression_bits = 0u;
+  gpi.prop_name_to_render.clear();
+  gpi.prop_type = kNULLT;
+  gpi.prop_encoding = EncodingType::kENCODING_NONE;
+
+  // update bit pattern
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+  CHECK(data) << "Mark must have a valid BaseQueryDataTableSQLJSON data object";
+  auto layout = data->getVboQueryDataLayout();
+  CHECK(layout) << "Mark data object must have a valid layout";
+  auto const aai = layout->getAllAttrInfo();
+  CHECK(aai.size()) << "Mark data object layout must have some attributes";
+  uint32_t bit{1u};
+  auto const& coord_props = render_props_->getCoordProperties();
+  for (auto const* prop : coord_props) {
+    auto const& prop_name = prop->getDataColumnNameRef();
+    if (prop_name.length()) {
+      for (auto const& ai : aai) {
+        if (ai.attr_alias == prop_name) {
+          auto const& ti = ai.type_info;
+          // is it geo?
+          if (IS_GEO(ti.get_type())) {
+            // check it's a supported geo type
+            RUNTIME_EX_ASSERT(
+                supported_geo_types.find(ti.get_type()) != supported_geo_types.end(),
+                "Geo type '" + std::string(ti.get_type_name()) +
+                    "' not supported for Mark type '" + to_string(type_) + "'");
+            // get compression (can vary across props, although it never will)
+            if (ti.get_compression() == kENCODING_GEOINT) {
+              CHECK_EQ(ti.get_comp_param(), 32)
+                  << "Unsupported geo compression param value!";
+              gpi.prop_compression_bits |= bit;
             }
-            break;
+            // check that the prop name is the same for all coord props
+            if (gpi.prop_name_to_render.size() && gpi.prop_name_to_render != prop_name) {
+              THROW_RUNTIME_EX("Mixed geo/non-geo coordinate properties not supported (" +
+                               std::string(prop_name) + "/" + gpi.prop_name_to_render +
+                               ")");
+            }
+            // capture name, type, and encoding
+            gpi.prop_name_to_render = prop_name;
+            gpi.prop_type = ti.get_type();
+            gpi.prop_encoding = ti.get_compression();
           }
+          break;
         }
       }
-      bit <<= 1;
     }
+    bit <<= 1;
   }
+}
 
-  //
-  // set attributes on all active materials
-  //
-
+void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
+    const MarkPerGpuData& mark_gpu_data) const {
+  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   for (auto& material : mark_gpu_data.fill_materials) {
     CHECK(material);
     material->bindExternalUniformBufferToBlock("SLAB_ADDRESS_TABLE_UBO",
                                                root_gpu_data.getSlabAddressTableBuffer());
     if (material->hasUniformAttribute("propCompressionBits")) {
-      material->setUniformAttribute("propCompressionBits", prop_compression_bits);
+      material->setUniformAttribute("propCompressionBits",
+                                    geo_prop_info_.prop_compression_bits);
     }
   }
   for (auto& material : mark_gpu_data.stroke_materials) {
@@ -1641,19 +1708,107 @@ void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
     material->bindExternalUniformBufferToBlock("SLAB_ADDRESS_TABLE_UBO",
                                                root_gpu_data.getSlabAddressTableBuffer());
     if (material->hasUniformAttribute("propCompressionBits")) {
-      material->setUniformAttribute("propCompressionBits", prop_compression_bits);
+      material->setUniformAttribute("propCompressionBits",
+                                    geo_prop_info_.prop_compression_bits);
     }
   }
 }
 
-void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
-    const MarkPerGpuData& mark_gpu_data) const {
-  std::vector<std::string_view> coord_prop_names;
-  auto const& coord_props = render_props_->getCoordProperties();
-  for (auto const* prop : coord_props) {
-    coord_prop_names.emplace_back(prop->getDataColumnNameRef());
+void BaseMark::updateUseMeshShader(const std::set<SQLTypes> supported_geo_types) {
+  if (supported_geo_types.find(geo_prop_info_.prop_type) != supported_geo_types.end()) {
+    RUNTIME_EX_ASSERT(can_use_mesh_shader_,
+                      "Rendering of " + to_string(geo_prop_info_.prop_type) +
+                          " requires GPU Mesh Shader support");
+    use_mesh_shader_ = true;
+  } else {
+    use_mesh_shader_ = false;
   }
-  updateSlabAddressTableAndPropCompressionBitsUniforms(mark_gpu_data, coord_prop_names);
+}
+
+const bool BaseMark::useMeshShader() const {
+  return use_mesh_shader_;
+}
+
+const uint32_t BaseMark::startMeshShaderDraw(const MarkPerGpuData& mark_gpu_data) {
+  // prepare the QRB VBO for drawing (previously done by the PrimitiveAssembly)
+  auto* qrb = mark_gpu_data.getRootPerGpuData().getQueryResultBuffer();
+  CHECK(qrb);
+  qrb->unmapForDraw();
+
+  // get num vertices to draw
+  // @TODO(scb) decide on canonical way to get the layout
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+  CHECK(data) << "Mark must have a valid BaseQueryDataTableSQLJSON data object";
+  auto layout = data->getVboBufferLayout();
+  CHECK(layout);
+  auto const num_vertices = qrb->getLayoutManager().numItems(layout);
+
+  // get vertex buffer offset (multi-layer)
+  auto const& layout_data = qrb->getLayoutManager().getBufferLayoutDataToUse(layout);
+  auto const vertex_buffer_offset_bytes = layout_data.offset_bytes;
+
+  // prepare for geo count pass
+  const std::string geo_count_column_attr_name =
+      geo_prop_info_.prop_name_to_render + "_num";
+  const bool is_compressed =
+      geo_prop_info_.prop_encoding == EncodingType::kENCODING_GEOINT;
+
+  // the buffer base and column info
+  const uint64_t base_address =
+      qrb->getBufferWrapper()->getDeviceAddress() + vertex_buffer_offset_bytes;
+  const uint32_t num_columns = layout->getNumBytesPerItem() >> 3;
+  const uint32_t column_index =
+      layout->getAttributeByteOffset(geo_count_column_attr_name) >> 3;
+
+  // in this context, one "value" is a point (two scalars)
+  const uint32_t value_byte_size =
+      is_compressed ? sizeof(uint32_t) * 2 : sizeof(double) * 2;
+
+  // create work units
+  auto& geo_count_resources = mark_gpu_data.getRootPerGpuData().getGeoCountResources();
+  auto& root_gpu_data = mark_gpu_data.getRootPerGpuData();
+  auto const num_work_units =
+      geo_count_resources.createWorkUnits(root_gpu_data.getCommandList(),
+                                          base_address,
+                                          num_vertices,
+                                          num_columns,
+                                          column_index,
+                                          value_byte_size);
+
+  // any work units
+  if (num_work_units == 0U) {
+    return 0U;
+  }
+
+  auto const* work_units_buffer = geo_count_resources.getWorkUnitsBuffer();
+
+  // update all materials
+  for (auto& material : mark_gpu_data.fill_materials) {
+    CHECK(material);
+    // set VBO device address with offset
+    material->setUniformAttribute(
+        "vboDeviceAddress",
+        qrb->getBufferWrapper()->getDeviceAddress() + vertex_buffer_offset_bytes);
+    // bind work units buffer
+    material->bindShaderStorageBufferToBlock("WORK_UNITS_SSBO", *work_units_buffer);
+  }
+  for (auto& material : mark_gpu_data.stroke_materials) {
+    CHECK(material);
+    // set VBO device address with offset
+    material->setUniformAttribute(
+        "vboDeviceAddress",
+        qrb->getBufferWrapper()->getDeviceAddress() + vertex_buffer_offset_bytes);
+    // bind work units buffer
+    material->bindShaderStorageBufferToBlock("WORK_UNITS_SSBO", *work_units_buffer);
+  }
+
+  // return this for the actual mesh shader invocation(s)
+  return num_work_units;
+}
+
+void BaseMark::endMeshShaderDraw(const MarkPerGpuData& mark_gpu_data) {
+  auto& geo_count_resources = mark_gpu_data.getRootPerGpuData().getGeoCountResources();
+  geo_count_resources.destroyWorkUnitsBuffer();
 }
 
 }  // namespace QueryRenderer

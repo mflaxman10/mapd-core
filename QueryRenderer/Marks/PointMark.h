@@ -41,6 +41,15 @@ class PointMark : public BaseMark {
 
   void updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
                                         const std::vector<GpuId>& remove_gpus) final;
+
+  void drawWithVertexShader(const gfx::DeviceContext& device_ctx,
+                            const MarkPerGpuData& mark_gpu_data,
+                            gfx::Framebuffer& framebuffer,
+                            gfx::RenderPass& render_pass);
+  void drawWithMeshShader(const gfx::DeviceContext& device_ctx,
+                          const MarkPerGpuData& mark_gpu_data,
+                          gfx::Framebuffer& framebuffer,
+                          gfx::RenderPass& render_pass);
 };
 
 }  // namespace QueryRenderer

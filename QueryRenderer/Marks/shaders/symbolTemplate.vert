@@ -153,38 +153,38 @@ void processVertex() {
   } else {
 #if computeX == 0
 #if inTxEnum == UNSIGNED_INT64_ARB
-  float finalxPos = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X)));
+  float finalxPos = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X, 0)));
 #else
   float finalxPos = float(getx(projectx(x)));
 #endif
 #elif computeX == 1
 #if inTx2Enum == UNSIGNED_INT64_ARB
-  float finalxPos = float(projectx2(getx_ptr(x2, propCompressionBits, PROP_COMPRESSION_BIT_X2)));
+  float finalxPos = float(projectx2(getx_ptr(x2, propCompressionBits, PROP_COMPRESSION_BIT_X2, 0)));
 #else
   float finalxPos = float(getx2(projectx2(x2)));
 #endif
 #else
 #if inTxcEnum == UNSIGNED_INT64_ARB
-  float finalxPos = float(projectxc(getx_ptr(xc, propCompressionBits, PROP_COMPRESSION_BIT_XC)));
+  float finalxPos = float(projectxc(getx_ptr(xc, propCompressionBits, PROP_COMPRESSION_BIT_XC, 0)));
 #else
   float finalxPos = float(getxc(projectxc(xc)));
 #endif
 #endif  // computeX
 #if computeY == 0
 #if inTyEnum == UNSIGNED_INT64_ARB
-  float finalyPos = float(projecty(gety_ptr(y, propCompressionBits, PROP_COMPRESSION_BIT_Y)));
+  float finalyPos = float(projecty(gety_ptr(y, propCompressionBits, PROP_COMPRESSION_BIT_Y, 0)));
 #else
   float finalyPos = float(gety(projecty(y)));
 #endif
 #elif computeY == 1
 #if inTy2Enum == UNSIGNED_INT64_ARB
-  float finalyPos = float(projecty2(gety_ptr(y2, propCompressionBits, PROP_COMPRESSION_BIT_Y2)));
+  float finalyPos = float(projecty2(gety_ptr(y2, propCompressionBits, PROP_COMPRESSION_BIT_Y2, 0)));
 #else
   float finalyPos = float(gety2(projecty2(y2)));
 #endif
 #else
 #if inTycEnum == UNSIGNED_INT64_ARB
-  float finalyPos = float(projectyc(gety_ptr(yc, propCompressionBits, PROP_COMPRESSION_BIT_YC)));
+  float finalyPos = float(projectyc(gety_ptr(yc, propCompressionBits, PROP_COMPRESSION_BIT_YC, 0)));
 #else
   float finalyPos = float(getyc(projectyc(yc)));
 #endif
@@ -193,7 +193,7 @@ void processVertex() {
     float widthToUse = float(getwidth(width));
 #else
 #if inTx2Enum == UNSIGNED_INT64_ARB
-    float widthToUse = float(projectx2(getx_ptr(x2, propCompressionBits, PROP_COMPRESSION_BIT_X2))) - finalxPos;
+    float widthToUse = float(projectx2(getx_ptr(x2, propCompressionBits, PROP_COMPRESSION_BIT_X2, 0))) - finalxPos;
 #else
     float widthToUse = float(getx2(projectx2(x2))) - finalxPos;
 #endif
@@ -202,7 +202,7 @@ void processVertex() {
     float heightToUse = float(getheight(height));
 #else
 #if inTy2Enum == UNSIGNED_INT64_ARB
-    float heightToUse = float(projecty2(gety_ptr(y2, propCompressionBits, PROP_COMPRESSION_BIT_Y2))) - finalyPos;
+    float heightToUse = float(projecty2(gety_ptr(y2, propCompressionBits, PROP_COMPRESSION_BIT_Y2, 0))) - finalyPos;
 #else
     float heightToUse = float(gety2(projecty2(y2))) - finalyPos;
 #endif

@@ -81,12 +81,12 @@ vec2 NDCtoScreen(in float x, in float y) {
 }
 void main() {
 #if inTxEnum == UNSIGNED_INT64_ARB
-  float px = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X)));
+  float px = float(projectx(getx_ptr(x, propCompressionBits, PROP_COMPRESSION_BIT_X, 0)));
 #else
   float px = float(getx(projectx(x)));
 #endif
 #if inTyEnum == UNSIGNED_INT64_ARB
-  float py = float(projecty(gety_ptr(y, propCompressionBits, PROP_COMPRESSION_BIT_Y)));
+  float py = float(projecty(gety_ptr(y, propCompressionBits, PROP_COMPRESSION_BIT_Y, 0)));
 #else
   float py = float(gety(projecty(y)));
 #endif

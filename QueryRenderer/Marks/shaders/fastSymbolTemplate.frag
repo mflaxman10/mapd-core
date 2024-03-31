@@ -17,7 +17,7 @@
 // flat int accumIdx (accumulation render only)
 in <FragmentShaderInputs>;
 
-#define USING_GEOM_SHADER <usingGeomShader>
+#define USING_GEOM_OR_MESH_SHADER <usingGeomOrMeshShader>
 #define IS_MULTISAMPLING <isMultiSampling>
 
 #if IS_MULTISAMPLING == 1
@@ -117,7 +117,7 @@ vec4 getFragColor(in vec4 tempColor) {
 void getEdgeDistanceInPixels(out float dpix, out bool isOutside) {
   uint symbolFlags = uSymbolFlags[fShapeType];
 
-#if USING_GEOM_SHADER == 1
+#if USING_GEOM_OR_MESH_SHADER == 1
   vec2 p = fUV;
 #else
   vec2 p = gl_PointCoord;

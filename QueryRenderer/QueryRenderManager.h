@@ -164,9 +164,10 @@ class QueryRenderManager {
   //
   static std::string encodePNG(const RenderPixels& pixels, const int compression_level);
 
-  // facade this
+  // facade these
   bool alwaysGenerateBoundsForPolyRendering() const;
   bool generateTotalTrianglesForPPLL() const;
+  bool canUseMeshShaders() const;
 
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;

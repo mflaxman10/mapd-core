@@ -75,16 +75,18 @@ uint32_t slab_read_uint32(in uint64_t cuda_ptr, in uint offset) {
 #define PROP_COMPRESSION_BIT_Y2 (1 << 4)
 #define PROP_COMPRESSION_BIT_YC (1 << 5)
 
-double getx_ptr(in uint64_t cuda_ptr, in uint prop_compression_bits, in uint prop_compression_bit) {
+double getx_ptr(in uint64_t cuda_ptr, in uint prop_compression_bits, in uint prop_compression_bit, in uint point_index) {
+  uint value_index = point_index << 1;
   if ((prop_compression_bits & prop_compression_bit) != 0) {
-    return decompress_geo_coord_x(slab_read_int32(cuda_ptr, 0));
+    return decompress_geo_coord_x(slab_read_int32(cuda_ptr, value_index));
   }
-  return slab_read_double(cuda_ptr, 0);
+  return slab_read_double(cuda_ptr, value_index);
 }
 
-double gety_ptr(in uint64_t cuda_ptr, in uint prop_compression_bits, in uint prop_compression_bit) {
+double gety_ptr(in uint64_t cuda_ptr, in uint prop_compression_bits, in uint prop_compression_bit, in uint point_index) {
+  uint value_index = point_index << 1;
   if ((prop_compression_bits & prop_compression_bit) != 0) {
-    return decompress_geo_coord_y(slab_read_int32(cuda_ptr, 1));
+    return decompress_geo_coord_y(slab_read_int32(cuda_ptr, value_index + 1));
   }
-  return slab_read_double(cuda_ptr, 1);
+  return slab_read_double(cuda_ptr, value_index + 1);
 }

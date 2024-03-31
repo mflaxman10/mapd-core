@@ -36,6 +36,13 @@
       "class": "geometry"
     },
     {
+      "filename": "fastSymbolTemplate.mesh",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "mesh"
+    },
+    {
       "filename": "lineTemplate.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
@@ -69,6 +76,13 @@
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "vertex"
+    },
+    {
+      "filename": "pointTemplate.mesh",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "mesh"
     },
     {
       "filename": "pointTemplate.frag",

@@ -29,6 +29,8 @@ BaseRenderProperty::BaseRenderProperty(const std::string& name,
     , vbo_attr_name_{""}
     , real_col_id_{-1}
     , real_table_id_{-1}
+    , real_col_type_{kNULLT}
+    , real_col_encoding_{EncodingType::kENCODING_NONE}
     , per_gpu_data_{}
     , vbo_init_type_{VboInitType::kUndefined}
     , data_{nullptr}
@@ -201,16 +203,34 @@ bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
   auto [in_changed, out_changed] = initTypeFromBuffer(has_scale);
 
   int real_col_id = -1, real_table_id = -1;
+  SQLTypes real_col_type = kNULLT;
+  EncodingType real_col_encoding = EncodingType::kENCODING_NONE;
   auto layout = getDataLayoutForAttribute(data_, vbo_attr_name_);
   if (layout && layout->isKnownAlias(vbo_attr_name_)) {
     auto const& aliasinfo = layout->getAliasInfo(vbo_attr_name_);
     real_table_id = aliasinfo.table_id;
     real_col_id = aliasinfo.col_id;
+    real_col_type = aliasinfo.type_info.get_type();
+    real_col_encoding = aliasinfo.type_info.get_compression();
   }
   bool real_col_changed =
       (real_col_id != real_col_id_ || real_table_id != real_table_id_);
   real_col_id_ = real_col_id;
   real_table_id_ = real_table_id;
+  bool real_col_geo_type_changed =
+      IS_GEO(real_col_type) && (real_col_type != real_col_type_);
+  bool real_col_geo_encoding_changed =
+      IS_GEO(real_col_type) && (real_col_encoding != real_col_encoding_);
+  real_col_type_ = real_col_type;
+  real_col_encoding_ = real_col_encoding;
+
+  if (real_col_geo_type_changed) {
+    // force shader update as we may need to switch between vert and mesh
+    notifyChanged(ChangeType::kStructure);
+  } else if (real_col_geo_encoding_changed) {
+    // force uniform update to re-capture compression bits
+    notifyChanged(ChangeType::kValues);
+  }
 
   if (in_changed || out_changed) {
     if (in_changed && has_scale && !updating_scale && scale_) {

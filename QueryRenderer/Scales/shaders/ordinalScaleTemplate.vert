@@ -60,7 +60,11 @@ rangeType_<name> evalOrdinalScale_<name>(in domainType_<name> category) {
 #if supportsGeoAccum == 1
   gAccumIdx = idx;
 #else
+#if IS_MESH_SHADER
+  v_out[g_output_index].accumIdx = idx;
+#else
   accumIdx = idx;
+#endif
 #endif
 #endif
 

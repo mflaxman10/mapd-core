@@ -16,21 +16,16 @@ class GeoCountResources {
 
   void destroyResources();
 
-  void createWorkUnits(CommandList& cmd_list,
-                       const uint64_t base_address,
-                       const uint32_t num_rows,
-                       const uint32_t num_columns,
-                       const uint32_t column_index,
-                       const uint32_t value_byte_size);
+  uint32_t createWorkUnits(CommandList& cmd_list,
+                           const uint64_t base_address,
+                           const uint32_t num_rows,
+                           const uint32_t num_columns,
+                           const uint32_t column_index,
+                           const uint32_t value_byte_size);
 
   const gfx::BufferWrapper* getWorkUnitsBuffer() {
     CHECK(work_units_buffer_);
     return work_units_buffer_.get();
-  }
-
-  const uint32_t getNumWorkUnits() const {
-    CHECK(work_units_buffer_);
-    return work_units_buffer_->getNumBytes() / sizeof(WorkUnit);
   }
 
   void destroyWorkUnitsBuffer();

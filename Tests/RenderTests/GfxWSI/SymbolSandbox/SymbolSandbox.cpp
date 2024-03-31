@@ -184,7 +184,8 @@ void SymbolSandbox::initMaterialsAndPipelines() {
     auto prop_getter_str = prop_getter_ss.str();
     gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
     std::optional<gfx::GlslStructBuilder> geometry_inputs = std::nullopt;
-    generate_fast_symbol_interface_blocks(fragment_inputs, geometry_inputs, false, false);
+    generate_fast_symbol_interface_blocks(
+        fragment_inputs, geometry_inputs, false, false, false);
 
     auto fragment_inputs_str = fragment_inputs.createInterfaceBlockString(true);
     builders[0]->replaceFirstTag("FragmentShaderInputs", fragment_inputs_str);
@@ -214,7 +215,8 @@ void SymbolSandbox::initMaterialsAndPipelines() {
 
     gfx::GlslStructBuilder fragment_inputs("FragmentShaderInputs");
     auto geometry_inputs = std::optional<gfx::GlslStructBuilder>{"GeometryShaderInputs"};
-    generate_fast_symbol_interface_blocks(fragment_inputs, geometry_inputs, false, false);
+    generate_fast_symbol_interface_blocks(
+        fragment_inputs, geometry_inputs, false, false, false);
 
     builders[0]->replaceFirstTag(
         "GeometryShaderInputs",

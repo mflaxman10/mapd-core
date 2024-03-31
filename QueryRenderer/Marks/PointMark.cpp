@@ -9,8 +9,15 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
+#include "Shared/scope.h"
+
+#define PROFILE_MESH_DRAW 0
+#if PROFILE_MESH_DRAW
+#include "Shared/measure.h"
+#endif
 
 // NOTE: Validation layers must be disabled or set to non-fatal to test device lost
 #define DO_DEVICE_LOST_TEST 0
@@ -105,19 +112,27 @@ void PointMark::updateShader() {
 
   auto& shader_mgr = ctx_.getShaderManager();
 
+  // we use the mesh shader path for MULTIPOINT, and the vert shader path for POINT
+  updateGeoPropInfoAndPropCompressionBits({kPOINT, kMULTIPOINT});
+  updateUseMeshShader({kMULTIPOINT});
+
   // Create builders and replace tags
   auto builders = shader_mgr.createBuilderVector(
-      {{"Marks/pointTemplate.vert"}, {"Marks/pointTemplate.frag"}});
+      {{useMeshShader() ? "Marks/pointTemplate.mesh" : "Marks/pointTemplate.vert"},
+       {"Marks/pointTemplate.frag"}});
 
   std::stringstream get_prop_ss;
   streamPropertyGetters(prop_buf_loc_state_.vbo_props, get_prop_ss);
   streamPropertyGetters(prop_buf_loc_state_.uniform_props, get_prop_ss);
 
-  // Build vertex shader uniform render props
+  // Build vertex/mesh shader uniform render props
   gfx::GlslStructBuilder ubo_struct_builder("POINT_VERT_UBO_TYPE");
   ubo_struct_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
   ubo_struct_builder.addMember("invalidKey", gfx::BufferAttrType::kUint64);
   ubo_struct_builder.addMember("propCompressionBits", gfx::BufferAttrType::kUint);
+  if (useMeshShader()) {
+    ubo_struct_builder.addMember("vboDeviceAddress", gfx::BufferAttrType::kUint64);
+  }
 
   addCommonRenderPropUniforms(ubo_struct_builder);
 
@@ -134,7 +149,7 @@ void PointMark::updateShader() {
 
   auto block_str = block_builder.createInterfaceBlockString(true);
 
-  // vertex -> fragment interface block
+  // vertex/mesh -> fragment interface block
   builders[0]->replaceFirstTag("FragmentShaderInputs", block_str);
   builders[1]->replaceFirstTag("FragmentShaderInputs", block_str);
 
@@ -142,8 +157,10 @@ void PointMark::updateShader() {
 
   BaseMark::setKeyInShaderBuilder(*builders[0]);
 
-  // Vertex shader inputs
-  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
+  // Vertex/Mesh shader inputs
+  builders[0]->replaceFirstTag(
+      "VertexProperties",
+      useMeshShader() ? buildMeshShaderInputs() : buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
   builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());
@@ -157,6 +174,20 @@ void PointMark::updateShader() {
 
   builders[1]->replaceFirstTag("doDeviceLostTestLoop",
                                std::to_string(DO_DEVICE_LOST_TEST));
+
+  if (useMeshShader()) {
+    // subgroup size
+    auto const subgroup_size =
+        ctx_.getGlobalContext().getGfxContext().getDeviceLimits().subgroup_size;
+    auto const subgroup_size_bits = uint32_t(log2(subgroup_size));
+    builders[0]->replaceFirstTag("workgroupSize", std::to_string(subgroup_size));
+    builders[0]->replaceFirstTag("workgroupSizeBits", std::to_string(subgroup_size_bits));
+
+    // vertex attribute fetches
+    // WIP
+    auto attr_fetch_str = buildVertexAttributeFetches();
+    builders[0]->replaceFirstTag("VertexAttributeFetches", attr_fetch_str);
+  }
 
   auto build_subroutine_bindings = [&](BaseRenderPropertyConstSet& props) {
     for (auto const* prop : props) {
@@ -197,11 +228,20 @@ void PointMark::buildPipelineDescriptors() {
   }
 
   pipeline_descriptor_->setRasterSampleCount(getRasterizationSampleCount());
+
+  pipeline_descriptor_->getPushConstantRanges().clear();
+  pipeline_descriptor_->getPushConstantRanges().insert(
+      gfx::ShaderStageBits::kMesh, 0, sizeof(uint32_t));
 }
 
 void PointMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
-  CHECK(per_gpu_data.fill_primitive_assemblies.size());
-  CHECK(per_gpu_data.fill_primitive_assemblies[0]);
+  const gfx::PrimitiveAssembly* primitive_assembly_to_use{};
+  if (!useMeshShader()) {
+    CHECK(per_gpu_data.fill_primitive_assemblies.size());
+    CHECK(per_gpu_data.fill_primitive_assemblies[0]);
+    primitive_assembly_to_use = per_gpu_data.fill_primitive_assemblies[0].get();
+  }
+
   CHECK(per_gpu_data.fill_materials.size());
   CHECK(per_gpu_data.fill_materials[0]);
 
@@ -211,7 +251,7 @@ void PointMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
           "PointMark Fill",
           *per_gpu_data.fill_materials[0],
           *pipeline_descriptor_,
-          per_gpu_data.fill_primitive_assemblies[0].get()));
+          primitive_assembly_to_use));
   CHECK(per_gpu_data.graphics_pipelines[0]);
 
   per_gpu_data.graphics_pipelines[0]->create(
@@ -220,39 +260,41 @@ void PointMark::buildPipelines(MarkPerGpuData& per_gpu_data) {
 }
 
 void PointMark::buildFillPrimitiveAssemblies(MarkPerGpuData& gpu_data) {
-  CHECK(!gpu_data.fill_materials.empty());
+  if (!useMeshShader()) {
+    CHECK(!gpu_data.fill_materials.empty());
 
-  gfx::PrimitiveAssemblyAttrInfo attr_info;
-  int attr_count = 0;
-  int vbo_size = 0;
-  int prop_size = 0;
-  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
-    if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
-      continue;
+    gfx::PrimitiveAssemblyAttrInfo attr_info;
+    int attr_count = 0;
+    int vbo_size = 0;
+    int prop_size = 0;
+    for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+      if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
+        continue;
+      }
+      attr_count++;
+      auto gpu_id = gpu_data.getGpuId();
+      prop_size = prop->size(gpu_id);
+      if (attr_count == 1) {
+        vbo_size = prop_size;
+      } else {
+        RUNTIME_EX_ASSERT(prop_size == vbo_size,
+                          std::string(*this) +
+                              ": Invalid point mark. The sizes of the vertex buffer "
+                              "attributes do not match for gpuId " +
+                              std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
+                              "!=" + std::to_string(prop_size));
+      }
+      prop->addToPrimitiveAssemblyAttrInfo(gpu_id, attr_info);
     }
-    attr_count++;
-    auto gpu_id = gpu_data.getGpuId();
-    prop_size = prop->size(gpu_id);
-    if (attr_count == 1) {
-      vbo_size = prop_size;
-    } else {
-      RUNTIME_EX_ASSERT(prop_size == vbo_size,
-                        std::string(*this) +
-                            ": Invalid point mark. The sizes of the vertex buffer "
-                            "attributes do not match for gpuId " +
-                            std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
-                            "!=" + std::to_string(prop_size));
-    }
-    prop->addToPrimitiveAssemblyAttrInfo(gpu_id, attr_info);
+
+    gpu_data.fill_primitive_assemblies.clear();
+    gpu_data.fill_primitive_assemblies.push_back(
+        gpu_data.getResourceManager().createPrimitiveAssembly(
+            "PointMark",
+            gfx::PrimitiveTopology::kPointList,
+            *gpu_data.fill_materials[0],
+            attr_info));
   }
-
-  gpu_data.fill_primitive_assemblies.clear();
-  gpu_data.fill_primitive_assemblies.push_back(
-      gpu_data.getResourceManager().createPrimitiveAssembly(
-          "PointMark",
-          gfx::PrimitiveTopology::kPointList,
-          *gpu_data.fill_materials[0],
-          attr_info));
 }
 
 void PointMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
@@ -290,6 +332,9 @@ void PointMark::setUniformAttributes(MarkPerGpuData& gpu_data) {
     material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
   }
 
+  // update prop compression bits again for the case where only the compression changes
+  updateGeoPropInfoAndPropCompressionBits({kPOINT, kMULTIPOINT});
+
   updateSlabAddressTableAndPropCompressionBitsUniforms(gpu_data);
 
 #if DO_DEVICE_LOST_TEST
@@ -315,28 +360,111 @@ bool PointMark::draw(const gfx::DeviceContext& device_ctx,
                      gfx::Framebuffer& framebuffer,
                      const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
-  // NOTE: shader should have been updated before calling this
-  CHECK(!mark_gpu_data.fill_materials.empty() &&
-        !mark_gpu_data.fill_primitive_assemblies.empty());
 
-  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
-  auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
+  // NOTE: shader should have been updated before calling this
+  CHECK(!mark_gpu_data.fill_materials.empty());
+
+  auto& render_pass =
+      selectDrawRenderPass(mark_gpu_data.getRootPerGpuData(), accumulator_index);
+
+  if (useMeshShader()) {
+    drawWithMeshShader(device_ctx, mark_gpu_data, framebuffer, render_pass);
+  } else {
+    drawWithVertexShader(device_ctx, mark_gpu_data, framebuffer, render_pass);
+  }
+
+  return true;
+}
+
+void PointMark::drawWithMeshShader(const gfx::DeviceContext& device_ctx,
+                                   const MarkPerGpuData& mark_gpu_data,
+                                   gfx::Framebuffer& framebuffer,
+                                   gfx::RenderPass& render_pass) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
+
+#if PROFILE_MESH_DRAW
+  LOG(INFO) << "DEBUG: starting mesh shader draw";
+  auto total_timer = timer_start();
+  auto start_mesh_draw_timer = timer_start();
+#endif
+
+  // start
+  // this does the count pass on the recognized geo prop, builds the work
+  // units buffer, and returns the number of work units (mesh shader warps)
+
+  auto const num_work_units = startMeshShaderDraw(mark_gpu_data);
+  if (num_work_units == 0U) {
+    // nothing to draw
+    return;
+  }
+
+  ScopeGuard end_mesh_shader_draw = [&]() { endMeshShaderDraw(mark_gpu_data); };
+
+#if PROFILE_MESH_DRAW
+  LOG(INFO) << "DEBUG: start mesh draw took " << timer_stop(start_mesh_draw_timer)
+            << "ms, num_work_units = " << num_work_units;
+#endif
+
+  // finalize
   mark_gpu_data.fill_materials[0]->updateDescriptorSets();
 
-  auto& render_pass = selectDrawRenderPass(root_gpu_data, accumulator_index);
+  // draw in batches of max workgroup count / 4
+  // this is an arbitrary safety factor, considering the ease of triggering
+  // a DL during testing when approaching the full workgroup count
+  auto const batch_workgroup_count =
+      device_ctx.getLimits().max_mesh_workgroup_count[0] / 4;
+  uint32_t first_work_unit = 0u;
+  auto& command_list = device_ctx.getCommandList();
+  command_list.pushLabel("Point Draw (Mesh Shader)")
+      .beginRenderPass(render_pass, framebuffer);
+  while (first_work_unit < num_work_units) {
+    auto const group_count_x =
+        std::min(batch_workgroup_count, num_work_units - first_work_unit);
+    command_list
+        .setPushConstantUInt32(*mark_gpu_data.graphics_pipelines[0],
+                               "firstWorkUnit",
+                               gfx::ShaderStageBits::kMesh,
+                               first_work_unit)
+        .drawMeshTasks(*mark_gpu_data.graphics_pipelines[0], group_count_x, 1u, 1u);
+    first_work_unit += group_count_x;
+  }
+  command_list.endRenderPass().popLabel().flush("Point Draw (Mesh Shader)");
 
-  root_gpu_data.getCommandList()
+  // can do more draw passes in here with the same work units buffer
+
+#if PROFILE_MESH_DRAW
+  LOG(INFO) << "DEBUG: ending mesh shader draw, took " << timer_stop(total_timer) << "ms";
+#endif
+}
+
+void PointMark::drawWithVertexShader(const gfx::DeviceContext& device_ctx,
+                                     const MarkPerGpuData& mark_gpu_data,
+                                     gfx::Framebuffer& framebuffer,
+                                     gfx::RenderPass& render_pass) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
+
+  // get VBO info
+  CHECK(!mark_gpu_data.fill_primitive_assemblies.empty());
+  auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
+  auto const* vertex_buffer = primitive_assembly->getVertexBuffer();
+  auto const num_vertices = primitive_assembly->numVertices();
+  auto const vertex_buffer_offset_bytes =
+      primitive_assembly->getVertexBufferOffsetBytes();
+
+  // finalize
+  mark_gpu_data.fill_materials[0]->updateDescriptorSets();
+
+  // draw
+  device_ctx.getCommandList()
       .pushLabel("Point draw")
       .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.graphics_pipelines[0],
-                    *primitive_assembly->getVertexBuffer(),
-                    primitive_assembly->numVertices(),
-                    primitive_assembly->getVertexBufferOffsetBytes())
+                    *vertex_buffer,
+                    num_vertices,
+                    vertex_buffer_offset_bytes)
       .endRenderPass()
       .popLabel()
       .flush("PointMark draw", gfx::CommandList::SubmitType::kImmediateReturn);
-
-  return true;
 }
 
 PointMark::operator std::string() const {

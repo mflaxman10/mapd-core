@@ -91,27 +91,35 @@ void GeoCountResources::destroyResources() {
   }
 }
 
-void GeoCountResources::createWorkUnits(CommandList& cmd_list,
-                                        const uint64_t base_address,
-                                        const uint32_t num_rows,
-                                        const uint32_t num_columns,
-                                        const uint32_t column_index,
-                                        const uint32_t value_byte_size) {
+uint32_t GeoCountResources::createWorkUnits(CommandList& cmd_list,
+                                            const uint64_t base_address,
+                                            const uint32_t num_rows,
+                                            const uint32_t num_columns,
+                                            const uint32_t column_index,
+                                            const uint32_t value_byte_size) {
   // run count pass
-  auto const workgroup_count = runCountPass(
+  auto const num_work_units = runCountPass(
       cmd_list, base_address, num_rows, num_columns, column_index, value_byte_size);
+
+  // any work units?
+  if (num_work_units == 0U) {
+    return 0U;
+  }
 
   // create work units buffer
   CHECK(!work_units_buffer_);
   work_units_buffer_ = rsrc_mgr_.createBuffer("GeoCount Work Units",
                                               {gfx::BufferType::kUnspecified,
-                                               sizeof(WorkUnit) * workgroup_count,
+                                               sizeof(WorkUnit) * num_work_units,
                                                gfx::BufferUsageBits::kStorageBufferBit});
   CHECK(work_units_buffer_);
 
   // run build pass
   runBuildPass(
       cmd_list, base_address, num_rows, num_columns, column_index, value_byte_size);
+
+  // return count
+  return num_work_units;
 }
 
 uint32_t GeoCountResources::runCountPass(CommandList& cmd_list,

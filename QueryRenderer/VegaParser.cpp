@@ -164,7 +164,7 @@ void VegaParser::parseViewRenderOptions(const JSONLocation& root_loc) {
 
 VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
   RENDER_LOG_SCOPE();
-
+  ctx_.resetDataTableStates();
   DataEvents data_events(
       [this](const RefEventType event_type, const RefObjShPtr& event_obj) {
         ctx_.notifyRefEvent(event_type, event_obj);
@@ -183,18 +183,23 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
       unvisited_names.insert(kv->getNameRef());
     }
 
+    // Create a new data table or replace an existing one
     auto build_data_table = [this, &data_events, &unvisited_names, &visited_names](
                                 const DataElementInfo& data_element, const bool force) {
       auto data_table = ctx_.getDataTable(data_element.name);
       auto& data_table_map = ctx_.vega_elements_->getDataTableMap();
       if (!data_table) {
+        // Initial creation of the DataTable
         data_table = createDataTable(data_element.json_location, ctx_, data_element.name);
         auto data_table_json =
             std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
         CHECK(data_table_json);
+        // Update Sql and internals, and run query if required after
+        data_table_json->initFromJSONObjAndRunQuery(data_element.json_location);
         data_table_map.push_back(data_table_json);
       } else {
-        // TODO(croot): data table is changing. Need to validate any previously
+        // Data table is changing
+        // TODO(croot): Need to validate any previously
         // existing references. One way to do this is store a map of all objects
         // changing in-place in order to validate.
         if (data_table->getOutputFormat() != data_element.output_format ||
@@ -207,14 +212,17 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
           auto data_table_json =
               std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
           CHECK(data_table_json);
+          // Update Sql and internals, and run query if required after
+          data_table_json->initFromJSONObjAndRunQuery(data_element.json_location);
           // Replace existing map element
           data_table_map.replace(data_element.name, data_table_json);
+
           data_events.push_back(data_table_json, RefEventType::kReplace);
         } else {
+          // Data table changed, but input / output formats unchanged
           auto data_table_json =
               std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
           CHECK(data_table_json);
-          RENDER_LOG() << "calling updateFromJSONObj()";
           if (data_table_json->updateFromJSONObj(data_element.json_location, force)) {
             // NOTE: All Marks pass this through to kReplace
             data_events.push_back(data_table_json, RefEventType::kUpdate);
@@ -315,7 +323,6 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
     // now remove any unused tables that may be lingering around
     for (const auto& unvisited_name : unvisited_names) {
       auto data_table = ctx_.getDataTable(unvisited_name);
-      data_table->markForDeletion();
       auto data_table_json =
           std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);
@@ -326,7 +333,6 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
     auto& data_table_map = ctx_.vega_elements_->getDataTableMap();
     for (auto kv : data_table_map) {
       auto data_table = ctx_.getDataTable(kv->getNameRef());
-      data_table->markForDeletion();
       auto data_table_json =
           std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);

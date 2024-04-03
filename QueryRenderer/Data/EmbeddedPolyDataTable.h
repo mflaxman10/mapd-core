@@ -62,7 +62,7 @@ class EmbeddedPolyDataTable : public BasePolyDataTable, public BaseEmbeddedDataT
   ColumnMap columns_;
 
   // from BaseDataTable
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+  bool update(const GlobalRenderContext& global_ctx) final;
 
   // local methods
   void buildPolyRowsFromJSONObj(const JSONLocation& json_loc);

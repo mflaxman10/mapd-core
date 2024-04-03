@@ -121,6 +121,7 @@ class QueryRendererContext : boost::noncopyable {
   BaseDataTableShPtr getDataTable(const std::string& table_name) const;
   QueryDataTableSQLJSONShPtr getDataTableSQLJSON(const std::string& table_name) const;
   std::optional<int> getDataIndex(const std::string& table_name) const;
+  void resetDataTableStates() const;
 
   // Projections
   bool hasProjection(const std::string& projection_name) const;
@@ -231,7 +232,7 @@ class QueryRendererContext : boost::noncopyable {
   void updateConfigGpuResources();
   void postJSONUpdate();
 
-  void updateSceneGraph();
+  void updateMarksAndBuildShaders();
   bool isReadyForRenderInternal(const BaseScale& scale) const;
 
   void releaseLineOrPolyBuffers();

@@ -15,8 +15,9 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     const JSONLocation& json_loc,
     const RenderQuerySpecialtyType render_query_type)
     : JSONRefObject(ctx, RefType::kData, name, json_loc.getPathRef())
-    , render_query_type_(render_query_type)
-    , layout_changed_flags_(QDTLayoutChangedFlags::kNone) {}
+    , is_update_pending_{true}
+    , layout_changed_flags_{QDTLayoutChangedFlags::kNone}
+    , render_query_type_{render_query_type} {}
 
 BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
   clearQueryCache();
@@ -32,6 +33,16 @@ gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboBufferLayout() const {
   return layout ? layout->getBufferLayout() : nullptr;
 }
 
+void BaseQueryDataTableSQLJSON::initFromJSONObjAndRunQuery(const JSONLocation& json_loc) {
+  RENDER_LOG_SCOPE();
+  bool do_execute_query = updateSqlFromJSONObj(json_loc);
+  do_execute_query = updateFromJSONObjInternal(json_loc, do_execute_query);
+  if (do_execute_query) {
+    runQueryAndInitResources(
+        ctx_.getGlobalContext(), &json_loc, render_query_result_.getInSituFlags());
+  }
+}
+
 bool BaseQueryDataTableSQLJSON::updateFromJSONObj(const JSONLocation& json_loc,
                                                   const bool force_update) {
   RENDER_LOG_SCOPE() << "force_update: " << force_update;
@@ -41,18 +52,28 @@ bool BaseQueryDataTableSQLJSON::updateFromJSONObj(const JSONLocation& json_loc,
     json_path_ = json_loc.getPathRef();
     return false;
   }
-  updateFromJSONObjInternal(json_loc, force_update || !cache_up_to_date);
+  bool did_sql_change = updateSqlFromJSONObj(json_loc);
+  if (did_sql_change) {
+    RENDER_LOG() << "** sql changed, will re-run query **";
+  }
+  bool are_internal_caches_dirty = updateFromJSONObjInternal(
+      json_loc, did_sql_change, force_update || !cache_up_to_date);
+  if (are_internal_caches_dirty) {
+    RENDER_LOG() << "** internal caches dirty, will re-run query **";
+  }
+  if (did_sql_change || are_internal_caches_dirty) {
+    runQueryAndInitResources(
+        ctx_.getGlobalContext(), &json_loc, render_query_result_.getInSituFlags());
+  }
+
   json_path_ = json_loc.getPathRef();
 
+  is_update_pending_ = false;
   return true;
 }
 
-void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                          const bool force) {
-  query_sql_.updateFromJSONObj(json_loc, ctx_.doHitTest(), name_);
-}
-
-void BaseQueryDataTableSQLJSON::postSceneGraphUpdate() {
+void BaseQueryDataTableSQLJSON::resetStateFlags() {
+  is_update_pending_ = true;
   layout_changed_flags_ = QDTLayoutChangedFlags::kNone;
 }
 

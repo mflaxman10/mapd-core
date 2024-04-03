@@ -59,25 +59,23 @@ class BaseDataTable {
   DataOutputFormat output_format_;
 
  private:
-  // initGpuResources()
+  // update()
+  //
+  // Called on every render by VegaParser after parsing is complete, via
+  // QueryRendererContext::updateConfigGpuResources
+  //
   // SQLJSON data tables (e.g. SqlQueryPolyDataTableJSON)
-  //  - Runs query if out-of-date
+  //  - Runs query if out-of-date (calling runQueryAndInitResources)
   //  - Creates and populates PerGpuData elements in GpuDataMap (buffer pointers)
   // Embedded data tables (e.g. PolyDataTable)
   //  - Creates PerGpuData elements in GpuDataMap
   //  - Derived class is expected to populate the buffers
+  //  - update called in constructor
   //
-  // In the SQLJSON class implementations, initGpuResources calls a local class
-  // function runQueryAndInitResources if data is out of date
-  // initGpuResources is called by QueryRendererContext::updateConfigGpuResources
-  // The SQLJSON class implementations also call runQueryAndInitResources
-  // in their constructor during vega parsing, so the first time a vega is rendered
-  // we need protect against double query execution
+  // NOTE: During vega parsing SQLJSON implementations also call runQueryAndInitResources,
+  // so the first time a vega is rendered we need protect against double query execution
   //
-  // TODO(scb): Rename and reconcile with runQueryAndInitResources
-  // to simplify extracting query execution
-  virtual bool initGpuResources(const GlobalRenderContext& global_ctx) = 0;
-  virtual void markForDeletion() {}
+  virtual bool update(const GlobalRenderContext& global_ctx) = 0;
 
   friend class QueryRendererContext;
   friend class VegaParser;

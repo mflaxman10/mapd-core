@@ -96,7 +96,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   for (auto data_table : vega_elements_->getDataTableMap()) {
     auto base_data_table = std::dynamic_pointer_cast<BaseDataTable>(data_table);
     CHECK(base_data_table);
-    if (base_data_table->initGpuResources(getGlobalContext())) {
+    if (base_data_table->update(getGlobalContext())) {
       auto json_ref_obj = std::dynamic_pointer_cast<JSONRefObject>(base_data_table);
       if (json_ref_obj) {
         notifyRefEvent(RefEventType::kUpdate, json_ref_obj);
@@ -214,6 +214,12 @@ QueryDataTableSQLJSONShPtr QueryRendererContext::getDataTableSQLJSON(
 std::optional<int> QueryRendererContext::getDataIndex(
     const std::string& table_name) const {
   return vega_elements_->getDataTableMap().get_index(table_name);
+}
+
+void QueryRendererContext::resetDataTableStates() const {
+  for (auto data_table : vega_elements_->getDataTableMap()) {
+    data_table->resetStateFlags();
+  }
 }
 
 bool QueryRendererContext::hasProjection(const std::string& projection_name) const {
@@ -639,7 +645,7 @@ void QueryRendererContext::notifyRefEvent(const RefEventType event_type,
   }
 }
 
-void QueryRendererContext::updateSceneGraph() {
+void QueryRendererContext::updateMarksAndBuildShaders() {
   RENDER_LOG_SCOPE();
   for (auto& mark : vega_elements_->getMarkVector()) {
     if (force_mark_uniform_update_) {
@@ -648,14 +654,6 @@ void QueryRendererContext::updateSceneGraph() {
     mark->update();
   }
   force_mark_uniform_update_ = false;
-
-  // now notify that resource update is complete - essentially means the entire scene
-  // graph is green-lit to render, so any per-frame state can be cleared.
-  // TODO(croot): use a proper signal/slot for this - use boost::signals2
-  // TODO(croot): handle scales/projections/marks?
-  for (auto data_table : vega_elements_->getDataTableMap()) {
-    data_table->postSceneGraphUpdate();
-  }
 
 #if LOG_MEMORY_SUMMARY
   global_context_.logMemorySummary(std::cout);

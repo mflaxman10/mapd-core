@@ -344,7 +344,7 @@ EmbeddedLineDataTable::EmbeddedLineDataTable(QueryRendererContext& ctx,
     , num_verts_{0}
     , num_line_segments_{0} {
   buildLineDataFromJSONObj(json_loc, build_id_column);
-  initGpuResources(ctx.getGlobalContext());
+  update(ctx.getGlobalContext());
 }
 
 EmbeddedLineDataTable::~EmbeddedLineDataTable() {}
@@ -890,7 +890,7 @@ std::vector<IndirectDrawIndexData> EmbeddedLineDataTable::createLineIndexData() 
   return index_data;
 }
 
-bool EmbeddedLineDataTable::initGpuResources(const GlobalRenderContext& globalContext) {
+bool EmbeddedLineDataTable::update(const GlobalRenderContext& globalContext) {
   gpu_resources_->initGpuResourcesFromBuffers(globalContext,
                                               /*use_index_buffer=*/true);
   return false;  // data was not updated here, so returning false

@@ -1,14 +1,13 @@
 #pragma once
 
-#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/BaseRowDataTable.h"
 
 #include <map>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
 
-#include "QueryRenderer/Data/RowDataTableGpuResources.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 
@@ -20,7 +19,8 @@ namespace QueryRenderer {
 // Data table class for basic sql driven data tables
 // Handles generic row based results (point type queries)
 //
-class SqlQueryRowDataTableJSON : public BaseDataTable, public BaseQueryDataTableSQLJSON {
+class SqlQueryRowDataTableJSON : public BaseRowDataTable,
+                                 public BaseQueryDataTableSQLJSON {
  public:
   SqlQueryRowDataTableJSON(QueryRendererContext& ctx,
                            const std::string& name,
@@ -48,21 +48,23 @@ class SqlQueryRowDataTableJSON : public BaseDataTable, public BaseQueryDataTable
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
 
  private:
-  bool just_initialized_;
-  std::unique_ptr<RowDataTableGpuResources> gpu_resources_;
-
   // from BaseQueryDataTableSQLJSON
   bool isInternalCacheUpToDate() final;
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+  bool updateSqlFromJSONObj(const JSONLocation& json_loc) final;
+  bool updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 bool do_execute_query,
                                  const bool force_update = false) final;
+  bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
+                                const JSONLocation* json_loc,
+                                const heavyai::InSituFlags insitu_flags) final;
 
   // from BaseDataTable
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+  bool update(const GlobalRenderContext& global_ctx) final;
 
   // local
-  bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
-                                const bool is_initializing,
-                                const JSONLocation* json_loc = nullptr);
+  bool parseQueryAndInitResources(const GlobalRenderContext& global_ctx,
+                                  const bool is_initializing,
+                                  const JSONLocation* json_loc = nullptr);
 };
 
 }  // namespace QueryRenderer

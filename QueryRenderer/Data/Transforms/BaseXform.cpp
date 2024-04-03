@@ -69,7 +69,7 @@ std::vector<GpuId> BaseXform::getUsedGpuIds() const {
   return {};
 }
 
-bool BaseXform::initGpuResources(const GlobalRenderContext& global_context) {
+bool BaseXform::update(const GlobalRenderContext& global_context) {
   CHECK(false) << "To be implemented";
   return false;
 }

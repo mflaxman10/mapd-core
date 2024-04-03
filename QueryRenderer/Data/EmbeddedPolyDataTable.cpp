@@ -400,7 +400,7 @@ EmbeddedPolyDataTable::EmbeddedPolyDataTable(QueryRendererContext& ctx,
     , vbo_type_{vbo_type}
     , num_rows_{0} {
   buildPolyDataFromJSONObj(json_loc, build_id_column);
-  initGpuResources(ctx.getGlobalContext());
+  update(ctx.getGlobalContext());
 }
 
 EmbeddedPolyDataTable::~EmbeddedPolyDataTable() {}
@@ -1053,7 +1053,7 @@ EmbeddedPolyDataTable::createPolyRowIDsData() const {
   return {layout, std::move(data)};
 }
 
-bool EmbeddedPolyDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool EmbeddedPolyDataTable::update(const GlobalRenderContext& global_ctx) {
   gpu_resources_->initGpuResourcesFromBuffers(global_ctx, "");
   return false;  // the actual data was not updated here, so returning false
 }

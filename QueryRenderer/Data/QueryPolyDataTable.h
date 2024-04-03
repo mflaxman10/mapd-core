@@ -40,8 +40,11 @@ class SqlQueryPolyDataTableJSON : public BasePolyDataTable,
   // local methods
   bool hasQueryTypeChanged() const { return query_type_changed_; }
 
+ protected:
+  // from BaseQueryDataTableSQLJSON
+  void resetStateFlags() final;
+
  private:
-  bool just_initialized_;
   OptionalStr sql_query_str_override_;
   std::string polys_key_;
   std::string facts_key_;
@@ -50,21 +53,26 @@ class SqlQueryPolyDataTableJSON : public BasePolyDataTable,
   std::string facts_table_name_;
   bool query_type_changed_;
 
+  // Need to preserve the table info from prior to updateSqlFromJSONObj
+  // to check in updateFromJSONObjInternal
+  SQLSelectedTableContainerShPtr curr_table_info_;
+
   // from BaseQueryDataTableSQLJSON
-  bool isInternalCacheUpToDate() final;
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+  bool isInternalCacheUpToDate() final { return false; }
+  bool updateSqlFromJSONObj(const JSONLocation& json_loc) final;
+
+  bool updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 bool do_execute_query,
                                  const bool force_update = false) final;
-  void postSceneGraphUpdate() final;
 
   // from BaseDataTable
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+  bool update(const GlobalRenderContext& global_ctx) final;
 
   // local methods
   const std::string& getSqlStrToUseRef() const;
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
-                                bool is_initializing,
                                 const JSONLocation* json_loc,
-                                const heavyai::InSituFlags insitu_flags);
+                                const heavyai::InSituFlags insitu_flags) final;
   bool hasTmpTableBuffers();
 };
 

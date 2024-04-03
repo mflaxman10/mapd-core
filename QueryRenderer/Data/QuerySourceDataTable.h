@@ -121,9 +121,11 @@ class QuerySourceDataTable : public BaseDataTable, public BaseQueryDataTableSQLJ
   rapidjson::Pointer json_source_path_;
 
   bool isInternalCacheUpToDate() final;
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+  bool updateSqlFromJSONObj(const JSONLocation& json_loc) final;
+  bool updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 bool do_execute_query,
                                  const bool force_update = false) final;
-  bool initGpuResources(const GlobalRenderContext& globalContext) final;
+  bool update(const GlobalRenderContext& globalContext) final;
 
   void markAggXformsDirtyAfterRenderStep() {
     CHECK(xform_);

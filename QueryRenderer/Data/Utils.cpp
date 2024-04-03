@@ -1,5 +1,6 @@
 #include "QueryRenderer/Data/Utils.h"
 
+#include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Data/EmbeddedLineDataTable.h"
 #include "QueryRenderer/Data/EmbeddedPolyDataTable.h"
@@ -157,52 +158,60 @@ BaseDataTableShPtr createDataTable(const JSONLocation& json_loc,
 
   auto const [input_format, output_format] = getDataIOFormatsFromJSONObj(json_loc);
   RENDER_LOG() << "input_format: " << input_format;
+  BaseDataTableShPtr rtn;
   switch (input_format) {
     case DataInputFormat::kSQL:
       switch (output_format) {
         case DataOutputFormat::kRows:
-          return std::make_shared<SqlQueryRowDataTableJSON>(ctx, table_name, json_loc);
+          rtn = std::make_shared<SqlQueryRowDataTableJSON>(ctx, table_name, json_loc);
+          break;
         case DataOutputFormat::kPolys:
-          return std::make_shared<SqlQueryPolyDataTableJSON>(ctx, table_name, json_loc);
+          rtn = std::make_shared<SqlQueryPolyDataTableJSON>(ctx, table_name, json_loc);
+          break;
         case DataOutputFormat::kLines:
-          return std::make_shared<SqlQueryLineDataTableJSON>(ctx, table_name, json_loc);
+          rtn = std::make_shared<SqlQueryLineDataTableJSON>(ctx, table_name, json_loc);
+          break;
         case DataOutputFormat::kMesh2d:
-          return std::make_shared<SqlQueryMeshDataTableJSON>(ctx, table_name, json_loc);
+          rtn = std::make_shared<SqlQueryMeshDataTableJSON>(ctx, table_name, json_loc);
+          break;
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Cannot create data table \"" + table_name + "\". " +
                   to_string(input_format) + " is not a supported table."));
       }
+      break;
     case DataInputFormat::kEmbedded:
     case DataInputFormat::kURL:
       switch (output_format) {
         case DataOutputFormat::kRows:
-          return std::make_shared<EmbeddedRowDataTable>(
-              ctx,
-              table_name,
-              json_loc,
-              input_format,
-              ctx.doHitTest(),
-              EmbeddedDataVboType::kInterleaved);
+          rtn = std::make_shared<EmbeddedRowDataTable>(ctx,
+                                                       table_name,
+                                                       json_loc,
+                                                       input_format,
+                                                       ctx.doHitTest(),
+                                                       EmbeddedDataVboType::kInterleaved);
+          break;
 
         case DataOutputFormat::kPolys:
-          return std::make_shared<EmbeddedPolyDataTable>(
-              ctx,
-              table_name,
-              json_loc,
-              input_format,
-              ctx.doHitTest(),
-              EmbeddedDataVboType::kInterleaved);
+          rtn =
+              std::make_shared<EmbeddedPolyDataTable>(ctx,
+                                                      table_name,
+                                                      json_loc,
+                                                      input_format,
+                                                      ctx.doHitTest(),
+                                                      EmbeddedDataVboType::kInterleaved);
+          break;
 
         case DataOutputFormat::kLines:
-          return std::make_shared<EmbeddedLineDataTable>(
-              ctx,
-              table_name,
-              json_loc,
-              input_format,
-              ctx.doHitTest(),
-              EmbeddedDataVboType::kInterleaved);
+          rtn =
+              std::make_shared<EmbeddedLineDataTable>(ctx,
+                                                      table_name,
+                                                      json_loc,
+                                                      input_format,
+                                                      ctx.doHitTest(),
+                                                      EmbeddedDataVboType::kInterleaved);
+          break;
 
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
@@ -210,16 +219,19 @@ BaseDataTableShPtr createDataTable(const JSONLocation& json_loc,
               "Cannot create data table \"" + table_name + "\". " +
                   to_string(input_format) + " is not a supported table."));
       }
+      break;
     case DataInputFormat::kSourced:
       switch (output_format) {
         case DataOutputFormat::kRows:
-          return std::make_shared<QuerySourceDataTable>(ctx, table_name, json_loc);
+          rtn = std::make_shared<QuerySourceDataTable>(ctx, table_name, json_loc);
+          break;
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Cannot create data table \"" + table_name + "\". " +
                   to_string(input_format) + " is not a supported table."));
       }
+      break;
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           json_loc,
@@ -228,8 +240,9 @@ BaseDataTableShPtr createDataTable(const JSONLocation& json_loc,
               "must have an \"sql\", \"values\" or \"url\" "
               "property."));
   }
+  CHECK(rtn);
 
-  return nullptr;
+  return rtn;
 }
 
 QueryDataLayoutShPtr getDataLayoutForAttribute(const BaseDataTableShPtr& in_data,

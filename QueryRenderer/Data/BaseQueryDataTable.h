@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
@@ -54,13 +55,15 @@ class BaseQueryDataTableSQLJSON : public JSONRefObject {
   // Json parsing
   virtual bool jsonNeedsUpdating() const { return false; }
   bool updateFromJSONObj(const JSONLocation& json_loc, const bool force_update = false);
+  // Post-create init Sql and internals, and run query if needed
+  void initFromJSONObjAndRunQuery(const JSONLocation& json_loc);
 
  protected:
   void addNonInSituResultsToHitTestCache(const std::string& sql_query,
                                          RenderQueryOutput render_query_output);
   bool executeQuery(
       const JSONLocation* json_loc,
-      const OptionalStr& sql_query_override = OptionalStr(),
+      const OptionalStr& sql_query_override = std::nullopt,
       const heavyai::InSituFlags insitu_flags = heavyai::InSituFlags::kInSitu);
 
   // Json serialization
@@ -70,22 +73,35 @@ class BaseQueryDataTableSQLJSON : public JSONRefObject {
         createJSONRefError("Evaluating data table to JSON is not currently supported."));
   }
 
+  //
   // Scene graph and Json parsing
-  virtual void updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                         const bool force_update = false);
+  //
   virtual void postJSONUpdate() {}
-  virtual void postSceneGraphUpdate();
+  virtual void resetStateFlags();
+
+  bool is_update_pending_;
+  QDTLayoutChangedFlags layout_changed_flags_;
 
   QueryDataTableSQL query_sql_;
   RenderQuerySpecialtyType render_query_type_;
   RenderQueryBufferLayouts buffer_layouts_;
   RenderQueryResult render_query_result_;
 
-  QDTLayoutChangedFlags layout_changed_flags_;
-
  private:
+  // Update Sql string, returning true if query should execute
+  virtual bool updateSqlFromJSONObj(const JSONLocation& json_loc) = 0;
+
+  // Update other internals, returning true if query should execute
+  virtual bool updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                         bool do_execute_query,
+                                         const bool force_update = false) = 0;
   virtual bool isInternalCacheUpToDate() { return true; }
 
+  virtual bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
+                                        const JSONLocation* json_loc,
+                                        const heavyai::InSituFlags insitu_flags) {
+    return false;
+  }
   void clear();
   void clearQueryCache();
   void compareLayoutsAndUpdateChangedFlags(const QDTLayoutChangedFlags layout_change_type,

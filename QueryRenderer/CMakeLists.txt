@@ -46,6 +46,7 @@ set(QUERY_RENDERER_SOURCES
 
   Data/BaseQueryDataTable.cpp
   Data/BaseEmbeddedDataTable.cpp
+  Data/BaseRowDataTable.cpp
   Data/BaseLineDataTable.cpp
   Data/BasePolyDataTable.cpp
 

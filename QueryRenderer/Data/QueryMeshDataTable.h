@@ -5,6 +5,7 @@
 
 #include "QueryRenderer/Data/Enums/DataFormatType.h"
 #include "QueryRenderer/Data/MeshDataTableGpuResources.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -45,16 +46,19 @@ class SqlQueryMeshDataTableJSON : public BaseDataTable, public BaseQueryDataTabl
   std::unique_ptr<MeshDataTableGpuResources> gpu_resources_;
 
   // from BaseQueryDataTableSQLJSON
-  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+  bool updateSqlFromJSONObj(const JSONLocation& json_loc) final;
+
+  bool updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 bool do_execute_query,
                                  const bool force_update = false) final;
 
   // from BaseDataTable
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+  bool update(const GlobalRenderContext& global_ctx) final;
 
   // local methods
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
-                                const bool is_initializing,
-                                const JSONLocation& json_loc);
+                                const JSONLocation* json_loc,
+                                const heavyai::InSituFlags insitu_flags) final;
 };
 
 }  // namespace QueryRenderer

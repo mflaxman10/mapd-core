@@ -290,10 +290,8 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                                                      const JSONLocation& json_loc)
     : BasePolyDataTable(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kPolys)
-    , just_initialized_{false}
     , query_type_changed_{true} {
   RENDER_LOG_SCOPE();
-  updateFromJSONObjInternal(json_loc);
 }
 
 bool SqlQueryPolyDataTableJSON::hasData() const {
@@ -455,29 +453,23 @@ int SqlQueryPolyDataTableJSON::numRows(const GpuId gpu_id) {
   return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->numItems() : 0);
 }
 
-bool SqlQueryPolyDataTableJSON::isInternalCacheUpToDate() {
-  return false;
-}
-
-void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                          const bool force) {
+bool SqlQueryPolyDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_loc) {
   RENDER_LOG_SCOPE();
+  // Copy the table infos before they are changed in updateFromJSONObj().
+  // Used for extra validation
+  //
+  // NOTE: This is copying a shared ptr. The original shared_ptr will be reset in the
+  // the call to updateFromJSONObj(), so this should still be ok.
+
+  // TODO(croot): remove this if we parse/validate the sql in
+  // BaseQueryDataTableSQLJSON::updateFromJSONObj()
+  curr_table_info_ = query_sql_.getAllTableInfoPtr();
+  CHECK(curr_table_info_);
+
   auto curr_query_str = query_sql_.getSqlQueryStr();
   auto curr_query_opts = query_sql_.getRenderQueryOptions();
-  auto curr_table_info =
-      query_sql_
-          .getAllTableInfoPtr();  // copies the table info before they are changed in the
-                                  // following
-                                  // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
-                                  // Used for extra validation.
-                                  // NOTE: this is copying a shared ptr. The original
-                                  // shared_ptr is being reset in the following
-                                  // BaseQueryDataTableSQLJSON::_updateFromJSONObj() so
-                                  // this should still be ok.
-                                  // TODO(croot): remove this if we parse/validate the sql
-                                  // in BaseQueryDataTableSQLJSON::_updateFromJSONObj()
-  CHECK(curr_table_info);
-  BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(json_loc, force);
+
+  query_sql_.updateFromJSONObj(json_loc, ctx_.doHitTest(), name_);
   CHECK(query_sql_.getAllTableInfoPtr());
 
   query_sql_.getRenderQueryOptions().setFlags(
@@ -485,7 +477,12 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
 
   bool execute_query = (curr_query_str != query_sql_.getSqlQueryStr() ||
                         curr_query_opts != query_sql_.getRenderQueryOptions());
+  return execute_query;
+}
 
+bool SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                                          bool do_execute_query,
+                                                          const bool force) {
   const auto key_loc = json_loc.getMember(JSONSchema_v1::Data::kPolysKeyProp);
   if (key_loc.isValid()) {
     RUNTIME_EX_ASSERT(
@@ -495,8 +492,8 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
             "Poly data object \"" + name_ + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kPolysKeyProp) +
                 "\" property, but it is not a string. It must be a string"));
-    if (!execute_query) {
-      execute_query = polys_key_ != key_loc.getString();
+    if (!do_execute_query) {
+      do_execute_query = polys_key_ != key_loc.getString();
     }
     polys_key_ = key_loc.getString();
 
@@ -512,7 +509,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
 
   } else {
     if (polys_key_.size()) {
-      execute_query = true;
+      do_execute_query = true;
     }
     polys_key_ = "";
   }
@@ -536,8 +533,8 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
             "Poly data object \"" + name_ + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kFactsKeyProp) +
                 "\" property, but it is not a string. It must be a string"));
-    if (!execute_query) {
-      execute_query = facts_key_ != facts_loc.getString();
+    if (!do_execute_query) {
+      do_execute_query = facts_key_ != facts_loc.getString();
     }
     facts_key_ = facts_loc.getString();
 
@@ -551,8 +548,8 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
                               "\" property and therefore requires a \"" +
                               std::string(JSONSchema_v1::Data::kFactsTableNameProp) +
                               "\" string property."));
-    if (!execute_query) {
-      execute_query = facts_table_name_ != facts_table_loc.getString();
+    if (!do_execute_query) {
+      do_execute_query = facts_table_name_ != facts_table_loc.getString();
     }
     facts_table_name_ = facts_table_loc.getString();
 
@@ -565,13 +562,13 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
               "Poly data object \"" + name_ + "\" has a \"" +
                   std::string(JSONSchema_v1::Data::kAggExprProp) +
                   "\" property, but it is not a string. It must be a string."));
-      if (!execute_query) {
-        execute_query = agg_expr_ != agg_loc.getString();
+      if (!do_execute_query) {
+        do_execute_query = agg_expr_ != agg_loc.getString();
       }
       agg_expr_ = agg_loc.getString();
     } else {
       if (agg_expr_.size()) {
-        execute_query = true;
+        do_execute_query = true;
       }
       agg_expr_ = "";
     }
@@ -585,20 +582,20 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
               "Poly data object \"" + name_ + "\" has a \"" +
                   std::string(JSONSchema_v1::Data::kFilterExprProp) +
                   "\" property, but it is not a string. It must be a string."));
-      if (!execute_query) {
-        execute_query = filter_expr_ != filter_loc.getString();
+      if (!do_execute_query) {
+        do_execute_query = filter_expr_ != filter_loc.getString();
       }
       filter_expr_ = filter_loc.getString();
     } else {
       if (filter_expr_.size()) {
-        execute_query = true;
+        do_execute_query = true;
       }
       filter_expr_ = "";
     }
 
   } else {
     if (facts_key_.size()) {
-      execute_query = true;
+      do_execute_query = true;
     }
     facts_key_ = "";
     agg_expr_ = "";
@@ -606,7 +603,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     facts_table_name_ = "";
   }
 
-  if (execute_query) {
+  if (do_execute_query) {
     auto insitu_flags = heavyai::InSituFlags::kInSitu;
 
     // TODO(croot): do we only need to build the override sql
@@ -682,25 +679,29 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
             ctx_.getGlobalContext().alwaysGenerateBoundsForPolyRendering());
       }
     }
-    runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc, insitu_flags);
   } else {
+    // This branch gets hit with xform ops (and possibly other cases)
     auto phys_tables = query_sql_.getAllTableInfoRef().phys_tables;
-    LOG_IF(WARNING, !phys_tables.empty() && phys_tables != curr_table_info->phys_tables)
+    LOG_IF(WARNING, !phys_tables.empty() && phys_tables != curr_table_info_->phys_tables)
         << "The primary poly table to render \""
-        << curr_table_info->phys_tables[0].table_name
+        << curr_table_info_->phys_tables[0].table_name
         << "\" does not match the \"dbTableName\" json attribute: "
         << phys_tables[0].table_name << ". Using the table referenced in the query.";
-    query_sql_.setAllTableInfo(curr_table_info);
+    query_sql_.setAllTableInfo(curr_table_info_);
 
-    if (force || !isInternalCacheUpToDate()) {
-      // TODO(croot): validate the query here?
-      // sql changed, re-run the query
-      runQueryAndInitResources(ctx_.getGlobalContext(),
-                               true,
-                               &json_loc,
-                               render_query_result_.getInSituFlags());
-    }
+    // return force || !isInternalCacheUpToDate();
+
+    // isInternalCacheUpToDate() always returns false so we *always* return true,
+    // resulting in query execution. I'm not sure this was intended but it's currently
+    // necessary to duplicate previous behavior (several tests fail otherwise, mostly due
+    // to XFormOps and QuerySourceDataTable)
+    return true;
   }
+  // clear the stashed curr_table_info_ which is just to preserve the value prior to
+  // updateSqlFromJSONObj being called
+  curr_table_info_ = nullptr;
+
+  return do_execute_query;
 }
 
 const std::string& SqlQueryPolyDataTableJSON::getSqlStrToUseRef() const {
@@ -710,40 +711,34 @@ const std::string& SqlQueryPolyDataTableJSON::getSqlStrToUseRef() const {
 
 bool SqlQueryPolyDataTableJSON::runQueryAndInitResources(
     const GlobalRenderContext& global_ctx,
-    bool is_initializing,
     const JSONLocation* json_loc,
     const heavyai::InSituFlags insitu_flags) {
   RENDER_LOG_SCOPE();
-  bool query_execd = false;
-  if (!just_initialized_) {
+  bool did_query_execute = false;
+  if (is_update_pending_) {
     // first run the sql query, then initialize resources
-    query_execd = executeQuery(json_loc, sql_query_str_override_, insitu_flags);
+    did_query_execute = executeQuery(json_loc, sql_query_str_override_, insitu_flags);
 
     gpu_resources_->initGpuResourcesFromBuffers(global_ctx, name_);
+    is_update_pending_ = false;
   }
-
-  just_initialized_ = is_initializing;
-  return query_execd;
+  return did_query_execute;
 }
 
-bool SqlQueryPolyDataTableJSON::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool SqlQueryPolyDataTableJSON::update(const GlobalRenderContext& global_ctx) {
   // TODO(croot): only need to execute the query when
-  // the query has changed -- which is currently handled in the _updateFromJSONObj
+  // the query has changed -- which is currently handled in the updateFromJSONObj
   // method but what if the tables themselves have changed? Should re-run query in that
   // case here.
   bool data_updated = false;
-  if (!isInternalCacheUpToDate()) {
-    data_updated = runQueryAndInitResources(
-        global_ctx,
-        false,
-        nullptr,
-        // TODO(croot): this argument is probably going to go away sometime soon as a
-        // result of moving all the poly column injection logic to the
-        // ExecuteRenderInterface layer
-        render_query_result_.getInSituFlags());
-  } else {
-    just_initialized_ = false;
-  }
+  data_updated =
+      runQueryAndInitResources(global_ctx,
+                               nullptr,
+                               // TODO(croot): this argument is probably going to go away
+                               // sometime soon as a result of moving all the poly column
+                               // injection logic to the ExecuteRenderInterface layer
+                               render_query_result_.getInSituFlags());
+
   return data_updated;
 }
 
@@ -757,8 +752,8 @@ bool SqlQueryPolyDataTableJSON::hasTmpTableBuffers() {
   return false;
 }
 
-void SqlQueryPolyDataTableJSON::postSceneGraphUpdate() {
-  BaseQueryDataTableSQLJSON::postSceneGraphUpdate();
+void SqlQueryPolyDataTableJSON::resetStateFlags() {
+  BaseQueryDataTableSQLJSON::resetStateFlags();
   query_type_changed_ = false;
 }
 

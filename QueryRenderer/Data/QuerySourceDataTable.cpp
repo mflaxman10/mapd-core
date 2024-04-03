@@ -17,7 +17,7 @@ QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const JSONLocation& json_loc)
     : BaseDataTable(DataInputFormat::kSourced, DataOutputFormat::kRows)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone) {
-  updateFromJSONObjInternal(json_loc);
+  updateFromJSONObjInternal(json_loc, false);
 }
 
 bool QuerySourceDataTable::hasData() const {
@@ -113,7 +113,12 @@ bool QuerySourceDataTable::isInternalCacheUpToDate() {
                 // affected by an unchanging vega
 }
 
-void QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
+bool QuerySourceDataTable::updateSqlFromJSONObj(const JSONLocation& json_loc) {
+  return false;  // nothing to do
+}
+
+bool QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                                     bool do_execute_query,
                                                      const bool force) {
   const auto source_loc = json_loc.getMember(JSONSchema_v1::Data::kSourceProp);
   RUNTIME_EX_ASSERT(source_loc.isValid() && source_loc.isString(),
@@ -152,9 +157,10 @@ void QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_lo
     ctx_.getAggregationContext().clearAggDataForEvaluator(name_);
   }
   xform_ = createTransform(ctx_, data_, xform_loc);
+  return false;  // no query to run
 }
 
-bool QuerySourceDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool QuerySourceDataTable::update(const GlobalRenderContext& global_ctx) {
   return false;  // noop. No additional gpu resources needed here
 }
 

@@ -224,7 +224,7 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
     }
 
     // update everything marked dirty before rendering
-    ctx.updateSceneGraph();
+    ctx.updateMarksAndBuildShaders();
 
     int num_gpus_to_render = used_gpus.size();
     auto is_multisampled =
@@ -595,7 +595,7 @@ RawRenderData Renderer::renderRawData(QueryRendererContext& ctx) const {
     }
 
     // update everything marked dirty before rendering
-    ctx.updateSceneGraph();
+    ctx.updateMarksAndBuildShaders();
 
     // if this method is called from the aggregator, that means a distributed composite
     // will eventually be executed (see logic in the render callback lambda at the head of
@@ -850,7 +850,7 @@ RenderPixels Renderer::compositeRenderDataToPixels(
 
     // update everything marked dirty before rendering
     // accumulation 2nd pass requires scales to be up to date
-    ctx.updateSceneGraph();
+    ctx.updateMarksAndBuildShaders();
 
     auto* dist_compositor = global_context_.getDistributedCompositor(ctx);
     CHECK(dist_compositor);

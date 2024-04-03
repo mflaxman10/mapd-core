@@ -16,12 +16,9 @@ namespace QueryRenderer {
 SqlQueryRowDataTableJSON::SqlQueryRowDataTableJSON(QueryRendererContext& ctx,
                                                    const std::string& name,
                                                    const JSONLocation& json_loc)
-    : BaseDataTable(DataInputFormat::kSQL, DataOutputFormat::kRows)
-    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
-    , just_initialized_(false)
-    , gpu_resources_{std::make_unique<RowDataTableGpuResources>(DataInputFormat::kSQL)} {
+    : BaseRowDataTable(DataInputFormat::kSQL)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone) {
   RENDER_LOG_SCOPE();
-  updateFromJSONObjInternal(json_loc);
 }
 
 bool SqlQueryRowDataTableJSON::hasData() const {
@@ -140,32 +137,41 @@ bool SqlQueryRowDataTableJSON::isInternalCacheUpToDate() {
   return true;
 }
 
-void SqlQueryRowDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                         const bool force) {
+bool SqlQueryRowDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_loc) {
   RENDER_LOG_SCOPE();
   auto curr_sql_query_str = query_sql_.getSqlQueryStr();
   auto curr_query_opts = query_sql_.getRenderQueryOptions();
-  BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(json_loc, force);
+
+  query_sql_.updateFromJSONObj(json_loc, ctx_.doHitTest(), name_);
 
   if (curr_sql_query_str != query_sql_.getSqlQueryStr() ||
-      curr_query_opts != query_sql_.getRenderQueryOptions() || force ||
-      !isInternalCacheUpToDate()) {
-    RENDER_LOG() << "** sql changed, rerunning query **";
+      curr_query_opts != query_sql_.getRenderQueryOptions()) {
     // sql changed, re-run the query
-    runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc);
+    return true;
   }
+  return false;
+}
+
+bool SqlQueryRowDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                                         bool do_execute_query,
+                                                         const bool force) {
+  RENDER_LOG_SCOPE();
+  if (do_execute_query || force || !isInternalCacheUpToDate()) {
+    return true;
+  }
+  return do_execute_query;
 }
 
 bool SqlQueryRowDataTableJSON::runQueryAndInitResources(
     const GlobalRenderContext& global_ctx,
-    const bool is_initializing,
-    const JSONLocation* json_loc) {
+    const JSONLocation* json_loc,
+    const heavyai::InSituFlags insitu_flags) {
   RENDER_LOG_SCOPE();
-  bool query_execd = false;
-  if (!just_initialized_) {
+  bool did_query_execute = false;
+  if (is_update_pending_) {
     // first run the sql query, then initialize resources
-    query_execd = executeQuery(json_loc);
-    if (!query_execd) {
+    did_query_execute = executeQuery(json_loc);
+    if (!did_query_execute) {
       // the query/results didn't change, so we can clear the byte offset state
       gpu_resources_->clearOffsetBytesMap();
     }
@@ -182,21 +188,21 @@ bool SqlQueryRowDataTableJSON::runQueryAndInitResources(
     if (gpu_resources_->updateOffsetBytesMap(curr_layout)) {
       layout_changed_flags_ |= QDTLayoutChangedFlags::kVboOffset;
     }
-  }
 
-  just_initialized_ = is_initializing;
-  return query_execd;
+    is_update_pending_ = false;
+  }
+  return did_query_execute;
 }
 
-bool SqlQueryRowDataTableJSON::initGpuResources(const GlobalRenderContext& global_ctx) {
+bool SqlQueryRowDataTableJSON::update(const GlobalRenderContext& global_ctx) {
   RENDER_LOG_SCOPE();
   bool data_updated = false;
-  if (!just_initialized_) {
+  if (is_update_pending_) {
     if (!isInternalCacheUpToDate()) {
-      data_updated = runQueryAndInitResources(global_ctx, false);
+      data_updated = runQueryAndInitResources(
+          global_ctx, nullptr, render_query_result_.getInSituFlags());
     }
-  } else {
-    just_initialized_ = false;
+    is_update_pending_ = false;
   }
   RENDER_LOG() << "data updated: " << (data_updated ? "true" : "false");
   return data_updated;

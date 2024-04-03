@@ -1,7 +1,7 @@
 #pragma once
 
-#include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseEmbeddedDataTable.h"
+#include "QueryRenderer/Data/BaseRowDataTable.h"
 
 #include "QueryRenderer/Data/EmbeddedDataUtils.h"
 #include "QueryRenderer/Data/RowDataTableGpuResources.h"
@@ -12,7 +12,7 @@ namespace QueryRenderer {
 //
 // Generic inline row based data table
 //
-class EmbeddedRowDataTable : public BaseDataTable, public BaseEmbeddedDataTable {
+class EmbeddedRowDataTable : public BaseRowDataTable, public BaseEmbeddedDataTable {
  public:
   EmbeddedRowDataTable(QueryRendererContext& ctx,
                        const std::string& name,
@@ -70,7 +70,7 @@ class EmbeddedRowDataTable : public BaseDataTable, public BaseEmbeddedDataTable 
   ColumnMap columns_;
 
   // from BaseDataTable
-  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+  bool update(const GlobalRenderContext& global_ctx) final;
 
   // local methods
   void buildColumnsFromJSONObj(const JSONLocation& json_loc, bool build_id_column);

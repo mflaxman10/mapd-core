@@ -137,16 +137,23 @@ OptionalStr inject_poly_columns_for_render(Data_Namespace::DataMgr& data_mgr,
   if (unvisited_polys.size()) {
     std::smatch select_match;
 
+    // validate that this is a WITH/SELECT query
+    // The token between WITH and AS can be optionally quoted and then contain arbitrary
+    // characters, so we must be able to match any of the following
+    //   WITH temp_table AS (SELECT ...
+    //   WITH "42temp%table" AS (SELECT ...
+    // Use a non-capturing group, so as not to change the match indices
     std::regex_search(
         sql_str,
         select_match,
         std::regex(
-            R"regex(^\s*(With\s+(\w+\s+AS \((.*?)\)),{0,1}){0,1}(\s*select\s+)(.*?)(\s+from\s*.*))regex",
+            R"regex(^\s*(WITH\s+((?:[a-z_]\S*|"[^"]+")\s+AS\s+\((.*?)\)),{0,1}){0,1}(\s*SELECT\s+)(.*?)(\s+FROM\s*.*))regex",
             std::regex_constants::icase));
 
     RUNTIME_EX_ASSERT(!select_match.empty(),
-                      "Invalid sql \"" + sql_str +
-                          "\". Only WITH/SELECT render queries are supported.");
+                      "Invalid SQL \"" + sql_str +
+                          "\" for non-in-situ poly render query. Only WITH/SELECT syntax "
+                          "is supported.");
     auto& proj_sub_match = select_match[5];
     auto proj_str = std::string(proj_sub_match);
     bool injected_sql{false};

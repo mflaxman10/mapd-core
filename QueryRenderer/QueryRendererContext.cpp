@@ -14,9 +14,11 @@
 #include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Events/RefEvent.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Marks/Types.h"
@@ -50,6 +52,7 @@ QueryRendererContext::QueryRendererContext(const RenderSessionKey& render_sessio
     , uses_per_pixel_linked_lists_{false}
     , global_context_{global_context}
     , render_session_key_{render_session_key}
+    , data_table_queues_{std::make_unique<QueryDataTableQueues>(*this)}
     , do_hit_test_{do_hit_test}
     , hit_test_buffers_{std::make_unique<HitTestBuffers>(*this)}
     , json_cache_{nullptr}
@@ -97,12 +100,16 @@ void QueryRendererContext::updateConfigGpuResources() {
     auto base_data_table = std::dynamic_pointer_cast<BaseDataTable>(data_table);
     CHECK(base_data_table);
     if (base_data_table->update(getGlobalContext())) {
-      auto json_ref_obj = std::dynamic_pointer_cast<JSONRefObject>(base_data_table);
-      if (json_ref_obj) {
-        notifyRefEvent(RefEventType::kUpdate, json_ref_obj);
+      auto data_table_json =
+          std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
+      if (data_table_json) {
+        data_table_queues_->addToNotifyQueue(data_table_json, RefEventType::kUpdate);
       }
     }
   }
+  data_table_queues_->processQueryQueue();
+  data_table_queues_->processSourceTableQueue();
+  data_table_queues_->processNotifyQueue();
 
   num_required_accumulator_textures_ = 0;
   for (auto& scale : vega_elements_->getScaleMap()) {
@@ -216,10 +223,47 @@ std::optional<int> QueryRendererContext::getDataIndex(
   return vega_elements_->getDataTableMap().get_index(table_name);
 }
 
-void QueryRendererContext::resetDataTableStates() const {
+void QueryRendererContext::resetDataTableStates() {
+  data_table_queues_->clear();
   for (auto data_table : vega_elements_->getDataTableMap()) {
     data_table->resetStateFlags();
   }
+}
+
+bool QueryRendererContext::executeQuery(BaseQueryDataTableSQLJSON& data_table,
+                                        const JSONLocation* json_loc,
+                                        const OptionalStr& sql_query_override,
+                                        const heavyai::InSituFlags insitu_flags) {
+  RENDER_LOG_SCOPE();
+  auto& query_sql = data_table.getQuerySQL();
+  if (query_sql.hasExecutableSql()) {
+    auto render_query_runner = getRenderQueryRunner();
+    if (render_query_runner) {
+      const std::string& sql_query_to_use{
+          sql_query_override ? *sql_query_override : query_sql.getSqlQueryStr()};
+      auto render_timer = getRenderTimer();
+      JSONLocation loc = (json_loc ? *json_loc : getJSONObj(data_table.getJsonPathRef()));
+      CHECK(loc.isValid());
+      auto render_execute_info =
+          render_query_runner->executeQuery(*render_timer,
+                                            sql_query_to_use,
+                                            &loc,
+                                            query_sql.getRenderQueryOptions(),
+                                            data_table.getRenderQuerySpecialtyType(),
+                                            insitu_flags);
+
+      data_table.setQueryResult(sql_query_to_use, render_execute_info);
+      return true;
+    }
+  } else {
+    data_table.clearLayouts();
+  }
+
+  return false;
+}
+
+QueryDataTableQueues& QueryRendererContext::getDataTableQueues() const {
+  return *data_table_queues_;
 }
 
 bool QueryRendererContext::hasProjection(const std::string& projection_name) const {

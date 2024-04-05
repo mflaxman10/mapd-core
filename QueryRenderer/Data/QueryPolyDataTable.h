@@ -62,17 +62,17 @@ class SqlQueryPolyDataTableJSON : public BasePolyDataTable,
   bool updateSqlFromJSONObj(const JSONLocation& json_loc) final;
 
   bool updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                 bool do_execute_query,
-                                 const bool force_update = false) final;
+                                 bool do_execute_query) final;
+
+  bool queueQuery(const JSONLocation* json_loc,
+                  const heavyai::InSituFlags insitu_flags) final;
+  void postRunQuery(bool did_query_execute) final;
 
   // from BaseDataTable
   bool update(const GlobalRenderContext& global_ctx) final;
 
   // local methods
   const std::string& getSqlStrToUseRef() const;
-  bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
-                                const JSONLocation* json_loc,
-                                const heavyai::InSituFlags insitu_flags) final;
   bool hasTmpTableBuffers();
 };
 

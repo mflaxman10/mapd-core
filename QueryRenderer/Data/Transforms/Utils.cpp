@@ -1,6 +1,7 @@
 #include "QueryRenderer/Data/Transforms/Utils.h"
 
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXform.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Transforms/Formula/FormulaXform.h"
@@ -8,7 +9,7 @@
 
 namespace QueryRenderer {
 
-XformShPtr createTransform(const QueryRendererContext& ctx,
+XformShPtr createTransform(QueryRendererContext& ctx,
                            const BaseDataTableShPtr& source_data_ptr,
                            const JSONLocation& obj_loc) {
   RENDER_LOG_SCOPE();
@@ -61,7 +62,9 @@ XformShPtr createTransform(const QueryRendererContext& ctx,
         break;
     }
 
-    curr_xform->initialize(curr_xform, obj_item_loc);
+    // Queue up call to initialize
+    ctx.getDataTableQueues().addToSourceTableQueue(curr_xform, obj_item_loc, true);
+    // Change curr_src_data to point to the new xform and continue loop
     curr_src_data = std::dynamic_pointer_cast<BaseDataTable>(curr_xform);
   }
 

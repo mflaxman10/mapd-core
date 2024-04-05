@@ -45,8 +45,9 @@ class AggXform : public BaseXform {
   const XformOpShPtr getOutputOp(const std::string& output) const final;
   std::set<std::string> getAllOutputNames() const final;
 
- private:
   void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
+
+ private:
   void initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
   void markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluator_name) final;
   void clearNonPublicFacingOpDataAfterVegaUpdateInternal() final;

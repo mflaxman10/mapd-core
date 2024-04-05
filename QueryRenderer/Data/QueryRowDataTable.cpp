@@ -4,6 +4,7 @@
 #include <boost/filesystem.hpp>
 
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -153,59 +154,61 @@ bool SqlQueryRowDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_loc
 }
 
 bool SqlQueryRowDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                         bool do_execute_query,
-                                                         const bool force) {
+                                                         bool do_execute_query) {
   RENDER_LOG_SCOPE();
-  if (do_execute_query || force || !isInternalCacheUpToDate()) {
+  if (do_execute_query || !isInternalCacheUpToDate()) {
     return true;
   }
   return do_execute_query;
 }
 
-bool SqlQueryRowDataTableJSON::runQueryAndInitResources(
-    const GlobalRenderContext& global_ctx,
-    const JSONLocation* json_loc,
-    const heavyai::InSituFlags insitu_flags) {
+bool SqlQueryRowDataTableJSON::queueQuery(const JSONLocation* json_loc,
+                                          const heavyai::InSituFlags insitu_flags) {
   RENDER_LOG_SCOPE();
-  bool did_query_execute = false;
+  bool will_query_run = false;
   if (is_update_pending_) {
     // first run the sql query, then initialize resources
-    did_query_execute = executeQuery(json_loc);
-    if (!did_query_execute) {
-      // the query/results didn't change, so we can clear the byte offset state
-      gpu_resources_->clearOffsetBytesMap();
-    }
-
-    auto curr_layout = buffer_layouts_.vbo_layout;
-
-    // now initialize resources
-    gpu_resources_->initGpuResourcesFromBuffers(global_ctx, curr_layout);
-
-    if (!curr_layout && !gpu_resources_->getGpuDataMap().isEmpty()) {
-      curr_layout = getVboQueryDataLayout();
-    }
-
-    if (gpu_resources_->updateOffsetBytesMap(curr_layout)) {
-      layout_changed_flags_ |= QDTLayoutChangedFlags::kVboOffset;
-    }
+    will_query_run =
+        ctx_.getDataTableQueues().addToQueryQueue(shared_from_this(), *json_loc);
 
     is_update_pending_ = false;
   }
-  return did_query_execute;
+  return will_query_run;
+}
+
+void SqlQueryRowDataTableJSON::postRunQuery(bool did_query_execute) {
+  RENDER_LOG_SCOPE() << "did_query_execute: " << did_query_execute;
+  if (!did_query_execute) {
+    // the query/results didn't change, so we can clear the byte offset state
+    gpu_resources_->clearOffsetBytesMap();
+  }
+
+  auto curr_layout = buffer_layouts_.vbo_layout;
+
+  // now initialize resources
+  gpu_resources_->initGpuResourcesFromBuffers(ctx_.getGlobalContext(), curr_layout);
+
+  if (!curr_layout && !gpu_resources_->getGpuDataMap().isEmpty()) {
+    curr_layout = getVboQueryDataLayout();
+  }
+
+  if (gpu_resources_->updateOffsetBytesMap(curr_layout)) {
+    layout_changed_flags_ |= QDTLayoutChangedFlags::kVboOffset;
+  }
 }
 
 bool SqlQueryRowDataTableJSON::update(const GlobalRenderContext& global_ctx) {
   RENDER_LOG_SCOPE();
-  bool data_updated = false;
+  bool will_query_run = false;
   if (is_update_pending_) {
     if (!isInternalCacheUpToDate()) {
-      data_updated = runQueryAndInitResources(
-          global_ctx, nullptr, render_query_result_.getInSituFlags());
+      auto json_obj = ctx_.getJSONObj(json_path_);
+      will_query_run = queueQuery(&json_obj, render_query_result_.getInSituFlags());
     }
     is_update_pending_ = false;
   }
-  RENDER_LOG() << "data updated: " << (data_updated ? "true" : "false");
-  return data_updated;
+  RENDER_LOG() << "will query run: " << (will_query_run ? "true" : "false");
+  return will_query_run;
 }
 
 }  // namespace QueryRenderer

@@ -1,9 +1,9 @@
 #pragma once
 
-#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 
+#include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Transforms/Types.h"
@@ -123,9 +123,11 @@ class QuerySourceDataTable : public BaseDataTable, public BaseQueryDataTableSQLJ
   bool isInternalCacheUpToDate() final;
   bool updateSqlFromJSONObj(const JSONLocation& json_loc) final;
   bool updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                 bool do_execute_query,
-                                 const bool force_update = false) final;
+                                 bool do_execute_query) final;
+  bool queueQuery(const JSONLocation* json_loc,
+                  const heavyai::InSituFlags insitu_flags) final;
   bool update(const GlobalRenderContext& globalContext) final;
+  void postRunQuery(bool did_query_execute) final {}
 
   void markAggXformsDirtyAfterRenderStep() {
     CHECK(xform_);

@@ -23,6 +23,7 @@
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "QueryRenderer/VegaMetaData.h"
+#include "Shared/Rendering/InSituFlags.h"
 
 namespace QueryRenderer {
 
@@ -121,7 +122,16 @@ class QueryRendererContext : boost::noncopyable {
   BaseDataTableShPtr getDataTable(const std::string& table_name) const;
   QueryDataTableSQLJSONShPtr getDataTableSQLJSON(const std::string& table_name) const;
   std::optional<int> getDataIndex(const std::string& table_name) const;
-  void resetDataTableStates() const;
+  void resetDataTableStates();
+
+  QueryDataTableQueues& getDataTableQueues() const;
+
+  // Query execution
+  bool executeQuery(
+      BaseQueryDataTableSQLJSON& data_table,
+      const JSONLocation* json_loc,
+      const OptionalStr& sql_query_override = std::nullopt,
+      const heavyai::InSituFlags insitu_flags = heavyai::InSituFlags::kInSitu);
 
   // Projections
   bool hasProjection(const std::string& projection_name) const;
@@ -216,6 +226,9 @@ class QueryRendererContext : boost::noncopyable {
 
   const RenderSessionKey& render_session_key_;
 
+  // DataTable queues
+  std::unique_ptr<QueryDataTableQueues> data_table_queues_;
+
   // Hit testing
   bool do_hit_test_;
   HitTestBuffersUqPtr hit_test_buffers_;
@@ -225,10 +238,11 @@ class QueryRendererContext : boost::noncopyable {
   // Aggregation
   std::unique_ptr<AggregationContext> agg_context_;
 
+  void clear();
+
   // View options
   void setViewRenderOptions(const ViewRenderOptions& view_render_options);
 
-  void clear();
   void updateConfigGpuResources();
   void postJSONUpdate();
 

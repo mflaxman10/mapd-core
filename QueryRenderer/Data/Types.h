@@ -79,6 +79,8 @@ using SqlQueryLineDataTableShPtr = std::shared_ptr<SqlQueryLineDataTableJSON>;
 class QuerySourceDataTable;
 using QuerySourceDataTableShPtr = std::shared_ptr<QuerySourceDataTable>;
 
+class QueryDataTableQueues;
+
 std::string to_string(QueryDataType data_type);
 std::string to_string(DataInputFormat data_input_format);
 std::string to_string(DataOutputFormat data_output_format);

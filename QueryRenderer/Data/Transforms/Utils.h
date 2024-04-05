@@ -24,7 +24,7 @@ constexpr char kExprProp[] = "expr";
 }  // namespace Xform
 }  // namespace JSONSchema_v1
 
-XformShPtr createTransform(const QueryRendererContext& ctx,
+XformShPtr createTransform(QueryRendererContext& ctx,
                            const BaseDataTableShPtr& source_data_ptr,
                            const JSONLocation& obj_loc);
 

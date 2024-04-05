@@ -33,18 +33,19 @@ gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboBufferLayout() const {
   return layout ? layout->getBufferLayout() : nullptr;
 }
 
-void BaseQueryDataTableSQLJSON::initFromJSONObjAndRunQuery(const JSONLocation& json_loc) {
+void BaseQueryDataTableSQLJSON::initFromJSONObjAndQueueQuery(
+    const JSONLocation& json_loc) {
   RENDER_LOG_SCOPE();
   bool do_execute_query = updateSqlFromJSONObj(json_loc);
   do_execute_query = updateFromJSONObjInternal(json_loc, do_execute_query);
   if (do_execute_query) {
-    runQueryAndInitResources(
-        ctx_.getGlobalContext(), &json_loc, render_query_result_.getInSituFlags());
+    queueQuery(&json_loc, render_query_result_.getInSituFlags());
   }
 }
 
-bool BaseQueryDataTableSQLJSON::updateFromJSONObj(const JSONLocation& json_loc,
-                                                  const bool force_update) {
+bool BaseQueryDataTableSQLJSON::updateFromJSONObjAndQueueQuery(
+    const JSONLocation& json_loc,
+    const bool force_update) {
   RENDER_LOG_SCOPE() << "force_update: " << force_update;
   bool cache_up_to_date = true;
   if (!force_update && ctx_.isJSONCacheUpToDate(json_path_, json_loc) &&
@@ -57,13 +58,12 @@ bool BaseQueryDataTableSQLJSON::updateFromJSONObj(const JSONLocation& json_loc,
     RENDER_LOG() << "** sql changed, will re-run query **";
   }
   bool are_internal_caches_dirty = updateFromJSONObjInternal(
-      json_loc, did_sql_change, force_update || !cache_up_to_date);
+      json_loc, did_sql_change || force_update || !cache_up_to_date);
   if (are_internal_caches_dirty) {
     RENDER_LOG() << "** internal caches dirty, will re-run query **";
   }
   if (did_sql_change || are_internal_caches_dirty) {
-    runQueryAndInitResources(
-        ctx_.getGlobalContext(), &json_loc, render_query_result_.getInSituFlags());
+    queueQuery(&json_loc, render_query_result_.getInSituFlags());
   }
 
   json_path_ = json_loc.getPathRef();
@@ -87,6 +87,10 @@ void BaseQueryDataTableSQLJSON::clear() {
   render_query_result_.clear();
 }
 
+void BaseQueryDataTableSQLJSON::clearLayouts() {
+  buffer_layouts_.reset();
+}
+
 void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
     const std::string& sql_query,
     RenderQueryOutput render_query_output) {
@@ -108,62 +112,32 @@ void BaseQueryDataTableSQLJSON::compareLayoutsAndUpdateChangedFlags(
   }
 }
 
-bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
-                                             const OptionalStr& sql_query_override,
-                                             const heavyai::InSituFlags insitu_flags) {
+void BaseQueryDataTableSQLJSON::setQueryResult(const std::string& sql_query,
+                                               RenderQueryExecuteData& query_result) {
   RENDER_LOG_SCOPE();
-  // now execute the query
-  // TODO(croot): should this be a lazy load? The only time executing here could
-  // be wasteful to do here is if this data is not referenced at all when
-  // performing a render In that case, it's probably better to throw a warning
-  // or something instead to notify the user that there is unused data.
-  if (query_sql_.hasExecutableSql()) {
-    auto render_query_runner = ctx_.getRenderQueryRunner();
-    if (render_query_runner) {
-      const std::string& sql_query_to_use{
-          sql_query_override ? *sql_query_override : query_sql_.getSqlQueryStr()};
-      auto render_timer = ctx_.getRenderTimer();
-      JSONLocation loc = (json_loc ? *json_loc : ctx_.getJSONObj(json_path_));
-      CHECK(loc.isValid());
-      auto render_execute_info =
-          render_query_runner->executeQuery(*render_timer,
-                                            sql_query_to_use,
-                                            &loc,
-                                            query_sql_.getRenderQueryOptions(),
-                                            render_query_type_,
-                                            insitu_flags);
+  auto orig_buffer_layouts = buffer_layouts_;
+  buffer_layouts_ = query_result.render_buffer_layouts;
 
-      auto orig_buffer_layouts = buffer_layouts_;
-      buffer_layouts_ = render_execute_info.render_buffer_layouts;
+  compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
+                                      orig_buffer_layouts.vbo_layout.get(),
+                                      buffer_layouts_.vbo_layout.get());
 
-      compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
-                                          orig_buffer_layouts.vbo_layout.get(),
-                                          buffer_layouts_.vbo_layout.get());
+  compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kSsboContents,
+                                      orig_buffer_layouts.ssbo_layout.get(),
+                                      buffer_layouts_.ssbo_layout.get());
 
-      compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kSsboContents,
-                                          orig_buffer_layouts.ssbo_layout.get(),
-                                          buffer_layouts_.ssbo_layout.get());
+  CHECK(query_result.getResultSetPtr());
+  query_sql_.updateAllTableInfo(query_result.getSqlSelectedTables());
+  render_query_result_ = query_result.render_query_output.render_query_result;
 
-      CHECK(render_execute_info.getResultSetPtr());
-      query_sql_.updateAllTableInfo(render_execute_info.getSqlSelectedTables());
-      render_query_result_ = render_execute_info.render_query_output.render_query_result;
-
-      if (query_sql_.getRenderQueryOptions().isHitTestingEnabled()) {
-        // always adding query execution info to hit-test cache as the
-        // output_target_entries may be used when resolving a positive hit-test
-        addNonInSituResultsToHitTestCache(
-            sql_query_to_use, std::move(render_execute_info.render_query_output));
-      } else {
-        clearQueryCache();
-      }
-
-      return true;
-    }
+  if (query_sql_.getRenderQueryOptions().isHitTestingEnabled()) {
+    // always adding query execution info to hit-test cache as the
+    // output_target_entries may be used when resolving a positive hit-test
+    addNonInSituResultsToHitTestCache(sql_query,
+                                      std::move(query_result.render_query_output));
   } else {
-    buffer_layouts_.reset();
+    clearQueryCache();
   }
-
-  return false;
 }
 
 }  // namespace QueryRenderer

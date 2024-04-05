@@ -52,19 +52,13 @@ class SqlQueryRowDataTableJSON : public BaseRowDataTable,
   bool isInternalCacheUpToDate() final;
   bool updateSqlFromJSONObj(const JSONLocation& json_loc) final;
   bool updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                 bool do_execute_query,
-                                 const bool force_update = false) final;
-  bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
-                                const JSONLocation* json_loc,
-                                const heavyai::InSituFlags insitu_flags) final;
+                                 bool do_execute_query) final;
+  bool queueQuery(const JSONLocation* json_loc,
+                  const heavyai::InSituFlags insitu_flags) final;
+  void postRunQuery(bool did_query_execute) final;
 
   // from BaseDataTable
   bool update(const GlobalRenderContext& global_ctx) final;
-
-  // local
-  bool parseQueryAndInitResources(const GlobalRenderContext& global_ctx,
-                                  const bool is_initializing,
-                                  const JSONLocation* json_loc = nullptr);
 };
 
 }  // namespace QueryRenderer

@@ -1,4 +1,6 @@
 #include "QueryRenderer/Data/QuerySourceDataTable.h"
+
+#include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/AggregationContext.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 #include "QueryRenderer/Data/Transforms/Utils.h"
@@ -17,7 +19,7 @@ QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const JSONLocation& json_loc)
     : BaseDataTable(DataInputFormat::kSourced, DataOutputFormat::kRows)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone) {
-  updateFromJSONObjInternal(json_loc, false);
+  RENDER_LOG_SCOPE();
 }
 
 bool QuerySourceDataTable::hasData() const {
@@ -117,9 +119,14 @@ bool QuerySourceDataTable::updateSqlFromJSONObj(const JSONLocation& json_loc) {
   return false;  // nothing to do
 }
 
+bool QuerySourceDataTable::queueQuery(const JSONLocation* json_loc,
+                                      const heavyai::InSituFlags insitu_flags) {
+  return false;
+}
+
 bool QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                     bool do_execute_query,
-                                                     const bool force) {
+                                                     bool do_execute_query) {
+  RENDER_LOG_SCOPE();
   const auto source_loc = json_loc.getMember(JSONSchema_v1::Data::kSourceProp);
   RUNTIME_EX_ASSERT(source_loc.isValid() && source_loc.isString(),
                     RapidJSONUtils::createJsonParseError(

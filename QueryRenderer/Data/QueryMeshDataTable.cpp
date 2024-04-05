@@ -7,6 +7,7 @@
 #include "QueryRenderer/Data/MeshDataTableGpuResources.h"
 #include "QueryRenderer/Data/Parsers/CrossSectionFormatJson.h"
 #include "QueryRenderer/Data/Parsers/RasterMeshFormatJson.h"
+#include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -166,8 +167,7 @@ bool SqlQueryMeshDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_lo
 }
 
 bool SqlQueryMeshDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                          bool do_execute_query,
-                                                          const bool force_update) {
+                                                          bool do_execute_query) {
   RENDER_LOG_SCOPE();
 
   const auto format_loc = json_loc.getMember(JSONSchema_v1::Data::kFormatProp);
@@ -198,19 +198,22 @@ bool SqlQueryMeshDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
   return true;  // always run the query
 }
 
-bool SqlQueryMeshDataTableJSON::runQueryAndInitResources(
-    const GlobalRenderContext& global_ctx,
-    const JSONLocation* json_loc,
-    const heavyai::InSituFlags insitu_flags) {
+bool SqlQueryMeshDataTableJSON::queueQuery(const JSONLocation* json_loc,
+                                           const heavyai::InSituFlags insitu_flags) {
   RENDER_LOG_SCOPE();
 
-  // first run the sql query, then initialize resources
-  auto const query_execd =
-      executeQuery(json_loc, std::nullopt, heavyai::InSituFlags::kForcedNonInSitu);
+  bool will_query_run =
+      ctx_.getDataTableQueues().addToQueryQueue(shared_from_this(),
+                                                *json_loc,
+                                                std::nullopt,
+                                                heavyai::InSituFlags::kForcedNonInSitu);
 
-  gpu_resources_->initGpuResourcesFromBuffers(global_ctx, name_);
+  return will_query_run;
+}
 
-  return query_execd;
+void SqlQueryMeshDataTableJSON::postRunQuery(bool did_query_execute) {
+  RENDER_LOG_SCOPE() << "did_query_execute: " << did_query_execute;
+  gpu_resources_->initGpuResourcesFromBuffers(ctx_.getGlobalContext(), name_);
 }
 
 bool SqlQueryMeshDataTableJSON::update(const GlobalRenderContext& global_ctx) {

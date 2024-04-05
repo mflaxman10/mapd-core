@@ -14,6 +14,7 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "QueryRenderer/Data/PolyDataTableGpuResources.h"
+#include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -455,7 +456,7 @@ int SqlQueryPolyDataTableJSON::numRows(const GpuId gpu_id) {
 
 bool SqlQueryPolyDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_loc) {
   RENDER_LOG_SCOPE();
-  // Copy the table infos before they are changed in updateFromJSONObj().
+  // Copy the table infos before they are changed in updateFromJSONObjAndQueueQuery().
   // Used for extra validation
   //
   // NOTE: This is copying a shared ptr. The original shared_ptr will be reset in the
@@ -481,8 +482,7 @@ bool SqlQueryPolyDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_lo
 }
 
 bool SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                          bool do_execute_query,
-                                                          const bool force) {
+                                                          bool do_execute_query) {
   const auto key_loc = json_loc.getMember(JSONSchema_v1::Data::kPolysKeyProp);
   if (key_loc.isValid()) {
     RUNTIME_EX_ASSERT(
@@ -631,9 +631,7 @@ bool SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     // before the _runQueryAndInitResources() call below to check that
     // the query and it's associated poly table is properly cached.
 
-    // TODO(croot): eventually move this up into
-    // BaseQueryDataTableSQLJSON::_updateFromJSONObj but polys are currently the only mark
-    // that needs to do this in order to verify the cache.
+    // TODO(scb): refactor this once the ParseQuery step is formalized for all Marks
     auto render_query_runner = ctx_.getRenderQueryRunner();
     if (render_query_runner) {
       auto render_timer = ctx_.getRenderTimer();
@@ -709,37 +707,37 @@ const std::string& SqlQueryPolyDataTableJSON::getSqlStrToUseRef() const {
                                   : query_sql_.getSqlQueryStr());
 }
 
-bool SqlQueryPolyDataTableJSON::runQueryAndInitResources(
-    const GlobalRenderContext& global_ctx,
-    const JSONLocation* json_loc,
-    const heavyai::InSituFlags insitu_flags) {
+bool SqlQueryPolyDataTableJSON::queueQuery(const JSONLocation* json_loc,
+                                           const heavyai::InSituFlags insitu_flags) {
   RENDER_LOG_SCOPE();
-  bool did_query_execute = false;
+  bool will_query_run = false;
   if (is_update_pending_) {
-    // first run the sql query, then initialize resources
-    did_query_execute = executeQuery(json_loc, sql_query_str_override_, insitu_flags);
-
-    gpu_resources_->initGpuResourcesFromBuffers(global_ctx, name_);
+    will_query_run = ctx_.getDataTableQueues().addToQueryQueue(
+        shared_from_this(), *json_loc, sql_query_str_override_, insitu_flags);
     is_update_pending_ = false;
   }
-  return did_query_execute;
+  return will_query_run;
+}
+
+void SqlQueryPolyDataTableJSON::postRunQuery(bool did_query_execute) {
+  RENDER_LOG_SCOPE() << "did_query_execute: " << did_query_execute;
+  gpu_resources_->initGpuResourcesFromBuffers(ctx_.getGlobalContext(), name_);
 }
 
 bool SqlQueryPolyDataTableJSON::update(const GlobalRenderContext& global_ctx) {
   // TODO(croot): only need to execute the query when
-  // the query has changed -- which is currently handled in the updateFromJSONObj
-  // method but what if the tables themselves have changed? Should re-run query in that
-  // case here.
-  bool data_updated = false;
-  data_updated =
-      runQueryAndInitResources(global_ctx,
-                               nullptr,
-                               // TODO(croot): this argument is probably going to go away
-                               // sometime soon as a result of moving all the poly column
-                               // injection logic to the ExecuteRenderInterface layer
-                               render_query_result_.getInSituFlags());
+  // the query has changed -- which is currently handled in
+  // BaseQueryDataTableSQLJSON::updateFromJSONObjAndQueueQuery, but what if the
+  // tables themselves have changed? Should re-run query in that case here.
+  // TODO(scb): is the above comment still meaningful?
+  bool will_query_run =
+      queueQuery(nullptr,
+                 // TODO(croot): this argument is probably going to go away
+                 // sometime soon as a result of moving all the poly column
+                 // injection logic to the ExecuteRenderInterface layer
+                 render_query_result_.getInSituFlags());
 
-  return data_updated;
+  return will_query_run;
 }
 
 bool SqlQueryPolyDataTableJSON::hasTmpTableBuffers() {

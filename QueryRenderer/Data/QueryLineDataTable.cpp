@@ -5,6 +5,7 @@
 #include "QueryRenderer/Data/LineDataTableGpuResources.h"
 #include "QueryRenderer/Data/Parsers/CrossSectionFormatJson.h"
 #include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
+#include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -257,8 +258,7 @@ bool SqlQueryLineDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_lo
 }
 
 bool SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                                          bool do_execute_query,
-                                                          const bool force) {
+                                                          bool do_execute_query) {
   RENDER_LOG_SCOPE();
   const auto format_loc = json_loc.getMember(JSONSchema_v1::Data::kFormatProp);
   RUNTIME_EX_ASSERT(
@@ -293,33 +293,37 @@ bool SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
   return true;
 }
 
-bool SqlQueryLineDataTableJSON::runQueryAndInitResources(
-    const GlobalRenderContext& global_ctx,
-    const JSONLocation* json_loc,
-    const heavyai::InSituFlags insitu_flags) {
+bool SqlQueryLineDataTableJSON::queueQuery(const JSONLocation* json_loc,
+                                           const heavyai::InSituFlags insitu_flags) {
   RENDER_LOG_SCOPE() << "is_update_pending: " << is_update_pending_;
-  auto did_query_execute = false;
+  bool will_query_run = false;
   if (is_update_pending_) {
     // first run the sql query, then initialize the resources
     auto insitu_flags = SqlQueryLineFormatJson::ShouldAttemptInSituRender(*json_loc)
                             ? heavyai::InSituFlags::kInSitu
                             : heavyai::InSituFlags::kForcedNonInSitu;
 
-    did_query_execute = executeQuery(json_loc, std::nullopt, insitu_flags);
+    will_query_run = ctx_.getDataTableQueues().addToQueryQueue(
+        shared_from_this(), *json_loc, std::nullopt, insitu_flags);
 
-    // now initialize resources
-    bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
-    gpu_resources_->initGpuResourcesFromBuffers(global_ctx, use_index_buffer, name_);
     is_update_pending_ = false;
   }
-  return did_query_execute;
+  return will_query_run;
+}
+
+void SqlQueryLineDataTableJSON::postRunQuery(bool did_query_execute) {
+  RENDER_LOG_SCOPE() << "did_query_execute: " << did_query_execute;
+  bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
+
+  // now initialize resources
+  gpu_resources_->initGpuResourcesFromBuffers(
+      ctx_.getGlobalContext(), use_index_buffer, name_);
 }
 
 bool SqlQueryLineDataTableJSON::update(const GlobalRenderContext& globalContext) {
   auto json_obj = ctx_.getJSONObj(json_path_);
   CHECK(json_obj.isValid());
-  return runQueryAndInitResources(
-      globalContext, &json_obj, render_query_result_.getInSituFlags());
+  return queueQuery(&json_obj, render_query_result_.getInSituFlags());
 }
 
 };  // namespace QueryRenderer

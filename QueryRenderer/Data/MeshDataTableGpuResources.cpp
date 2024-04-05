@@ -39,7 +39,7 @@ void MeshDataTableGpuResources::initGpuResourcesFromBuffers(
   switch (input_format_) {
     case DataInputFormat::kSQL: {
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
-                        "Unable to find name for poly data table when attempting to "
+                        "Unable to find name for mesh data table when attempting to "
                         "initialize from buffers.");
       for (const auto& item : global_ctx.getRootPerGpuData()) {
         auto tmp_data_ptrs =

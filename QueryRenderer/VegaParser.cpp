@@ -6,7 +6,10 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
+#include "QueryRenderer/Data/QueryDataTableQueues.h"
+#include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/Events/RefEvent.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Marks/Utils.h"
@@ -70,10 +73,6 @@ struct DataElementInfo {
       , name(getDataTableNameFromJSONObj(json_location))
       , input_format(io_formats.first)
       , output_format(io_formats.second) {}
-
-  explicit DataElementInfo(JSONLocation in_json_location)
-      : DataElementInfo(getDataIOFormatsFromJSONObj(in_json_location),
-                        std::move(in_json_location)) {}
 
   const JSONLocation json_location;
   const std::string name;
@@ -162,13 +161,10 @@ void VegaParser::parseViewRenderOptions(const JSONLocation& root_loc) {
   }
 }
 
-VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
+void VegaParser::parseData(const JSONLocation& root_loc) {
   RENDER_LOG_SCOPE();
   ctx_.resetDataTableStates();
-  DataEvents data_events(
-      [this](const RefEventType event_type, const RefObjShPtr& event_obj) {
-        ctx_.notifyRefEvent(event_type, event_obj);
-      });
+  auto& data_table_queues = ctx_.getDataTableQueues();
 
   auto data_loc =
       root_loc.getMember(JSONSchema_v1::kDataProp, JSONValueType::kArray, false);
@@ -184,55 +180,69 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
     }
 
     // Create a new data table or replace an existing one
-    auto build_data_table = [this, &data_events, &unvisited_names, &visited_names](
-                                const DataElementInfo& data_element, const bool force) {
-      auto data_table = ctx_.getDataTable(data_element.name);
-      auto& data_table_map = ctx_.vega_elements_->getDataTableMap();
-      if (!data_table) {
-        // Initial creation of the DataTable
-        data_table = createDataTable(data_element.json_location, ctx_, data_element.name);
-        auto data_table_json =
-            std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
-        CHECK(data_table_json);
-        // Update Sql and internals, and run query if required after
-        data_table_json->initFromJSONObjAndRunQuery(data_element.json_location);
-        data_table_map.push_back(data_table_json);
-      } else {
-        // Data table is changing
-        // TODO(croot): Need to validate any previously
-        // existing references. One way to do this is store a map of all objects
-        // changing in-place in order to validate.
-        if (data_table->getOutputFormat() != data_element.output_format ||
-            data_table->getInputFormat() != data_element.input_format) {
-          // completely new data table type, so destroy previous one and
-          // build a new one from scratch.
-          CHECK(ctx_.hasDataTable(data_element.name));
-          data_table =
-              createDataTable(data_element.json_location, ctx_, data_element.name);
-          auto data_table_json =
-              std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
-          CHECK(data_table_json);
-          // Update Sql and internals, and run query if required after
-          data_table_json->initFromJSONObjAndRunQuery(data_element.json_location);
-          // Replace existing map element
-          data_table_map.replace(data_element.name, data_table_json);
+    auto create_or_update_data_table =
+        [this, &unvisited_names, &visited_names, &data_table_queues](
+            const DataElementInfo& data_element, const bool force) {
+          auto data_table = ctx_.getDataTable(data_element.name);
+          auto& data_table_map = ctx_.vega_elements_->getDataTableMap();
+          if (!data_table) {
+            //
+            // Create new DataTable
+            //
+            data_table =
+                createDataTable(data_element.json_location, ctx_, data_element.name);
+            auto data_table_json =
+                std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
+            CHECK(data_table_json);
+            // Update Sql and internals, and run query if required after
+            data_table_json->initFromJSONObjAndQueueQuery(data_element.json_location);
+            data_table_map.push_back(data_table_json);
+          } else {
+            //
+            // Existing DataTable is changing
+            //
+            // TODO(croot): Need to validate any previously
+            // existing references. One way to do this is store a map of all objects
+            // changing in-place in order to validate.
+            if (data_table->getOutputFormat() != data_element.output_format ||
+                data_table->getInputFormat() != data_element.input_format) {
+              //
+              // IOFormat changed: replace DataTable
+              //
+              CHECK(ctx_.hasDataTable(data_element.name));
+              data_table =
+                  createDataTable(data_element.json_location, ctx_, data_element.name);
+              auto data_table_json =
+                  std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
+              CHECK(data_table_json);
 
-          data_events.push_back(data_table_json, RefEventType::kReplace);
-        } else {
-          // Data table changed, but input / output formats unchanged
-          auto data_table_json =
-              std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
-          CHECK(data_table_json);
-          if (data_table_json->updateFromJSONObj(data_element.json_location, force)) {
-            // NOTE: All Marks pass this through to kReplace
-            data_events.push_back(data_table_json, RefEventType::kUpdate);
+              // Update Sql and internals, and run query if required after
+              // SourceDataTable does not queue a query but will create its XForm operator
+              // Creating XFormOp will add to SourceQueue
+              data_table_json->initFromJSONObjAndQueueQuery(data_element.json_location);
+
+              // Replace existing map element and broadcast notification
+              data_table_map.replace(data_element.name, data_table_json);
+              data_table_queues.addToNotifyQueue(data_table_json, RefEventType::kReplace);
+            } else {
+              //
+              // Update: Data table changed, but input / output formats unchanged
+              //
+              auto data_table_json =
+                  std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
+              CHECK(data_table_json);
+              if (data_table_json->updateFromJSONObjAndQueueQuery(
+                      data_element.json_location, force)) {
+                // NOTE: All Marks pass this through to kReplace
+                data_table_queues.addToNotifyQueue(data_table_json,
+                                                   RefEventType::kUpdate);
+              }
+            }
           }
-        }
-      }
 
-      unvisited_names.erase(data_element.name);
-      visited_names.insert(data_element.name);
-    };
+          unvisited_names.erase(data_element.name);
+          visited_names.insert(data_element.name);
+        };
 
     // NOTE: force_multi_layer_data_update is a bandaid fix for BE-5760. It will force
     // the re-execution of all sql queries if there is any difference with the data
@@ -249,8 +259,11 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
     // We'll cache the metadata for those elements here for use later when
     // creating/updating nodes.
     std::vector<DataElementInfo> all_data_elements;
+    std::vector<size_t> data_table_indices;
+    std::vector<size_t> source_data_table_indices;
     for (size_t i = 0; i < data_loc.size(); ++i) {
-      auto const& data_element = all_data_elements.emplace_back(data_loc[i]);
+      auto const& data_element = all_data_elements.emplace_back(
+          getDataIOFormatsFromJSONObj(data_loc[i]), data_loc[i]);
       if (!force_multi_layer_data_update && data_loc.size() > 1 &&
           data_element.input_format == DataInputFormat::kSQL) {
         auto const curr_table_idx = ctx_.getDataIndex(data_element.name);
@@ -261,16 +274,21 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
           force_multi_layer_data_update = true;
         }
       }
+      if (data_element.input_format == DataInputFormat::kSourced) {
+        source_data_table_indices.push_back(i);
+      } else {
+        data_table_indices.push_back(i);
+      }
     }
 
-    for (size_t i = 0; i < data_loc.size(); ++i) {
+    //
+    // Iterate through regular data table elements
+    //
+    for (auto i : data_table_indices) {
       bool force = false;
       const auto data_item_loc = data_loc[i];
       auto const& data_element = all_data_elements[i];
       auto const& this_table_name = data_element.name;
-      if (sourced_names.find(this_table_name) != sourced_names.end()) {
-        continue;
-      }
 
       RUNTIME_EX_ASSERT(
           visited_names.find(this_table_name) == visited_names.end(),
@@ -278,46 +296,39 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
               data_item_loc,
               "a data table with the name \"" + this_table_name + "\" already exists."));
 
-      if (data_element.input_format == DataInputFormat::kSourced) {
-        // Found a source data table. Source data tables have a direct dependency to
-        // another data table. We need to ensure that the dependency (the source) is
-        // properly created/updated before building the sourced table.
-        auto sourced_table_name = getSourcedDataTableNameFromJSONObj(data_item_loc);
+      create_or_update_data_table(data_element, force_multi_layer_data_update || force);
+    }
 
-        if (visited_names.find(sourced_table_name) == visited_names.end()) {
-          // the source has not been visited yet. Iterate through the data tables to
-          // find it and then create/update it
-          auto data_metadata_itr =
-              std::find_if(all_data_elements.begin() + i + 1,
-                           all_data_elements.end(),
-                           [&](auto const& data_element) {
-                             return data_element.name == sourced_table_name;
-                           });
+    // Now loop over the source data tables, check if the referenced table is valid
+    // then create the SourceDataTable itself
+    for (auto i : source_data_table_indices) {
+      const auto data_item_loc = data_loc[i];
+      auto const& data_element = all_data_elements[i];
 
-          RUNTIME_EX_ASSERT(data_metadata_itr != all_data_elements.end(),
-                            RapidJSONUtils::createJsonParseError(
-                                data_item_loc,
-                                "Source data reference \"" + sourced_table_name +
-                                    "\" does not exist in the vega."));
+      auto referenced_table_name = getSourcedDataTableNameFromJSONObj(data_item_loc);
+      auto itr =
+          std::find_if(data_table_indices.begin(),
+                       data_table_indices.end(),
+                       [&](size_t index) -> bool {
+                         if (all_data_elements[index].name == referenced_table_name) {
+                           return true;
+                         }
+                         return false;
+                       });
+      RUNTIME_EX_ASSERT(itr != data_table_indices.end(),
+                        "Failed to find DataTable \'" + referenced_table_name +
+                            "\' referenced by SourceDataTable \'" + data_element.name +
+                            "\'");
 
-          build_data_table(*data_metadata_itr, force_multi_layer_data_update);
-          sourced_names.insert(sourced_table_name);
-        }
-
-        if (!force_multi_layer_data_update) {
-          // if the dependency data table was updated/replaced, we need to force
-          // update the sourced data table so that the vega transforms are rebuilt
-          // even tho they might not have changed in the vega. We'll iterate through
-          // the to-be-fired data events looking for the dependency. If a
-          // replace/update event for the dependency is found, we'll force update the
-          // sourced table.
-          if (data_events.contains(sourced_table_name)) {
-            force = true;
-          }
-        }
-      }
-
-      build_data_table(data_element, force_multi_layer_data_update || force);
+      // if the dependency data table was updated/replaced, we need to force
+      // update the sourced data table so that the vega transforms are rebuilt
+      // even tho they might not have changed in the vega. We'll iterate through
+      // the to-be-fired data events looking for the dependency. If a
+      // replace/update event for the dependency is found, we'll force update the
+      // sourced table.
+      bool force_update = force_multi_layer_data_update ||
+                          data_table_queues.isTableInNotifyQueue(referenced_table_name);
+      create_or_update_data_table(data_element, force_update);
     }
 
     // now remove any unused tables that may be lingering around
@@ -326,22 +337,29 @@ VegaParser::DataEvents VegaParser::parseData(const JSONLocation& root_loc) {
       auto data_table_json =
           std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);
-      data_events.push_back(data_table_json, RefEventType::kRemove);
+      data_table_queues.addToNotifyQueue(data_table_json, RefEventType::kRemove);
       ctx_.vega_elements_->getDataTableMap().erase(unvisited_name);
     }
   } else {
+    //
+    // No data elements in Vega, clear existing DataTables
+    //
     auto& data_table_map = ctx_.vega_elements_->getDataTableMap();
     for (auto kv : data_table_map) {
       auto data_table = ctx_.getDataTable(kv->getNameRef());
       auto data_table_json =
           std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       CHECK(data_table_json);
-      data_events.push_back(data_table_json, RefEventType::kRemove);
+      data_table_queues.addToNotifyQueue(data_table_json, RefEventType::kRemove);
     }
     data_table_map.clear();
   }
 
-  return data_events;
+  //
+  // Run queries and update SourceDataTables
+  //
+  data_table_queues.processQueryQueue();
+  data_table_queues.processSourceTableQueue();
 }
 
 VegaParser::ProjectionEvents VegaParser::parseProjections(const JSONLocation& root_loc) {
@@ -556,7 +574,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
     parseViewRenderOptions(root_loc);
 
     // Data table (DataRef in context)
-    auto data_events = parseData(root_loc);
+    parseData(root_loc);
 
     // Projections
     auto projection_events = parseProjections(root_loc);
@@ -572,7 +590,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
     ctx_.json_cache_ = std::move(json_document);
 
     // broadcast notification events so dependencies are cleaned and validated
-    data_events.notify();
+    ctx_.getDataTableQueues().processNotifyQueue();
     projection_events.notify();
     scale_events.notify();
 

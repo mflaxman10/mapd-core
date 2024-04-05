@@ -9,6 +9,8 @@
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/QueryDataTableSQL.h"
 #include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Interface/RenderQueryExecuteData.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Types.h"
@@ -22,7 +24,9 @@ namespace QueryRenderer {
 // Mix-in base class for DataTables that are driven by Sql
 // Also provides the Json interface for VegaParser
 //
-class BaseQueryDataTableSQLJSON : public JSONRefObject {
+class BaseQueryDataTableSQLJSON
+    : public JSONRefObject,
+      public std::enable_shared_from_this<BaseQueryDataTableSQLJSON> {
  public:
   BaseQueryDataTableSQLJSON(QueryRendererContext& ctx,
                             const std::string& name,
@@ -32,6 +36,9 @@ class BaseQueryDataTableSQLJSON : public JSONRefObject {
   ~BaseQueryDataTableSQLJSON() override;
 
   QueryDataTableSQL& getQuerySQL() { return query_sql_; }
+  RenderQuerySpecialtyType getRenderQuerySpecialtyType() const {
+    return render_query_type_;
+  }
 
   // Layouts
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const {
@@ -48,23 +55,24 @@ class BaseQueryDataTableSQLJSON : public JSONRefObject {
   }
 
   // Results
+  void setQueryResult(const std::string& sql_query, RenderQueryExecuteData& query_result);
   const ResultSet* getResultSet() const { return render_query_result_.result_set.get(); }
 
   inline bool isNonInSitu() const { return render_query_result_.isNonInSitu(); }
 
   // Json parsing
   virtual bool jsonNeedsUpdating() const { return false; }
-  bool updateFromJSONObj(const JSONLocation& json_loc, const bool force_update = false);
-  // Post-create init Sql and internals, and run query if needed
-  void initFromJSONObjAndRunQuery(const JSONLocation& json_loc);
+
+  // Post-create init Sql and internals
+  void initFromJSONObjAndQueueQuery(const JSONLocation& json_loc);
+
+  // returns pair<should run query, should notify>
+  bool updateFromJSONObjAndQueueQuery(const JSONLocation& json_loc,
+                                      const bool force_update = false);
 
  protected:
   void addNonInSituResultsToHitTestCache(const std::string& sql_query,
                                          RenderQueryOutput render_query_output);
-  bool executeQuery(
-      const JSONLocation* json_loc,
-      const OptionalStr& sql_query_override = std::nullopt,
-      const heavyai::InSituFlags insitu_flags = heavyai::InSituFlags::kInSitu);
 
   // Json serialization
   void toJSONInternal(rapidjson::Value& obj,
@@ -93,22 +101,23 @@ class BaseQueryDataTableSQLJSON : public JSONRefObject {
 
   // Update other internals, returning true if query should execute
   virtual bool updateFromJSONObjInternal(const JSONLocation& json_loc,
-                                         bool do_execute_query,
-                                         const bool force_update = false) = 0;
+                                         bool do_execute_query) = 0;
   virtual bool isInternalCacheUpToDate() { return true; }
 
-  virtual bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
-                                        const JSONLocation* json_loc,
-                                        const heavyai::InSituFlags insitu_flags) {
-    return false;
-  }
+  virtual bool queueQuery(const JSONLocation* json_loc,
+                          const heavyai::InSituFlags insitu_flags) = 0;
+
+  virtual void postRunQuery(bool did_query_execute) = 0;
+
   void clear();
   void clearQueryCache();
+  void clearLayouts();
   void compareLayoutsAndUpdateChangedFlags(const QDTLayoutChangedFlags layout_change_type,
                                            const QueryDataLayout* orig_layout,
                                            const QueryDataLayout* curr_layout);
 
   friend class QueryRendererContext;
+  friend class QueryDataTableQueues;
 };
 
 }  // namespace QueryRenderer

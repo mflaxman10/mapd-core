@@ -21,7 +21,6 @@ class VegaParser {
  private:
   QueryRendererContext& ctx_;
 
-  using DataEvents = NotifyRefEventQueue<QueryDataTableSQLJSONShPtr>;
   using ProjectionEvents = NotifyRefEventQueue<ProjectionShPtr>;
   using ScaleEvents = NotifyRefEventQueue<ScaleShPtr>;
 
@@ -29,7 +28,7 @@ class VegaParser {
 
   void parseMetadata(const JSONLocation& root_loc);
   void parseViewRenderOptions(const JSONLocation& root_loc);
-  DataEvents parseData(const JSONLocation& root_loc);
+  void parseData(const JSONLocation& root_loc);
   ProjectionEvents parseProjections(const JSONLocation& root_loc);
   ScaleEvents parseScales(const JSONLocation& root_loc);
   void parseMarks(const JSONLocation& root_loc);

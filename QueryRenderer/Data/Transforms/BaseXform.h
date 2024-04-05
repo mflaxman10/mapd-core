@@ -39,6 +39,8 @@ class BaseXform : public BaseDataTable {
     return data_layout_;
   }
 
+  virtual void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) = 0;
+
  protected:
   BaseXform(const QueryRendererContext& ctx, const BaseDataTableShPtr& data)
       : BaseDataTable(DataInputFormat::kTransformed, DataOutputFormat::kRows)
@@ -52,7 +54,6 @@ class BaseXform : public BaseDataTable {
 
  private:
   void initializeInternal(const XformShPtr& ptr, const JSONLocation& obj_loc);
-  virtual void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) = 0;
   bool update(const GlobalRenderContext& global_ctx) final;
   void markAggOpsDirtyAfterRenderStep(const std::string& evaluator_name);
   virtual void markAggOpsDirtyAfterRenderStepInternal(

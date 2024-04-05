@@ -70,6 +70,8 @@ set(QUERY_RENDERER_SOURCES
   Data/Utils.cpp
   Data/EmbeddedDataUtils.cpp
   Data/Types.cpp
+  Data/QueryDataTableQueues.cpp
+
   Data/Transforms/Enums.cpp
   Data/Transforms/Utils.cpp
   Data/Transforms/BaseXform.cpp

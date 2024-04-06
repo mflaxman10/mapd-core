@@ -55,7 +55,7 @@ class SqlQueryMeshDataTableJSON : public BaseDataTable, public BaseQueryDataTabl
   void postRunQuery(bool did_query_execute) final;
 
   // from BaseDataTable
-  bool update(const GlobalRenderContext& global_ctx) final;
+  bool update() final;
 };
 
 }  // namespace QueryRenderer

@@ -66,7 +66,7 @@ class EmbeddedLineDataTable : public BaseLineDataTable, public BaseEmbeddedDataT
   ColumnMap columns_;
 
   // from BaseDataTable
-  bool update(const GlobalRenderContext& global_ctx) final;
+  bool update() final;
 
   // local methods
   void buildLineRowsFromJSONObj(const JSONLocation& json_loc);

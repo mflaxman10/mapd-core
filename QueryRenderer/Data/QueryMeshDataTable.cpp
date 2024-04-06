@@ -10,7 +10,6 @@
 #include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
-#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "Shared/StringTransform.h"
@@ -216,7 +215,7 @@ void SqlQueryMeshDataTableJSON::postRunQuery(bool did_query_execute) {
   gpu_resources_->initGpuResourcesFromBuffers(ctx_.getGlobalContext(), name_);
 }
 
-bool SqlQueryMeshDataTableJSON::update(const GlobalRenderContext& global_ctx) {
+bool SqlQueryMeshDataTableJSON::update() {
   // no-op, data should have been generated in updateFromJSONObjInternal
   return false;
 }

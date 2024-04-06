@@ -1,7 +1,6 @@
 #pragma once
 
 #include <memory>
-#include <optional>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
@@ -9,7 +8,6 @@
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/QueryDataTableSQL.h"
 #include "QueryRenderer/Data/Types.h"
-#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Interface/RenderQueryExecuteData.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/JSONRefObject.h"

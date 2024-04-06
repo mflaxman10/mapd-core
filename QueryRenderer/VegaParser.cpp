@@ -163,7 +163,6 @@ void VegaParser::parseViewRenderOptions(const JSONLocation& root_loc) {
 
 void VegaParser::parseData(const JSONLocation& root_loc) {
   RENDER_LOG_SCOPE();
-  ctx_.resetDataTableStates();
   auto& data_table_queues = ctx_.getDataTableQueues();
 
   auto data_loc =
@@ -559,6 +558,9 @@ void VegaParser::parseInternal(const std::string& json_str) {
 
   JSONLocation root_loc(
       ctx_.getRenderSessionKey(), json_document.get(), rapidjson::Pointer());
+
+  // Reset data table update state flags
+  ctx_.resetDataTableStates();
 
   // Check if the json cache is either empty or not equivalent to json_document
   // Also check if a data table member invalidates the json (jsonNeedsUpdating)

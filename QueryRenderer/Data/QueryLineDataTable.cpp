@@ -7,7 +7,6 @@
 #include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
 #include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Utils.h"
-#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "Shared/StringTransform.h"
 
@@ -320,7 +319,7 @@ void SqlQueryLineDataTableJSON::postRunQuery(bool did_query_execute) {
       ctx_.getGlobalContext(), use_index_buffer, name_);
 }
 
-bool SqlQueryLineDataTableJSON::update(const GlobalRenderContext& globalContext) {
+bool SqlQueryLineDataTableJSON::update() {
   auto json_obj = ctx_.getJSONObj(json_path_);
   CHECK(json_obj.isValid());
   return queueQuery(&json_obj, render_query_result_.getInSituFlags());

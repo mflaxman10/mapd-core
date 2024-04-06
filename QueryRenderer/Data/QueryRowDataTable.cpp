@@ -6,7 +6,6 @@
 #include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Data/QueryDataTableQueues.h"
 #include "QueryRenderer/Data/Types.h"
-#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 
 using ::gfx::BufferAttrType;
@@ -197,7 +196,7 @@ void SqlQueryRowDataTableJSON::postRunQuery(bool did_query_execute) {
   }
 }
 
-bool SqlQueryRowDataTableJSON::update(const GlobalRenderContext& global_ctx) {
+bool SqlQueryRowDataTableJSON::update() {
   RENDER_LOG_SCOPE();
   bool will_query_run = false;
   if (is_update_pending_) {

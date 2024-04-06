@@ -70,7 +70,7 @@ class EmbeddedRowDataTable : public BaseRowDataTable, public BaseEmbeddedDataTab
   ColumnMap columns_;
 
   // from BaseDataTable
-  bool update(const GlobalRenderContext& global_ctx) final;
+  bool update() final;
 
   // local methods
   void buildColumnsFromJSONObj(const JSONLocation& json_loc, bool build_id_column);

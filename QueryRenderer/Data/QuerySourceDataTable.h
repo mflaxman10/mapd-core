@@ -126,7 +126,7 @@ class QuerySourceDataTable : public BaseDataTable, public BaseQueryDataTableSQLJ
                                  bool do_execute_query) final;
   bool queueQuery(const JSONLocation* json_loc,
                   const heavyai::InSituFlags insitu_flags) final;
-  bool update(const GlobalRenderContext& globalContext) final;
+  bool update() final;
   void postRunQuery(bool did_query_execute) final {}
 
   void markAggXformsDirtyAfterRenderStep() {

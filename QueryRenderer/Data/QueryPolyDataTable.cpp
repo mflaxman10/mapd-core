@@ -724,7 +724,7 @@ void SqlQueryPolyDataTableJSON::postRunQuery(bool did_query_execute) {
   gpu_resources_->initGpuResourcesFromBuffers(ctx_.getGlobalContext(), name_);
 }
 
-bool SqlQueryPolyDataTableJSON::update(const GlobalRenderContext& global_ctx) {
+bool SqlQueryPolyDataTableJSON::update() {
   // TODO(croot): only need to execute the query when
   // the query has changed -- which is currently handled in
   // BaseQueryDataTableSQLJSON::updateFromJSONObjAndQueueQuery, but what if the

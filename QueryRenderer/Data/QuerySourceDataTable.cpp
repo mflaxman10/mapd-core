@@ -167,7 +167,7 @@ bool QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_lo
   return false;  // no query to run
 }
 
-bool QuerySourceDataTable::update(const GlobalRenderContext& global_ctx) {
+bool QuerySourceDataTable::update() {
   return false;  // noop. No additional gpu resources needed here
 }
 

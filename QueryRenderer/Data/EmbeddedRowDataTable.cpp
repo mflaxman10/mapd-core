@@ -6,7 +6,6 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
-#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/TypeUtils.h"
 
@@ -28,7 +27,7 @@ EmbeddedRowDataTable::EmbeddedRowDataTable(QueryRendererContext& ctx,
     , vbo_type_{vbo_type}
     , num_rows_{0}
     , gpu_resources_{std::make_unique<RowDataTableGpuResources>(input_format)} {
-  update(ctx.getGlobalContext());
+  update();
   buildColumnsFromJSONObj(json_loc, build_id_column);
 }
 
@@ -422,8 +421,8 @@ EmbeddedRowDataTable::createVBOData() const {
   return std::make_pair(nullptr, std::make_pair(nullptr, 0));
 }
 
-bool EmbeddedRowDataTable::update(const GlobalRenderContext& global_ctx) {
-  gpu_resources_->initGpuResourcesFromBuffers(global_ctx, nullptr);
+bool EmbeddedRowDataTable::update() {
+  gpu_resources_->initGpuResourcesFromBuffers(ctx_.getGlobalContext(), nullptr);
   return false;  // the data has not been updated at this point, so returning false
 }
 

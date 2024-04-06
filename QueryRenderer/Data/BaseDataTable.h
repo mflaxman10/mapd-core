@@ -75,7 +75,7 @@ class BaseDataTable {
   // NOTE: During vega parsing SQLJSON implementations also call runQueryAndInitResources,
   // so the first time a vega is rendered we need protect against double query execution
   //
-  virtual bool update(const GlobalRenderContext& global_ctx) = 0;
+  virtual bool update() = 0;
 
   friend class QueryRendererContext;
   friend class VegaParser;

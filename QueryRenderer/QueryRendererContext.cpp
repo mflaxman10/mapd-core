@@ -99,7 +99,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   for (auto data_table : vega_elements_->getDataTableMap()) {
     auto base_data_table = std::dynamic_pointer_cast<BaseDataTable>(data_table);
     CHECK(base_data_table);
-    if (base_data_table->update(getGlobalContext())) {
+    if (base_data_table->update()) {
       auto data_table_json =
           std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_table);
       if (data_table_json) {
@@ -224,6 +224,7 @@ std::optional<int> QueryRendererContext::getDataIndex(
 }
 
 void QueryRendererContext::resetDataTableStates() {
+  RENDER_LOG_SCOPE();
   data_table_queues_->clear();
   for (auto data_table : vega_elements_->getDataTableMap()) {
     data_table->resetStateFlags();

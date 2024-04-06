@@ -73,6 +73,7 @@ bool BaseQueryDataTableSQLJSON::updateFromJSONObjAndQueueQuery(
 }
 
 void BaseQueryDataTableSQLJSON::resetStateFlags() {
+  RENDER_LOG_SCOPE();
   is_update_pending_ = true;
   layout_changed_flags_ = QDTLayoutChangedFlags::kNone;
 }

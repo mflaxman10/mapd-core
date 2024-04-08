@@ -5,6 +5,7 @@
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "Shared/Rendering/HitTestTypes.h"
+#include "Shared/sqltypes.h"
 #include "ThriftHandler/DBHandler.h"
 
 namespace {
@@ -67,7 +68,8 @@ void build_query_infos(const QueryRenderer::TargetEntries& result_targets,
                        const std::string& query_str,
                        const bool is_projection_query,
                        const bool has_rows,
-                       std::function<void()> populate_trow,
+                       std::function<void()> populate_return_column,
+                       std::function<void(const std::string&)> invalidate_return_column,
                        size_t& result_target_idx,
                        HitTestProjectionQueryInfo& query_info) {
   // check for col_name being a projection "something AS x"
@@ -176,7 +178,7 @@ void build_query_infos(const QueryRenderer::TargetEntries& result_targets,
   if (has_rows && have_results_for_column) {
     // Found the column in the generated results, so convert it
     // into the return format expected
-    populate_trow();
+    populate_return_column();
   } else if (is_projection_query) {
     // TODO(croot): handle custom projections of existing columns. For
     // example, if the original SQL was something like this: "SELECT lon as x,
@@ -230,9 +232,11 @@ void build_query_infos(const QueryRenderer::TargetEntries& result_targets,
                                       });
 
         if (table_itr == all_table_info.end()) {
-          throw std::runtime_error("Cannot find the column " + col_name +
-                                   " in any of the hit-test tables from query \"" +
-                                   query_str + "\".");
+          LOG(WARNING) << "Cannot find the column '" << col_name
+                       << "' in any of the hit-test tables from query '" << query_str
+                       << "'.";
+          invalidate_return_column(col_name);
+          return;
         }
         table_ptr_to_use = &(*table_itr);
       }
@@ -240,8 +244,9 @@ void build_query_infos(const QueryRenderer::TargetEntries& result_targets,
       query_info.projections.push_back(original_projection);
     }
   } else {
-    throw std::runtime_error("Cannot find column " + col_name +
-                             " in hit-test cache for query \"" + query_str + "\".");
+    LOG(WARNING) << "Cannot find column '" << col_name
+                 << "' in hit-test cache for query '" << query_str << "'.";
+    invalidate_return_column(col_name);
   }
 }
 
@@ -396,7 +401,7 @@ void RenderHandler::Impl::getResultRowForPixelLocal(
   // so to avoid having to ALSO pass all this different stuff into
   // build_query_infos(), define it as a lambda here and pass in the
   // lambda to be called if needed
-  auto populate_trow = [&]() {
+  auto populate_return_column = [&]() {
     if (ret.row_set.row_desc.empty()) {
       ret.row_set.row_desc.resize(num_queries);
     }
@@ -438,6 +443,34 @@ void RenderHandler::Impl::getResultRowForPixelLocal(
     }
   };
 
+  // the equivalent of the above, but mark the value as invalid
+  auto invalidate_return_column = [&](const std::string& col_name) {
+    static const NullableString kRETURN_STRING{
+        "$HEAVYAI_ERROR_COLUMN_NOT_FOUND_IN_HIT_TEST_CACHE$"};
+    static const SQLTypeInfo kRETURN_TYPEINFO(kTEXT);
+
+    if (ret.row_set.row_desc.empty()) {
+      ret.row_set.row_desc.resize(num_queries);
+    }
+    ret.row_set.row_desc[query_idx] = ThriftSerializers::target_meta_info_to_thrift(
+        TargetMetaInfo(col_name, kRETURN_TYPEINFO), query_idx);
+
+    if (column_format) {
+      if (ret.row_set.columns.empty()) {
+        ret.row_set.columns.resize(num_queries);
+      }
+      TColumn tcol;
+      db_handler_->value_to_thrift_column(kRETURN_STRING, kRETURN_TYPEINFO, tcol);
+      ret.row_set.columns[query_idx] = tcol;
+    } else {
+      if (trow.cols.empty()) {
+        trow.cols.resize(num_queries);
+      }
+      trow.cols[query_idx] =
+          db_handler_->value_to_thrift(kRETURN_STRING, kRETURN_TYPEINFO);
+    }
+  };
+
   std::vector<HitTestProjectionQueryInfo> hit_test_projection_query_infos(num_queries);
 
   // iterate through the columns requested by the user, and look for
@@ -453,7 +486,8 @@ void RenderHandler::Impl::getResultRowForPixelLocal(
                       query_str,
                       is_projection_query,
                       has_rows,
-                      populate_trow,
+                      populate_return_column,
+                      invalidate_return_column,
                       result_target_idx,
                       hit_test_projection_query_infos[query_idx]);
   }

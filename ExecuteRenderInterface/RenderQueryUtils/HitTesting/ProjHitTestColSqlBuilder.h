@@ -95,6 +95,8 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
 
   std::string visitCardinality(const Analyzer::CardinalityExpr* cardinality) const final;
 
+  std::string visitDotProduct(const Analyzer::DotProductExpr* dot_product) const final;
+
   std::string visitLikeExpr(const Analyzer::LikeExpr* expr) const final;
 
   std::string visitRegexpExpr(const Analyzer::RegexpExpr* expr) const final;

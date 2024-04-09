@@ -423,6 +423,11 @@ std::string ProjHitTestColSqlBuilder::visitCardinality(
   THROW_UNSUPPORTED_VISITOR_ERROR(cardinality);
 }
 
+std::string ProjHitTestColSqlBuilder::visitDotProduct(
+    const Analyzer::DotProductExpr* dot_product) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(dot_product);
+}
+
 std::string ProjHitTestColSqlBuilder::visitLikeExpr(
     const Analyzer::LikeExpr* expr) const {
   std::string like_expr_str =

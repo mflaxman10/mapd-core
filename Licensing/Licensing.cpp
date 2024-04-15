@@ -174,7 +174,8 @@ std::string get_cpu_id(uint32_t level, bool skip_ebx_output) {
     }
     cpu_id += "-" + std::to_string(ecx) + "-" + std::to_string(edx);
   } else {
-    LOG(ERROR) << "Could not get CPU information for " << level << ", result: " << result;
+    LOG(WARNING) << "Could not get CPU information for " << level
+                 << ", result: " << result;
   }
   return cpu_id;
 }
@@ -204,12 +205,13 @@ std::string sha256_hash_text(const std::string& plain_text) {
 // implementation details.
 std::string get_file_content(const std::string& file_path, int32_t file_id) {
   if (!std::filesystem::exists(file_path)) {
-    LOG(ERROR) << "File does not exist. File id: " << file_id;
+    LOG(WARNING) << "File does not exist. File id: " << file_id;
     return {};
   }
   std::ifstream file{file_path};
   if (!file.good()) {
-    LOG(ERROR) << "An error occurred when attempting to open file. File id: " << file_id;
+    LOG(WARNING) << "An error occurred when attempting to open file. File id: "
+                 << file_id;
     return {};
   }
   return {std::istream_iterator<char>{file}, {}};

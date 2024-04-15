@@ -1,4 +1,4 @@
-FROM docker-internal.mapd.com/mapd/core-build-ubuntu2004-cuda11.8
+FROM docker-internal.mapd.com/mapd/core-build-ubuntu2004-cuda12.2
 
 # Manually rotate repository signing keys https://forums.developer.nvidia.com/t/notice-cuda-linux-repository-key-rotation/212772
 RUN rm /etc/apt/sources.list.d/cuda.list \
@@ -56,8 +56,6 @@ RUN mkdir -p /var/lib/odbc-fsi-dev/
 RUN sqlite3 /var/lib/odbc-fsi-dev/test_db.sqlite
 
 RUN echo "source /usr/local/mapd-deps/mapd-deps.sh" >> /root/.bashrc
-
-RUN echo "LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu:\${LD_LIBRARY_PATH}" >> /root/.bashrc
 
 # Fix redshift missing symbol error:
 # [Amazon][ODBC] (11560) Unable to locate SQLGetPrivateProfileString function

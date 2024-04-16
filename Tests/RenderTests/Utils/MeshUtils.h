@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -9,11 +8,9 @@
 
 #include <glm/mat4x4.hpp>
 
-#include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

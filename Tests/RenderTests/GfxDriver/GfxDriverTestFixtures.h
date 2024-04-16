@@ -60,15 +60,12 @@
 
 #include <gtest/gtest.h>
 
-#include <chrono>
 #include <numeric>
 
-#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
-#include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
 using namespace gfx;
 using DeviceContextVector = std::vector<DeviceContextUqPtr>;

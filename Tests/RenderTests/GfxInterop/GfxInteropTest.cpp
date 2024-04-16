@@ -11,10 +11,8 @@
 #include "GfxDriver/Resources/BufferAllocator.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
-#include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
-#include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
 
 namespace GfxInteropTests {

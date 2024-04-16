@@ -3,6 +3,8 @@
 #include <boost/program_options.hpp>
 #include <iostream>
 
+#include "GfxDriver/DriverInstance.h"
+
 namespace gfx {
 
 WSIAppOptions::WSIAppOptions() {

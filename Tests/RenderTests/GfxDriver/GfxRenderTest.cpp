@@ -22,7 +22,6 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
-#include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Shared/measure.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"

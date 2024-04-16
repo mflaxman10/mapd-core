@@ -1,11 +1,9 @@
 #pragma once
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/Vulkan/WSI/ImGuiBridge.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
-#include "GfxDriver/WSI/Enums.h"
 #include "GfxDriver/WSI/WindowSystemIntegration.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 

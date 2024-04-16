@@ -7,7 +7,6 @@
 #include <glm/vec4.hpp>
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/Vulkan/WSI/ImGuiBridge.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/Material.h"

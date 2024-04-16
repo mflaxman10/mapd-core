@@ -2,7 +2,6 @@
 
 #include <iostream>
 #include <sstream>
-#include <tuple>
 #include <vector>
 
 #include <imgui/imgui.h>
@@ -10,7 +9,6 @@
 
 #include "GfxDriver/Colors/GlmUtils.h"
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/Vulkan/WSI/ImGuiBridge.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Math/Matrix2d.h"
@@ -23,6 +21,7 @@
 #include "GfxDriver/Utils/NoiseUtils.h"
 #include "GfxDriver/WSI/WindowSystemIntegration.h"
 #include "Logger/Logger.h"
+#include "QueryRenderer/Marks/Enums.h"
 #include "QueryRenderer/Marks/WindBarbDefinitions.h"
 #include "Shared/measure.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"

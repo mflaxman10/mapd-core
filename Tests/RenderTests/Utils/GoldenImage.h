@@ -5,7 +5,7 @@
 
 #include <gtest/gtest.h>
 
-#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Enums.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 
 //

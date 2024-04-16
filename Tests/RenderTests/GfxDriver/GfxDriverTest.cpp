@@ -4,20 +4,16 @@
 #include <set>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 
-#include "GfxDriver/Commands/CommandExecutor.h"
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/Pipeline/Pipeline.h"
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/SinkedPtr.h"

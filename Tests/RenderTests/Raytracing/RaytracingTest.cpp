@@ -1,19 +1,16 @@
 #include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
 
-#include <cmath>
 #include <memory>
 #include <random>
 #include <string>
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include <glm/gtx/transform.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/Pipeline/ShaderBindingTable.h"
 #include "GfxDriver/Render/Camera.h"
 #include "GfxDriver/Render/LightManager.h"
 #include "GfxDriver/Render/PBRMaterialManager.h"
@@ -22,7 +19,6 @@
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Utils/NoiseUtils.h"
-#include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 #include "Tests/RenderTests/Utils/ShaderUtils.h"

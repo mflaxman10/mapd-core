@@ -2,8 +2,8 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RelScanTree.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderRelAlgUtils.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
 #include "GfxDriver/RenderLogger.h"
 #include "QueryEngine/RelAlgDag.h"
@@ -830,66 +830,19 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     sql_selected_tables = getReferencedTablesPostQueryRun(render_query_type);
   }
 
-  uint64_t num_rows{0};
-  if (render_info_.isInSitu()) {
-    switch (render_query_type) {
-      case RenderQuerySpecialtyType::kPolys: {
-        num_rows = RenderResultProcessor::renderGeoInSitu(
-            render_manager_,
-            RenderResultProcessor::InSituGeoRenderType::kPOLYGONS,
-            exe_result,
-            session_info,
-            data_loc,
-            render_info_);
-        break;
-      }
-      case RenderQuerySpecialtyType::kLines: {
-        num_rows = RenderResultProcessor::renderGeoInSitu(
-            render_manager_,
-            RenderResultProcessor::InSituGeoRenderType::kLINES,
-            exe_result,
-            session_info,
-            data_loc,
-            render_info_);
-        break;
-      }
-      case RenderQuerySpecialtyType::kNone: {
-        num_rows = RenderResultProcessor::renderPointsInSitu(render_info_);
-        break;
-      }
-      case RenderQuerySpecialtyType::kMesh2d: {
-        // Unreachable because all mesh2d rendering should be forced non-insitu
-        UNREACHABLE();
-        break;
-      }
-    }
-  } else {
-    // non-in-situ data
-    switch (render_query_type) {
-      case RenderQuerySpecialtyType::kPolys: {
-        num_rows = RenderResultProcessor::renderPolygonsNonInSitu(
-            render_manager_, exe_result, session_info, data_loc, render_info_);
-        break;
-      }
-      case RenderQuerySpecialtyType::kLines: {
-        num_rows = RenderResultProcessor::renderLinesNonInSitu(
-            render_manager_, exe_result, session_info, data_loc, render_info_);
-        break;
-      }
-      case RenderQuerySpecialtyType::kNone: {
-        num_rows = RenderResultProcessor::renderPointsNonInSitu(
-            render_manager_, exe_result, session_info, data_loc, render_info_);
-        break;
-      }
-      case RenderQuerySpecialtyType::kMesh2d: {
-        RUNTIME_EX_ASSERT(getServerRole() == ServerRole::kSingle,
-                          "Mesh2d rendering in distributed is not supported");
-        num_rows = RenderResultProcessor::processRasterMeshNonInsitu(
-            render_manager_, exe_result, raster_mesh_metadata_, *data_loc, render_info_);
-        break;
-      }
-    }
+  if (render_query_type == RenderQuerySpecialtyType::kMesh2d) {
+    RUNTIME_EX_ASSERT(getServerRole() == ServerRole::kSingle,
+                      "Mesh2d rendering in distributed is not supported");
   }
+
+  auto num_rows =
+      RenderResultProcessor::processExecuteQueryResults(render_manager_,
+                                                        exe_result,
+                                                        session_info,
+                                                        data_loc,
+                                                        render_query_type,
+                                                        render_info_,
+                                                        &raster_mesh_metadata_);
 
   render_timer.render_time_ms += timer_stop(result_processor_clock);
 

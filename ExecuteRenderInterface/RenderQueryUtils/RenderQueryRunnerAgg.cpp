@@ -4,7 +4,7 @@
 
 #include <rapidjson/document.h>
 
-#include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryResultProcessor.h"
 #include "ThriftHandler/DBHandler.h"
 
 namespace QueryRenderer {
@@ -101,26 +101,18 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
     sql_selected_tables = getReferencedTablesPostQueryRun(render_query_type);
   }
 
-  uint64_t num_rows{0};
   CHECK(!render_info_.isInSitu());
-  switch (render_query_type) {
-    case RenderQuerySpecialtyType::kPolys: {
-      num_rows = RenderResultProcessor::renderPolygonsNonInSitu(
-          render_manager_, exe_result, session_info, data_loc, render_info_);
-      break;
-    }
-    case RenderQuerySpecialtyType::kLines:
-      num_rows = RenderResultProcessor::renderLinesNonInSitu(
-          render_manager_, exe_result, session_info, data_loc, render_info_);
-      break;
-    case RenderQuerySpecialtyType::kNone:
-      num_rows = RenderResultProcessor::renderPointsNonInSitu(
-          render_manager_, exe_result, session_info, data_loc, render_info_);
-      break;
-    case RenderQuerySpecialtyType::kMesh2d:
-      THROW_RUNTIME_EX("Mesh2d rendering is not supported in distributed.");
-      break;
-  }
+  RUNTIME_EX_ASSERT(render_query_type != RenderQuerySpecialtyType::kMesh2d,
+                    "Mesh2d rendering in distributed is not supported");
+
+  auto num_rows =
+      RenderResultProcessor::processExecuteQueryResults(render_manager_,
+                                                        exe_result,
+                                                        session_info,
+                                                        data_loc,
+                                                        render_query_type,
+                                                        render_info_,
+                                                        &raster_mesh_metadata_);
 
   render_timer.render_time_ms += timer_stop(result_processor_clock);
 

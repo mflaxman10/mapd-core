@@ -1,8 +1,5 @@
 #pragma once
 
-#include <array>
-#include <string>
-
 #include "QueryRenderer/Data/Parsers/CrossSectionFormatJson.h"
 #include "QueryRenderer/Data/Parsers/RasterMeshFormatJson.h"
 

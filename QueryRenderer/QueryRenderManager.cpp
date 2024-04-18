@@ -587,9 +587,15 @@ struct QueryRenderManager::RendererStatusJSONWriter {
     // Vulkan
     status["driver_type"] =
         std::string(render_manager.gfx_context_->getPrimaryDriver().getName());
-    // MULTIPOINT enabled?
-    // depends purely on the availability of mesh shaders
-    status["multipoint_rendering_enabled"] = render_manager.canUseMeshShaders();
+    // direct geo rendering
+    status["direct_point_rendering_enabled"] = render_manager.canUseSlabAddressTable();
+    auto const will_use_mesh_shader =
+        render_manager.canUseSlabAddressTable() && render_manager.canUseMeshShaders();
+    status["direct_multipoint_rendering_enabled"] = will_use_mesh_shader;
+    status["direct_linestring_rendering_enabled"] = false;
+    status["direct_multilinestring_rendering_enabled"] = false;
+    status["direct_polygon_rendering_enabled"] = false;
+    status["direct_multipolygon_rendering_enabled"] = false;
     return status;
   }
 };
@@ -707,6 +713,10 @@ bool QueryRenderManager::generateTotalTrianglesForPPLL() const {
 
 bool QueryRenderManager::canUseMeshShaders() const {
   return global_context_->canUseMeshShaders();
+}
+
+bool QueryRenderManager::canUseSlabAddressTable() const {
+  return global_context_->canUseSlabAddressTable();
 }
 
 }  // namespace QueryRenderer

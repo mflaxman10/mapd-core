@@ -159,7 +159,8 @@ BaseMark::BaseMark(GeomType geom_type,
     , uniforms_dirty_{true}
     , prop_mark_facade_{std::make_unique<BaseMarkPropFacadeImpl>(*this)}
     , is_visible_{false}
-    , can_use_mesh_shader_{ctx.getGlobalContext().canUseMeshShaders()}
+    , can_render_with_mesh_shader_{ctx.getGlobalContext().canUseSlabAddressTable() &&
+                                   ctx.getGlobalContext().canUseMeshShaders()}
     , use_mesh_shader_{false} {
   initFromJSONObj(obj_loc, must_use_data_ref);
 }
@@ -1661,6 +1662,10 @@ void BaseMark::updateGeoPropInfoAndPropCompressionBits(
           auto const& ti = ai.type_info;
           // is it geo?
           if (IS_GEO(ti.get_type())) {
+            // check that we can handle geo types at all
+            if (!ctx_.getGlobalContext().canUseSlabAddressTable()) {
+              THROW_RUNTIME_EX("Direct geo rendering not supported with CUDA disabled");
+            }
             // check it's a supported geo type
             RUNTIME_EX_ASSERT(
                 supported_geo_types.find(ti.get_type()) != supported_geo_types.end(),
@@ -1716,7 +1721,7 @@ void BaseMark::updateSlabAddressTableAndPropCompressionBitsUniforms(
 
 void BaseMark::updateUseMeshShader(const std::set<SQLTypes> supported_geo_types) {
   if (supported_geo_types.find(geo_prop_info_.prop_type) != supported_geo_types.end()) {
-    RUNTIME_EX_ASSERT(can_use_mesh_shader_,
+    RUNTIME_EX_ASSERT(can_render_with_mesh_shader_,
                       "Rendering of " + to_string(geo_prop_info_.prop_type) +
                           " requires GPU Mesh Shader support");
     use_mesh_shader_ = true;

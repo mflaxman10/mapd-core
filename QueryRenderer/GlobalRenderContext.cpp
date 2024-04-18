@@ -315,10 +315,8 @@ void GlobalRenderContext::initCachesAndResources(
       pipelines.std_dev_pipeline->create();
     }
 
-    // geo count (only if mesh shaders are available)
-    if (getGfxContext().queryDeviceCapabilities(
-            gfx::DeviceCapabilityBits::kMeshShaders |
-            gfx::DeviceCapabilityBits::kTaskShaders)) {
+    // geo count (only if required functionality is available)
+    if (canUseSlabAddressTable() && canUseMeshShaders()) {
       gpu_data->geo_count_resources_ =
           std::make_unique<gfx::GeoCountResources>(gfx_context_, rsrc_mgr);
     }
@@ -769,6 +767,15 @@ bool GlobalRenderContext::generateTotalTrianglesForPPLL() const {
 bool GlobalRenderContext::canUseMeshShaders() const {
   return getGfxContext().queryDeviceCapabilities(gfx::DeviceCapabilityBits::kMeshShaders |
                                                  gfx::DeviceCapabilityBits::kTaskShaders);
+}
+
+bool GlobalRenderContext::canUseSlabAddressTable() const {
+#ifdef HAVE_CUDA
+  return getGfxContext().queryDeviceCapabilities(
+      gfx::DeviceCapabilityBits::kBufferDeviceAddress);
+#else
+  return false;
+#endif
 }
 
 void GlobalRenderContext::updateSlabAddressTableAndBuffers(const int gpu_id) {

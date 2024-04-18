@@ -315,7 +315,7 @@ class BaseMark {
 
   GeoPropInfo geo_prop_info_;
 
-  const bool can_use_mesh_shader_;
+  const bool can_render_with_mesh_shader_;
   bool use_mesh_shader_;
 
   friend class QueryRendererContext;

@@ -168,6 +168,7 @@ class QueryRenderManager {
   bool alwaysGenerateBoundsForPolyRendering() const;
   bool generateTotalTrianglesForPPLL() const;
   bool canUseMeshShaders() const;
+  bool canUseSlabAddressTable() const;
 
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;

@@ -667,7 +667,7 @@ GpuId GlobalRenderContext::getLeastSubscribedGpuId() const {
   for (auto const& gpu_data : gpu_data_map_) {
     auto mem_info = gpu_data->getDeviceContext().getMemoryBudget();
     if (mem_info.available > max_free) {
-      best_gpu = gpu_data->getGpuId();
+      best_gpu = gpu_data->getGpuId() - getStartGpuId();
       max_free = mem_info.available;
     }
   }

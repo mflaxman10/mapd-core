@@ -1,6 +1,5 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 
-#include <map>
 #include <set>
 
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
@@ -8,6 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 
 namespace gfx {
 

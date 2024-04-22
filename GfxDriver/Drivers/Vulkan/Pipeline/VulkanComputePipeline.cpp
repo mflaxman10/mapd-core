@@ -1,7 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "Logger/Logger.h"

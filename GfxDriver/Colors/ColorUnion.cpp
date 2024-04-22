@@ -1,5 +1,7 @@
 #include "ColorUnion.h"
 
+#include "GfxDriver/Colors/Utils.h"
+
 namespace gfx {
 
 template <typename Rtn, typename... Args1, typename... Args2>

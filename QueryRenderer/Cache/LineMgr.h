@@ -7,6 +7,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "QueryRenderer/Data/Parsers/SqlQueryLineFormatJson.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/PerGpuData.h"
 
 namespace CudaMgr_Namespace {

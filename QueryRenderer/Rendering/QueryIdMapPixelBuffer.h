@@ -1,7 +1,5 @@
 #pragma once
 
-#include <memory>
-
 #include "GfxDriver/Resources/PixelBuffer2d.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 

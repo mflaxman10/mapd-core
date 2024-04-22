@@ -2,12 +2,10 @@
 
 #include <fcntl.h>
 
-#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
-#include "GfxDriver/Resources/ResourceManager.h"
 
 #define COUT_DEBUG 0
 #if COUT_DEBUG

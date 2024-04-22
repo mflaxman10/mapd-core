@@ -5,8 +5,10 @@
 #endif
 #include <thrust/device_ptr.h>
 
+#include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
+#include "QueryRenderer/QueryDataLayout.h"
 
 namespace QueryRenderer {
 

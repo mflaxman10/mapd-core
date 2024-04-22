@@ -7,7 +7,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-#include "GfxDriver/RenderError.h"
 
 namespace gfx {
 

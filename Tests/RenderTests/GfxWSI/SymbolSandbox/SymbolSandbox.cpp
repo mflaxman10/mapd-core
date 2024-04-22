@@ -8,7 +8,6 @@
 #include <imgui/imgui.h>
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/Vulkan/WSI/ImGuiBridge.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Math/Matrix2d.h"

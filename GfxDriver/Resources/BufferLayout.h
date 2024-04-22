@@ -8,6 +8,7 @@
 #include <boost/multi_index_container.hpp>
 
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/TypeGLSL.h"
 #include "GfxDriver/Types.h"
 

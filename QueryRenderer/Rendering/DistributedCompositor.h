@@ -1,10 +1,7 @@
 #pragma once
 
-#include <array>
-
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Types.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
 #include "QueryRenderer/Interface/Distributed/RawRenderData.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 

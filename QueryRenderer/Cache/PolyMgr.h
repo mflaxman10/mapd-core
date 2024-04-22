@@ -1,6 +1,5 @@
 #pragma once
 
-#include <memory>
 #include <mutex>
 #include <string>
 
@@ -8,7 +7,6 @@
 
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/Types.h"
-#include "Shared/ShapeDrawData.h"
 
 class ResultSet;
 

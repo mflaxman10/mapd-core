@@ -3,7 +3,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
-#include "QueryRenderer/Utils/NumericUtils.h"
+#include "GfxDriver/Colors/ColorUnion.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {

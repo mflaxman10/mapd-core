@@ -1,11 +1,10 @@
-#ifndef GFXDRIVER_COLORS_COLORINITIALIZER_H_
-#define GFXDRIVER_COLORS_COLORINITIALIZER_H_
+#pragma once
 
-#include "ColorHCL.h"
-#include "ColorHSL.h"
-#include "ColorLAB.h"
-#include "ColorRGBA.h"
-#include "Utils.h"
+#include "GfxDriver/Colors/ColorHCL.h"
+#include "GfxDriver/Colors/ColorHSL.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Colors/Utils.h"
 
 namespace gfx {
 
@@ -155,5 +154,3 @@ struct ColorInitializer {
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_COLORS_COLORINITIALIZER_H_

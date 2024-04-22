@@ -1,7 +1,5 @@
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 
-#include <cstring>
-
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"

@@ -5,7 +5,6 @@
 #include <memory>
 
 #include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
-#include "GfxDriver/TypeGLSL.h"
 
 namespace gfx {
 

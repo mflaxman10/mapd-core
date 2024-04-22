@@ -2,6 +2,8 @@
 
 #include <boost/algorithm/string.hpp>
 
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "QueryRenderer/Data/EmbeddedDataUtils.h"
 #include "QueryRenderer/Data/PolyData2d.h"
 #include "QueryRenderer/Data/PolyDataTableGpuResources.h"

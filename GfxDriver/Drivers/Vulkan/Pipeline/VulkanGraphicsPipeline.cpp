@@ -9,7 +9,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

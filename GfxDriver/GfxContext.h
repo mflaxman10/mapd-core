@@ -1,8 +1,5 @@
 #pragma once
 
-#include <map>
-#include <memory>
-
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/DeviceLimits.h"

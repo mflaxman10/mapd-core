@@ -1,5 +1,7 @@
 #include "QueryRenderer/Data/EmbeddedLineDataTable.h"
 
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryRendererContext.h"
 

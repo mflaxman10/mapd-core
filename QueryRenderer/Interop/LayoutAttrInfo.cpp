@@ -1,5 +1,8 @@
 #include "QueryRenderer/Interop/ThrustInteropBuffer/LayoutAttrInfo.h"
 
+#include "Logger/Logger.h"
+#include "QueryRenderer/Interop/LayoutAttrInfo.h"
+
 namespace QueryRenderer {
 
 QueryDataType LayoutAttrInfo::getTypeFromLayoutAttr(const LayoutAttrInfo& attr_info) {

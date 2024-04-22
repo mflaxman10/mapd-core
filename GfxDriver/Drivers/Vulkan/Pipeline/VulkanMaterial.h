@@ -7,8 +7,6 @@
 #include <map>
 #include <vector>
 
-#include "GfxDriver/ShaderCompiler/ShaderManager.h"
-
 namespace gfx {
 
 class VulkanShaderModule;

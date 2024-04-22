@@ -5,11 +5,10 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderCache.h"
 #include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
-#include "GfxDriver/ShaderCompiler/ShaderReflection.h"
+#include "GfxDriver/TypeGLSL.h"
 #include "Shared/EnumBitmaskOps.h"
 
 namespace gfx {

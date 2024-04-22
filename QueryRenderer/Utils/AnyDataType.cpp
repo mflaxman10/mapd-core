@@ -1,7 +1,6 @@
 #include "QueryRenderer/Utils/AnyDataType.h"
 
 #include "GfxDriver/Colors/ColorUnion.h"
-#include "GfxDriver/Colors/Utils.h"
 #include "QueryRenderer/Marks/Enums.h"
 
 namespace QueryRenderer {

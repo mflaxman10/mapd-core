@@ -13,7 +13,6 @@
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
-#include "QueryRenderer/Interface/RenderSessionKey.h"
 #include "QueryRenderer/RenderSession.h"
 #include "Shared/scope.h"
 

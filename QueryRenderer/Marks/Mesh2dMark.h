@@ -9,7 +9,7 @@ namespace QueryRenderer {
 class Mesh2dMark : public BaseMark {
  public:
   Mesh2dMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
-  ~Mesh2dMark() override = default;
+  ~Mesh2dMark() override;
 
   bool draw(const gfx::DeviceContext& device_ctx,
             const MarkPerGpuData& mark_gpu_data,

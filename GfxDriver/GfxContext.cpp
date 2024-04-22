@@ -3,10 +3,8 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/RenderDoc/RenderDoc.h"
-#include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Logger/Logger.h"
-#include "Shared/scope.h"
 
 namespace gfx {
 

@@ -2,12 +2,8 @@
 
 #include <cuda.h>
 
-#include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
-#include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -16,7 +12,6 @@
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/Rendering/Vulkan/VulkanTextureTransferContextCudaUtils.h"
 #include "Shared/nvtx_helpers.h"
-#include "Shared/scope.h"
 
 #define PROFILE_TRANSFER 0
 #define PRINT_BUFFER_INFO 0

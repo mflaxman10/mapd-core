@@ -1,8 +1,8 @@
-#ifndef GFXDRIVER_COLORS_COLORLAB_H_
-#define GFXDRIVER_COLORS_COLORLAB_H_
+#pragma once
 
 #include <regex>
-#include "BaseColor4f.h"
+
+#include "GfxDriver/Colors/BaseColor4f.h"
 
 namespace gfx {
 
@@ -139,5 +139,3 @@ class ColorLAB : public BaseColorPacked4f<details::ConvertL,
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_COLORS_COLORLAB_H_

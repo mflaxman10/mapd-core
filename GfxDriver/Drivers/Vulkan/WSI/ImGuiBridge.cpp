@@ -1,7 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/WSI/ImGuiBridge.h"
 
 #include <filesystem>
-#include <iostream>
 
 #include <GLFW/glfw3.h>
 #include <imgui/backends/imgui_impl_glfw.h>
@@ -295,7 +294,6 @@ void draw_input_help_table(const HelpInputTableGroup& group,
   if (do_header) {
     ImGui::TableHeadersRow();
   }
-  int row = 0;
   for (const auto& [mods, input, action] : group) {
     int column = 0;
     ImGui::TableNextRow();
@@ -307,8 +305,6 @@ void draw_input_help_table(const HelpInputTableGroup& group,
     ImGui::Text("%s", input.c_str());
     ImGui::TableSetColumnIndex(column++);
     ImGui::Text("%s", action.c_str());
-
-    row++;
   }
   ImGui::EndTable();
 }

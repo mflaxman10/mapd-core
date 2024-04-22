@@ -1,7 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
-#include "GfxDriver/RenderError.h"
 
 namespace gfx {
 

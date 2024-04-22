@@ -5,7 +5,6 @@
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
 
-#include "GfxDriver/TypeGLSL.h"
 #include "QueryRenderer/Data/EmbeddedPolyDataTable.h"
 #include "QueryRenderer/Data/EmbeddedRowDataTable.h"
 #include "QueryRenderer/Data/QuerySourceDataTable.h"

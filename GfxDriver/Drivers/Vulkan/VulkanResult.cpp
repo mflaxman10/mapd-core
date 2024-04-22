@@ -1,7 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 #include <sstream>
-#include <unordered_map>
 
 #include <vulkan/vk_enum_string_helper.h>
 

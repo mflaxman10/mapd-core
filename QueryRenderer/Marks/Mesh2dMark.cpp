@@ -1,5 +1,6 @@
 #include "QueryRenderer/Marks/Mesh2dMark.h"
 
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryMeshDataTable.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
@@ -33,6 +34,8 @@ Mesh2dMark::Mesh2dMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
 
   json_path_ = obj_loc.getPathRef();
 }
+
+Mesh2dMark::~Mesh2dMark() {}
 
 Mesh2dMark::operator std::string() const {
   return "Mesh2d " + std::string(ctx_.getRenderSessionKey());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
 using RenderTargetDesc = std::pair<gfx::PixelFormat, gfx::Framebuffer::Attachment>;

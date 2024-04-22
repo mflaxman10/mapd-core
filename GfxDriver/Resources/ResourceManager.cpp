@@ -1,7 +1,6 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 
 #include <algorithm>
-#include <iomanip>
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
@@ -13,7 +12,6 @@
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/Utils/LoggingUtils.h"
-#include "Shared/ShapeDrawData.h"
 
 #define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
 

@@ -1,7 +1,9 @@
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"

@@ -60,7 +60,6 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/Types.h"
 #include "Logger/Logger.h"
 
 namespace render_logger {

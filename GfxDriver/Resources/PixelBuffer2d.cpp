@@ -1,7 +1,6 @@
 #include "GfxDriver/Resources/PixelBuffer2d.h"
 
 #include "GfxDriver/RenderError.h"
-#include "GfxDriver/Resources/Buffer.h"
 
 namespace gfx {
 

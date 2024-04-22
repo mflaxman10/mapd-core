@@ -5,8 +5,6 @@
 
 #include <vulkan/vulkan.h>
 
-#include "GfxDriver/Types.h"
-
 namespace gfx {
 
 class VulkanWSI;

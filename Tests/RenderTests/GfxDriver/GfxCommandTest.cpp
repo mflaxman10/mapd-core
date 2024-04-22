@@ -4,6 +4,7 @@
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourcePtr.h"

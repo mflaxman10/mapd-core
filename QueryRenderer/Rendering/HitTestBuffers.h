@@ -1,7 +1,5 @@
 #pragma once
 
-#include <set>
-
 #include "GfxDriver/Objects/Array2d.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/Rendering/Types.h"

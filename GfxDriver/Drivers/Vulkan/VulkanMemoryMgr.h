@@ -10,8 +10,6 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Resources/SinkedPtr.h"
-#include "GfxDriver/Types.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

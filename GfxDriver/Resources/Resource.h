@@ -2,10 +2,8 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Types.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

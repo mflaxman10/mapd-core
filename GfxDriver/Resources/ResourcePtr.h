@@ -5,12 +5,7 @@
  */
 #pragma once
 
-#include <memory>
-#include <type_traits>
-
 #include "GfxDriver/Resources/SinkedPtr.h"
-#include "GfxDriver/Resources/Types.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

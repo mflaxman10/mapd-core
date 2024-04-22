@@ -7,24 +7,15 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/Pipeline/Pipeline.h"
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Texture.h"
-#include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"
-#include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/RenderAccumStats.h"
 #include "QueryRenderer/Scales/BaseScale.h"
-#include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"
-#include "QueryRenderer/Scales/Utils.h"
-#include "QueryRenderer/Utils/StringUtils.h"
-#include "Shared/scope.h"
 
 #define PROFILE_ACCUMULATION 0
 #define LOG_EXTENTS_VALUES 0

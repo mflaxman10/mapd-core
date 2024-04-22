@@ -2,6 +2,11 @@
 
 #include <boost/algorithm/string/join.hpp>
 
+#include "GfxDriver/Colors/ColorHCL.h"
+#include "GfxDriver/Colors/ColorHSL.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Colors/Utils.h"
 #include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/QueryRendererContext.h"

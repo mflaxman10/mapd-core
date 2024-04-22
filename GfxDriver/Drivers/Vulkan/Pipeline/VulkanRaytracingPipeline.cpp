@@ -1,11 +1,9 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanRaytracingPipeline.h"
 
-#include "GfxDriver/Drivers/Vulkan/Pipeline/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
-#include "GfxDriver/Drivers/Vulkan/VulkanPhysicalDevice.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace gfx {

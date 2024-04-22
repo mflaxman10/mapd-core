@@ -11,7 +11,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/AccelerationStructure.h"
-#include "GfxDriver/Resources/Buffer.h"
 #include "Shared/DebugOutputStream.h"
 
 #define DEBUG_PRINT_WRITER_INFO false

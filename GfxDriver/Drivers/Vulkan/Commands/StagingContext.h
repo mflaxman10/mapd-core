@@ -6,10 +6,8 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
-#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
 
 namespace gfx {

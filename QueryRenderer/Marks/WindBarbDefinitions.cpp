@@ -2,9 +2,6 @@
 
 #include <glm/glm.hpp>
 
-#include "Logger/Logger.h"
-#include "QueryRenderer/Marks/Enums.h"
-
 namespace QueryRenderer {
 
 void init_wind_barb_defs(WindBarbDefinitions& barb_defs) {

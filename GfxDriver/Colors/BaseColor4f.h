@@ -3,7 +3,6 @@
 #include <regex>
 
 #include "GfxDriver/Colors/Types.h"
-#include "GfxDriver/Colors/Utils.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/TypeGLSL.h"
 

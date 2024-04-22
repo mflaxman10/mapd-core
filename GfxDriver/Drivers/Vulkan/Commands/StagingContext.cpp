@@ -3,14 +3,11 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
-#include "GfxDriver/Drivers/Vulkan/VulkanPhysicalDevice.h"
-#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "Shared/scope.h"
 
 namespace gfx {

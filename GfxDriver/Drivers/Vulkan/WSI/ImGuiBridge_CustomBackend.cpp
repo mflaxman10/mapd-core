@@ -6,7 +6,6 @@
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 

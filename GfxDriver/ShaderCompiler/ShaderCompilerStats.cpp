@@ -1,6 +1,5 @@
 #include "GfxDriver/ShaderCompiler/ShaderCompilerStats.h"
 
-#include "GfxDriver/Utils/LoggingUtils.h"
 #include "GfxDriver/Utils/StatsUtils.h"
 #include "Logger/Logger.h"
 

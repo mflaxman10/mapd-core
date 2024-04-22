@@ -4,7 +4,7 @@
 #include "GfxDriver/Colors/ColorHSL.h"
 #include "GfxDriver/Colors/ColorLAB.h"
 #include "GfxDriver/Colors/ColorRGBA.h"
-#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Colors/Utils.h"
 #include "GfxDriver/TypeGLSL.h"
 
 namespace gfx {

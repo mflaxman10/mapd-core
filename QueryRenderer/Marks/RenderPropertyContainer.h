@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstdint>
 #include <map>
-#include <memory>
 #include <vector>
 
-#include "GfxDriver/Colors/ColorUnion.h"
 #include "QueryRenderer/Marks/BaseRenderProperty.h"
 #include "Shared/EnumBitmaskOps.h"
 

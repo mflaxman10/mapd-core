@@ -1,7 +1,6 @@
 #pragma once
 
 #include <set>
-#include <unordered_map>
 
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"

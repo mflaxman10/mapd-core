@@ -2,7 +2,6 @@
 
 #include <cuda.h>
 
-#include "QueryRenderer/Rendering/Types.h"
 #include "QueryRenderer/Rendering/Vulkan/VulkanTextureTransferContext.h"
 
 namespace QueryRenderer {

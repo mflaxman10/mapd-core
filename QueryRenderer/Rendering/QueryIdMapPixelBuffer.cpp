@@ -1,4 +1,5 @@
-#include "QueryIdMapPixelBuffer.h"
+#include "QueryRenderer/Rendering/QueryIdMapPixelBuffer.h"
+
 #include <GfxDriver/Enums.h>
 
 using ::gfx::PixelFormat;

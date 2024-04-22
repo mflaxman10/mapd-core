@@ -1,9 +1,8 @@
-#ifndef GFXDRIVER_COLORS_COLORRGBA_H_
-#define GFXDRIVER_COLORS_COLORRGBA_H_
+#pragma once
 
 #include <regex>
-#include <unordered_map>
-#include "BaseColor4f.h"
+
+#include "GfxDriver/Colors/BaseColor4f.h"
 
 namespace gfx {
 
@@ -122,5 +121,3 @@ class ColorRGBA : public BaseColorPacked4f<PackedFloatColorConverters::ConvertUI
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_COLORS_COLORRGBA_H_

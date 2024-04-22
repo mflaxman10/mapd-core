@@ -1,6 +1,5 @@
 #include "QueryRenderer/PngData.h"
 
-#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <fstream>

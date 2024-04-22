@@ -1,13 +1,11 @@
 #pragma once
 
-#include <memory>
 #include <string>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
 #include <rapidjson/writer.h>
 
-#include "GfxDriver/Colors/ColorUnion.h"
 #include "GfxDriver/Colors/Types.h"
 #include "GfxDriver/RenderError.h"
 #include "QueryRenderer/Interface/RenderSessionKey.h"

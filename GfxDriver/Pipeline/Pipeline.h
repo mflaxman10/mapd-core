@@ -6,9 +6,7 @@
 #include "GfxDriver/Pipeline/ShaderBindingTable.h"
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Resource.h"
-#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace gfx {
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <set>
 #include <sstream>
 #include <vector>
@@ -10,7 +9,6 @@
 
 #include "GfxDriver/DeviceLimits.h"
 #include "GfxDriver/Enums.h"
-#include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
 #define TEST_MEMORY_BUDGET_EXT 0

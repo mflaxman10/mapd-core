@@ -2,7 +2,6 @@
 
 #include "GfxDriver/Commands/CommandExecutor.h"
 
-#include <memory>
 #include <vector>
 
 #include <vulkan/vulkan.h>
@@ -11,7 +10,6 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
-#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 
 namespace gfx {

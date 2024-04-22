@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/Texture.h"
 
-#include "GfxDriver/RenderError.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

@@ -1,5 +1,11 @@
 #include "QueryRenderer/Data/EmbeddedDataUtils.h"
 
+#include "GfxDriver/Colors/ColorHCL.h"
+#include "GfxDriver/Colors/ColorHSL.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Colors/Utils.h"
+
 using ::gfx::ColorHCL;
 using ::gfx::ColorHSL;
 using ::gfx::ColorLAB;

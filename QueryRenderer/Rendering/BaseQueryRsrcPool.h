@@ -7,8 +7,6 @@
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "GfxDriver/RenderError.h"
-#include "GfxDriver/Types.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
 
 namespace QueryRenderer {

@@ -3,9 +3,7 @@
 #include "GfxDriver/Resources/Resource.h"
 
 #include <map>
-#include <vector>
 
-#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Types.h"
 #include "Shared/EnumBitmaskOps.h"

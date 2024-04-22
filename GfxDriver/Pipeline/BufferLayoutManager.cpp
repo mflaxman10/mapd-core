@@ -7,7 +7,6 @@
 #include <string>
 #endif  // NDEBUG
 
-#include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
 
 namespace gfx {

@@ -1,4 +1,5 @@
 #include "QueryRenderer/Utils/TypeUtils.h"
+
 #include "GfxDriver/Resources/Enums.h"
 
 using gfx::BufferAttrType;

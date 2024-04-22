@@ -6,10 +6,7 @@
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/Commands/CommandList.h"
-#include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/GeoCountResources.h"
 #include "GfxDriver/Render/PPLLResources.h"
 #include "GfxDriver/Types.h"
@@ -17,11 +14,8 @@
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/QueryBufferManager.h"
 #include "QueryRenderer/Rendering/QueryBufferPool.h"
-#include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "QueryRenderer/Rendering/Types.h"
-#include "QueryRenderer/SlabAddressTable.h"
 #include "QueryRenderer/Types.h"
-#include "Shared/DeviceGroup.h"
 #include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {

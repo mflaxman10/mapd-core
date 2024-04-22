@@ -1,7 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipelineManager.h"
 
 #include "GfxDriver/Drivers/Vulkan/Pipeline/Utils.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace gfx {

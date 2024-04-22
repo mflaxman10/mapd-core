@@ -1,12 +1,9 @@
 #include "GfxDriver/Drivers/Vulkan/WSI/VulkanWSI.h"
 
-#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-
-#include <iostream>
 
 namespace gfx {
 

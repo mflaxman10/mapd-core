@@ -9,6 +9,8 @@
 #include <type_traits>
 #include <vector>
 
+#include "Logger/Logger.h"
+
 namespace gfx {
 
 //

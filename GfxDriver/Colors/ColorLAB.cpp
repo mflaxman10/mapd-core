@@ -1,6 +1,7 @@
-#include "ColorLAB.h"
-#include "ColorInitializer.h"
-#include "ColorUnion.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+
+#include "GfxDriver/Colors/ColorInitializer.h"
+#include "GfxDriver/Colors/ColorUnion.h"
 
 namespace gfx {
 

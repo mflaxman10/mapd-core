@@ -5,7 +5,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "QueryRenderer/Data/Enums/DataFormatType.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 

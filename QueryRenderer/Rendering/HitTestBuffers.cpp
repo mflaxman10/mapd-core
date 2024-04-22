@@ -5,6 +5,7 @@
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
+#include "QueryRenderer/Rendering/QueryIdMapPixelBuffer.h"
 
 #include <string>
 

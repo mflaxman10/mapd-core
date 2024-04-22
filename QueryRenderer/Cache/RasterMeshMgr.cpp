@@ -2,6 +2,7 @@
 
 #include "CudaMgr/CudaMgr.h"
 #include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/RenderCmdQueue.h"
 

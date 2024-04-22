@@ -13,7 +13,6 @@
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/Resources/VertexBufferRef.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
-#include "GfxDriver/Types.h"
 #include "Logger/Logger.h"
 
 namespace gfx {

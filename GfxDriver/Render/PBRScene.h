@@ -5,7 +5,6 @@
 #include "GfxDriver/Render/LightManager.h"
 #include "GfxDriver/Render/PBRMaterialManager.h"
 #include "GfxDriver/Resources/Types.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

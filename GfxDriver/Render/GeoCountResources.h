@@ -2,7 +2,6 @@
 
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/GfxContext.h"
-#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
 

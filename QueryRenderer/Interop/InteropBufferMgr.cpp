@@ -1,10 +1,6 @@
 #include "QueryRenderer/Interop/InteropBufferMgr.h"
 
 #include "CudaMgr/CudaMgr.h"
-#include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/RenderError.h"
-#include "GfxDriver/Resources/Buffer.h"
-#include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryRenderer/Data/BaseDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"

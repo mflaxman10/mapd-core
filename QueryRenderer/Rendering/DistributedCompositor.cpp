@@ -15,8 +15,6 @@
 #include "QueryRenderer/ResourceTracking.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
-#include "Shared/measure.h"
-#include "Shared/scope.h"
 
 using ::gfx::DeviceContext;
 using ::gfx::ImageUsageBits;

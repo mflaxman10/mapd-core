@@ -3,7 +3,8 @@
 #include "GfxDriver/Pipeline/Pipeline.h"
 
 #include <vulkan/vulkan.h>
-#include <vector>
+
+#include "Logger/Logger.h"
 
 namespace gfx {
 

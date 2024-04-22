@@ -3,7 +3,6 @@
 #include <muparserx/mpParser.h>
 
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
-#include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/Utils/NumericUtils.h"
 #include "QueryRenderer/Utils/TypeUtils.h"
 

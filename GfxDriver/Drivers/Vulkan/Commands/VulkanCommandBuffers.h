@@ -9,7 +9,6 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/FenceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
-#include "GfxDriver/Resources/Enums.h"
 
 namespace gfx {
 

@@ -1,8 +1,8 @@
-#ifndef GFXDRIVER_COLORS_COLORHSL_H_
-#define GFXDRIVER_COLORS_COLORHSL_H_
+#pragma once
 
 #include <regex>
-#include "BaseColor4f.h"
+
+#include "GfxDriver/Colors/BaseColor4f.h"
 
 namespace gfx {
 
@@ -77,5 +77,3 @@ class ColorHSL : public BaseColor4f<ColorValidators::AngleWrap0to360,
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_COLORS_COLORHSL_H_

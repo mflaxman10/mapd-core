@@ -1,13 +1,11 @@
 #pragma once
 
-#include <exception>
 #include <optional>
 #include <string_view>
 
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/DeviceContext.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

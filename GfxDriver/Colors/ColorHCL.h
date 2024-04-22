@@ -1,8 +1,8 @@
-#ifndef GFXDRIVER_COLORS_COLORHCL_H_
-#define GFXDRIVER_COLORS_COLORHCL_H_
+#pragma once
 
 #include <regex>
-#include "BaseColor4f.h"
+
+#include "GfxDriver/Colors/BaseColor4f.h"
 
 namespace gfx {
 
@@ -76,5 +76,3 @@ class ColorHCL : public BaseColor4f<Wrap0to360, PassThru, ClampL> {
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_COLORS_COLORHCL_H_

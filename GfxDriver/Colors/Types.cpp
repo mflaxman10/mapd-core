@@ -1,4 +1,5 @@
-#include "Types.h"
+#include "GfxDriver/Colors/Types.h"
+
 #include <ostream>
 
 namespace gfx {

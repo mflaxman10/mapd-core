@@ -3,6 +3,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 
+#include "GfxDriver/Colors/Utils.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"

@@ -5,7 +5,6 @@
 
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Resource.h"
-#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/Types.h"
 

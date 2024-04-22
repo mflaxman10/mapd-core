@@ -8,6 +8,7 @@
 #include "QueryRenderer/QueryBufferAllocator.h"
 #include "QueryRenderer/SlabAddressTable.h"
 #include "Shared/uuid.h"
+
 namespace QueryRenderer {
 
 class QueryBufferManager : boost::noncopyable {

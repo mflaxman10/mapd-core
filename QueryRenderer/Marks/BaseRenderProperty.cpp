@@ -13,7 +13,6 @@
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Scales/BaseScale.h"
-#include "QueryRenderer/Scales/BaseScaleRef.h"
 
 namespace QueryRenderer {
 

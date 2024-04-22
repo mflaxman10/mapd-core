@@ -8,6 +8,7 @@
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"

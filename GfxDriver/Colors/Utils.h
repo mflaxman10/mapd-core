@@ -1,9 +1,6 @@
 #pragma once
 
-#include <regex>
-
 #include "GfxDriver/Colors/Types.h"
-#include "GfxDriver/RenderError.h"
 
 namespace gfx {
 

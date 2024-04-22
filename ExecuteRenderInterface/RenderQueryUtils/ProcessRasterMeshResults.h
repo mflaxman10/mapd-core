@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+
 #include "ExecuteRenderInterface/RenderQueryUtils/ProcessRowResults.h"
 
 class ExecutionResult;

@@ -1,11 +1,9 @@
 #pragma once
 
 #include <set>
-#include <unordered_map>
 #include <vector>
 
 #include "GfxDriver/RenderError.h"
-#include "GfxDriver/Resources/Enums.h"
 #include "Shared/string_view_unordered_map.h"
 
 namespace gfx {

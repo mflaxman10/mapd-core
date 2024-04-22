@@ -9,6 +9,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Types.h"
 
 namespace gfx {

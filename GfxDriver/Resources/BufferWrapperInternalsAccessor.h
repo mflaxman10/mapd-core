@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GfxDriver/Resources/BufferWrapper.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

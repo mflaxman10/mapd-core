@@ -1,12 +1,10 @@
 #pragma once
 
-#include <map>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
-#include "GfxDriver/Resources/Resource.h"
-#include "GfxDriver/Types.h"
+#include "GfxDriver/Resources/Types.h"
 
 namespace gfx {
 

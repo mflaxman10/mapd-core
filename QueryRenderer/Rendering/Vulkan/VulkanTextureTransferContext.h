@@ -12,7 +12,6 @@
 #include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Rendering/TextureTransferContext.h"
-#include "QueryRenderer/Scales/Types.h"
 
 namespace QueryRenderer {
 

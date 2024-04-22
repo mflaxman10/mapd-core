@@ -1,12 +1,12 @@
-#ifndef QUERYRENDERER_RENDERING_TYPES_H_
-#define QUERYRENDERER_RENDERING_TYPES_H_
+#pragma once
 
-#include <GfxDriver/Types.h>
 #include <functional>
 #include <memory>
 #include <set>
-#include "../Scales/Types.h"
-#include "../Types.h"
+
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Scales/Types.h"
+#include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
 
@@ -53,5 +53,3 @@ using PassCompleteCBFunc = std::function<void(const std::set<GpuId>&,  // render
                                               ScaleAccumRenderState*)>;
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_RENDERING_TYPES_H_

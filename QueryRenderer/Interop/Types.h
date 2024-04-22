@@ -1,7 +1,5 @@
-#ifndef QUERYRENDERER_INTEROP_TYPES_H_
-#define QUERYRENDERER_INTEROP_TYPES_H_
+#pragma once
 
-#include <map>
 #include <memory>
 #include <vector>
 
@@ -45,5 +43,3 @@ struct PolyDrawBatchInfo {
 using PolyDrawBatchInfoUqPtr = std::unique_ptr<PolyDrawBatchInfo>;
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_INTEROP_TYPES_H_

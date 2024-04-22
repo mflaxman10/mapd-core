@@ -27,6 +27,7 @@
 #include <rapidjson/stringbuffer.h>
 
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
 #include "GfxDriver/ShaderCompiler/JSONSchemas.h"
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
 #include "GfxDriver/ShaderCompiler/Types.h"

@@ -1,16 +1,15 @@
 #pragma once
 
+#include <chrono>
+
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index_container.hpp>
 
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/RenderQueryExecuteData.h"
-#include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"
-#include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
 #include "QueryRenderer/Types.h"
-#include "QueryRenderer/Utils/TimeUtils.h"
 
 namespace QueryRenderer {
 

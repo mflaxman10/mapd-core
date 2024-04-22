@@ -1,7 +1,6 @@
-#ifndef GFXDRIVER_COLORS_TYPES_H_
-#define GFXDRIVER_COLORS_TYPES_H_
+#pragma once
 
-#include "../Math/Constants.h"
+#include "GfxDriver/Math/Constants.h"
 
 #include <array>
 #include <cmath>
@@ -122,5 +121,3 @@ using EnableIfSpecificColorType =
 }  // namespace gfx
 
 std::ostream& operator<<(std::ostream& os, const gfx::ColorType colorType);
-
-#endif  // GFXDRIVER_COLORS_TYPES_H_

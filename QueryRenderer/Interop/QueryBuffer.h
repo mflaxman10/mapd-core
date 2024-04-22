@@ -2,10 +2,8 @@
 
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
-#include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "QueryRenderer/Interop/Enums.h"
-#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/QueryBufferManager.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Types.h"

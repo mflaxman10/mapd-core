@@ -3,7 +3,6 @@
 #include "GfxDriver/WSI/WindowSystemIntegration.h"
 
 #include <cstdint>
-#include <memory>
 #include <vector>
 
 #include <vulkan/vulkan.h>

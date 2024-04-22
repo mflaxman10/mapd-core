@@ -1,7 +1,6 @@
 #pragma once
 
 #include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/ScaleDomainRangeData.h"
 

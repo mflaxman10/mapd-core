@@ -3,12 +3,9 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
-#include <vector>
 
 #include "GfxDriver/Pipeline/PushConstantRanges.h"
-#include "GfxDriver/Resources/Types.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
-#include "Logger/Logger.h"
+#include "GfxDriver/Resources/Enums.h"
 
 namespace gfx {
 

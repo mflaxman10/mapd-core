@@ -6,7 +6,6 @@
 #include <rapidjson/pointer.h>
 
 #include "GfxDriver/Colors/Types.h"
-#include "GfxDriver/RenderError.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"

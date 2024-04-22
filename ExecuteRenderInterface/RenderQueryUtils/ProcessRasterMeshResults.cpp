@@ -7,6 +7,7 @@
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryRenderer/Cache/RasterMeshMgr.h"
 #include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/QueryRenderManager.h"
 

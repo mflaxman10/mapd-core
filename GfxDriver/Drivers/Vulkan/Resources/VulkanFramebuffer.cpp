@@ -7,7 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-#include "Shared/scope.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 
 namespace gfx {
 

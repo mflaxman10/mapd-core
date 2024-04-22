@@ -3,9 +3,7 @@
 #include <functional>
 #include <memory>
 #include <ostream>
-#include <vector>
 
-#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Types.h"
 
 namespace gfx {

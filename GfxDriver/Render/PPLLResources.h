@@ -2,10 +2,8 @@
 
 #include <array>
 #include <functional>
-#include <iomanip>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <unordered_set>
 
 #include <boost/noncopyable.hpp>
@@ -14,7 +12,6 @@
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/Types.h"
-#include "Shared/EnumBitmaskOps.h"
 
 namespace gfx {
 

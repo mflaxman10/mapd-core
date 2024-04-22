@@ -1,13 +1,13 @@
 #include "PerGpuData.h"
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Texture.h"
-#include "Rendering/DistributedCompositor.h"
+#include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryIdMapPboPool.h"
-#include "Rendering/QueryRenderSMAAPass.h"
 
 #define PROFILE_CLEAR_QUERY_OUTPUT_BUFFER 0
 

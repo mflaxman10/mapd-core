@@ -2,7 +2,6 @@
 
 #include <cerrno>
 #include <cstdlib>
-#include <stdexcept>
 
 #include "Logger/Logger.h"
 

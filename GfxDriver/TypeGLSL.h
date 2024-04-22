@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Types.h"
 
 namespace gfx {

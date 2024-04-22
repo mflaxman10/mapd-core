@@ -2,9 +2,9 @@
 
 #include <string>
 
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/Types.h"
-#include "GfxDriver/WSI/Enums.h"
 #include "GfxDriver/WSI/Events.h"
 
 namespace gfx {

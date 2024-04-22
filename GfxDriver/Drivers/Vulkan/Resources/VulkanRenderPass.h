@@ -2,8 +2,6 @@
 
 #include "GfxDriver/Resources/RenderPass.h"
 
-#include <map>
-
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/GlslStructBuilder.h"
 
 namespace QueryRenderer {

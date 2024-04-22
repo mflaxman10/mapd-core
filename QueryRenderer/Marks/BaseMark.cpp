@@ -7,7 +7,9 @@
 
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Render/GeoCountResources.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
 #include "QueryRenderer/GlobalRenderContext.h"

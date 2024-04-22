@@ -3,6 +3,7 @@
 #include "QueryEngine/ResultSet.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
 #include "QueryRenderer/Data/EmbeddedDataUtils.h"
+#include "QueryRenderer/Utils/TimeUtils.h"
 
 namespace QueryRenderer {
 

@@ -8,8 +8,6 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Commands/CommandList.h"
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/Render/PPLLResources.h"
 #include "GfxDriver/Render/shaders/PPLL/ppllCommon.h"
 #include "GfxDriver/Types.h"

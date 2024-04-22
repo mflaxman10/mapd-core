@@ -2,9 +2,9 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/QueryBufferManager.h"
-#include "Shared/scope.h"
 
 namespace QueryRenderer {
 

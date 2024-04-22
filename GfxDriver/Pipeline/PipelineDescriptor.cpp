@@ -1,7 +1,5 @@
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 
-#include "Logger/Logger.h"
-
 namespace gfx {
 
 // these defaults allow a default PD to be used for most of our render operations

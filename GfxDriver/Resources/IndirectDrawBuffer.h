@@ -3,8 +3,6 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/BufferAllocator.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
-#include "GfxDriver/TypeGLSL.h"
-#include "GfxDriver/Types.h"
 #include "Shared/ShapeDrawData.h"
 
 namespace gfx {

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "QueryRenderer/Scales/Scale.h"
-#include "QueryRenderer/Scales/ScaleAccumState.h"
 
 namespace QueryRenderer {
 

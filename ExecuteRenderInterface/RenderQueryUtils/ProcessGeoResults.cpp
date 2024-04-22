@@ -6,6 +6,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/ProcessResultsUtils.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustGeo.h"
 #include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryRenderer/Cache/LineMgr.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
@@ -21,6 +22,7 @@
 #include "Shared/thread_count.h"
 
 #ifdef HAVE_CUDA
+#include "CudaMgr/CudaMgr.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 

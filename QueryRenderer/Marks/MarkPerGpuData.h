@@ -4,6 +4,7 @@
 
 #include <memory>
 
+#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Render/PPLLRender.h"
 #include "GfxDriver/Resources/Types.h"
 

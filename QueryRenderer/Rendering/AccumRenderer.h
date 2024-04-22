@@ -2,9 +2,7 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/PerGpuData.h"
-#include "QueryRenderer/Rendering/RenderAccumStats.h"
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
 

@@ -2,6 +2,7 @@
 
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Enums.h"
+#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
 #define PROFILE_COMPUTE_PASSES 0

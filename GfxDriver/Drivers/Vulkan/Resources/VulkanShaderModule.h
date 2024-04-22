@@ -5,7 +5,6 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Resources/Resource.h"
-#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
 
 namespace gfx {
 

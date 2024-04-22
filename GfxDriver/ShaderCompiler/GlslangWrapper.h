@@ -2,13 +2,10 @@
 
 #include <set>
 #include <string>
-#include <unordered_map>
-#include <vector>
 
 #include <glslang/Public/ShaderLang.h>
 
 #include "GfxDriver/ShaderCompiler/Types.h"
-#include "GfxDriver/Types.h"
 
 namespace gfx {
 

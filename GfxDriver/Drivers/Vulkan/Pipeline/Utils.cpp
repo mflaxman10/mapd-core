@@ -4,7 +4,6 @@
 
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Pipeline/PushConstantRanges.h"
-#include "Logger/Logger.h"
 
 namespace gfx {
 

@@ -2,6 +2,8 @@
 
 #include "GfxDriver/Colors/Types.h"
 
+#include <vector>
+
 namespace gfx {
 
 bool isColorString(const std::string& str);

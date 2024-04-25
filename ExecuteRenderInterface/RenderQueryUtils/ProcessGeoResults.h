@@ -4,9 +4,7 @@
 
 class ExecutionResult;
 class RenderInfo;
-namespace Catalog_Namespace {
-class SessionInfo;
-}
+
 namespace QueryRenderer {
 class QueryRenderManager;
 class JSONLocation;
@@ -17,21 +15,18 @@ enum class InSituGeoRenderType { kPOLYGONS, kLINES };
 uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
                              const InSituGeoRenderType in_situ_geo_render_type,
                              const ExecutionResult& results,
-                             const Catalog_Namespace::SessionInfo& session,
                              const JSONLocation* data_loc,
                              RenderInfo& render_info);
 
 // POLYGON, MULTIPOLYGON
 uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
                                       const ExecutionResult& results,
-                                      const Catalog_Namespace::SessionInfo& session,
                                       const JSONLocation* data_loc,
                                       RenderInfo& render_info);
 
 // LINESTRING, MULTILINESTRING
 uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
                                    const ExecutionResult& results,
-                                   const Catalog_Namespace::SessionInfo& session,
                                    const JSONLocation* data_loc,
                                    RenderInfo& render_info);
 

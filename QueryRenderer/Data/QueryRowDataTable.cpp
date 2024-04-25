@@ -54,7 +54,7 @@ QueryLayoutBufferWkPtr SqlQueryRowDataTableJSON::getAttributeDataBuffer(
   auto layout = getVboQueryDataLayout();
   CHECK(layout);
   RUNTIME_EX_ASSERT(
-      gpu_data.vbo->hasAttribute(attr_name, layout.get()),
+      gpu_data.vbo->hasAttribute(attr_name, *layout),
       createJSONRefError("Attribute \"" + attr_name + "\" does not exist in VBO."));
 
   return gpu_data.vbo;

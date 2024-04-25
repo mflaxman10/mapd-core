@@ -64,7 +64,7 @@ void RowDataTableGpuResources::initGpuResourcesFromBuffers(
       // Must have a layout. If not, there's no data from the query.
       if (layout) {
         for (const auto& item : global_ctx.getRootPerGpuData()) {
-          auto used_bytes = item->getQueryResultBuffer()->getNumUsedBytes(layout);
+          auto used_bytes = item->getQueryResultBuffer()->getNumUsedBytes(*layout);
           RENDER_LOG() << "gpu " << item->getGpuId() << " result buffer " << used_bytes
                        << " bytes";
           if (used_bytes > 0) {
@@ -103,7 +103,7 @@ bool RowDataTableGpuResources::updateOffsetBytesMap(const QueryDataLayoutShPtr& 
 
   bool did_offset_change = false;
   gpu_data_map_.visitData([&](GpuId gpu_id, RowDataTablePerGpuData& gpu_data) {
-    auto offset = gpu_data.vbo->getLayoutOffsetBytes(layout);
+    auto offset = gpu_data.vbo->getLayoutOffsetBytes(*layout);
     auto itr = curr_buf_offset_bytes_.find(gpu_id);
     if (itr == curr_buf_offset_bytes_.end()) {
       curr_buf_offset_bytes_.emplace(gpu_id, offset);

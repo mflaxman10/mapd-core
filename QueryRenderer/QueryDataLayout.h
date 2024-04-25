@@ -46,31 +46,31 @@ class QueryDataLayout {
   using TypeConversionFunc =
       std::function<gfx::BufferAttrType(const std::string&, const SQLTypeInfo&)>;
 
-  enum class LayoutType { kInterleaved, kSequential };
+  enum class LayoutType { kVertexInterleaved, kVertexSequential, kStorage };
 
   // NOTE: conversion_func is lazily called
   explicit QueryDataLayout(
       const std::vector<AttrAliasInfo>& attr_infos,
-      const LayoutType layout_type = LayoutType::kInterleaved,
+      const LayoutType layout_type = LayoutType::kVertexInterleaved,
       TypeConversionFunc conversion_func = query_sql_type_to_render_type,
       const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
   explicit QueryDataLayout(
       const std::vector<AttrAliasInfo>&& attr_infos,
-      const LayoutType layout_type = LayoutType::kInterleaved,
+      const LayoutType layout_type = LayoutType::kVertexInterleaved,
       TypeConversionFunc conversion_func = query_sql_type_to_render_type,
       const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
   explicit QueryDataLayout(
       const std::vector<TargetMetaInfo>& targets_meta,
-      const LayoutType layout_type = LayoutType::kInterleaved,
+      const LayoutType layout_type = LayoutType::kVertexInterleaved,
       TypeConversionFunc conversion_func = query_sql_type_to_render_type,
       const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
   explicit QueryDataLayout(
       const Catalog_Namespace::Catalog* catalog,
       const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
-      const LayoutType layout_type = LayoutType::kInterleaved,
+      const LayoutType layout_type = LayoutType::kVertexInterleaved,
       TypeConversionFunc conversion_func = query_sql_type_to_render_type,
       const int64_t invalid_key = std::numeric_limits<int64_t>::max());
 
@@ -80,10 +80,6 @@ class QueryDataLayout {
 
   size_t numAttributes() const;
 
-  gfx::BufferLayoutShPtr convertToBufferLayout();
-  gfx::ShaderBlockLayoutShPtr convertToSSBOLayout();
-
-  bool hasBeenConverted() const { return converted_layout_ != nullptr; }
   gfx::BufferLayoutShPtr getBufferLayout() const { return converted_layout_; }
 
   bool hasAttribute(const std::string& attr) const;
@@ -119,6 +115,10 @@ class QueryDataLayout {
 
   LayoutType layout_type_;
   TypeConversionFunc conversion_func_;
+
+  void convertToVBOLayout();
+  void convertToSSBOLayout();
+  void convertLayout();
 };
 
 }  // namespace QueryRenderer

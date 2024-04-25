@@ -4,6 +4,7 @@
 
 #include "QueryEngine/Rendering/RenderInfo.h"
 #include "QueryEngine/ResultSet.h"
+#include "QueryRenderer/Interop/Enums.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/AnalyzerUtils.h"
 #include "Shared/thread_count.h"
@@ -42,18 +43,17 @@ RowIdStatus get_rowid_status(const std::vector<TargetMetaInfo>& targets,
 struct RenderDataQueryResult {
   std::shared_ptr<QueryDataLayout> render_data_layout;
   std::vector<unsigned int> target_column_indices;
-  std::unique_ptr<char[]> data;
-  const size_t num_data_bytes;
+  std::vector<char> data;
   const size_t align_bytes;
 };
 
-// TODO(alex): We can cache this template based on the row shape.
 RenderDataQueryResult get_render_data_template(
     const std::vector<TargetMetaInfo>& targets_meta,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
     const std::vector<unsigned int>& target_column_indices,
     const std::unordered_set<unsigned int>& target_column_indices_to_ignore,
     const std::unordered_map<std::string, std::string>& target_aliases,
+    const QueryDataLayout::LayoutType convert_to_layout_type,
     const size_t entry_count,
     const RowIdStatus& rowid_status,
     const bool uses_result_set,

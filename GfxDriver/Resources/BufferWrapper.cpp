@@ -167,26 +167,6 @@ BufferLayoutManager* BufferWrapper::getLayoutManager() const {
   return layout_mgr_.get();
 }
 
-#if 0
-void BufferWrapper::createWithLayout(const void* data,
-                                     const uint64_t num_bytes,
-                                     const BufferLayoutShPtr& layout,
-                                     std::optional<LoggingCallback> oom_logging_cb) {
-  CHECK(layout_mgr_) << "Buffer must be created with BufferUsageBits::kLayoutBuffer";
-  allocate(num_bytes, oom_logging_cb);
-  if (data) {
-    updateSubDataWithLayout(data, num_bytes, 0, layout);
-  }
-  if (layout) {
-    // this only happens with (you guessed it) Legacy Symbol
-    layout_mgr_->deleteBufferLayoutsExcept(layout);
-    layout_mgr_->updateBufferLayouts(layout, num_bytes, 0);
-  } else {
-    layout_mgr_->deleteAllBufferLayouts();
-  }
-}
-#endif
-
 void BufferWrapper::updateSubDataWithLayout(const void* data,
                                             const uint64_t num_bytes,
                                             const uint64_t offset_bytes,

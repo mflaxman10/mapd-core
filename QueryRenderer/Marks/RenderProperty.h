@@ -336,7 +336,7 @@ class RenderProperty : public BaseRenderProperty {
                           name_ + "\".");
 
     auto layout = getDataLayoutForAttribute(data_, vbo_attr_name_);
-    auto vbo_type = buf_to_use->getAttributeTypeGLSL(vbo_attr_name_, layout);
+    auto vbo_type = buf_to_use->getAttributeTypeGLSL(vbo_attr_name_, *layout);
     auto type_to_use = vbo_type;
     auto prev_is_decimal = isDecimal();
 

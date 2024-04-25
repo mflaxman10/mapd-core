@@ -3,6 +3,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/ProcessGeoResults.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/ProcessRasterMeshResults.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/ProcessRowResults.h"
+#include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 
@@ -11,9 +12,8 @@ namespace QueryRenderer {
 uint64_t RenderResultProcessor::processExecuteQueryResults(
     QueryRenderManager& render_manager,
     const ExecutionResult& execute_results,
-    const Catalog_Namespace::SessionInfo& session_info,
     const JSONLocation* data_loc,
-    RenderQuerySpecialtyType render_query_type,
+    const RenderQuerySpecialtyType render_query_type,
     RenderInfo& render_info,
     RasterMeshMetadata* raster_mesh_metadata) {
   RENDER_LOG_SCOPE();
@@ -26,7 +26,6 @@ uint64_t RenderResultProcessor::processExecuteQueryResults(
         num_rows = process_geo_in_situ(render_manager,
                                        InSituGeoRenderType::kPOLYGONS,
                                        execute_results,
-                                       session_info,
                                        data_loc,
                                        render_info);
         break;
@@ -36,7 +35,6 @@ uint64_t RenderResultProcessor::processExecuteQueryResults(
         num_rows = process_geo_in_situ(render_manager,
                                        InSituGeoRenderType::kLINES,
                                        execute_results,
-                                       session_info,
                                        data_loc,
                                        render_info);
         break;
@@ -57,17 +55,16 @@ uint64_t RenderResultProcessor::processExecuteQueryResults(
     switch (render_query_type) {
       case RenderQuerySpecialtyType::kPolys: {
         num_rows = process_polygons_non_in_situ(
-            render_manager, execute_results, session_info, data_loc, render_info);
+            render_manager, execute_results, data_loc, render_info);
         break;
       }
       case RenderQuerySpecialtyType::kLines: {
         num_rows = process_lines_non_in_situ(
-            render_manager, execute_results, session_info, data_loc, render_info);
+            render_manager, execute_results, data_loc, render_info);
         break;
       }
       case RenderQuerySpecialtyType::kNone: {
-        num_rows = process_rows_non_in_situ(
-            render_manager, execute_results, session_info, data_loc, render_info);
+        num_rows = process_rows_non_in_situ(render_manager, execute_results, render_info);
         break;
       }
       case RenderQuerySpecialtyType::kMesh2d: {

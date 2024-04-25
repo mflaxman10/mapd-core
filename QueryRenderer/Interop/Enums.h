@@ -9,6 +9,6 @@ enum class QueryBufferType { kVertex, kIndex, kStorage, kIndirectVertex, kIndire
 
 std::string to_string(QueryBufferType type);
 
-std::ostream& operator<<(std::ostream& os, const QueryBufferType& usage);
+std::ostream& operator<<(std::ostream& os, const QueryBufferType& type);
 
 }  // namespace QueryRenderer

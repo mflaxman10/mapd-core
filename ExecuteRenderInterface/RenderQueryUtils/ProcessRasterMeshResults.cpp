@@ -51,6 +51,7 @@ uint64_t process_raster_mesh_non_in_situ(QueryRenderManager& render_manager,
       {},  // target columns to ignore
       {{raster_mesh_metadata.x_coord_name, "x"},
        {raster_mesh_metadata.y_coord_name, "y"}},  // extra target aliases
+      QueryDataLayout::LayoutType::kVertexInterleaved,
       row_count,
       rowid_status,
       true,   // uses a result set
@@ -118,7 +119,7 @@ uint64_t process_raster_mesh_non_in_situ(QueryRenderManager& render_manager,
     auto buffer_ptrs = raster_mesh_mgr.createRasterMeshBuffers(
         name_loc.getString(),
         gpu_idx,
-        {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
+        {data_query_result.data.size(), indices.size() * sizeof(uint32_t)});
 
     auto buffer_memory_descriptors =
         raster_mesh_mgr.getBufferDescriptors(buffer_ptrs, gpu_idx);
@@ -128,7 +129,7 @@ uint64_t process_raster_mesh_non_in_situ(QueryRenderManager& render_manager,
     cuda_mgr->setContext(gpu_idx);
     cuMemcpyHtoD(
         reinterpret_cast<CUdeviceptr>(buffer_memory_descriptors.vbo_descriptor.handle),
-        data_query_result.data.get(),
+        data_query_result.data.data(),
         buffer_memory_descriptors.vbo_descriptor.num_bytes);
 
     cuMemcpyHtoD(
@@ -137,7 +138,7 @@ uint64_t process_raster_mesh_non_in_situ(QueryRenderManager& render_manager,
         buffer_memory_descriptors.ibo_descriptor.num_bytes);
 #else   // !HAVE_CUDA
     std::memcpy(buffer_memory_descriptors.vbo_descriptor.handle,
-                data_query_result.data.get(),
+                data_query_result.data.data(),
                 buffer_memory_descriptors.vbo_descriptor.num_bytes);
 
     std::memcpy(buffer_memory_descriptors.ibo_descriptor.handle,
@@ -146,9 +147,7 @@ uint64_t process_raster_mesh_non_in_situ(QueryRenderManager& render_manager,
 #endif  // HAVE_CUDA
 
     buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,
-                                        data_query_result.num_data_bytes);
-  } else {
-    data_query_result.render_data_layout->convertToBufferLayout();
+                                        data_query_result.data.size());
   }
 
   render_info.setQueryVboLayout(data_query_result.render_data_layout);

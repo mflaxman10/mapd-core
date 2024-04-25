@@ -85,9 +85,8 @@ class BaseBufferLayout {
  protected:
   // tags for boost::multi_index_container
   struct name {};
-  struct rsrcid {};
 
-  typedef boost::multi_index_container<
+  using BufferAttrMap = boost::multi_index_container<
       BufferAttrInfo,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
@@ -96,8 +95,7 @@ class BaseBufferLayout {
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<name>,
               boost::multi_index::
-                  member<BufferAttrInfo, std::string, &BufferAttrInfo::name>>>>
-      BufferAttrMap;
+                  member<BufferAttrInfo, std::string, &BufferAttrInfo::name>>>>;
 
   using BufferAttrMap_by_name = BufferAttrMap::index<name>::type;
 

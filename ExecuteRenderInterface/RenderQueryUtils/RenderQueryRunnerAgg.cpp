@@ -108,7 +108,6 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   auto num_rows =
       RenderResultProcessor::processExecuteQueryResults(render_manager_,
                                                         exe_result,
-                                                        session_info,
                                                         data_loc,
                                                         render_query_type,
                                                         render_info_,

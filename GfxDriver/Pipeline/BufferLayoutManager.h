@@ -75,7 +75,7 @@ class BufferLayoutManager {
  private:
   struct BufferLayoutOffsetTag {};
   struct BufferLayoutTag {};
-  typedef boost::multi_index_container<
+  using BufferLayoutMap = boost::multi_index_container<
       BoundLayoutData,
       boost::multi_index::indexed_by<
           boost::multi_index::ordered_unique<
@@ -85,8 +85,7 @@ class BufferLayoutManager {
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<BufferLayoutTag>,
               boost::multi_index::
-                  member<BoundLayoutData, BufferLayoutShPtr, &BoundLayoutData::layout>>>>
-      BufferLayoutMap;
+                  member<BoundLayoutData, BufferLayoutShPtr, &BoundLayoutData::layout>>>>;
 
   using BufferLayoutMapByOffset = BufferLayoutMap::index<BufferLayoutOffsetTag>::type;
   using BufferLayoutMapByPtr = BufferLayoutMap::index<BufferLayoutTag>::type;

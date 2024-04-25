@@ -1,6 +1,8 @@
 #pragma once
 
-#include "QueryRenderer/QueryRenderManager.h"
+#include <cstdint>
+
+#include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 
 class ResultSet;
 class ExecutionResult;
@@ -8,6 +10,7 @@ class RenderInfo;
 
 namespace QueryRenderer {
 
+class QueryRenderManager;
 class JSONLocation;
 struct RasterMeshMetadata;
 
@@ -16,7 +19,6 @@ struct RenderResultProcessor {
   static uint64_t processExecuteQueryResults(
       QueryRenderManager& render_manager,
       const ExecutionResult& execute_results,
-      const Catalog_Namespace::SessionInfo& session_info,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type,
       RenderInfo& render_info,

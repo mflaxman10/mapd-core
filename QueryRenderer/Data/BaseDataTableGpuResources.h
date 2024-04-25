@@ -58,7 +58,7 @@ class BaseDataTableGpuResources {
   bool hasDataForLayout(const QueryDataLayoutShPtr& layout) const {
     bool did_find_data = true;  // assume ok
     gpu_data_map_.visitData([&](GpuId gpu_id, GpuDataType& gpu_data) {
-      if (gpu_data.vbo && !gpu_data.vbo->hasBufferLayout(layout)) {
+      if (gpu_data.vbo && !gpu_data.vbo->hasBufferLayout(*layout)) {
         RENDER_LOG() << "missing buffer layout for gpu: " << gpu_id;
         did_find_data = false;
         return false;

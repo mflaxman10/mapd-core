@@ -131,7 +131,7 @@ void PropBufferStateHandler::handleKey(BaseRenderProperty& key, BaseDataTableShP
     if (itr != vbo_props.end()) {
       auto vbo = (*itr)->getVboPtr();
       if (vbo && data && data->getInputFormat() == DataInputFormat::kSQL &&
-          vbo->hasAttribute(key_name, vbo_layout_)) {
+          vbo->hasAttribute(key_name, *vbo_layout_)) {
         key.initializeFromData(key_name, data);
         if (vbo_props.insert(&key).second) {
           is_dirty_ = true;

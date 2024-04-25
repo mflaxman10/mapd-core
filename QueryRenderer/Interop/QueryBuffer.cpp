@@ -120,19 +120,13 @@ uint64_t QueryLayoutBuffer::getNumBytes() const {
   return src_interop_buffer_.getNumBytes();
 }
 
-uint64_t QueryLayoutBuffer::getNumUsedBytes(
-    const QueryDataLayoutShPtr& layout_ptr) const {
-  RENDER_LOG_SCOPE() << "layoutptr:" << layout_ptr << "  hasBeenConverted:"
-                     << (layout_ptr ? layout_ptr->hasBeenConverted() : false);
-  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
-  return getLayoutManager().getNumUsedBytes(layout_ptr ? layout_ptr->getBufferLayout()
-                                                       : nullptr);
+uint64_t QueryLayoutBuffer::getNumUsedBytes(const QueryDataLayout& layout) const {
+  RENDER_LOG_SCOPE() << "layout:" << &layout;
+  return getLayoutManager().getNumUsedBytes(layout.getBufferLayout());
 }
 
-uint64_t QueryLayoutBuffer::getLayoutOffsetBytes(
-    const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(layout_ptr && layout_ptr->hasBeenConverted());
-  return getLayoutManager().getBufferLayoutData(layout_ptr->getBufferLayout()).second;
+uint64_t QueryLayoutBuffer::getLayoutOffsetBytes(const QueryDataLayout& layout) const {
+  return getLayoutManager().getBufferLayoutData(layout.getBufferLayout()).second;
 }
 
 BufferMemoryDescriptor QueryLayoutBuffer::getBufferMemoryDescriptor() {
@@ -163,33 +157,34 @@ const gfx::BufferWrapper* QueryLayoutBuffer::getBufferWrapper() const {
   return src_interop_buffer_.getBufferWrapper();
 }
 
-bool QueryLayoutBuffer::hasAttribute(const std::string& attr_name,
-                                     const QueryDataLayout* layout_ptr) const {
-  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
-  return getLayoutManager().hasAttribute(
-      attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+bool QueryLayoutBuffer::hasAttribute(const std::string& attr_name) const {
+  return getLayoutManager().hasAttribute(attr_name, nullptr);
 }
 
-bool QueryLayoutBuffer::hasBufferLayout(const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
-  return getLayoutManager().hasBufferLayout(
-      (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+bool QueryLayoutBuffer::hasAttribute(const std::string& attr_name,
+                                     const QueryDataLayout& layout) const {
+  return getLayoutManager().hasAttribute(attr_name, layout.getBufferLayout());
+}
+
+bool QueryLayoutBuffer::hasBufferLayout(const QueryDataLayout& layout) const {
+  return getLayoutManager().hasBufferLayout(layout.getBufferLayout());
+}
+
+gfx::BufferAttrType QueryLayoutBuffer::getAttributeType(
+    const std::string& attr_name) const {
+  return getLayoutManager().getAttributeType(attr_name, nullptr);
 }
 
 gfx::BufferAttrType QueryLayoutBuffer::getAttributeType(
     const std::string& attr_name,
-    const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
-  return getLayoutManager().getAttributeType(
-      attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+    const QueryDataLayout& layout) const {
+  return getLayoutManager().getAttributeType(attr_name, layout.getBufferLayout());
 }
 
 gfx::TypeGLSLShPtr QueryLayoutBuffer::getAttributeTypeGLSL(
     const std::string& attr_name,
-    const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
-  return getLayoutManager().getAttributeTypeGLSL(
-      attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+    const QueryDataLayout& layout) const {
+  return getLayoutManager().getAttributeTypeGLSL(attr_name, layout.getBufferLayout());
 }
 
 void QueryLayoutBuffer::setQueryDataLayout(
@@ -204,16 +199,13 @@ void QueryLayoutBuffer::setQueryDataLayout(
   // QueryDataLayout::convertToSSBOLayout into a single method that takes the intended
   // cosumer buffer type as an argument and that could do the appropriate conversion on
   // the fly instead of here.
-  gfx::BufferLayoutShPtr gfx_compatible_layout;
+  auto gfx_compatible_layout = query_data_layout_ptr->getBufferLayout();
   const auto buffer_type = getBufferWrapper()->getType();
   const auto usage_bits = getBufferWrapper()->getUsageBits();
-  if (buffer_type == gfx::BufferType::kVertexBuffer) {
-    gfx_compatible_layout = query_data_layout_ptr->convertToBufferLayout();
-  } else {
+  if (buffer_type != gfx::BufferType::kVertexBuffer) {
     static constexpr gfx::BufferUsageBits kRequiredBitsMask =
         gfx::BufferUsageBits::kStorageBufferBit | gfx::BufferUsageBits::kUniformBufferBit;
     CHECK(any_bits_set(usage_bits & kRequiredBitsMask));
-    gfx_compatible_layout = query_data_layout_ptr->convertToSSBOLayout();
   }
 
   uint64_t bytes_per_vertex = gfx_compatible_layout->getNumBytesPerItem();
@@ -268,9 +260,8 @@ gfx::VertexBuffer* QueryVertexBuffer::unmapForDraw() {
 }
 
 uint32_t QueryVertexBuffer::numVertices(const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
-  return getLayoutManager().numItems(layout_ptr ? layout_ptr->getBufferLayout()
-                                                : nullptr);
+  CHECK(layout_ptr);
+  return getLayoutManager().numItems(layout_ptr->getBufferLayout());
 }
 
 void QueryVertexBuffer::updateSubDataWithLayout(const void* data,

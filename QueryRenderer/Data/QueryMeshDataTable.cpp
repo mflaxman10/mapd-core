@@ -81,7 +81,7 @@ QueryLayoutBufferWkPtr SqlQueryMeshDataTableJSON::getAttributeDataBuffer(
 
   auto layout = getVboQueryDataLayout();
   CHECK(layout);
-  RUNTIME_EX_ASSERT(gpu_data.vbo->hasAttribute(attr_name, layout.get()),
+  RUNTIME_EX_ASSERT(gpu_data.vbo->hasAttribute(attr_name, *layout),
                     createJSONRefError("Attribute \"" + attr_name +
                                        "\" does not exist in the mesh2d data buffer."));
 
@@ -96,7 +96,7 @@ SqlQueryMeshDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
     const auto vbo_layout = getVboQueryDataLayout();
     gpu_resources_->getGpuDataMap().visitData([&](GpuId gpu_id,
                                                   MeshDataTablePerGpuData& gpu_data) {
-      if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, vbo_layout.get())) {
+      if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, *vbo_layout)) {
         rtn.emplace(gpu_id, gpu_data.vbo);
       } else {
         RUNTIME_EX_ASSERT(

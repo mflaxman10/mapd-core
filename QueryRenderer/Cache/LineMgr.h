@@ -34,8 +34,7 @@ class LineMgr : boost::noncopyable {
                       const std::vector<SqlQueryLineFormatJson::LineDrawBufferData>&
                           line_draw_buffer_data_vector,
                       const QueryDataLayout::LayoutType& vertex_layout,
-                      const std::unique_ptr<char[]>& render_query_result_data,
-                      const size_t num_render_data_bytes,
+                      const std::vector<char>& render_query_result_data,
                       const LineTableByteData& line_byte_data,
                       const std::vector<gfx::IndirectDrawVertexData>& indir_draw_vbo_data,
                       const std::vector<gfx::IndirectDrawIndexData>& indir_draw_ibo_data,

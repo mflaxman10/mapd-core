@@ -57,7 +57,6 @@ class PolyDataTableGpuResources
       const GpuId gpu_id) const;
   const gfx::BufferWrapper* getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) const;
 
-  PolyTableDataInfo getPolyBufferData(const GpuId gpu_id) const;
   // Clear the pointers in the gpu data map elements
   void resetDataPointers();
 

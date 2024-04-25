@@ -76,9 +76,9 @@ QueryLayoutBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
   auto const& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
   const auto vbo_layout = getVboQueryDataLayout();
   const auto ssbo_layout = getSsboQueryDataLayout();
-  if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, vbo_layout.get())) {
+  if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, *vbo_layout)) {
     return gpu_data.vbo;
-  } else if (gpu_data.ssbo && gpu_data.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
+  } else if (gpu_data.ssbo && gpu_data.ssbo->hasAttribute(attr_name, *ssbo_layout)) {
     return gpu_data.ssbo;
   } else {
     THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attr_name +
@@ -98,30 +98,29 @@ SqlQueryLineDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
     // be done in hasData()
     const auto vbo_layout = getVboQueryDataLayout();
     const auto ssbo_layout = getSsboQueryDataLayout();
-    gpu_resources_->getGpuDataMap().visitData(
-        [&](GpuId gpu_id, LineDataTablePerGpuData& gpu_data) {
-          if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, vbo_layout.get())) {
-            inserted_itr = rtn.emplace(gpu_id, gpu_data.vbo).first;
-          } else if (gpu_data.ssbo &&
-                     gpu_data.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
-            inserted_itr = rtn.emplace(gpu_id, gpu_data.ssbo).first;
-          } else {
-            RUNTIME_EX_ASSERT(
-                !gpu_data.ssbo,
-                createJSONRefError("Cannot get buffer for \"" + attr_name +
-                                   "\". Attribute does not exist in the line data."));
-            // if we reach here, the data is empty, or in other words possible empty query
-            // Note: we're only checking for the existence of the uniform buffer above
-            // because the vbo may be populated due to a cache.
-            // If the ubo doesn't exist, that means the query returned 0 results.
-            return false;
-          }
+    gpu_resources_->getGpuDataMap().visitData([&](GpuId gpu_id,
+                                                  LineDataTablePerGpuData& gpu_data) {
+      if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, *vbo_layout)) {
+        inserted_itr = rtn.emplace(gpu_id, gpu_data.vbo).first;
+      } else if (gpu_data.ssbo && gpu_data.ssbo->hasAttribute(attr_name, *ssbo_layout)) {
+        inserted_itr = rtn.emplace(gpu_id, gpu_data.ssbo).first;
+      } else {
+        RUNTIME_EX_ASSERT(
+            !gpu_data.ssbo,
+            createJSONRefError("Cannot get buffer for \"" + attr_name +
+                               "\". Attribute does not exist in the line data."));
+        // if we reach here, the data is empty, or in other words possible empty query
+        // Note: we're only checking for the existence of the uniform buffer above
+        // because the vbo may be populated due to a cache.
+        // If the ubo doesn't exist, that means the query returned 0 results.
+        return false;
+      }
 
-          CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
-                rtn.begin()->second.lock()->getQueryBufferType() ==
-                    inserted_itr->second.lock()->getQueryBufferType());
-          return true;
-        });
+      CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
+            rtn.begin()->second.lock()->getQueryBufferType() ==
+                inserted_itr->second.lock()->getQueryBufferType());
+      return true;
+    });
   }
 
   return rtn;

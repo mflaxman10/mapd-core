@@ -62,15 +62,11 @@ void set_the_line_table_buffers_ready_for_render(
   if (line_buffers.verts && vert_layout) {
     line_buffers.verts->setQueryDataLayout(
         vert_layout, line_buffers.verts->getNumBytes(), 0);
-  } else if (vert_layout && !vert_layout->hasBeenConverted()) {
-    vert_layout->convertToBufferLayout();
   }
 
   if (line_buffers.per_row_data && ssbo_layout) {
     line_buffers.per_row_data->setQueryDataLayout(
         ssbo_layout, line_buffers.per_row_data->getNumBytes(), 0);
-  } else if (ssbo_layout && !ssbo_layout->hasBeenConverted()) {
-    ssbo_layout->convertToSSBOLayout();
   }
 }
 
@@ -109,8 +105,7 @@ void LineMgr::bufferLineData(
     const std::vector<SqlQueryLineFormatJson::LineDrawBufferData>&
         line_draw_buffer_data_vec,
     const QueryDataLayout::LayoutType& vertex_layout,
-    const std::unique_ptr<char[]>& render_query_result_data,
-    const size_t num_render_data_bytes,
+    const std::vector<char>& render_query_result_data,
     const LineTableByteData& line_byte_data,
     const std::vector<gfx::IndirectDrawVertexData>& indir_draw_vbo_data,
     const std::vector<gfx::IndirectDrawIndexData>& indir_draw_ibo_data,
@@ -141,7 +136,7 @@ void LineMgr::bufferLineData(
         cu_vertex_byte_offset +=
             line_draw_buffer_data.primary_vertices_ptr->size() * bytes_per_column_type;
       }
-      if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::kSequential) {
+      if (vertex_layout == QueryDataLayout::LayoutType::kVertexSequential) {
         for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
           internal_memcpy(verts_descriptor.handle + cu_vertex_byte_offset,
                           line_draw_buffer_data.secondary_vertices_ptr->data(),
@@ -171,7 +166,7 @@ void LineMgr::bufferLineData(
       auto per_row_data_descriptor =
           line_data_buffers.per_row_data->getBufferMemoryDescriptor();
       internal_memcpy(per_row_data_descriptor.handle,
-                      render_query_result_data.get(),
+                      render_query_result_data.data(),
                       line_byte_data.num_ssbo_bytes);
     }
 

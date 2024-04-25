@@ -87,8 +87,8 @@ class QueryLayoutBuffer {
   QueryDataLayoutShPtr getQueryDataLayout() const;
 
   uint64_t getNumBytes() const;
-  uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
-  uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
+  uint64_t getNumUsedBytes(const QueryDataLayout& layout) const;
+  uint64_t getLayoutOffsetBytes(const QueryDataLayout& layout_ptr) const;
 
   gfx::BufferMemoryDescriptor getBufferMemoryDescriptor();
   void unmap();
@@ -99,16 +99,19 @@ class QueryLayoutBuffer {
 
   bool isMapped() const;
   const gfx::BufferWrapper* getBufferWrapper() const;
-  bool hasAttribute(const std::string& attr_name,
-                    const QueryDataLayout* layout_ptr = nullptr) const;
-  bool hasBufferLayout(const QueryDataLayoutShPtr& layout_ptr) const;
+  bool hasAttribute(const std::string& attr_name, const QueryDataLayout& layout) const;
+  bool hasBufferLayout(const QueryDataLayout& layout) const;
 
-  gfx::BufferAttrType getAttributeType(
-      const std::string& attr_name,
-      const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
-  gfx::TypeGLSLShPtr getAttributeTypeGLSL(
-      const std::string& attr_name,
-      const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
+  gfx::BufferAttrType getAttributeType(const std::string& attr_name,
+                                       const QueryDataLayout& layout) const;
+  gfx::TypeGLSLShPtr getAttributeTypeGLSL(const std::string& attr_name,
+                                          const QueryDataLayout& layout) const;
+
+  // Variants for Embedded data tables, which do not store the layout
+  // TODO(scb) This can be fixed with dedicated work on the embedded table update paths,
+  // as they do generate a layout, but don't store it
+  bool hasAttribute(const std::string& attr_name) const;
+  gfx::BufferAttrType getAttributeType(const std::string& attr_name) const;
 
   void setQueryDataLayout(const QueryDataLayoutShPtr& query_data_layout_ptr,
                           const uint64_t used_bytes = 0,

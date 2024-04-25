@@ -52,9 +52,6 @@ class LineDataTableGpuResources
   const gfx::IndirectDrawIndexBuffer* getIndirectDrawIndexBuffer(
       const GpuId gpu_id) const;
 
-  LineTableByteData getLineBufferByteData(const GpuId gpu_id) const;
-  LineTableDataInfo getLineBufferData(const GpuId gpu_id) const;
-
   // Clear the pointers in the gpu data map elements
   void resetDataPointers();
 

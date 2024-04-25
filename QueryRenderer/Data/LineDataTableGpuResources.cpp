@@ -57,30 +57,6 @@ const gfx::IndirectDrawIndexBuffer* LineDataTableGpuResources::getIndirectDrawIn
   return (gpu_data.ind_ibo ? gpu_data.ind_ibo->unmapForDraw() : nullptr);
 }
 
-LineTableByteData LineDataTableGpuResources::getLineBufferByteData(
-    const GpuId gpu_id) const {
-  auto const& gpu_data = gpu_data_map_.getData(gpu_id);
-  return {
-      (gpu_data.vbo ? gpu_data.vbo->getNumBytes() : 0),
-      (gpu_data.ibo ? gpu_data.ibo->getNumBytes() : 0),
-      (gpu_data.ind_vbo ? gpu_data.ind_vbo->getNumBytes() : 0),
-      (gpu_data.ind_ibo ? gpu_data.ind_ibo->getNumBytes() : 0),
-      (gpu_data.ssbo ? gpu_data.ssbo->getNumBytes() : 0),
-  };
-}
-
-LineTableDataInfo LineDataTableGpuResources::getLineBufferData(const GpuId gpu_id) const {
-  auto const& gpu_data = gpu_data_map_.getData(gpu_id);
-  LineTableDataInfo buffer_data;
-
-  buffer_data.num_vertices = (gpu_data.vbo ? gpu_data.vbo->numVertices() : 0);
-  buffer_data.num_indices = (gpu_data.ibo ? gpu_data.ibo->numItems() : 0);
-  buffer_data.num_line_segments = (gpu_data.ind_ibo ? gpu_data.ind_ibo->numItems() : 0);
-  buffer_data.num_ssbo_bytes = (gpu_data.ssbo ? gpu_data.ssbo->getNumUsedBytes() : 0);
-
-  return buffer_data;
-}
-
 void LineDataTableGpuResources::initGpuResourcesFromBuffers(
     const GlobalRenderContext& global_ctx,
     bool use_index_buffer,

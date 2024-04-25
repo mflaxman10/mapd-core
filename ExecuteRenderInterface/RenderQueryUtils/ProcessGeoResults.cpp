@@ -2,11 +2,9 @@
 
 #include <vector>
 
-#include "Catalog/SessionInfo.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/ProcessResultsUtils.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustGeo.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryRenderer/Cache/LineMgr.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
@@ -28,20 +26,22 @@
 
 namespace QueryRenderer {
 
-inline auto build_line_poly_vbo_layout(EncodingType coords_encoding,
-                                       const QueryDataLayout::LayoutType vertex_layout =
-                                           QueryDataLayout::LayoutType::kInterleaved) {
+inline auto build_line_poly_vbo_layout(
+    EncodingType coords_encoding,
+    const QueryDataLayout::LayoutType vertex_layout_to_use =
+        QueryDataLayout::LayoutType::kVertexInterleaved) {
   // the actual data type for the coords in the VBO
   // uncompressed = double
   // compressed = int32_t
   auto const sql_type =
       (coords_encoding == kENCODING_GEOINT) ? SQLTypes::kINT : SQLTypes::kDOUBLE;
-  return std::make_shared<QueryDataLayout>(
+  auto layout = std::make_shared<QueryDataLayout>(
       std::vector<QueryDataLayout::AttrAliasInfo>(
           {QueryDataLayout::AttrAliasInfo("x", SQLTypeInfo(sql_type, true)),
            QueryDataLayout::AttrAliasInfo("y", SQLTypeInfo(sql_type, true))}),
-      vertex_layout,
+      vertex_layout_to_use,
       sql_type_to_render_type);
+  return layout;
 }
 
 struct LineVertexBufferVisitor : public boost::static_visitor<double> {
@@ -209,11 +209,9 @@ void set_line_vertex_buffer_data_entry(
 
 uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
                                    const ExecutionResult& results,
-                                   const Catalog_Namespace::SessionInfo& session,
                                    const JSONLocation* data_loc,
                                    RenderInfo& render_info) {
   RENDER_LOG_SCOPE();
-  const auto session_id = session.get_session_id();
 
   const int gpu_idx = render_manager.getLeastSubscribedGpuId();
   VLOG(1) << "Selected gpu " << gpu_idx << " for non-insitu lines render";
@@ -299,6 +297,7 @@ uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
                                data_query_indices,
                                {},  // targets to ignore
                                {},  // extra target aliases
+                               QueryDataLayout::LayoutType::kStorage,
                                row_count,
                                rowid_status,
                                true,   // uses a result set
@@ -323,7 +322,7 @@ uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
                          const size_t resultrow_entry_idx,
                          size_t& vertex_ctr,
                          SqlQueryLineFormatJson::LineDrawBufferData& lineDrawBufferData) {
-        if (vertex_layout == QueryDataLayout::LayoutType::kSequential) {
+        if (vertex_layout == QueryDataLayout::LayoutType::kVertexSequential) {
           set_line_vertex_buffer_data_entry(lineDrawBufferData.primary_vertices_ptr,
                                             vertexDataTemplate.first,
                                             crt_row,
@@ -517,7 +516,7 @@ uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
   LineTableByteData lineByteData(
       {num_vertex_bytes,
        0,
-       data_query_result.num_data_bytes,
+       data_query_result.data.size(),
        row_count * sizeof(gfx::IndirectDrawVertexData),
        use_index_buffer ? row_count * sizeof(gfx::IndirectDrawIndexData) : 0});
 
@@ -528,7 +527,6 @@ uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
                           lineDrawBufferDataVec,
                           vertex_layout,
                           data_query_result.data,
-                          data_query_result.num_data_bytes,
                           lineByteData,
                           indvboData,
                           indiboData,
@@ -1529,7 +1527,6 @@ inline void singlethread_container(InputIt first, InputIt last, UnaryFunction f)
  * Builds polygon render buffers from a non-insitu query result set.
  * @param render_manager Render manager singleton.
  * @param rows The result set from running the query.
- * @param session Current session.
  * @param data_loc The json location for the data block in the vega that defined the
  * query.
  * @param render_info The render info object that was passed thru the query
@@ -1542,7 +1539,6 @@ inline void singlethread_container(InputIt first, InputIt last, UnaryFunction f)
  */
 uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
                                       const std::shared_ptr<ResultSet>& rows,
-                                      const Catalog_Namespace::SessionInfo& session,
                                       const JSONLocation& data_loc,
                                       RenderInfo& render_info,
                                       const std::vector<TargetMetaInfo>& result_targets,
@@ -1616,13 +1612,13 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
       target_column_indices,
       physical_column_target_indices_to_ignore,
       {},  // extra target aliases
+      QueryDataLayout::LayoutType::kStorage,
       0,
       rowid_status,
       true,    // uses a result set
       false);  // do not allocate a local buffer to place the data
-  auto pSSBOLayout = data_query_result.render_data_layout->convertToSSBOLayout();
-  CHECK(pSSBOLayout);
-
+  auto ssbo_layout = data_query_result.render_data_layout->getBufferLayout();
+  CHECK(ssbo_layout);
   // prepare to capture this
   int32_t qob_rowid_slot = -1;
 
@@ -1637,8 +1633,8 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
 
   uint32_t curr_buf_idx = geo_slot_descriptor.num_qob_geo_slots;
   const auto addSsboMetaData = [&](const std::string& name) {
-    auto offset = pSSBOLayout->getAttributeByteOffset(name);
-    auto buffer_attr_type = pSSBOLayout->getAttributeType(name);
+    auto offset = ssbo_layout->getAttributeByteOffset(name);
+    auto buffer_attr_type = ssbo_layout->getAttributeType(name);
     if (name == kRowIdColumnName) {
       // capture rowid QOB slot
       qob_rowid_slot = curr_buf_idx;
@@ -2078,7 +2074,6 @@ auto get_unique_line_column_index_from_targets =
 
 uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
                                       const ExecutionResult& results,
-                                      const Catalog_Namespace::SessionInfo& session,
                                       const JSONLocation* data_loc,
                                       RenderInfo& render_info) {
   RENDER_LOG_SCOPE();
@@ -2096,7 +2091,7 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
       get_unique_poly_column_index_from_targets(results.getTargetsMeta());
 
   auto num_rows = process_polygons_non_in_situ(
-      render_manager, rows, session, *data_loc, render_info, result_targets, polygeo_idx);
+      render_manager, rows, *data_loc, render_info, result_targets, polygeo_idx);
 
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
   LOG(INFO) << "process_polygons: end " << num_rows << " rows";
@@ -2107,7 +2102,6 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
 uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
                              const InSituGeoRenderType in_situ_geo_render_type,
                              const ExecutionResult& results,
-                             const Catalog_Namespace::SessionInfo& session,
                              const JSONLocation* data_loc,
                              RenderInfo& render_info) {
   RENDER_LOG_SCOPE();
@@ -2285,7 +2279,8 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
                                target_column_indices,
                                target_column_indices_to_ignore,
                                {},  // extra target aliases
-                               0,   // not allocating buffer so this can be zero
+                               QueryDataLayout::LayoutType::kStorage,
+                               0,  // not allocating buffer so this can be zero
                                RowIdStatus(result_targets.size(), render_info),
                                false,   // in-situ render, so does not use a result set
                                false);  // do NOT allocate local per-row buffer
@@ -2293,8 +2288,8 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
   // get the SSBO layout for the per-row buffer
   CHECK(data_query_result.render_data_layout);
 
-  auto pSSBOLayout = data_query_result.render_data_layout->convertToSSBOLayout();
-  CHECK(pSSBOLayout);
+  auto ssbo_layout = data_query_result.render_data_layout->getBufferLayout();
+  CHECK(ssbo_layout);
 
   // the simple data we need to pass to Stage 2 to describe the SSBO
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
@@ -2305,8 +2300,8 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
   for (const auto& o : other_buffer_col_idx_to_name) {
     const auto& buffer_col_idx = o.first;
     const auto& name = o.second;
-    auto offset = pSSBOLayout->getAttributeByteOffset(name);
-    auto buffer_attr_type = pSSBOLayout->getAttributeType(name);
+    auto offset = ssbo_layout->getAttributeByteOffset(name);
+    auto buffer_attr_type = ssbo_layout->getAttributeType(name);
     per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
     per_row_data_ssbo_offsets.push_back(offset);
     switch (buffer_attr_type) {

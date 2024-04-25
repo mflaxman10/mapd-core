@@ -1,5 +1,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/ProcessResultsUtils.h"
 
+#include "GfxDriver/RenderLogger.h"
+
 namespace QueryRenderer {
 
 RowIdStatus::RowIdStatus(const int in_rowid_idx, const RenderInfo& render_info)
@@ -38,18 +40,19 @@ RowIdStatus get_rowid_status(const std::vector<TargetMetaInfo>& targets,
   return RowIdStatus(rowid_idx, render_info);
 }
 
-// TODO(alex): We can cache this template based on the row shape.
 RenderDataQueryResult get_render_data_template(
     const std::vector<TargetMetaInfo>& targets_meta,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
     const std::vector<unsigned int>& target_column_indices,
     const std::unordered_set<unsigned int>& target_column_indices_to_ignore,
     const std::unordered_map<std::string, std::string>& target_aliases,
+    const QueryDataLayout::LayoutType convert_to_layout_type,
     const size_t entry_count,
     const RowIdStatus& rowid_status,
     const bool uses_result_set,
     const bool allocate_local_row_data_buffer,
     const size_t additional_col_count) {
+  RENDER_LOG_SCOPE();
   // the overall stride of the SSBO
   size_t align_bytes = 0;
 
@@ -122,20 +125,17 @@ RenderDataQueryResult get_render_data_template(
   }
 
   size_t num_data_bytes = entry_count * align_bytes;
-
-  // setting the rendering/rowid data. Tightly packed at the front of each row
-  // with extra padding at end to align with alignBytes.
-  std::unique_ptr<char[]> raw_data;
+  std::vector<char> raw_data;
   if (allocate_local_row_data_buffer) {
-    raw_data.reset(new char[num_data_bytes]);
-    std::memset(raw_data.get(), 0, num_data_bytes);
+    raw_data.resize(num_data_bytes, 0);
   }
 
-  return {std::make_shared<QueryDataLayout>(std::move(attr_info),
-                                            QueryDataLayout::LayoutType::kInterleaved),
-          output_target_column_indices,
+  auto layout =
+      std::make_shared<QueryDataLayout>(std::move(attr_info), convert_to_layout_type);
+
+  return {std::move(layout),
+          std::move(output_target_column_indices),
           std::move(raw_data),
-          num_data_bytes,
           align_bytes};
 }
 
@@ -192,7 +192,7 @@ void set_non_in_situ_render_data_entry(RenderDataQueryResult& render_data,
   auto startoffset = rowidx * align_bytes;
   auto offset = startoffset;
 
-  auto dataptr = render_data.data.get() + offset;
+  auto dataptr = render_data.data.data() + offset;
   for (auto col_idx : render_data.target_column_indices) {
     const auto tv = row[col_idx];
     const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);

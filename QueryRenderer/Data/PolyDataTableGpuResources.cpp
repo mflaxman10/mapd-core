@@ -61,19 +61,6 @@ const gfx::BufferWrapper* PolyDataTableGpuResources::getShaderStorageBuffer_poly
   return (gpu_data.poly_rowids ? gpu_data.poly_rowids->unmapForDraw() : nullptr);
 }
 
-PolyTableDataInfo PolyDataTableGpuResources::getPolyBufferData(const GpuId gpu_id) const {
-  auto const& gpu_data = gpu_data_map_.getData(gpu_id);
-  PolyTableDataInfo buffer_data;
-  buffer_data.num_vertices = (gpu_data.vbo ? gpu_data.vbo->numVertices() : 0);
-  buffer_data.num_lines = (gpu_data.ivbo_lines ? gpu_data.ivbo_lines->numItems() : 0);
-  buffer_data.num_polys = (gpu_data.ivbo_polys ? gpu_data.ivbo_polys->numItems() : 0);
-  buffer_data.num_bounds = (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->numItems() : 0);
-  buffer_data.num_ssbo_bytes = (gpu_data.ssbo ? gpu_data.ssbo->getNumUsedBytes() : 0);
-  buffer_data.num_poly_rowids_bytes =
-      (gpu_data.poly_rowids ? gpu_data.poly_rowids->getNumUsedBytes() : 0);
-  return buffer_data;
-}
-
 void PolyDataTableGpuResources::initGpuResourcesFromBuffers(
     const GlobalRenderContext& global_ctx,
     const std::string& vega_data_table_name) {

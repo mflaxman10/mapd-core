@@ -30,13 +30,11 @@ uint64_t process_rows_in_situ(RenderInfo& render_info) {
     attr_info.emplace_back(alias, type_info, table_id, col_id);
   }
 
-  // TODO(alex): make it more general, only works for projection queries
   auto query_data_layout =
       std::make_shared<QueryDataLayout>(std::move(attr_info),
-                                        QueryDataLayout::LayoutType::kInterleaved,
+                                        QueryDataLayout::LayoutType::kVertexInterleaved,
                                         query_sql_type_to_render_type,
                                         EMPTY_KEY_64);
-
   render_info.setQueryVboLayout(query_data_layout);
 
   uint64_t total_used_bytes{0};
@@ -58,7 +56,7 @@ uint64_t process_rows_in_situ(RenderInfo& render_info) {
   RENDER_LOG() << "calling render_info.render_allocator_map_ptr->setDataLayout()";
   render_info.render_allocator_map_ptr->setDataLayout(query_data_layout);
 
-  auto bytes_per_row = query_data_layout->convertToBufferLayout()->getNumBytesPerItem();
+  auto bytes_per_row = query_data_layout->getBufferLayout()->getNumBytesPerItem();
   CHECK_GT(bytes_per_row, 0ull);
   CHECK_EQ(total_used_bytes % bytes_per_row, 0ull);
   return total_used_bytes / bytes_per_row;
@@ -67,13 +65,9 @@ uint64_t process_rows_in_situ(RenderInfo& render_info) {
 // scalar points only
 uint64_t process_rows_non_in_situ(QueryRenderManager& render_manager,
                                   const ExecutionResult& results,
-                                  const Catalog_Namespace::SessionInfo& session,
-                                  const JSONLocation* data_loc,
                                   RenderInfo& render_info) {
   RENDER_LOG_SCOPE();
   CHECK(render_info.render_allocator_map_ptr && !render_info.isInSitu());
-
-  const auto session_id = session.get_session_id();
 
   const int gpu_idx = render_manager.getLeastSubscribedGpuId();
   VLOG(1) << "Selected gpu " << gpu_idx << " for non-insitu point render";
@@ -84,29 +78,30 @@ uint64_t process_rows_non_in_situ(QueryRenderManager& render_manager,
   const auto entry_count = rows->entryCount();
   const auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
 
-  const auto& resultTargets = results.getTargetsMeta();
-  const auto rowid_status = get_rowid_status(resultTargets, render_info);
+  const auto& result_targets = results.getTargetsMeta();
+  const auto rowid_status = get_rowid_status(result_targets, render_info);
 
-  std::vector<unsigned int> target_column_indices(resultTargets.size());
+  std::vector<unsigned int> target_column_indices(result_targets.size());
   std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
   auto data_query_result =
-      get_render_data_template(resultTargets,
+      get_render_data_template(result_targets,
                                render_info.targets,
                                target_column_indices,
                                {},  // target columns to ignore
                                {},  // extra target aliases
+                               QueryDataLayout::LayoutType::kVertexInterleaved,
                                row_count,
                                rowid_status,
                                true,   // uses a result set
                                true);  // allocate local row data buffer
 
-  const auto do_work = [&data_query_result, &resultTargets, &rowid_status](
+  const auto do_work = [&data_query_result, &result_targets, &rowid_status](
                            std::vector<TargetValue>&& crt_row,
                            const size_t row_idx,
                            const size_t resultrow_entry_idx) {
     set_non_in_situ_render_data_entry(data_query_result,
                                       crt_row,
-                                      resultTargets,
+                                      result_targets,
                                       row_idx,
                                       resultrow_entry_idx,
                                       rowid_status,
@@ -115,12 +110,13 @@ uint64_t process_rows_non_in_situ(QueryRenderManager& render_manager,
 
   executor_process_result_rows(*rows, do_work);
 
-  render_allocator->alloc(data_query_result.num_data_bytes);
+  render_allocator->alloc(data_query_result.data.size());
 
   render_info.render_allocator_map_ptr->bufferData(
-      reinterpret_cast<int8_t*>(data_query_result.data.get()),
-      data_query_result.num_data_bytes,
+      reinterpret_cast<int8_t*>(data_query_result.data.data()),
+      data_query_result.data.size(),
       gpu_idx);
+
   render_info.render_allocator_map_ptr->setDataLayout(
       data_query_result.render_data_layout);
 

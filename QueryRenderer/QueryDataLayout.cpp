@@ -2,6 +2,7 @@
 
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
+#include "GfxDriver/Resources/Types.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #include "QueryRenderer/Utils/AnalyzerUtils.h"
 #include "Shared/SqlTypesLayout.h"
@@ -120,6 +121,7 @@ QueryDataLayout::QueryDataLayout(const std::vector<AttrAliasInfo>& alias_infos,
     conversion_func_(alias_info.attr_alias, alias_info.type_info);
     alias_info_map_->insert(alias_info);
   }
+  convertLayout();
 }
 
 QueryDataLayout::QueryDataLayout(const std::vector<AttrAliasInfo>&& alias_infos,
@@ -136,6 +138,7 @@ QueryDataLayout::QueryDataLayout(const std::vector<AttrAliasInfo>&& alias_infos,
     conversion_func_(alias_info.attr_alias, alias_info.type_info);
     alias_info_map_->insert(alias_info);
   }
+  convertLayout();
 }
 
 QueryDataLayout::QueryDataLayout(const std::vector<TargetMetaInfo>& targets_meta,
@@ -155,6 +158,7 @@ QueryDataLayout::QueryDataLayout(const std::vector<TargetMetaInfo>& targets_meta
     conversion_func_(attr_name, type_info);
     alias_info_map_->insert(AttrAliasInfo(attr_name, type_info));
   }
+  convertLayout();
 }
 
 QueryDataLayout::QueryDataLayout(
@@ -180,6 +184,7 @@ QueryDataLayout::QueryDataLayout(
     std::tie(table_id, col_id) = get_table_id_col_id_from_target_expr(target_expr);
     alias_info_map_->insert(AttrAliasInfo(attr_name, type_info, table_id, col_id));
   }
+  convertLayout();
 }
 
 QueryDataLayout::~QueryDataLayout() {}
@@ -188,8 +193,22 @@ size_t QueryDataLayout::numAttributes() const {
   return alias_info_map_->size();
 }
 
-BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
-  RENDER_LOG_SCOPE() << "this=" << this << "  converted_layout_=" << converted_layout_;
+void QueryDataLayout::convertLayout() {
+  RENDER_LOG_SCOPE() << "this=" << this;
+  CHECK(!converted_layout_);
+  switch (layout_type_) {
+    case LayoutType::kVertexInterleaved:
+    case LayoutType::kVertexSequential:
+      convertToVBOLayout();
+      break;
+    case LayoutType::kStorage:
+      convertToSSBOLayout();
+      break;
+  }
+}
+
+void QueryDataLayout::convertToVBOLayout() {
+  RENDER_LOG_SCOPE() << "this=" << this;
   auto populate_layout = [this](auto* layout) {
     for (const auto& alias_info : alias_info_map_->alias_infos_) {
       auto buffer_attr_type =
@@ -209,55 +228,42 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
       }
     }
   };
-  if (!converted_layout_) {
-    switch (layout_type_) {
-      case LayoutType::kInterleaved: {
-        converted_layout_ = std::make_shared<InterleavedBufferLayout>();
-        populate_layout(dynamic_cast<InterleavedBufferLayout*>(converted_layout_.get()));
-        break;
-      }
-      case LayoutType::kSequential: {
-        converted_layout_ = std::make_shared<SequentialBufferLayout>();
-        populate_layout(dynamic_cast<SequentialBufferLayout*>(converted_layout_.get()));
-        break;
-      }
-      default:
-        CHECK(false);
-        break;
+  switch (layout_type_) {
+    case LayoutType::kVertexInterleaved: {
+      converted_layout_ = std::make_shared<InterleavedBufferLayout>();
+      populate_layout(dynamic_cast<InterleavedBufferLayout*>(converted_layout_.get()));
+      break;
     }
+    case LayoutType::kVertexSequential: {
+      converted_layout_ = std::make_shared<SequentialBufferLayout>();
+      populate_layout(dynamic_cast<SequentialBufferLayout*>(converted_layout_.get()));
+      break;
+    }
+    default:
+      CHECK(false);
+      break;
   }
-
-  return converted_layout_;
 }
 
-ShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
-  if (!converted_layout_) {
-    converted_layout_ =
-        std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
-    ShaderBlockLayout* layout = dynamic_cast<ShaderBlockLayout*>(converted_layout_.get());
+void QueryDataLayout::convertToSSBOLayout() {
+  RENDER_LOG_SCOPE();
+  converted_layout_ =
+      std::make_shared<ShaderBlockLayout>(ShaderBlockType::kStorageBuffer);
+  ShaderBlockLayout* layout = dynamic_cast<ShaderBlockLayout*>(converted_layout_.get());
 
-    layout->beginAddingAttrs();
-    for (const auto& alias_info : alias_info_map_->alias_infos_) {
-      auto buffer_attr_type =
-          conversion_func_(alias_info.attr_alias, alias_info.type_info);
-      CHECK(!alias_info.type_info.is_array());
-      if (buffer_attr_type == BufferAttrType::kInt64) {
-        layout->addAttribute(alias_info.attr_alias, BufferAttrType::kInt64);
-      } else if (buffer_attr_type == BufferAttrType::kUint64) {
-        layout->addAttribute(alias_info.attr_alias, BufferAttrType::kUint64);
-      } else {
-        layout->addAttribute(alias_info.attr_alias, buffer_attr_type);
-      }
+  layout->beginAddingAttrs();
+  for (const auto& alias_info : alias_info_map_->alias_infos_) {
+    auto buffer_attr_type = conversion_func_(alias_info.attr_alias, alias_info.type_info);
+    CHECK(!alias_info.type_info.is_array());
+    if (buffer_attr_type == BufferAttrType::kInt64) {
+      layout->addAttribute(alias_info.attr_alias, BufferAttrType::kInt64);
+    } else if (buffer_attr_type == BufferAttrType::kUint64) {
+      layout->addAttribute(alias_info.attr_alias, BufferAttrType::kUint64);
+    } else {
+      layout->addAttribute(alias_info.attr_alias, buffer_attr_type);
     }
-    layout->endAddingAttrs();
-  } else {
-    RUNTIME_EX_ASSERT(dynamic_cast<ShaderBlockLayout*>(converted_layout_.get()),
-                      "Cannot convert query data layout to a uniform buffer layout. It "
-                      "has already been converted to a "
-                      "vertex buffer layout");
   }
-
-  return std::dynamic_pointer_cast<ShaderBlockLayout>(converted_layout_);
+  layout->endAddingAttrs();
 }
 
 bool QueryDataLayout::hasAttribute(const std::string& attr) const {
@@ -318,11 +324,7 @@ std::vector<QueryDataLayout::AttrAliasInfo> QueryDataLayout::getAllAttrInfo() co
 }
 
 bool QueryDataLayout::operator==(const QueryDataLayout& layout) const {
-  if (hasBeenConverted() && layout.hasBeenConverted()) {
-    return *converted_layout_ == *(layout.converted_layout_);
-  } else {
-    return alias_info_map_ == layout.alias_info_map_;
-  }
+  return *converted_layout_ == *(layout.converted_layout_);
 }
 
 void QueryDataLayout::setSpatialProjection(ProjectionType projection_type) {

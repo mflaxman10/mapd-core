@@ -780,7 +780,7 @@ RenderQueryRunner::getDataLayoutFromRelAlgDag(std::unique_ptr<RelAlgDag> rel_alg
       result,
       std::make_shared<QueryDataLayout>(&render_info_.getSessionInfo().getCatalog(),
                                         render_info_.targets,
-                                        QueryDataLayout::LayoutType::kInterleaved));
+                                        QueryDataLayout::LayoutType::kVertexInterleaved));
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
@@ -790,7 +790,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   RENDER_LOG_SCOPE();
-  const auto& session_info = render_info_.getSessionInfo();
 
   // TODO(croot): have a utility function to execute queries, probably in DBHandler
   // somewhere so that we don't have two execution paths. Right now there are 2, the
@@ -838,7 +837,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   auto num_rows =
       RenderResultProcessor::processExecuteQueryResults(render_manager_,
                                                         exe_result,
-                                                        session_info,
                                                         data_loc,
                                                         render_query_type,
                                                         render_info_,

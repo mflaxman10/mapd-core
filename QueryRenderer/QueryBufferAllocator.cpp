@@ -8,7 +8,13 @@ namespace QueryRenderer {
 QueryBufferAllocator::QueryBufferAllocator(QueryBufferManager& query_buffer_manager,
                                            Data_Namespace::DataMgr* data_mgr,
                                            const int gpu_id)
-    : query_buffer_manager_{query_buffer_manager}, data_mgr_{data_mgr}, gpu_id_{gpu_id} {}
+    : data_mgr_{data_mgr}
+#ifdef HAVE_CUDA
+    , query_buffer_manager_{query_buffer_manager}
+    , gpu_id_{gpu_id}
+#endif
+{
+}
 
 gfx::BufferAllocationUqPtr QueryBufferAllocator::alloc(const uint64_t num_bytes) {
   // enabled?

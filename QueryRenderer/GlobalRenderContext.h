@@ -143,7 +143,9 @@ class GlobalRenderContext : private boost::noncopyable {
   const gfx::RasterSampleCount raster_sample_count_;
   const uint32_t num_samples_;
   const ServerRole server_role_;
+#ifdef HAVE_CUDA
   const bool renderer_enable_slab_allocation_;
+#endif
 
   // current size of framebuffers and dependent textures
   uint32_t render_target_width_;

@@ -17,20 +17,22 @@
 
 namespace GfxInteropTests {
 
+namespace {
 // Render dimensions for all tests (golden images 320x240)
+#ifdef HAVE_CUDA  // avoid clang unused variable warnings
 static constexpr uint32_t render_width = 320;
 static constexpr uint32_t render_height = 240;
+
+static std::string_view kFlushName{"GfxInteropTest"};
+#endif
 
 // Flag to force writing of all golden image files
 static constexpr bool regenerate_golden_images = false;
 
 // File paths
-namespace {
 static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxInterop/golden_images/");
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxInterop/shaders/");
-
-static std::string_view kFlushName{"GfxInteropTest"};
 }  // namespace
 
 //

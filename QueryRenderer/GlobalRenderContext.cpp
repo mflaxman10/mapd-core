@@ -56,7 +56,9 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
     , raster_sample_count_{raster_sample_count}
     , num_samples_{gfx::raster_sample_count_enum_to_value(raster_sample_count)}
     , server_role_{server_role}
+#ifdef HAVE_CUDA
     , renderer_enable_slab_allocation_{renderer_enable_slab_allocation}
+#endif
     , render_target_width_{0}
     , render_target_height_{0}
     , accum_tx_array_depth_{0} {

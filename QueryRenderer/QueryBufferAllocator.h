@@ -21,11 +21,12 @@ class QueryBufferAllocator : public gfx::BufferAllocator {
   void validateCreateInfo(const gfx::BufferCreateInfo& create_info) final;
 
  private:
-  QueryBufferManager& query_buffer_manager_;
   Data_Namespace::DataMgr* data_mgr_;
-  const int gpu_id_;
-
   std::map<uint64_t, AbstractBuffer*> abstract_buffers_;
+#ifdef HAVE_CUDA
+  QueryBufferManager& query_buffer_manager_;
+  const int gpu_id_;
+#endif
 };
 
 }  // namespace QueryRenderer

@@ -419,11 +419,6 @@ RasterDataWrapper::RasterShape get_raster_shape(
   return {raster_width, raster_height};
 }
 
-std::string get_as_string(const OptionsMap& map, const std::string& key) {
-  auto it = map.find(key);
-  return (it == map.end()) ? "" : it->second;
-}
-
 std::vector<int32_t> get_file_fragment_borders_from_json(rapidjson::Document& doc) {
   const auto& file_frag_obj = json_utils::get_member(doc, "file_fragment_borders");
   return json_utils::get_int_vector(file_frag_obj);
@@ -444,6 +439,31 @@ std::vector<ChunkBoundingBox> get_chunk_bounding_boxes_from_json(
                              json_utils::get_int_member(chunk_obj, "height"));
   }
   return chunk_boxes;
+}
+
+#ifdef HAVE_AWS_S3
+std::string get_as_string(const OptionsMap& map, const std::string& key) {
+  auto it = map.find(key);
+  return (it == map.end()) ? "" : it->second;
+}
+#endif  // HAVE_AWS_S3
+
+shared::S3Config get_s3_config(const UserMapping* user_mapping,
+                               const ForeignServer* server) {
+  shared::S3Config config;
+#ifdef HAVE_AWS_S3
+  if (user_mapping) {
+    CHECK(server);
+    using ADW = AbstractFileStorageDataWrapper;
+    const auto& options = user_mapping->getUnencryptedOptions();
+    config.region = server->getOptionAsString(ADW::AWS_REGION_KEY);
+    config.endpoint = server->getOptionAsString(ADW::S3_ENDPOINT);
+    config.access_key = get_as_string(options, ADW::S3_ACCESS_KEY);
+    config.secret_key = get_as_string(options, ADW::S3_SECRET_KEY);
+    config.session_token = get_as_string(options, ADW::S3_SESSION_TOKEN);
+  }
+#endif  // HAVE_AWS_S3
+  return config;
 }
 }  // namespace
 
@@ -468,18 +488,8 @@ void RasterDataWrapper::initializeRasterImporter(
   auto& server = foreign_table_->foreign_server;
   try {
     gdal::init();
-    if (user_mapping_) {
-      CHECK(server);
-      using ADW = AbstractFileStorageDataWrapper;
-      const auto& options = user_mapping_->getUnencryptedOptions();
-      const auto aws_region = server->getOptionAsString(ADW::AWS_REGION_KEY);
-      const auto s3_endpoint = server->getOptionAsString(ADW::S3_ENDPOINT);
-      const auto s3_access_key = get_as_string(options, ADW::S3_ACCESS_KEY);
-      const auto s3_secret_key = get_as_string(options, ADW::S3_SECRET_KEY);
-      const auto s3_session_token = get_as_string(options, ADW::S3_SESSION_TOKEN);
-      gdal::setAuthorizationTokens(
-          aws_region, s3_endpoint, s3_access_key, s3_secret_key, s3_session_token);
-    }
+    const auto s3_config = get_s3_config(user_mapping_, server);
+    gdal::setAuthorizationTokens(s3_config);
 
     raster_importer.detect(file,
                            getRasterFilterBands(),  // specified band names
@@ -660,16 +670,8 @@ std::vector<std::string> RasterDataWrapper::getS3FilteredFiles() const {
 
   std::vector<std::string> file_paths;
   auto file_path = "/vsis3/" + getFullFilePath(foreign_table_);
-  using ADW = AbstractFileStorageDataWrapper;
   import_export::CopyParams copy_params;
-  if (user_mapping_) {
-    const auto& options = user_mapping_->getUnencryptedOptions();
-    copy_params.s3_region = server->getOptionAsString(ADW::AWS_REGION_KEY);
-    copy_params.s3_endpoint = server->getOptionAsString(ADW::S3_ENDPOINT);
-    copy_params.s3_access_key = get_as_string(options, ADW::S3_ACCESS_KEY);
-    copy_params.s3_secret_key = get_as_string(options, ADW::S3_SECRET_KEY);
-    copy_params.s3_session_token = get_as_string(options, ADW::S3_SESSION_TOKEN);
-  }
+  copy_params.s3_config = get_s3_config(user_mapping_, server);
   if (!Geospatial::GDAL::supportsNetworkFileAccess()) {
     throw ForeignStorageException{
         "S3 geo file import not supported! Update to GDAL 2.2 or later!"};

@@ -769,6 +769,7 @@ TEST_F(SmallTiffTest, RestoreWrapperData) {
   EXPECT_EQ(buffer_wrappers, buffer_wrappers2);
 }
 
+#ifdef HAVE_AWS_S3
 class S3TiffTest : public RasterTableUnitTest {
  public:
   inline static const std::string server_name{"s3_raster_server"};
@@ -902,6 +903,7 @@ TEST_F(S3TiffTest, DISABLED_Data20x80) {
   ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[0], 0);
   ASSERT_EQ(reinterpret_cast<int32_t*>(buffer3.getMemoryPtr())[799], 201);
 }
+#endif  // HAVE_AWS_S3
 
 class PngTest : public RasterTableUnitTest {
  public:
@@ -1789,6 +1791,7 @@ TEST_F(CreateTest, Auto) {
   sqlAndCompareResult("select count(*) from " + raster_ft, {{i(40000)}});
 }
 
+#ifdef HAVE_AWS_S3
 class S3IntegrationTest : public DBHandlerTestFixture {
  public:
   inline static const std::string private_server{"private_s3_raster_server"};
@@ -1924,6 +1927,7 @@ TEST_F(S3IntegrationTest, FileSortOrder) {
   // This isnt' really testing anything beyond that the option does not error out.
   sqlAndCompareResult("select count(*) from raster_ft;", {{i(93312)}});
 }
+#endif  // HAVE_AWS_S3
 
 class AppendTest : public DBHandlerTestFixture {
  public:

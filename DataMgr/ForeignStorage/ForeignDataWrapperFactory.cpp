@@ -310,20 +310,23 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
 #endif
 
   } else if (shared::is_s3_uri(file_path)) {
-    if (copy_params.s3_access_key.empty() && copy_params.s3_secret_key.empty() &&
-        copy_params.s3_session_token.empty()) {
+    if (copy_params.s3_config.access_key.empty() &&
+        copy_params.s3_config.secret_key.empty() &&
+        copy_params.s3_config.session_token.empty()) {
       return {};
     }
 
-    if (!copy_params.s3_access_key.empty()) {
-      options[AbstractFileStorageDataWrapper::S3_ACCESS_KEY] = copy_params.s3_access_key;
+    if (!copy_params.s3_config.access_key.empty()) {
+      options[AbstractFileStorageDataWrapper::S3_ACCESS_KEY] =
+          copy_params.s3_config.access_key;
     }
-    if (!copy_params.s3_secret_key.empty()) {
-      options[AbstractFileStorageDataWrapper::S3_SECRET_KEY] = copy_params.s3_secret_key;
+    if (!copy_params.s3_config.secret_key.empty()) {
+      options[AbstractFileStorageDataWrapper::S3_SECRET_KEY] =
+          copy_params.s3_config.secret_key;
     }
-    if (!copy_params.s3_session_token.empty()) {
+    if (!copy_params.s3_config.session_token.empty()) {
       options[AbstractFileStorageDataWrapper::S3_SESSION_TOKEN] =
-          copy_params.s3_session_token;
+          copy_params.s3_config.session_token;
     }
   }
 
@@ -387,14 +390,14 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
     foreign_server->options[AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY] =
         AbstractFileStorageDataWrapper::S3_STORAGE_TYPE;
     foreign_server->options[AbstractFileStorageDataWrapper::AWS_REGION_KEY] =
-        copy_params.s3_region;
+        copy_params.s3_config.region;
     foreign_server->options[AbstractFileStorageDataWrapper::S3_BUCKET_KEY] =
         get_s3_bucket_from_uri(file_path);
     foreign_server->options[AbstractFileStorageDataWrapper::S3_ENDPOINT] =
-        copy_params.s3_endpoint;
+        copy_params.s3_config.endpoint;
     foreign_server
         ->options[AbstractFileStorageDataWrapper::S3_USE_VIRTUAL_ADDRESSING_KEY] =
-        copy_params.s3_use_virtual_addressing ? "TRUE" : "FALSE";
+        copy_params.s3_config.use_virtual_addressing ? "TRUE" : "FALSE";
 #else
     throw std::runtime_error("AWS storage not supported");
 #endif

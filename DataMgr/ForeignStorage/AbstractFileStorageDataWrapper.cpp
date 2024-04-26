@@ -53,7 +53,8 @@ void AbstractFileStorageDataWrapper::validateServerOptions(
         "\" is not allowed because FSI S3 support is currently disabled."};
   }
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
+#if defined(HAVE_AWS_S3)
   if (storage_type == S3_STORAGE_TYPE) {
     auto s3_bucket_itr = options.find(S3_BUCKET_KEY);
     if (s3_bucket_itr == options.end()) {
@@ -80,7 +81,13 @@ void AbstractFileStorageDataWrapper::validateServerOptions(
       }
     }
   }
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#else   // defined(HAVE_AWS_S3)
+  if (storage_type == S3_STORAGE_TYPE) {
+    throw std::runtime_error{"Foreign server specified " + S3_STORAGE_TYPE +
+                             " storage type, but HAVE_AWS_S3 is disabled."};
+  }
+#endif  // defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
 }
 
 void AbstractFileStorageDataWrapper::validateTableOptions(

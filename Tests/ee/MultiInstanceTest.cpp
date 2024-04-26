@@ -1172,9 +1172,10 @@ class ForeignTableTest : public TableTest {
                                                         {"aaa", i(3), 3.3}};
 
   void SetUp() override {
-    foreign_schema =
-        "(s text, i int, d double) SERVER default_local_delimited WITH (file_path = '" +
-        binary_path.parent_path().string() + "/../../Tests/FsiDataFiles/example_2.csv')";
+    foreign_schema = "(s text, i int, d double) SERVER " +
+                     shared::kDefaultDelimitedServerName + " WITH (file_path = '" +
+                     binary_path.parent_path().string() +
+                     "/../../Tests/FsiDataFiles/example_2.csv')";
     TableTest::SetUp();
   }
 };
@@ -1222,13 +1223,15 @@ class ForeignServerTest : public TableTest {
  public:
   inline static const std::string show_servers{"SHOW SERVERS"};
   inline static const std::unordered_set<std::string> default_servers{
-      "default_local_delimited",
-      "default_local_parquet",
-      "default_local_regex_parsed"};
+      shared::kDefaultDelimitedServerName,
+      shared::kDefaultParquetServerName,
+      shared::kDefaultRegexServerName,
+      shared::kDefaultRasterServerName};
   inline static const std::unordered_set<std::string> added_servers{
-      "default_local_delimited",
-      "default_local_parquet",
-      "default_local_regex_parsed",
+      shared::kDefaultDelimitedServerName,
+      shared::kDefaultParquetServerName,
+      shared::kDefaultRegexServerName,
+      shared::kDefaultRasterServerName,
       name};
   inline static const std::string schema{
       "FOREIGN DATA WRAPPER delimited_file WITH (storage_type = 'LOCAL_FILE')"};
@@ -1252,9 +1255,10 @@ TEST_F(ForeignServerTest, Alter) {
   EXPECT_NO_THROW(sql_execute(create(type(), name, schema)));
   assert_unordered_equal(added_servers, run_on_all_servers(show_servers));
   EXPECT_NO_THROW(sql_execute(alter(type(), name, name_1)));
-  assert_unordered_equal({"default_local_delimited",
-                          "default_local_parquet",
-                          "default_local_regex_parsed",
+  assert_unordered_equal({shared::kDefaultDelimitedServerName,
+                          shared::kDefaultParquetServerName,
+                          shared::kDefaultRegexServerName,
+                          shared::kDefaultRasterServerName,
                           name_1},
                          run_on_all_servers(show_servers));
 }

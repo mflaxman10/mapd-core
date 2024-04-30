@@ -917,17 +917,15 @@ function install_abseil() {
 
 # Vulkan version for the Vulkan SDK, glslang, and spirv-cross
 VULKAN_VERSION=1.3.275.0 # 12/22/23
-# The API for glslang changes radically in 1.3.275.0 (glslang 4.0), removing
-# many headers that we actively use
-# Split the version for now until we can revisit the glslang integration
-GLSLANG_VERSION=1.3.268.0 
 function install_glslang() {
   rm -rf glslang
   mkdir -p glslang
   pushd glslang
-  wget --continue https://github.com/KhronosGroup/glslang/archive/refs/tags/vulkan-sdk-$GLSLANG_VERSION.tar.gz
-  tar xvf vulkan-sdk-$GLSLANG_VERSION.tar.gz
-  pushd glslang-vulkan-sdk-$GLSLANG_VERSION
+  wget --continue https://github.com/KhronosGroup/glslang/archive/refs/tags/vulkan-sdk-$VULKAN_VERSION.tar.gz
+  tar xvf vulkan-sdk-$VULKAN_VERSION.tar.gz
+  pushd glslang-vulkan-sdk-$VULKAN_VERSION
+  # Add public headers we need that were removed with glslang 4
+  patch -p1 < $SCRIPTS_DIR/glslang_4_install_headers.patch
   ./update_glslang_sources.py
   mkdir build
   pushd build
@@ -944,7 +942,7 @@ function install_glslang() {
   make install
   popd # build
   popd # glslang-vulkan-sdk-$VULKAN_VERSION
-  check_artifact_cleanup vulkan-sdk-$GLSLANG_VERSION.tar.gz vulkan-sdk-$GLSLANG_VERSION
+  check_artifact_cleanup vulkan-sdk-$VULKAN_VERSION.tar.gz vulkan-sdk-$VULKAN_VERSION
   popd # glslang
 }
 

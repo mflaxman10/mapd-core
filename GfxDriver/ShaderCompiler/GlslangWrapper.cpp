@@ -1,9 +1,7 @@
 #include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
 
 #include <glslang/MachineIndependent/iomapper.h>
-#include <glslang/SPIRV/GLSL.std.450.h>
 #include <glslang/SPIRV/GlslangToSpv.h>
-#include <spirv-tools/libspirv.h>
 
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/ShaderCompiler/Library.h"

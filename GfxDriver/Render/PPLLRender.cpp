@@ -284,8 +284,9 @@ bool PPLLRender::countFragmentsAndComputeStats() {
 
     cmd_list.fillBuffer(stats_buffer, 0u, sizeof(PPLLFragmentStats) * kNumPPLLTiles);
 
+    cmd_list.pushLabel("tile stats");
     for (auto tile_index : tile_indices) {
-      cmd_list.pushLabel("tile stats")
+      cmd_list
           .setPushConstantUInt32(tile_stats_pipeline,
                                  "tileIndex",
                                  gfx::ShaderStageBits::kCompute,
@@ -294,10 +295,11 @@ bool PPLLRender::countFragmentsAndComputeStats() {
                            0u,
                            (tile_rects[tile_index].w + subgroup_size - 1) / subgroup_size,
                            tile_rects[tile_index].h,
-                           1u)
-          .popLabel();
-      cmd_list.flush("Stats compute", gfx::CommandList::SubmitType::kWaitComplete);
+                           1u);
     }
+    cmd_list.popLabel().flush("Stats compute",
+                              gfx::CommandList::SubmitType::kWaitComplete);
+
     //
     // Read tile stats and aggregate into full image stats
     //

@@ -183,6 +183,7 @@ std::string get_cpu_id(uint32_t level, bool skip_ebx_output) {
 
 std::string sha256_hash_text(const std::string& plain_text) {
   if (plain_text.empty()) {
+    LOG(WARNING) << "Empty hash plain text";
     return plain_text;
   }
   unsigned char hash[SHA256_DIGEST_LENGTH];
@@ -214,14 +215,22 @@ std::string get_file_content(const std::string& file_path, int32_t file_id) {
                  << file_id;
     return {};
   }
-  return {std::istream_iterator<char>{file}, {}};
+  std::string file_content{std::istream_iterator<char>{file}, {}};
+  if (file_content.empty()) {
+    LOG(WARNING) << "File is empty. File id: " << file_id;
+  }
+  return file_content;
 }
 
+// Log messages are deliberately vague in this function in order to avoid leaking Host ID
+// generation implementation details.
 std::string generate_host_id() {
+  LOG(INFO) << "Generating HostID";
   std::string host_id;
 #ifdef __linux__
   auto host_id_component = get_cpu_id(kCpuIdManufacturerInfoLevel, false);
   if (host_id_component.empty()) {
+    LOG(WARNING) << "Could not get HostID component (1). HostID could not be generated";
     return {};
   }
   host_id += host_id_component;
@@ -229,19 +238,24 @@ std::string generate_host_id() {
   // Skip non-static information that is contained in the EBX register.
   host_id_component = get_cpu_id(kCpuIdProcessorInfoLevel, true);
   if (host_id_component.empty()) {
+    LOG(WARNING) << "Could not get HostID component (2). HostID could not be generated";
     return {};
   }
   host_id += ":" + host_id_component;
   host_id_component = get_file_content(kProductSerialFilePath, kProductSerialFileId);
   if (host_id_component.empty()) {
-    return {};
+    // Serial number can be missing on some servers. However, a unique/host ID can still
+    // be generated in this case if product UUID is present. Log a warning and proceed.
+    LOG(WARNING) << "Could not get HostID component (3)";
   }
   host_id += ":" + host_id_component;
   host_id_component = get_file_content(kProductUuidFilePath, kProductUuidFileId);
   if (host_id_component.empty()) {
+    LOG(WARNING) << "Could not get HostID component (4). HostID could not be generated";
     return {};
   }
   host_id += ":" + host_id_component;
+  LOG(INFO) << "HostID generated";
 #else
   LOG(WARNING) << "Host ID is not supported for this operating system.";
 #endif

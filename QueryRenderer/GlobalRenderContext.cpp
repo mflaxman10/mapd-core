@@ -19,6 +19,7 @@
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedCompositor.h"
 #include "QueryRenderer/Rendering/MultiGpuCompositor.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
@@ -166,30 +167,40 @@ void GlobalRenderContext::initCachesAndResources(
   auto clear_query_output_buffer_cache = shader_mgr.createCacheVectorFromTemplate(
       {{"Rendering/clearQueryOutputBuffer.comp"}});
 
+  //
   // PPLL shader caches
-  gfx::ShaderCacheShPtrVector ppll_stats_cache;
-  gfx::ShaderCacheShPtrVector ppll_tile_stats_cache;
-  gfx::ShaderCacheShPtrVector ppll_debug_viz_cache;
-  auto ppll_stats_builder = shader_mgr.createBuilderVector({{"PPLL/ppllStats.comp"}});
-  ppll_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
-  ppll_stats_builder[0]->setExternalUniformBuffers({"IMAGE_INFO_UBO"});
-  ppll_stats_cache = shader_mgr.createCacheVector(std::move(ppll_stats_builder));
+  //
+  auto create_ppll_builders = [&](const std::string& template_name,
+                                  std::string_view ubo_name) {
+    auto builders = shader_mgr.createBuilderVector({template_name});
+    builders[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
+    builders[0]->setExternalUniformBuffers({ubo_name});
+    return builders;
+  };
 
-  auto ppll_tile_stats_builder =
-      shader_mgr.createBuilderVector({{"PPLL/ppllStatsTiled.comp"}});
-  ppll_tile_stats_builder[0]->replaceFirstTag(
-      "numTiles", std::to_string(gfx::kNumPPLLSharedUboTiles));
-  ppll_tile_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
-  ppll_tile_stats_builder[0]->setExternalUniformBuffers({"IMAGE_TILES_UBO"});
-  ppll_tile_stats_cache =
-      shader_mgr.createCacheVector(std::move(ppll_tile_stats_builder));
+  // Stats
+  auto shader_builders = create_ppll_builders("PPLL/ppllStats.comp", "IMAGE_INFO_UBO");
+  auto ppll_stats_cache = shader_mgr.createCacheVector(std::move(shader_builders));
 
-  auto ppll_debug_viz_builder =
-      shader_mgr.createBuilderVector({{"PPLL/ppllDebugVisualizer.comp"}});
-  ppll_debug_viz_builder[0]->replaceFirstTag("numSamples", std::to_string(num_samples_));
-  ppll_debug_viz_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
-  ppll_debug_viz_builder[0]->setExternalUniformBuffers({"IMAGE_INFO_UBO"});
-  ppll_debug_viz_cache = shader_mgr.createCacheVector(std::move(ppll_debug_viz_builder));
+  // Stats tiled
+  shader_builders = create_ppll_builders("PPLL/ppllStatsTiled.comp", "IMAGE_TILES_UBO");
+  shader_builders[0]->replaceFirstTag("numTiles",
+                                      std::to_string(gfx::kNumPPLLSharedUboTiles));
+  auto ppll_tile_stats_cache = shader_mgr.createCacheVector(std::move(shader_builders));
+
+  // Stats tiled count only
+  shader_builders =
+      create_ppll_builders("PPLL/ppllStatsCountOnlyTiled.comp", "IMAGE_TILES_UBO");
+  shader_builders[0]->replaceFirstTag("numTiles",
+                                      std::to_string(gfx::kNumPPLLSharedUboTiles));
+  auto ppll_tile_stats_count_only_cache =
+      shader_mgr.createCacheVector(std::move(shader_builders));
+
+  // Debug visualizer
+  shader_builders =
+      create_ppll_builders("PPLL/ppllDebugVisualizer.comp", "IMAGE_INFO_UBO");
+  shader_builders[0]->replaceFirstTag("numSamples", std::to_string(num_samples_));
+  auto ppll_debug_viz_cache = shader_mgr.createCacheVector(std::move(shader_builders));
 
   //
   // Build global gpu resources
@@ -343,42 +354,55 @@ void GlobalRenderContext::initCachesAndResources(
             *gpu_data->clear_query_output_buffer_resources_->material);
     gpu_data->clear_query_output_buffer_resources_->pipeline->create();
 
-    // Stats pipeline
-    gfx::PPLLResources::PipelineResources stats_resources;
-    stats_resources.material =
-        rsrc_mgr.createMaterial("PPLL Fragment Stats", ppll_stats_cache);
-    stats_resources.pipeline =
-        rsrc_mgr.createComputePipeline("PPLL Fragment Stats", *stats_resources.material);
-    stats_resources.pipeline->create();
+    //
+    // PPLL material and pipeline resources
+    //
+    auto create_ppll_resources = [&](auto name,
+                                     auto shader_caches,
+                                     bool add_push_constants) {
+      gfx::PPLLResources::PipelineResources resources;
+      resources.material = rsrc_mgr.createMaterial(name, shader_caches);
+      if (add_push_constants) {
+        resources.pipeline = rsrc_mgr.createComputePipeline(
+            name,
+            *resources.material,
+            {},
+            {gfx::PushConstantRange(
+                gfx::ShaderStageBits::kCompute, 0u, sizeof(uint32_t))});
+      } else {
+        resources.pipeline = rsrc_mgr.createComputePipeline(name, *resources.material);
+      }
+      resources.pipeline->create();
+      return resources;
+    };
 
-    // Tile stats pipeline
-    gfx::PPLLResources::PipelineResources tile_stats_resources;
-    tile_stats_resources.material =
-        rsrc_mgr.createMaterial("PPLL Fragment Tile Stats", ppll_tile_stats_cache);
-    tile_stats_resources.pipeline = rsrc_mgr.createComputePipeline(
-        "PPLL Fragment Tile Stats",
-        *tile_stats_resources.material,
-        {},
-        {gfx::PushConstantRange(gfx::ShaderStageBits::kCompute, 0u, sizeof(uint32_t))});
-    tile_stats_resources.pipeline->create();
+    // Stats
+    auto stats_resources =
+        create_ppll_resources("PPLL Fragment Stats", ppll_stats_cache, false);
 
-    // Debug viz pipeline
-    gfx::PPLLResources::PipelineResources debug_vis_resources;
-    debug_vis_resources.material =
-        rsrc_mgr.createMaterial("PPLL Debug Viz", ppll_debug_viz_cache);
-    debug_vis_resources.pipeline =
-        rsrc_mgr.createComputePipeline("PPLL Debug Viz", *debug_vis_resources.material);
-    debug_vis_resources.pipeline->create();
+    // Stats tiled
+    auto tile_stats_resources =
+        create_ppll_resources("PPLL Fragment Tile Stats", ppll_tile_stats_cache, true);
 
-    // PPLL resources
+    // Stats tiled (count only)
+    auto tile_stats_count_only_resources = create_ppll_resources(
+        "PPLL Fragment Tile Stats (Count only)", ppll_tile_stats_count_only_cache, true);
+
+    // Debug visualization
+    auto debug_viz_resources =
+        create_ppll_resources("PPLL Debug Viz", ppll_debug_viz_cache, false);
+
     gpu_data->ppll_resources_ =
         std::make_unique<gfx::PPLLResources>(device_context,
                                              std::move(stats_resources),
                                              std::move(tile_stats_resources),
-                                             std::move(debug_vis_resources));
+                                             std::move(tile_stats_count_only_resources),
+                                             std::move(debug_viz_resources));
   }
 
+  //
   // Renderer and support components
+  //
   renderer_ = std::make_unique<Renderer>(*this);
   smaa_pass_ = std::make_unique<QueryRenderSMAAPass>(
       *this,
@@ -505,6 +529,9 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
       gpu_data->ppll_resources_->setExternalCountsTexture(
           *gpu_data->aa_framebuffer_->getTexture(QueryRenderer::FboAttachment::Color),
           QueryFramebuffer::kR32UIViewId);
+      gpu_data->ppll_resources_->setExternalBatchCountsTexture(
+          *gpu_data->aa_framebuffer_->getTexture(QueryRenderer::FboAttachment::ID1A), 0);
+
       // PPLL targets must be sized to the true render size, not the padded size
       // required for multi-sampled framebuffer attachments
       gpu_data->ppll_resources_->prepareRenderTargets(render_context.getWidth(),

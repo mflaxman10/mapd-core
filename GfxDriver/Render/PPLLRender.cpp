@@ -140,6 +140,9 @@ void PPLLRender::updateCountDescriptorSets() {
   if (enable_tiling_) {
     global_resources_.getPipelineMaterial(PPLLResources::PipelineType::kTileStats)
         ->updateDescriptorSets();
+    global_resources_
+        .getPipelineMaterial(PPLLResources::PipelineType::kTileStatsCountOnly)
+        ->updateDescriptorSets();
   } else {
     global_resources_.getPipelineMaterial(PPLLResources::PipelineType::kStats)
         ->updateDescriptorSets();
@@ -363,7 +366,96 @@ bool PPLLRender::countFragmentsAndComputeStats() {
   return true;
 }
 
-void PPLLRender::prepareStorage(size_t payload_size) {
+#define PRINT_BATCH_COUNT_STATS false
+
+uint64_t PPLLRender::computeMaxFragmentCountPerBatch(
+    const std::vector<uint32_t>& num_primitives_per_batch,
+    bool use_deep_pixel_count) {
+  auto& cmd_list = device_.getCommandList();
+  auto& batch_counts_texture = *global_resources_.getBatchCountsTexture();
+  auto batch_counts_view_id = global_resources_.getBatchCountsTextureViewId();
+
+  auto* count_material = pipeline_resources_[PipelineType::kCount].material;
+  count_material->setImageLoadStoreAttribute(
+      "fragment_count_image", batch_counts_texture, batch_counts_view_id);
+  count_material->updateDescriptorSets();
+  is_descriptor_dirty_[DescriptorBits::kCount] = true;
+
+  // TODO(scb): using deep pixel count causes some test failures. Symptom of a deeper PPLL
+  // issue?
+  // global_resources_.getPipelineMaterial(PPLLResources::PipelineType::kTileStatsCountOnly)
+  //     ->setUniformAttribute("use_deep_pixel_count", use_deep_pixel_count);
+  global_resources_.getPipelineMaterial(PPLLResources::PipelineType::kTileStatsCountOnly)
+      ->setUniformAttribute("use_deep_pixel_count", false);
+
+  auto stats_clock_start = timer_start();
+  uint64_t max_fragments = 0;
+  uint32_t start_primitive = 0;
+  for (auto num_primitives : num_primitives_per_batch) {
+    cmd_list.clearTexture(batch_counts_texture, ImageLayout::kGeneral)
+        .imageMemoryBarrier(batch_counts_texture,
+                            ImageMemoryBarrierType::kTransferToFragmentShader);
+
+    draw_callback_(cmd_list,
+                   "Count fragments",
+                   *pipeline_resources_[PipelineType::kCount].pipeline,
+                   num_primitives,
+                   start_primitive);
+
+    cmd_list.imageMemoryBarrier(batch_counts_texture,
+                                gfx::ImageMemoryBarrierType::kFragmentShaderToCompute);
+
+    auto subgroup_size = device_.getLimits().subgroup_size;
+    auto const& stats_buffer = global_resources_.getStatsBuffer().getBuffer();
+
+    //
+    // Get fragment count stats per tile
+    //
+    auto& tile_rects = global_resources_.getTileRects();
+    auto& tile_stats_pipeline =
+        *global_resources_.getPipeline(PPLLResources::PipelineType::kTileStatsCountOnly);
+
+    cmd_list.fillBuffer(stats_buffer, 0u, sizeof(PPLLFragmentStats) * kNumPPLLTiles);
+
+    cmd_list.pushLabel("tile stats");
+    for (auto tile_index : tile_indices) {
+      cmd_list
+          .setPushConstantUInt32(tile_stats_pipeline,
+                                 "tileIndex",
+                                 gfx::ShaderStageBits::kCompute,
+                                 tile_index)
+          .dispatchCompute(tile_stats_pipeline,
+                           0u,
+                           (tile_rects[tile_index].w + subgroup_size - 1) / subgroup_size,
+                           tile_rects[tile_index].h,
+                           1u);
+    }
+    cmd_list.popLabel().flush("Stats compute",
+                              gfx::CommandList::SubmitType::kWaitComplete);
+    //
+    // Read tile stats and aggregate into full image stats
+    //
+    std::vector<PPLLFragmentStats> tile_stats(kNumPPLLTiles);
+    global_resources_.getStatsBuffer().getData(tile_stats.data(),
+                                               sizeof(PPLLFragmentStats) * kNumPPLLTiles);
+
+    for (auto const& stats : tile_stats) {
+      max_fragments = std::max(stats.total_fragment_count, max_fragments);
+    }
+  }
+  auto total_time = timer_stop_microseconds(stats_clock_start);
+  VLOG(1) << "Max batch fragment count time: " << total_time;
+#if PRINT_BATCH_COUNT_STATS
+  std::cout << "Num batches                 : " << num_primitives_per_batch.size()
+            << std::endl;
+  std::cout << "Batch fragment counts time  : " << total_time << std::endl;
+  std::cout << "Max fragments per batch     : " << max_fragments << std::endl;
+#endif
+  return max_fragments;
+}
+
+void PPLLRender::prepareStorage(size_t payload_size,
+                                const std::vector<uint32_t>& num_primitives_per_batch) {
   VLOG(1) << "Prepare storage";
   //
   // Compute fragment buffer sizes (full render vs tiled)
@@ -371,12 +463,15 @@ void PPLLRender::prepareStorage(size_t payload_size) {
   uint64_t image_fragment_count_to_use = payload_size
                                              ? fragment_stats_.total_fragment_count
                                              : fragment_stats_.deep_pixel_fragment_count;
+
   uint32_t num_render_pixels = render_width_ * render_height_;
+  auto num_big_tile_pixels = global_resources_.getNumPixelsInLargestTile();
+
   uint64_t full_list_buffer_size =
       (num_render_pixels + image_fragment_count_to_use) * sizeof(uint64_t);
-  auto num_big_tile_pixels = global_resources_.getNumPixelsInLargestTile();
-  uint64_t tiled_fragment_buffer_size =
+  uint64_t tiled_list_buffer_size =
       (num_big_tile_pixels + max_tile_fragment_count_) * sizeof(uint64_t);
+
   uint64_t full_payload_buffer_size = image_fragment_count_to_use * payload_size;
   uint64_t tiled_payload_buffer_size = max_tile_fragment_count_ * payload_size;
 
@@ -388,6 +483,7 @@ void PPLLRender::prepareStorage(size_t payload_size) {
   //
   // Determine if we're batching
   using_batches_ = kAllowBatching && enable_batching_ &&
+                   num_primitives_per_batch.size() > 1 &&
                    fragment_stats_.max_fragment_count > initial_comp_array_size_;
 
   // Check for tiling using poly count to fragment count ratio and memory size
@@ -395,10 +491,30 @@ void PPLLRender::prepareStorage(size_t payload_size) {
                  (fragment_to_primitive_ratio > kMaxPPLLFragmentCountToPolyRatio ||
                   full_list_buffer_size > kMaxPPLLFullFragmentBufferSize);
 
+  // Compute max fragment count in any batch
+  uint64_t max_fragments_per_batch = 0;
+  if (using_batches_ && using_tiles_) {
+    max_fragments_per_batch =
+        computeMaxFragmentCountPerBatch(num_primitives_per_batch, !payload_size);
+
+    // Update list and payload buffer sizes
+    tiled_list_buffer_size =
+        (num_big_tile_pixels + max_fragments_per_batch) * sizeof(uint64_t);
+    tiled_payload_buffer_size = max_fragments_per_batch * payload_size;
+#if PRINT_BATCH_COUNT_STATS
+    std::cout << "Max tile fragment count     : " << max_tile_fragment_count_
+              << std::endl;
+    std::cout << "List buffer size (original) : "
+              << max_tile_fragment_count_ * sizeof(uint64_t) << std::endl;
+    std::cout << "List buffer size (batches)  : "
+              << max_fragments_per_batch * sizeof(uint64_t) << std::endl;
+#endif
+  }
+
   // Assign list and payload buffer sizes and tile indices to use
   uint64_t list_buffer_size, payload_buffer_size;
   if (using_tiles_) {
-    list_buffer_size = tiled_fragment_buffer_size;
+    list_buffer_size = tiled_list_buffer_size;
     payload_buffer_size = tiled_payload_buffer_size;
   } else {
     list_buffer_size = full_list_buffer_size;
@@ -413,13 +529,16 @@ void PPLLRender::prepareStorage(size_t payload_size) {
     log_stat("  Using tiles", using_tiles_);
     log_stat("  Using batches", using_batches_);
     if (using_tiles_) {
+      if (using_batches_) {
+        log_stat("  Max fragments per batch", max_fragments_per_batch);
+      }
       log_stat << "Fragment storage (bytes)\n";
       log_stat("  List heads", num_big_tile_pixels * sizeof(uint64_t));
       log_stat("  List records", max_tile_fragment_count_ * sizeof(uint64_t));
       if (payload_size) {
         log_stat("  Payloads", tiled_payload_buffer_size);
       }
-      log_stat("  Total", tiled_fragment_buffer_size);
+      log_stat("  Total", tiled_list_buffer_size);
     } else {
       log_stat << "\nFragment storage (bytes)\n";
       log_stat("  List heads", num_render_pixels * sizeof(uint64_t));

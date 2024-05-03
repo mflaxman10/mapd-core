@@ -46,8 +46,8 @@ namespace gfx {
 
 class PPLLResources : private boost::noncopyable {
  public:
-  enum PipelineType { kStats, kTileStats, kDebugVis };
-  static constexpr int kNumPipelines = 3;
+  enum PipelineType { kStats, kTileStats, kTileStatsCountOnly, kDebugVis };
+  static constexpr int kNumPipelines = 4;
 
   struct PipelineResources {
     std::unique_ptr<Material> material;
@@ -69,6 +69,7 @@ class PPLLResources : private boost::noncopyable {
   explicit PPLLResources(const DeviceContext& device,
                          PipelineResources&& stats_pipeline_resources,
                          PipelineResources&& tile_stats_pipeline_resources,
+                         PipelineResources&& tile_stats_count_only_pipeline_resources,
                          PipelineResources&& debug_vis_pipeline_resources);
   ~PPLLResources();
 
@@ -82,6 +83,8 @@ class PPLLResources : private boost::noncopyable {
   // Provide a texture to use for counts image
   // view_id enables aliasing an RGBA image
   void setExternalCountsTexture(Texture& texture, uint32_t view_id);
+
+  void setExternalBatchCountsTexture(Texture& texture, uint32_t view_id);
 
   // Allocate storage for lists (payload is optional)
   void createOrResizeListBuffers(uint64_t list_buffer_size,
@@ -100,6 +103,8 @@ class PPLLResources : private boost::noncopyable {
   //
   Texture* getCountsTexture() const;
   uint32_t getCountsTextureViewId() const;
+  Texture* getBatchCountsTexture() const;
+  uint32_t getBatchCountsTextureViewId() const;
   const BufferWrapper& getTileInfoBuffer() const;
   const BufferWrapper& getImageInfoBuffer() const;
   BufferWrapper& getStatsBuffer() const;
@@ -126,6 +131,7 @@ class PPLLResources : private boost::noncopyable {
   void removeNotifyChangedCallback(NotifyChangedCallback* callback);
 
  private:
+  class LocalOrExternalTexture;
   const DeviceContext& device_;
 
   // image tiles
@@ -138,12 +144,8 @@ class PPLLResources : private boost::noncopyable {
   BufferWrapperUqPtr alloc_buffer_;
 
   // dynamic resources (resolution / count dependent)
-  resource_ptr<Texture> counts_texture_;
-  uint32_t counts_view_id_;
-  Texture* external_counts_texture_;
-  // used to check if external resource changed
-  ResourceHandle counts_image_handle_;
-  ResourceHandle counts_image_view_handle_;
+  std::unique_ptr<LocalOrExternalTexture> counts_texture_;
+  std::unique_ptr<LocalOrExternalTexture> batch_counts_texture_;
 
   BufferWrapperUqPtr list_buffer_;
   BufferWrapperUqPtr payload_buffer_;
@@ -165,9 +167,10 @@ class PPLLResources : private boost::noncopyable {
   void destroyPipelineResources();
   void updateImageDataUniformBuffer(uint32_t width, uint32_t height);
   void updateTileUniformBuffer(uint32_t width, uint32_t height);
-  void createOrResizeCountsTexture(uint32_t width, uint32_t height);
-  bool didExternalCountsTextureChange();
+
   void updateCountsTextureDependencies();
+  void updateBatchCountsTextureDependencies();
+
   void notifyChanged(NotifyChangedCallback::Type type) const;
 };
 

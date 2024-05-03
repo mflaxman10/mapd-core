@@ -169,12 +169,10 @@ void StagingContext::copyOrResolvePixels(
                                       subresource_range);
 
   // Transition destination image to "transfer-destination"
-  // additional logic is to handle SMAA resolve where the images is in ShaderReadOnly
-  // @TODO(se/scb) infer first (and possibly second) mask
   auto const dst_current_layout = image_layout_mgr.getCurrentLayout(dst_image);
-  VkPipelineStageFlags dst_stage_mask = dst_current_layout == ImageLayout::kShaderReadOnly
-                                            ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT
-                                            : VK_PIPELINE_STAGE_TRANSFER_BIT;
+  auto is_color_format = is_color_pixel_format(pixel_format);
+  auto dst_stage_mask = get_stage_mask_for_layout(dst_current_layout, is_color_format);
+
   image_layout_mgr.transitionToLayout(dst_image,
                                       ImageLayout::kTransferDst,
                                       *cmd_buffer,
@@ -224,7 +222,7 @@ void StagingContext::copyOrResolvePixels(
         *dst_final_layout,
         *cmd_buffer,
         VK_PIPELINE_STAGE_TRANSFER_BIT,
-        get_stage_mask_for_layout(*dst_final_layout, is_color_pixel_format(pixel_format)),
+        get_stage_mask_for_layout(*dst_final_layout, is_color_format),
         subresource_range);
   }
 

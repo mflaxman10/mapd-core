@@ -767,8 +767,12 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
     return;
   }
 
+  // Get batch info
+  auto const& poly_draw_batch_info = data_table_resources.getPolyDrawBatchInfo(gpu_id);
+  auto const& num_polys_per_batch = poly_draw_batch_info.num_polys;
+
   // Allocate list storage
-  ppll_render->prepareStorage(0ul);
+  ppll_render->prepareStorage(0ul, num_polys_per_batch);
 
   //
   // Update capture material
@@ -800,10 +804,6 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
   //
   // Capture and composite batches
   //
-
-  // Get batch info
-  auto const& poly_draw_batch_info = data_table_resources.getPolyDrawBatchInfo(gpu_id);
-  auto const& num_polys_per_batch = poly_draw_batch_info.num_polys;
 
   ppll_render->captureAndComposite(num_polys_per_batch);
 

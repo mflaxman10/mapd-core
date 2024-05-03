@@ -140,7 +140,8 @@ class PPLLRender : private boost::noncopyable {
 
   // Prepare list buffer storage
   // if payload_size > 0 then a separate payload buffer will be allocated
-  void prepareStorage(size_t payload_size);
+  void prepareStorage(size_t payload_size,
+                      const std::vector<uint32_t>& num_primitives_per_batch);
 
   // Capture fragments then run the composite compute pipeline
   // If batching is enabled and active num_primitives_per_batch controls the
@@ -200,6 +201,9 @@ class PPLLRender : private boost::noncopyable {
   void updateCountDescriptorSets();
   void updateCaptureAndCompositeDescriptorSets();
   void notifyResourceSizeChanged();
+  uint64_t computeMaxFragmentCountPerBatch(
+      const std::vector<uint32_t>& num_primitives_per_batch,
+      bool use_deep_pixel_count);
   void drawStatsVisualization();
 };
 

@@ -12,20 +12,120 @@
 namespace gfx {
 
 //
+// PPLLResources::LocalOrExternalTexture class
+//
+class PPLLResources::LocalOrExternalTexture {
+ public:
+  bool setExternalTexture(Texture& texture, uint32_t view_id);
+  bool didExternalTextureChange();
+
+  bool createOrResizeTexture(ResourceManager& resource_mgr,
+                             uint32_t width,
+                             uint32_t height);
+  void destroyTexture(ResourceManager& resource_mgr);
+
+  Texture* getTexture() const;
+  uint32_t getViewId() const;
+
+ private:
+  resource_ptr<Texture> local_texture_;
+  Texture* external_texture_{nullptr};
+  uint32_t view_id_{0};
+
+  // used to check if external resource changed
+  ResourceHandle external_image_handle_{0};
+  ResourceHandle external_image_view_handle_{0};
+};
+
+bool PPLLResources::LocalOrExternalTexture::setExternalTexture(
+    Texture& external_texture,
+    uint32_t external_view_id) {
+  external_texture_ = &external_texture;
+  bool resource_changed = didExternalTextureChange();
+  if (view_id_ != external_view_id) {
+    view_id_ = external_view_id;
+    resource_changed = true;
+  }
+  return resource_changed;
+}
+
+bool PPLLResources::LocalOrExternalTexture::didExternalTextureChange() {
+  bool resource_changed = false;
+  if (auto new_image_handle = external_texture_->getResourceHandle();
+      new_image_handle != external_image_handle_) {
+    external_image_handle_ = new_image_handle;
+    resource_changed = true;
+  }
+
+  if (auto new_image_view_handle = external_texture_->getViewHandle(view_id_);
+      new_image_view_handle != external_image_view_handle_) {
+    external_image_view_handle_ = new_image_view_handle;
+    resource_changed = true;
+  }
+  return resource_changed;
+}
+
+Texture* PPLLResources::LocalOrExternalTexture::getTexture() const {
+  if (external_texture_) {
+    return external_texture_;
+  } else {
+    return local_texture_.get();
+  }
+}
+
+uint32_t PPLLResources::LocalOrExternalTexture::getViewId() const {
+  return view_id_;
+}
+
+bool PPLLResources::LocalOrExternalTexture::createOrResizeTexture(
+    ResourceManager& resource_mgr,
+    uint32_t width,
+    uint32_t height) {
+  auto* texture = getTexture();
+  if (texture && width <= texture->getWidth() && height <= texture->getHeight()) {
+    return didExternalTextureChange();
+  } else if (!local_texture_) {
+    local_texture_ = resource_mgr.createTexture(
+        "Batch Fragment Counts",
+        width,
+        height,
+        1,
+        PixelFormat::kR32UI,
+        1,
+        false,
+        ImageUsageBits::kStorageBit,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
+    view_id_ = 0;
+    texture = local_texture_.get();
+  } else {
+    texture->resize(width, height, 1);
+  }
+  return true;
+}
+
+void PPLLResources::LocalOrExternalTexture::destroyTexture(
+    ResourceManager& resource_mgr) {
+  if (local_texture_) {
+    resource_mgr.destroyTexture(std::move(local_texture_));
+  }
+}
+
+//
 // PPLLResources class
 //
 PPLLResources::PPLLResources(const DeviceContext& device,
                              PipelineResources&& stats_pipeline_resources,
                              PipelineResources&& tile_stats_pipeline_resources,
+                             PipelineResources&& tile_stats_count_only_pipeline_resources,
                              PipelineResources&& debug_vis_pipeline_resources)
     : device_{device}
     , num_pixels_in_largest_tile_{0u}
-    , counts_view_id_{0u}
-    , external_counts_texture_{nullptr}
-    , counts_image_handle_{0u}
-    , counts_image_view_handle_{0u} {
+    , counts_texture_{std::make_unique<LocalOrExternalTexture>()}
+    , batch_counts_texture_{std::make_unique<LocalOrExternalTexture>()} {
   pipeline_resources_[kStats] = std::move(stats_pipeline_resources);
   pipeline_resources_[kTileStats] = std::move(tile_stats_pipeline_resources);
+  pipeline_resources_[kTileStatsCountOnly] =
+      std::move(tile_stats_count_only_pipeline_resources);
   pipeline_resources_[kDebugVis] = std::move(debug_vis_pipeline_resources);
   auto gpu_id = device_.getGpuId();
   for (auto const& resource : pipeline_resources_) {
@@ -72,6 +172,10 @@ PPLLResources::PPLLResources(const DeviceContext& device,
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
   material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", getTileInfoBuffer());
 
+  material = getPipelineMaterial(PPLLResources::PipelineType::kTileStatsCountOnly);
+  material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
+  material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", getTileInfoBuffer());
+
   material = getPipelineMaterial(PPLLResources::PipelineType::kDebugVis);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
   material->bindExternalUniformBufferToBlock("IMAGE_INFO_UBO", image_info_buffer);
@@ -105,9 +209,10 @@ void PPLLResources::destroyResources() {
 void PPLLResources::destroyDynamicBuffersAndImages() {
   RENDER_LOG_SCOPE();
   auto& resource_mgr = device_.getResourceManager();
-  if (counts_texture_) {
-    resource_mgr.destroyTexture(std::move(counts_texture_));
-  }
+
+  counts_texture_->destroyTexture(resource_mgr);
+  batch_counts_texture_->destroyTexture(resource_mgr);
+
   if (list_buffer_) {
     resource_mgr.destroyBuffer(std::move(list_buffer_));
   }
@@ -131,7 +236,14 @@ void PPLLResources::prepareRenderTargets(uint32_t width, uint32_t height) {
   if (image_info_.width != width || image_info_.height != height) {
     updateImageDataUniformBuffer(width, height);
     updateTileUniformBuffer(width, height);
-    createOrResizeCountsTexture(width, height);
+
+    auto& resource_mgr = device_.getResourceManager();
+    if (counts_texture_->createOrResizeTexture(resource_mgr, width, height)) {
+      updateCountsTextureDependencies();
+    }
+    if (batch_counts_texture_->createOrResizeTexture(resource_mgr, width, height)) {
+      updateBatchCountsTextureDependencies();
+    }
   }
 }
 
@@ -143,29 +255,15 @@ void PPLLResources::updateImageDataUniformBuffer(uint32_t width, uint32_t height
   image_info_buffer_->updateSubData(&image_info_, sizeof(ImageInfo), 0ul);
 }
 
-bool PPLLResources::didExternalCountsTextureChange() {
-  auto* texture = getCountsTexture();
-  bool resource_changed = false;
-  if (auto new_image = texture->getResourceHandle(); new_image != counts_image_handle_) {
-    counts_image_handle_ = new_image;
-    resource_changed = true;
-  } else if (auto new_image_view = texture->getViewHandle(counts_view_id_);
-             new_image_view != counts_image_view_handle_) {
-    counts_image_view_handle_ = new_image_view;
-    resource_changed = true;
+void PPLLResources::setExternalCountsTexture(Texture& texture, uint32_t view_id) {
+  if (counts_texture_->setExternalTexture(texture, view_id)) {
+    updateCountsTextureDependencies();
   }
-  return resource_changed;
 }
 
-void PPLLResources::setExternalCountsTexture(Texture& texture, uint32_t view_id) {
-  external_counts_texture_ = &texture;
-  bool resource_changed = didExternalCountsTextureChange();
-  if (view_id != counts_view_id_) {
-    counts_view_id_ = view_id;
-    resource_changed = true;
-  }
-  if (resource_changed) {
-    updateCountsTextureDependencies();
+void PPLLResources::setExternalBatchCountsTexture(Texture& texture, uint32_t view_id) {
+  if (batch_counts_texture_->setExternalTexture(texture, view_id)) {
+    updateBatchCountsTextureDependencies();
   }
 }
 
@@ -214,58 +312,46 @@ uint32_t PPLLResources::getNumPixelsInLargestTile() const {
   return num_pixels_in_largest_tile_;
 }
 
-void PPLLResources::createOrResizeCountsTexture(uint32_t width, uint32_t height) {
-  Texture* counts_texture = getCountsTexture();
-  if (counts_texture && width <= counts_texture->getWidth() &&
-      height <= counts_texture->getHeight()) {
-    if (external_counts_texture_ && didExternalCountsTextureChange()) {
-      updateCountsTextureDependencies();
-    }
-    return;
-  }
-
-  // create dedicated fragment count texture
-  if (!counts_texture) {
-    counts_texture_ = device_.getResourceManager().createTexture(
-        "Fragment Counts",
-        width,
-        height,
-        1,
-        PixelFormat::kR32UI,
-        1,
-        false,
-        ImageUsageBits::kStorageBit,
-        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
-    counts_view_id_ = 0;
-    counts_texture = counts_texture_.get();
-  } else {
-    counts_texture->resize(width, height, 1);
-  }
-
-  updateCountsTextureDependencies();
-}
-
 void PPLLResources::updateCountsTextureDependencies() {
   // Update material descriptors
-  Texture* counts_texture = getCountsTexture();
+  auto* counts_texture = getCountsTexture();
+  auto view_id = getCountsTextureViewId();
+
   auto* material = getPipelineMaterial(PipelineType::kStats);
-  material->setImageLoadStoreAttribute(
-      "fragment_count_image", *counts_texture, counts_view_id_);
+  material->setImageLoadStoreAttribute("fragment_count_image", *counts_texture, view_id);
   material->updateDescriptorSets();
 
   material = getPipelineMaterial(PipelineType::kTileStats);
-  material->setImageLoadStoreAttribute(
-      "fragment_count_image", *counts_texture, counts_view_id_);
+  material->setImageLoadStoreAttribute("fragment_count_image", *counts_texture, view_id);
   material->updateDescriptorSets();
 
+  auto* batch_counts_texture = getBatchCountsTexture();
+  if (batch_counts_texture) {
+    material = getPipelineMaterial(PipelineType::kTileStatsCountOnly);
+    material->setImageLoadStoreAttribute("fragment_count_image",
+                                         *batch_counts_texture,
+                                         batch_counts_texture_->getViewId());
+    material->updateDescriptorSets();
+  }
+
   material = getPipelineMaterial(PipelineType::kDebugVis);
-  material->setImageLoadStoreAttribute(
-      "fragment_count_image", *counts_texture, counts_view_id_);
+  material->setImageLoadStoreAttribute("fragment_count_image", *counts_texture, view_id);
   // Debug visualizer requires the PPLLRender output_image descriptor
   // so skip updateDescriptorSets
 
   // Notify dependents
   notifyChanged(NotifyChangedCallback::kCountsImage);
+}
+
+void PPLLResources::updateBatchCountsTextureDependencies() {
+  Texture* batch_counts_texture = getBatchCountsTexture();
+  if (batch_counts_texture) {
+    auto* material = getPipelineMaterial(PipelineType::kTileStatsCountOnly);
+    material->setImageLoadStoreAttribute("fragment_count_image",
+                                         *batch_counts_texture,
+                                         batch_counts_texture_->getViewId());
+    material->updateDescriptorSets();
+  }
 }
 
 void PPLLResources::createOrResizeListBuffers(
@@ -315,15 +401,19 @@ const std::vector<Rect2D>& PPLLResources::getTileRects() const {
 }
 
 Texture* PPLLResources::getCountsTexture() const {
-  if (external_counts_texture_) {
-    return external_counts_texture_;
-  } else {
-    return counts_texture_.get();
-  }
+  return counts_texture_->getTexture();
 }
 
 uint32_t PPLLResources::getCountsTextureViewId() const {
-  return counts_view_id_;
+  return counts_texture_->getViewId();
+}
+
+Texture* PPLLResources::getBatchCountsTexture() const {
+  return batch_counts_texture_->getTexture();
+}
+
+uint32_t PPLLResources::getBatchCountsTextureViewId() const {
+  return batch_counts_texture_->getViewId();
 }
 
 const BufferWrapper& PPLLResources::getImageInfoBuffer() const {

@@ -106,6 +106,13 @@
       "class": "compute"
     },
     {
+      "filename": "ppllStatsCountOnlyTiled.comp",
+      "file_path": "./PPLL/",
+      "internal_path": "PPLL/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
       "filename": "ppllCountFragments.frag",
       "file_path": ".//PPLL/",
       "internal_path": "PPLL/",

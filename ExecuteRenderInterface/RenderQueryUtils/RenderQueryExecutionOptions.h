@@ -31,7 +31,8 @@ struct RenderQueryExecutionOptions {
         .hoist_literals = true,  // always true - see DBHandler::execute_rel_alg
         .opt_level = ExecutorOptLevel::Default,
         .with_dynamic_watchdog = with_enable_dynamic_watchdog,
-        .allow_lazy_fetch = true};
+        .allow_lazy_fetch = true,
+        .just_validate = just_validate};
 
     // Some notes regarding the execution options below:
     // #1) output_columnar_hint:

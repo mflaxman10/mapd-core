@@ -445,8 +445,6 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
 
 #ifdef MAPD_EDITION_EE
   if (copy_params.source_type == import_export::SourceType::kRasterFile) {
-    foreign_table->options[RasterDataWrapper::RASTER_POINT_ANGLE_KEY] =
-        bool_to_option_value(copy_params.raster_point_compute_angle);
     if (copy_params.raster_width.has_value()) {
       foreign_table->options[RasterDataWrapper::RASTER_WIDTH_KEY] =
           std::to_string(copy_params.raster_width.value());

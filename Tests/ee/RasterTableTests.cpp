@@ -405,28 +405,6 @@ class RasterTableUnitTest : public ::testing::Test {
     return columns;
   }
 
-  static std::list<ColumnDescriptor> createPointAngleSchema() {
-    std::list<ColumnDescriptor> columns{};
-    columns.emplace_back(
-        ColumnDescriptor(0,
-                         0,
-                         "p",
-                         SQLTypeInfo(kPOINT, 0, 0, false, kENCODING_GEOINT, 32, kNULLT),
-                         db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "angle", kFLOAT, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
-    return columns;
-  }
-
-  static std::list<ColumnDescriptor> createAngleSchema() {
-    std::list<ColumnDescriptor> columns{};
-    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "angle", kFLOAT, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kFLOAT, db_id_));
-    return columns;
-  }
-
   static std::list<ColumnDescriptor> createPointIntSchema() {
     std::list<ColumnDescriptor> columns{};
     columns.emplace_back(ColumnDescriptor(0, 0, "x", kINT, db_id_));
@@ -1075,70 +1053,14 @@ TEST_F(GeoTiffTest, UnencodedPoint) {
   EXPECT_EQ(meta3->sqlType, kFLOAT);
 }
 
-TEST_F(GeoTiffTest, DefaultAngle) {
-  createWrapper(20, 40, createAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
-  ChunkMetadataVector meta_vec;
-  wrapper_->populateChunkMetadata(meta_vec);
-  ASSERT_EQ(200U, meta_vec.size());
-  const auto& [key1, meta1] = meta_vec[0];  // point x
-  EXPECT_EQ(key1, (ChunkKey{db_id_, foreign_table_->tableId, 1, 0}));
-  EXPECT_EQ(meta1->sqlType, kDOUBLE);
-  const auto& [key2, meta2] = meta_vec[50];  // point y
-  EXPECT_EQ(key2, (ChunkKey{db_id_, foreign_table_->tableId, 2, 0}));
-  EXPECT_EQ(meta2->sqlType, kDOUBLE);
-  const auto& [key3, meta3] = meta_vec[100];  // angle
-  EXPECT_EQ(key3, (ChunkKey{db_id_, foreign_table_->tableId, 3, 0}));
-  EXPECT_EQ(meta3->sqlType, kFLOAT);
-  const auto& [key4, meta4] = meta_vec[150];  // band 1
-  EXPECT_EQ(key4, (ChunkKey{db_id_, foreign_table_->tableId, 4, 0}));
-  EXPECT_EQ(meta4->sqlType, kFLOAT);
-}
-
-TEST_F(GeoTiffTest, EncodedPointAngle) {
-  createWrapper(
-      20, 40, createPointAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
-  ChunkMetadataVector meta_vec;
-  wrapper_->populateChunkMetadata(meta_vec);
-  ASSERT_EQ(200U, meta_vec.size());
-  const auto& [key1, meta1] = meta_vec[0];  // point x/y
-  EXPECT_EQ(key1, (ChunkKey{db_id_, foreign_table_->tableId, 1, 0, 1}));
-  EXPECT_EQ(meta1->sqlType, encoded_point_type);
-  const auto& [key2, meta2] = meta_vec[50];  // coords
-  EXPECT_EQ(key2, (ChunkKey{db_id_, foreign_table_->tableId, 2, 0}));
-  EXPECT_EQ(meta2->sqlType, SQLTypeInfo(kARRAY, kENCODING_NONE, 0, kTINYINT));
-  const auto& [key3, meta3] = meta_vec[100];  // angle
-  EXPECT_EQ(key3, (ChunkKey{db_id_, foreign_table_->tableId, 3, 0}));
-  EXPECT_EQ(meta3->sqlType, kFLOAT);
-  const auto& [key4, meta4] = meta_vec[150];  // band 1
-  EXPECT_EQ(key4, (ChunkKey{db_id_, foreign_table_->tableId, 4, 0}));
-  EXPECT_EQ(meta4->sqlType, kFLOAT);
-}
-
 TEST_F(GeoTiffTest, ValidateLatLonMismatch) {
   std::list<ColumnDescriptor> columns{ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_),
                                       ColumnDescriptor(0, 0, "y", kFLOAT, db_id_)};
   ASSERT_THROW(createWrapper(20, 40, columns), ColumnTypeMismatchException);
 }
 
-TEST_F(GeoTiffTest, ValidateLatLonAngle) {
-  std::list<ColumnDescriptor> columns{ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_),
-                                      ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_),
-                                      ColumnDescriptor(0, 0, "z", kTINYINT, db_id_)};
-  ASSERT_THROW(createWrapper(20, 40, columns, {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}}),
-               ColumnTypeMismatchException);
-}
-
-TEST_F(GeoTiffTest, ValidationPointAngle) {
-  std::list<ColumnDescriptor> columns{
-      ColumnDescriptor(0, 0, "x", SQLTypeInfo(kPOINT), db_id_),
-      ColumnDescriptor(0, 0, "z", kTINYINT, db_id_)};
-  ASSERT_THROW(createWrapper(20, 40, columns, {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}}),
-               ColumnTypeMismatchException);
-}
-
 TEST_F(GeoTiffTest, Metadata20x40) {
-  createWrapper(
-      20, 40, createPointAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
+  createWrapper(20, 40, createPointSchema());
   ChunkMetadataVector meta_vec;
   wrapper_->populateChunkMetadata(meta_vec);
   const auto meta_map = create_meta_map(meta_vec);
@@ -1154,15 +1076,10 @@ TEST_F(GeoTiffTest, Metadata20x40) {
             create_default_meta<float_t>(800));
   EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 3, 10}),
             create_default_meta<float_t>(800));
-  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 4, 0}),
-            create_default_meta<float_t>(800));
-  EXPECT_EQ(*meta_map.at(ChunkKey{db_id_, foreign_table_->tableId, 4, 10}),
-            create_default_meta<float_t>(800));
 }
 
-TEST_F(GeoTiffTest, PointData20x40) {
-  createWrapper(
-      20, 40, createPointAngleSchema(), {{"RASTER_POINT_COMPUTE_ANGLE", "TRUE"}});
+TEST_F(GeoTiffTest, PointAndBandData20x40) {
+  createWrapper(20, 40, createPointSchema());
   ChunkMetadataVector meta_vec;
   wrapper_->populateChunkMetadata(meta_vec);
   FragmentBuffers buffer_wrappers(meta_vec);
@@ -1191,37 +1108,6 @@ TEST_F(GeoTiffTest, PointData20x40) {
     EXPECT_EQ(buffer.getMemoryPtr()[0], 24);
     EXPECT_EQ(buffer.getMemoryPtr()[6384], 106);
   }
-
-  // Angle column
-  {
-    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});
-    ASSERT_EQ(buffer.size(), 3200U);
-    float* float_buffer = reinterpret_cast<float_t*>(buffer.getMemoryPtr());
-    EXPECT_FLOAT_EQ(float_buffer[0], -1.4309859);
-    EXPECT_FLOAT_EQ(float_buffer[799], -1.430833);
-  }
-  {
-    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 10});
-    ASSERT_EQ(buffer.size(), 3200U);
-    float* float_buffer = reinterpret_cast<float_t*>(buffer.getMemoryPtr());
-    EXPECT_FLOAT_EQ(float_buffer[0], -1.4309677);
-    EXPECT_FLOAT_EQ(float_buffer[799], -1.4308147);
-  }
-  {
-    auto& buffer = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 49});
-    ASSERT_EQ(buffer.size(), 3200U);
-    float* float_buffer = reinterpret_cast<float_t*>(buffer.getMemoryPtr());
-    EXPECT_FLOAT_EQ(float_buffer[0], -1.4295696);
-    EXPECT_FLOAT_EQ(float_buffer[799], -1.429409);
-  }
-}
-
-TEST_F(GeoTiffTest, BandData20x40) {
-  createWrapper(20, 40, createPointSchema());
-  ChunkMetadataVector meta_vec;
-  wrapper_->populateChunkMetadata(meta_vec);
-  FragmentBuffers buffer_wrappers(meta_vec);
-  wrapper_->populateChunkBuffers(buffer_wrappers.buffers, {}, nullptr);
 
   // Point columns should have actual data in them.
   auto& buffer1 = buffer_wrappers.at({db_id_, foreign_table_->tableId, 3, 0});

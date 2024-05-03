@@ -36,7 +36,6 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
  public:
   inline static const std::string RASTER_WIDTH_KEY = "RASTER_TILE_WIDTH";
   inline static const std::string RASTER_HEIGHT_KEY = "RASTER_TILE_HEIGHT";
-  inline static const std::string RASTER_POINT_ANGLE_KEY = "RASTER_POINT_COMPUTE_ANGLE";
   inline static const std::string RASTER_FILTER_BANDS_KEY = "RASTER_FILTER_BANDS";
   inline static const std::string RASTER_POINT_TRANSFORM_KEY = "RASTER_POINT_TRANSFORM";
 
@@ -90,9 +89,7 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   int32_t getChunkWidth(const import_export::RasterImporter&) const;
   int32_t getChunkHeight(const import_export::RasterImporter&) const;
   import_export::RasterImporter::PointType getPointType() const;
-  bool hasComputeAngle() const;
   bool isPointColumn(int32_t column_idx) const;
-  bool isAngleColumn(int32_t column_idx) const;
   std::string getRasterFilterBands() const;
   import_export::RasterImporter::PointTransform getRasterPointTransform() const;
   std::vector<std::string> getFilesFromPath() const;
@@ -150,7 +147,7 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
       coordinate_caches_;  // Each raster file has a separate cache, hence vector of map.
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
 
-  int32_t num_point_columns_{0};
+  static constexpr int32_t kNumPointColumns{2};
   bool is_restored_{false};
 };
 }  // namespace foreign_storage

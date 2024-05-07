@@ -141,6 +141,8 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
 
   // check to see if we need to setup a new execution sequence (for a new subquery or the
   // main query)
+  auto const ra_exec_seq_validation = false;
+  auto const ra_exec_seq_build_sequence = false;
   if (crt_subquery_idx_ != subquery_id) {
     // new query, reset the query infos
     crt_subquery_idx_ = subquery_id;
@@ -149,8 +151,10 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
       const auto subquery_idx = static_cast<size_t>(crt_subquery_idx_);
       CHECK_LT(subquery_idx, subqueries.size());
       auto subquery = subqueries[subquery_idx];
-      ed_seq_ = std::make_unique<RaExecutionSequence>(
-          subquery->getRelAlg(), ra_executor_->executor_, false);
+      ed_seq_ = std::make_unique<RaExecutionSequence>(subquery->getRelAlg(),
+                                                      ra_executor_->executor_,
+                                                      ra_exec_seq_validation,
+                                                      ra_exec_seq_build_sequence);
     }
     crt_query_step_idx_ = -1;
   }
@@ -158,7 +162,8 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
     // start of the main query, reset the sequence
     ed_seq_ = std::make_unique<RaExecutionSequence>(&ra_executor_->getRootRelAlgNode(),
                                                     ra_executor_->executor_,
-                                                    /*build_sequence=*/false);
+                                                    ra_exec_seq_validation,
+                                                    ra_exec_seq_build_sequence);
   }
   CHECK(ed_seq_);
 

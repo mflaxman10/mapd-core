@@ -779,8 +779,10 @@ AggregatedResult LeafAggregator::execute(
   executor->table_generations_ = ra_executor.computeTableGenerations();
 
   const auto subqueries = ra_executor.getSubqueries();
-  auto ed_seq = RaExecutionSequence(
-      &ra_executor.getRootRelAlgNode(), executor, /*build_sequence=*/false);
+  auto ed_seq = RaExecutionSequence(&ra_executor.getRootRelAlgNode(),
+                                    executor,
+                                    eo.just_validate,
+                                    /*build_sequence=*/false);
   // maximum number of queries / subqueries is 1 less than int32_t max, to allow the
   // counter to spill over
   CHECK_LT(subqueries.size(), static_cast<size_t>(std::numeric_limits<int32_t>::max()));
@@ -927,6 +929,7 @@ AggregatedResult LeafAggregator::execute(
     auto current_subquery = subqueries[i];
     RaExecutionSequence subquery_sequence(current_subquery->getRelAlg(),
                                           executor,
+                                          eo.just_validate,
                                           /*build_sequence=*/false);
     RelAlgExecutor subquery_executor(executor);
     query_sequence_executor(i, subquery_sequence, subquery_executor, nullptr);

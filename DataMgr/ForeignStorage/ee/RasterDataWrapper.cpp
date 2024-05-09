@@ -430,7 +430,8 @@ const std::set<std::string_view> RasterDataWrapper::supported_table_options_{
     RASTER_WIDTH_KEY,
     RASTER_HEIGHT_KEY,
     RASTER_FILTER_BANDS_KEY,
-    RASTER_POINT_TRANSFORM_KEY};
+    RASTER_POINT_TRANSFORM_KEY,
+    BOUNDING_BOX_CLIP_KEY};
 
 RasterDataWrapper::RasterDataWrapper()
     : db_id_{-1}, foreign_table_{nullptr}, user_mapping_{nullptr} {}
@@ -982,6 +983,7 @@ void RasterDataWrapper::clearWrapperData() {
 
 int32_t RasterDataWrapper::mapFilesToWrapper(const std::vector<std::string>& files) {
   int32_t total_num_fragments = 0;
+  auto const bounding_box_clip = getBoundingBoxClip();
   for (auto file : files) {
     auto raster_importer = createNewImporter();
     initializeRasterImporter(*raster_importer, file);
@@ -1001,14 +1003,47 @@ int32_t RasterDataWrapper::mapFilesToWrapper(const std::vector<std::string>& fil
         << ", num_pixels = " << raster_shape.getNumPixels() << "}";
 
     auto num_fragments = how_many_chunks_fit_into_raster(raster_shape, chunk_shape);
-    total_num_fragments += num_fragments;
-    file_fragment_borders_.emplace_back(total_num_fragments);
 
     auto new_boxes =
         map_raster_shape_to_bounding_boxes(raster_shape, chunk_shape, num_fragments);
-    for (const auto& chunk_box : new_boxes) {
-      chunk_bounding_boxes_.emplace_back(chunk_box);
+
+    if (bounding_box_clip.has_value()) {
+      // all sources must be world-space
+      if (raster_importer->getPointTransform() !=
+          import_export::RasterImporter::PointTransform::kWorld) {
+        throw ForeignStorageException(
+            "All raster sources must have 'world' point transform mode when using "
+            "Bounding Box Clip option");
+      }
+      // only add fragments and boxes that pass the bounding box clip
+      int num_clipped = 0;
+      for (auto const& chunk_box : new_boxes) {
+        auto const file_bounds = getPointChunkMinMax(chunk_box, *raster_importer);
+        auto const& lon_min = file_bounds.first.first;
+        auto const& lon_max = file_bounds.first.second;
+        auto const& lat_min = file_bounds.second.first;
+        auto const& lat_max = file_bounds.second.second;
+        auto const& bb = *bounding_box_clip;
+        if (lon_max < bb.min_lon || lon_min > bb.max_lon || lat_max < bb.min_lat ||
+            lat_min > bb.max_lat) {
+          // outside clip, discard
+          num_clipped++;
+          continue;
+        }
+        chunk_bounding_boxes_.emplace_back(chunk_box);
+        total_num_fragments++;
+      }
+      LOG_IF(INFO, g_raster_logging && num_clipped > 0)
+          << "Bounding Box Clip removed " << num_clipped << " out of " << num_fragments
+          << " tiles";
+    } else {
+      // add all fragments and boxes
+      total_num_fragments += num_fragments;
+      for (const auto& chunk_box : new_boxes) {
+        chunk_bounding_boxes_.emplace_back(chunk_box);
+      }
     }
+    file_fragment_borders_.emplace_back(total_num_fragments);
   }
   return total_num_fragments;
 }
@@ -1057,4 +1092,12 @@ import_export::RasterImporter::PointTransform RasterDataWrapper::getRasterPointT
   }
   return import_export::RasterImporter::PointTransform::kAuto;
 }
+
+std::optional<shared::LonLatBoundingBox> RasterDataWrapper::getBoundingBoxClip() const {
+  CHECK(foreign_table_);
+  auto const option = foreign_table_->getOption(RasterDataWrapper::BOUNDING_BOX_CLIP_KEY);
+  auto const option_val = option.has_value() ? option.value() : "";
+  return shared::LonLatBoundingBox::parse(option_val);
+}
+
 }  // namespace foreign_storage

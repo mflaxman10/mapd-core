@@ -457,6 +457,8 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
         copy_params.raster_import_bands;
     foreign_table->options[RasterDataWrapper::RASTER_POINT_TRANSFORM_KEY] =
         to_string(copy_params.raster_point_transform);
+    foreign_table->options[RasterDataWrapper::BOUNDING_BOX_CLIP_KEY] =
+        to_string(copy_params.bounding_box_clip);
   }
 #endif
 

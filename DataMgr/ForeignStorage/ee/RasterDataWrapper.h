@@ -22,6 +22,7 @@
 #include "DataMgr/ForeignStorage/ForeignDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "ImportExport/RasterImporter.h"
+#include "Shared/LonLatBoundingBox.h"
 
 namespace foreign_storage {
 
@@ -38,6 +39,7 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   inline static const std::string RASTER_HEIGHT_KEY = "RASTER_TILE_HEIGHT";
   inline static const std::string RASTER_FILTER_BANDS_KEY = "RASTER_FILTER_BANDS";
   inline static const std::string RASTER_POINT_TRANSFORM_KEY = "RASTER_POINT_TRANSFORM";
+  inline static const std::string BOUNDING_BOX_CLIP_KEY = "BOUNDING_BOX_CLIP";
 
   struct Shape {
     Shape(int32_t w, int32_t h) : width(w), height(h) {
@@ -95,6 +97,7 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   std::vector<std::string> getFilesFromPath() const;
   std::vector<std::string> getS3FilteredFiles() const;
   import_export::RasterImporter& getRasterImporter(int32_t frag_id) const;
+  std::optional<shared::LonLatBoundingBox> getBoundingBoxClip() const;
 
   void validateHeight(const ForeignTable*) const;
   void validateWidth(const ForeignTable*) const;

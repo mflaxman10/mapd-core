@@ -1209,6 +1209,17 @@ TEST_F(GeoTiffTest, PointTransformAuto) {
             create_meta<double>(800, -83.225148059368721, -83.224914897099296, false));
 }
 
+TEST_F(GeoTiffTest, BoundingBoxClip) {
+  createWrapper(
+      20,
+      40,
+      {},
+      {{"RASTER_POINT_TRANSFORM", "world"}, {"BOUNDING_BOX_CLIP", "-84,0,-83.224,80"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  EXPECT_EQ(meta_vec.size(), 75u);  // would be 150 without clipping
+}
+
 class GeoTiffNullTest : public RasterTableUnitTest {
  public:
   void createWrapper(const size_t width,

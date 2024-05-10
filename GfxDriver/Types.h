@@ -42,4 +42,10 @@ struct MemoryUsageInfo {
   uint64_t size;
 };
 
+struct MemoryBudgetInfo {
+  uint64_t total;
+  uint64_t used;
+  uint64_t available;
+};
+
 }  // namespace gfx

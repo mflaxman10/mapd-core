@@ -3,6 +3,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <ostream>
 #include <unordered_map>
 
 #include <vulkan/vulkan.h>
@@ -92,6 +93,10 @@ class VulkanMemoryMgr {
   void free(allocation_ptr allocation);
 
   uint64_t getPeakMemoryUsage() const;
+  // Get current memory budget for allocation heap in use
+  MemoryBudgetInfo getMemoryBudget();
+  // Log budget information for all heaps (called during OOM logging)
+  void logMemoryBudgetInfo(std::ostream& os);
 
  private:
   const VulkanDeviceContext& device_;
@@ -103,6 +108,10 @@ class VulkanMemoryMgr {
   uint64_t peak_total_imported_;
 
   uint32_t ext_mem_type_index_;
+
+  uint32_t memory_heap_index_;
+  VkPhysicalDeviceMemoryProperties2 mem_properties_2_;
+  VkPhysicalDeviceMemoryBudgetPropertiesEXT mem_budget_properties_;
 
   using AllocationMap =
       std::unordered_map<VkDeviceMemory, std::unique_ptr<VulkanAllocation>>;

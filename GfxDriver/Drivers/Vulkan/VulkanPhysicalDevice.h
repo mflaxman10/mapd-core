@@ -11,8 +11,6 @@
 #include "GfxDriver/Enums.h"
 #include "Shared/uuid.h"
 
-#define TEST_MEMORY_BUDGET_EXT 0
-
 using CStrVector = std::vector<const char*>;
 
 namespace gfx {

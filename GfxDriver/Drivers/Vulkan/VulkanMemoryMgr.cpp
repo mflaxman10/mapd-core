@@ -6,6 +6,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Utils/LoggingUtils.h"
 
 #define COUT_DEBUG 0
 #if COUT_DEBUG
@@ -63,7 +64,10 @@ VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
     , peak_total_allocated_{0ul}
     , total_imported_{0ul}
     , peak_total_imported_{0ul}
-    , ext_mem_type_index_{0} {
+    , ext_mem_type_index_{0}
+    , memory_heap_index_{0}
+    , mem_properties_2_{}
+    , mem_budget_properties_{} {
   vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
                                       &mem_properties_);
 
@@ -84,6 +88,16 @@ VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
   vkGetBufferMemoryRequirements(device_handle, buffer, &req);
   ext_mem_type_index_ = find_memory_type_with_properties(
       req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, mem_properties_);
+
+  memory_heap_index_ = mem_properties_.memoryTypes[ext_mem_type_index_].heapIndex;
+  VLOG(1) << "Using memory heap index: " << memory_heap_index_;
+  // Initialize physical device memory budget properties structures variables
+  mem_budget_properties_.sType =
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+  mem_budget_properties_.pNext = nullptr;
+  // Initialize physical device memory properties structure variables
+  mem_properties_2_.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+  mem_properties_2_.pNext = &mem_budget_properties_;
 
   if (buffer != VK_NULL_HANDLE) {
     vkDestroyBuffer(device_handle, buffer, nullptr);
@@ -107,29 +121,12 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   CHECK(!(enable_export && import_allocation_fd >= 0))
       << "Export and Import are mutually-exclusive";
 
-#if TEST_MEMORY_BUDGET_EXT
-  if (enable_export) {
-    uint32_t heap_index = mem_properties_.memoryTypes[ext_mem_type_index_].heapIndex;
-    auto const memory_budget = device_.getPhysicalDevice().queryMemoryBudgetProperties();
-#if COUT_DEBUG
-    std::cout << "  Heap budget: " << memory_budget.heapBudget[heap_index]
-              << "  usage: " << memory_budget.heapUsage[heap_index] << std::endl;
-#endif
-  }
-#endif
-
-  /*
-    RUNTIME_EX_ASSERT(allocation_map_.size() < max_allocation_count_,
-                      "Unable to allocate device memory: Max allocation count reached!");
-  */
-
   VkMemoryAllocateInfo alloc_info = {};
   VkStructChainBuilder alloc_info_chain(VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
                                         &alloc_info);
   alloc_info.allocationSize = requirements.size;
   alloc_info.memoryTypeIndex = find_memory_type_with_properties(
       requirements.memoryTypeBits, properties, mem_properties_);
-
   VkMemoryAllocateFlagsInfo flags_info = {};
   if (enable_device_address) {
     flags_info.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
@@ -251,6 +248,40 @@ void VulkanMemoryMgr::freeAllAllocations() {
 
 uint64_t VulkanMemoryMgr::getPeakMemoryUsage() const {
   return peak_total_allocated_;
+}
+
+MemoryBudgetInfo VulkanMemoryMgr::getMemoryBudget() {
+  MemoryBudgetInfo budget = {};
+  vkGetPhysicalDeviceMemoryProperties2(device_.getPhysicalDeviceHandle(),
+                                       &mem_properties_2_);
+  budget.used = mem_budget_properties_.heapUsage[memory_heap_index_];
+  budget.total = mem_budget_properties_.heapBudget[memory_heap_index_];
+  budget.available = budget.total - budget.used;
+  return budget;
+}
+
+void VulkanMemoryMgr::logMemoryBudgetInfo(std::ostream& os) {
+  vkGetPhysicalDeviceMemoryProperties2(device_.getPhysicalDeviceHandle(),
+                                       &mem_properties_2_);
+
+  auto const& heap_aggregate_property_flags =
+      device_.getPhysicalDevice().getMemoryHeapProperties();
+  auto heap_count = heap_aggregate_property_flags.size();
+
+  StreamStatFormatter log_stat(os);
+  log_stat << "Memory heap summary for gpu " << device_.getGpuId() << "\n";
+  for (uint32_t i = 0; i < heap_count; i++) {
+    log_stat << "\n-- Heap " << i << " ["
+             << memory_heap_flag_to_string(
+                    mem_properties_2_.memoryProperties.memoryHeaps[i].flags,
+                    heap_aggregate_property_flags[i])
+             << "] --\n";
+    log_stat.memory_stat("total", mem_budget_properties_.heapBudget[i]);
+    log_stat.memory_stat("used", mem_budget_properties_.heapUsage[i]);
+    log_stat.memory_stat(
+        "available",
+        mem_budget_properties_.heapBudget[i] - mem_budget_properties_.heapUsage[i]);
+  }
 }
 
 }  // namespace gfx

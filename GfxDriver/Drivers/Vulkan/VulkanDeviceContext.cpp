@@ -9,9 +9,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
-#include "GfxDriver/Drivers/Vulkan/VulkanMemoryUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-#include "GfxDriver/Utils/LoggingUtils.h"
 
 namespace gfx {
 
@@ -225,71 +223,12 @@ uint64_t VulkanDeviceContext::getPeakMemoryUsage() const {
   return memory_mgr_->getPeakMemoryUsage();
 }
 
-DeviceContext::MemoryBudgetInfo VulkanDeviceContext::getMemoryBudget() const {
-  MemoryBudgetInfo budget = {};
-
-  VkPhysicalDeviceMemoryProperties2 memory_props = {};
-  VkPhysicalDeviceMemoryBudgetPropertiesEXT memory_budget_props = {};
-
-  // Initialize physical device memory budget properties structures variables
-  memory_budget_props.sType =
-      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
-  memory_budget_props.pNext = nullptr;
-  // Initialize physical device memory properties structure variables
-  memory_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
-  memory_props.pNext = &memory_budget_props;
-
-  vkGetPhysicalDeviceMemoryProperties2(physical_device_.getHandle(), &memory_props);
-
-  auto const& heap_aggregate_property_flags = physical_device_.getMemoryHeapProperties();
-  auto heap_count = heap_aggregate_property_flags.size();
-
-  for (uint32_t i = 0; i < heap_count; i++) {
-    auto heap_props = heap_aggregate_property_flags[i];
-    // Only include the primary device local heap, ignoring the BAR region which
-    // is tagged as device local AND host visible
-    if ((heap_props & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) &&
-        ((heap_props & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) == 0)) {
-      budget.used += memory_budget_props.heapUsage[i];
-      budget.total += memory_budget_props.heapBudget[i];
-    }
-  }
-  budget.available = budget.total - budget.used;
-
-  return budget;
+MemoryBudgetInfo VulkanDeviceContext::getMemoryBudget() const {
+  return memory_mgr_->getMemoryBudget();
 }
 
 void VulkanDeviceContext::logMemoryBudgetInfo(std::ostream& os) const {
-  VkPhysicalDeviceMemoryProperties2 memory_props = {};
-  VkPhysicalDeviceMemoryBudgetPropertiesEXT memory_budget_props = {};
-
-  // Initialize physical device memory budget properties structures variables
-  memory_budget_props.sType =
-      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
-  memory_budget_props.pNext = nullptr;
-  // Initialize physical device memory properties structure variables
-  memory_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
-  memory_props.pNext = &memory_budget_props;
-
-  vkGetPhysicalDeviceMemoryProperties2(physical_device_.getHandle(), &memory_props);
-
-  auto const& heap_aggregate_property_flags = physical_device_.getMemoryHeapProperties();
-  auto heap_count = heap_aggregate_property_flags.size();
-
-  StreamStatFormatter log_stat(os);
-  log_stat << "Memory heap summary for gpu " << gpu_id_ << "\n";
-  for (uint32_t i = 0; i < heap_count; i++) {
-    log_stat << "\n-- Heap " << i << " ["
-             << memory_heap_flag_to_string(
-                    memory_props.memoryProperties.memoryHeaps[i].flags,
-                    heap_aggregate_property_flags[i])
-             << "] --\n";
-    log_stat.memory_stat("total", memory_budget_props.heapBudget[i]);
-    log_stat.memory_stat("used", memory_budget_props.heapUsage[i]);
-    log_stat.memory_stat(
-        "available",
-        memory_budget_props.heapBudget[i] - memory_budget_props.heapUsage[i]);
-  }
+  memory_mgr_->logMemoryBudgetInfo(os);
 }
 
 void VulkanDeviceContext::waitIdle() {

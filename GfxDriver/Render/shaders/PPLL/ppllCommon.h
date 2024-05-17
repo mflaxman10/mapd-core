@@ -35,13 +35,13 @@ struct Tile {
 struct PPLLFragmentStats {
   uint64_t total_fragment_count;
   uint64_t deep_pixel_fragment_count;
-  uint32_t max_fragment_count;
+  uint32_t max_per_pixel_fragment_count;
 
 #ifdef __cplusplus
   void reset() {
     total_fragment_count = 0ull;
     deep_pixel_fragment_count = 0ull;
-    max_fragment_count = 0u;
+    max_per_pixel_fragment_count = 0u;
   }
   void print(std::ostream& os, int name_width = 25, int value_width = 11) const {
     auto format = [&](std::string_view name) -> std::ostream& {
@@ -51,7 +51,7 @@ struct PPLLFragmentStats {
     };
     format("Fragments:") << total_fragment_count << "\n";
     format("Deep pixel fragments:") << deep_pixel_fragment_count << "\n";
-    format("Max fragments per pixel:") << max_fragment_count;
+    format("Max fragments per pixel:") << max_per_pixel_fragment_count;
   }
 #endif  // __cplusplus
 };

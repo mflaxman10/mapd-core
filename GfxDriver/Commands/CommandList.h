@@ -29,6 +29,8 @@ enum class ImageMemoryBarrierType {
                              // storage images from Read after Write hazards
   kComputeToFragmentShader,  // Compute shader write to fragment shader read
   kFragmentShaderToCompute,  // Fragment shader write to compute shader read
+  kShaderReadToTransfer,     // Compute / fragment shader read to transfer (usually for
+                             // read->clear)
   kTransferToCompute,        // Transfer write to compute shader read
   kTransferToFragmentShader  // Transfer write to fragment shader read
 };
@@ -40,7 +42,8 @@ enum class BufferMemoryBarrierType {
   kTransferToFragmentShader,  // Transfer write (fill cmd) to fragment shader read
   kTransferToCompute,         // Transfer write (fill cmd) to compute shader read
   kFragmentShaderToCompute,   // Fragment shader write to compute shader read
-  kComputeToMeshShader        // Compute shader write to mesh shader read
+  kComputeToMeshShader,       // Compute shader write to mesh shader read
+  kComputeWriteToComputeRead  // Compute shader write to compute shader read
 };
 
 /**

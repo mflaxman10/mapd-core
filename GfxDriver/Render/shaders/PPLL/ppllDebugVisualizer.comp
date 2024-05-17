@@ -42,7 +42,7 @@ void main(void) {
 
   ivec2 P = ivec2(gl_GlobalInvocationID.xy);
   uint32_t fragment_count = imageLoad(fragment_count_image, P).r;
-  float density = float(fragment_count) / float(stats.max_fragment_count);
+  float density = float(fragment_count) / float(stats.max_per_pixel_fragment_count);
   vec4 color;
 
   switch (visualize_mode) {

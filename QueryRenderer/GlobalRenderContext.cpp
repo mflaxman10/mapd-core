@@ -184,16 +184,25 @@ void GlobalRenderContext::initCachesAndResources(
 
   // Stats tiled
   shader_builders = create_ppll_builders("PPLL/ppllStatsTiled.comp", "IMAGE_TILES_UBO");
-  shader_builders[0]->replaceFirstTag("numTiles",
-                                      std::to_string(gfx::kNumPPLLSharedUboTiles));
+  shader_builders[0]->replaceFirstTag("numTiles", std::to_string(gfx::kPPLLTilesUBOSize));
   auto ppll_tile_stats_cache = shader_mgr.createCacheVector(std::move(shader_builders));
 
-  // Stats tiled count only
+  // Stats tiled batches - stage 1
   shader_builders =
-      create_ppll_builders("PPLL/ppllStatsCountOnlyTiled.comp", "IMAGE_TILES_UBO");
-  shader_builders[0]->replaceFirstTag("numTiles",
-                                      std::to_string(gfx::kNumPPLLSharedUboTiles));
-  auto ppll_tile_stats_count_only_cache =
+      create_ppll_builders("PPLL/ppllStatsTiledBatches_Stage1.comp", "IMAGE_TILES_UBO");
+  shader_builders[0]->replaceFirstTag("numTiles", std::to_string(gfx::kPPLLTilesUBOSize));
+  shader_builders[0]->replaceFirstTag("maxNumBatches",
+                                      std::to_string(gfx::kMaxNumPPLLPrimitiveBatches));
+  auto ppll_stats_tiled_batches_cache =
+      shader_mgr.createCacheVector(std::move(shader_builders));
+
+  // Stats tiled batches - stage 2
+  shader_builders =
+      create_ppll_builders("PPLL/ppllStatsTiledBatches_Stage2.comp", "IMAGE_TILES_UBO");
+  shader_builders[0]->replaceFirstTag("numTiles", std::to_string(gfx::kPPLLTilesUBOSize));
+  shader_builders[0]->replaceFirstTag("maxNumBatches",
+                                      std::to_string(gfx::kMaxNumPPLLPrimitiveBatches));
+  auto ppll_stats_max_fragments_per_pixel_cache =
       shader_mgr.createCacheVector(std::move(shader_builders));
 
   // Debug visualizer
@@ -359,16 +368,14 @@ void GlobalRenderContext::initCachesAndResources(
     //
     auto create_ppll_resources = [&](auto name,
                                      auto shader_caches,
-                                     bool add_push_constants) {
+                                     int num_push_constants) {
       gfx::PPLLResources::PipelineResources resources;
       resources.material = rsrc_mgr.createMaterial(name, shader_caches);
-      if (add_push_constants) {
-        resources.pipeline = rsrc_mgr.createComputePipeline(
-            name,
-            *resources.material,
-            {},
-            {gfx::PushConstantRange(
-                gfx::ShaderStageBits::kCompute, 0u, sizeof(uint32_t))});
+      gfx::PushConstantRanges ranges{gfx::PushConstantRange(
+          gfx::ShaderStageBits::kCompute, 0, sizeof(uint32_t) * num_push_constants)};
+      if (num_push_constants) {
+        resources.pipeline =
+            rsrc_mgr.createComputePipeline(name, *resources.material, {}, ranges);
       } else {
         resources.pipeline = rsrc_mgr.createComputePipeline(name, *resources.material);
       }
@@ -378,26 +385,33 @@ void GlobalRenderContext::initCachesAndResources(
 
     // Stats
     auto stats_resources =
-        create_ppll_resources("PPLL Fragment Stats", ppll_stats_cache, false);
+        create_ppll_resources("PPLL Fragment Stats", ppll_stats_cache, 0);
 
     // Stats tiled
-    auto tile_stats_resources =
-        create_ppll_resources("PPLL Fragment Tile Stats", ppll_tile_stats_cache, true);
+    auto stats_tiled_resources =
+        create_ppll_resources("PPLL Fragment Tile Stats", ppll_tile_stats_cache, 2);
 
-    // Stats tiled (count only)
-    auto tile_stats_count_only_resources = create_ppll_resources(
-        "PPLL Fragment Tile Stats (Count only)", ppll_tile_stats_count_only_cache, true);
+    // Stats tiled and batched - stage 1
+    auto stats_tiled_and_batched_stage_1_resources = create_ppll_resources(
+        "PPLL Fragment Tiled Batched Stats - Stage 1", ppll_stats_tiled_batches_cache, 2);
+
+    // Stats tiled and batched - stage 2
+    auto stats_tiled_and_batched_stage_2_resources =
+        create_ppll_resources("PPLL Fragment Tiled Batched Stats - Stage 2",
+                              ppll_stats_max_fragments_per_pixel_cache,
+                              1);
 
     // Debug visualization
     auto debug_viz_resources =
-        create_ppll_resources("PPLL Debug Viz", ppll_debug_viz_cache, false);
+        create_ppll_resources("PPLL Debug Viz", ppll_debug_viz_cache, 0);
 
-    gpu_data->ppll_resources_ =
-        std::make_unique<gfx::PPLLResources>(device_context,
-                                             std::move(stats_resources),
-                                             std::move(tile_stats_resources),
-                                             std::move(tile_stats_count_only_resources),
-                                             std::move(debug_viz_resources));
+    gpu_data->ppll_resources_ = std::make_unique<gfx::PPLLResources>(
+        device_context,
+        std::move(stats_resources),
+        std::move(stats_tiled_resources),
+        std::move(stats_tiled_and_batched_stage_1_resources),
+        std::move(stats_tiled_and_batched_stage_2_resources),
+        std::move(debug_viz_resources));
   }
 
   //

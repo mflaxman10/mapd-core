@@ -46,8 +46,14 @@ namespace gfx {
 
 class PPLLResources : private boost::noncopyable {
  public:
-  enum PipelineType { kStats, kTileStats, kTileStatsCountOnly, kDebugVis };
-  static constexpr int kNumPipelines = 4;
+  enum PipelineType {
+    kStats,
+    kStatsTiled,
+    kStatsTiledBatches_Stage1,
+    kStatsTiledBatches_Stage2,
+    kDebugVis,
+    kCOUNT
+  };
 
   struct PipelineResources {
     std::unique_ptr<Material> material;
@@ -66,11 +72,13 @@ class PPLLResources : private boost::noncopyable {
     std::function<void(Type)> fn_;
   };
 
-  explicit PPLLResources(const DeviceContext& device,
-                         PipelineResources&& stats_pipeline_resources,
-                         PipelineResources&& tile_stats_pipeline_resources,
-                         PipelineResources&& tile_stats_count_only_pipeline_resources,
-                         PipelineResources&& debug_vis_pipeline_resources);
+  explicit PPLLResources(
+      const DeviceContext& device,
+      PipelineResources&& stats_pipeline_resources,
+      PipelineResources&& stats_tiled_pipeline_resources,
+      PipelineResources&& stats_tiled_batches_stage1_pipeline_resources,
+      PipelineResources&& stats_tiled_batches_stage2_pipeline_resources,
+      PipelineResources&& debug_vis_pipeline_resources);
   ~PPLLResources();
 
   // Update ImageInfo, Tiles, and counts texture
@@ -108,6 +116,7 @@ class PPLLResources : private boost::noncopyable {
   const BufferWrapper& getTileInfoBuffer() const;
   const BufferWrapper& getImageInfoBuffer() const;
   BufferWrapper& getStatsBuffer() const;
+  BufferWrapper& getBatchStatsBuffer() const;
 
   // for global atomic to acquire list index during capture
   BufferWrapper& getAllocBuffer() const;
@@ -123,6 +132,7 @@ class PPLLResources : private boost::noncopyable {
   //
   Material* getPipelineMaterial(PipelineType pipeline_type) const;
   Pipeline* getPipeline(PipelineType pipeline_type) const;
+  std::pair<Material&, Pipeline&> getPipelineResources(PipelineType pipeline_type) const;
 
   //
   // Notification callbacks
@@ -141,6 +151,7 @@ class PPLLResources : private boost::noncopyable {
   // static resources (created in constructor)
   BufferWrapperUqPtr tile_info_buffer_;
   BufferWrapperUqPtr stats_buffer_;
+  BufferWrapperUqPtr batch_stats_buffer_;
   BufferWrapperUqPtr alloc_buffer_;
 
   // dynamic resources (resolution / count dependent)
@@ -151,7 +162,7 @@ class PPLLResources : private boost::noncopyable {
   BufferWrapperUqPtr payload_buffer_;
 
   // materials and pipelines
-  std::array<PipelineResources, kNumPipelines> pipeline_resources_;
+  std::array<PipelineResources, PipelineType::kCOUNT> pipeline_resources_;
 
   // Image info shared UBO
   struct ImageInfo {
@@ -169,7 +180,6 @@ class PPLLResources : private boost::noncopyable {
   void updateTileUniformBuffer(uint32_t width, uint32_t height);
 
   void updateCountsTextureDependencies();
-  void updateBatchCountsTextureDependencies();
 
   void notifyChanged(NotifyChangedCallback::Type type) const;
 };

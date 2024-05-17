@@ -761,15 +761,15 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
                            num_polys_to_draw,
                            gfx::PPLLRender::ColorOutputMode::kNormal);
 
-  // Count fragments and return if rendering complete
-  // (fragment count == 0 or debug visualization ran)
-  if (!ppll_render->countFragmentsAndComputeStats()) {
-    return;
-  }
-
   // Get batch info
   auto const& poly_draw_batch_info = data_table_resources.getPolyDrawBatchInfo(gpu_id);
   auto const& num_polys_per_batch = poly_draw_batch_info.num_polys;
+
+  // Count fragments and return if rendering complete
+  // (fragment count == 0 or debug visualization ran)
+  if (!ppll_render->countFragmentsAndComputeStats(num_polys_per_batch)) {
+    return;
+  }
 
   // Allocate list storage
   ppll_render->prepareStorage(0ul, num_polys_per_batch);

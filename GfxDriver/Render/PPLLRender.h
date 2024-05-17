@@ -134,9 +134,18 @@ class PPLLRender : private boost::noncopyable {
                    DrawPrimitivesCB draw_callback,
                    uint32_t num_primitives,
                    ColorOutputMode color_mode = ColorOutputMode::kNormal);
-
-  // returns true if rendering should continue
+  //
+  // Fragment counting and stats
+  // methods return true if rendering should continue
+  //
+  // Full image and tile stats only
+  // Requires counts texture
   bool countFragmentsAndComputeStats();
+
+  // Full image, tile, and batch stats
+  // Requires counts and batch counts textures
+  bool countFragmentsAndComputeStats(
+      const std::vector<uint32_t>& num_primitives_per_batch);
 
   // Prepare list buffer storage
   // if payload_size > 0 then a separate payload buffer will be allocated
@@ -194,16 +203,28 @@ class PPLLRender : private boost::noncopyable {
   // dynamic draw time stuff
   bool using_tiles_;
   bool using_batches_;
+
   PPLLFragmentStats fragment_stats_;
-  uint64_t max_tile_fragment_count_;
+  struct {
+    uint64_t per_tile_all{0};
+    uint64_t per_tile_deep{0};
+    uint64_t per_batch{0};
+    uint64_t per_batch_tiled{0};
+    uint32_t per_pixel_batched{0};
+    void reset() {
+      per_tile_all = 0;
+      per_tile_deep = 0;
+      per_batch = 0;
+      per_batch_tiled = 0;
+      per_pixel_batched = 0;
+    }
+  } max_fragments_stats_;
+
   uint32_t current_comp_specialization_size_;
 
   void updateCountDescriptorSets();
   void updateCaptureAndCompositeDescriptorSets();
   void notifyResourceSizeChanged();
-  uint64_t computeMaxFragmentCountPerBatch(
-      const std::vector<uint32_t>& num_primitives_per_batch,
-      bool use_deep_pixel_count);
   void drawStatsVisualization();
 };
 

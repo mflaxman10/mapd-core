@@ -46,7 +46,7 @@ void main() {
       int i = int(pushConstants.tileIndex);
       atomicAdd(stats[i].total_fragment_count, subgroup_sum);
       atomicAdd(stats[i].deep_pixel_fragment_count, subgroup_deep_pixel_sum);
-      atomicMax(stats[i].max_fragment_count, subgroup_max);
+      atomicMax(stats[i].max_per_pixel_fragment_count, subgroup_max);
     }
   }
 }

@@ -94,7 +94,7 @@ bool PPLLResources::LocalOrExternalTexture::createOrResizeTexture(
         1,
         false,
         ImageUsageBits::kStorageBit,
-        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
+        get_default_sampler_state_for_format(PixelFormat::kR32UI));
     view_id_ = 0;
     texture = local_texture_.get();
   } else {
@@ -113,19 +113,23 @@ void PPLLResources::LocalOrExternalTexture::destroyTexture(
 //
 // PPLLResources class
 //
-PPLLResources::PPLLResources(const DeviceContext& device,
-                             PipelineResources&& stats_pipeline_resources,
-                             PipelineResources&& tile_stats_pipeline_resources,
-                             PipelineResources&& tile_stats_count_only_pipeline_resources,
-                             PipelineResources&& debug_vis_pipeline_resources)
+PPLLResources::PPLLResources(
+    const DeviceContext& device,
+    PipelineResources&& stats_pipeline_resources,
+    PipelineResources&& stats_tiled_pipeline_resources,
+    PipelineResources&& stats_tiled_batches_stage1_pipeline_resources,
+    PipelineResources&& stats_tiled_batches_stage2_pipeline_resources,
+    PipelineResources&& debug_vis_pipeline_resources)
     : device_{device}
     , num_pixels_in_largest_tile_{0u}
     , counts_texture_{std::make_unique<LocalOrExternalTexture>()}
     , batch_counts_texture_{std::make_unique<LocalOrExternalTexture>()} {
   pipeline_resources_[kStats] = std::move(stats_pipeline_resources);
-  pipeline_resources_[kTileStats] = std::move(tile_stats_pipeline_resources);
-  pipeline_resources_[kTileStatsCountOnly] =
-      std::move(tile_stats_count_only_pipeline_resources);
+  pipeline_resources_[kStatsTiled] = std::move(stats_tiled_pipeline_resources);
+  pipeline_resources_[kStatsTiledBatches_Stage1] =
+      std::move(stats_tiled_batches_stage1_pipeline_resources);
+  pipeline_resources_[kStatsTiledBatches_Stage2] =
+      std::move(stats_tiled_batches_stage2_pipeline_resources);
   pipeline_resources_[kDebugVis] = std::move(debug_vis_pipeline_resources);
   auto gpu_id = device_.getGpuId();
   for (auto const& resource : pipeline_resources_) {
@@ -143,17 +147,22 @@ PPLLResources::PPLLResources(const DeviceContext& device,
       {BufferType::kUnspecified, sizeof(ImageInfo), BufferUsageBits::kUniformBufferBit});
 
   // create tiles uniform buffer
-  tile_info_buffer_ =
-      resource_mgr.createBuffer("PPLL Tiles UBO",
-                                {gfx::BufferType::kUnspecified,
-                                 sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles,
-                                 BufferUsageBits::kUniformBufferBit});
+  tile_info_buffer_ = resource_mgr.createBuffer("PPLL Tiles UBO",
+                                                {gfx::BufferType::kUnspecified,
+                                                 sizeof(gfx::Rect2D) * kPPLLTilesUBOSize,
+                                                 BufferUsageBits::kUniformBufferBit});
 
-  // create stats buffer
+  // create stats buffers
   stats_buffer_ = resource_mgr.createBuffer("PPLL Fragment Stats",
                                             {gfx::BufferType::kUnspecified,
                                              sizeof(PPLLFragmentStats) * kNumPPLLTiles,
                                              BufferUsageBits::kStorageBufferBit});
+
+  batch_stats_buffer_ = resource_mgr.createBuffer(
+      "PPLL Batch Fragment Stats",
+      {gfx::BufferType::kUnspecified,
+       sizeof(PPLLFragmentStats) * kPPLLStatsUBOPrimitiveBatches * kPPLLTilesUBOSize,
+       BufferUsageBits::kStorageBufferBit});
 
   // create fragment alloc atomic buffer
   alloc_buffer_ = resource_mgr.createBuffer("PPLL Alloc",
@@ -168,12 +177,18 @@ PPLLResources::PPLLResources(const DeviceContext& device,
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
   material->bindExternalUniformBufferToBlock("IMAGE_INFO_UBO", image_info_buffer);
 
-  material = getPipelineMaterial(PPLLResources::PipelineType::kTileStats);
+  material = getPipelineMaterial(PPLLResources::PipelineType::kStatsTiled);
   material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
   material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", getTileInfoBuffer());
 
-  material = getPipelineMaterial(PPLLResources::PipelineType::kTileStatsCountOnly);
-  material->bindShaderStorageBufferToBlock("PPLL_STAT_COUNTERS_SSBO", stats_buffer);
+  material = getPipelineMaterial(PPLLResources::PipelineType::kStatsTiledBatches_Stage1);
+  material->bindShaderStorageBufferToBlock("PPLL_BATCH_STAT_COUNTERS_SSBO",
+                                           getBatchStatsBuffer());
+  material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", getTileInfoBuffer());
+
+  material = getPipelineMaterial(PPLLResources::PipelineType::kStatsTiledBatches_Stage2);
+  material->bindShaderStorageBufferToBlock("PPLL_BATCH_STAT_COUNTERS_SSBO",
+                                           getBatchStatsBuffer());
   material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", getTileInfoBuffer());
 
   material = getPipelineMaterial(PPLLResources::PipelineType::kDebugVis);
@@ -197,6 +212,9 @@ void PPLLResources::destroyResources() {
   }
   if (stats_buffer_) {
     resource_mgr.destroyBuffer(std::move(stats_buffer_));
+  }
+  if (batch_stats_buffer_) {
+    resource_mgr.destroyBuffer(std::move(batch_stats_buffer_));
   }
   if (alloc_buffer_) {
     resource_mgr.destroyBuffer(std::move(alloc_buffer_));
@@ -238,11 +256,13 @@ void PPLLResources::prepareRenderTargets(uint32_t width, uint32_t height) {
     updateTileUniformBuffer(width, height);
 
     auto& resource_mgr = device_.getResourceManager();
-    if (counts_texture_->createOrResizeTexture(resource_mgr, width, height)) {
+    bool texture_updated =
+        counts_texture_->createOrResizeTexture(resource_mgr, width, height);
+    texture_updated |=
+        batch_counts_texture_->createOrResizeTexture(resource_mgr, width, height);
+
+    if (texture_updated) {
       updateCountsTextureDependencies();
-    }
-    if (batch_counts_texture_->createOrResizeTexture(resource_mgr, width, height)) {
-      updateBatchCountsTextureDependencies();
     }
   }
 }
@@ -263,7 +283,7 @@ void PPLLResources::setExternalCountsTexture(Texture& texture, uint32_t view_id)
 
 void PPLLResources::setExternalBatchCountsTexture(Texture& texture, uint32_t view_id) {
   if (batch_counts_texture_->setExternalTexture(texture, view_id)) {
-    updateBatchCountsTextureDependencies();
+    updateCountsTextureDependencies();
   }
 }
 
@@ -303,7 +323,7 @@ void PPLLResources::updateTileUniformBuffer(uint32_t width, uint32_t height) {
   // TODO (scb): Tile generation should be global
   // Update tiles shared UBO
   tile_info_buffer_->updateSubData(
-      tile_rects_.data(), sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles, 0);
+      tile_rects_.data(), sizeof(gfx::Rect2D) * kPPLLTilesUBOSize, 0);
 
   num_pixels_in_largest_tile_ = edge_tile_width * edge_tile_height;
 }
@@ -321,18 +341,25 @@ void PPLLResources::updateCountsTextureDependencies() {
   material->setImageLoadStoreAttribute("fragment_count_image", *counts_texture, view_id);
   material->updateDescriptorSets();
 
-  material = getPipelineMaterial(PipelineType::kTileStats);
+  material = getPipelineMaterial(PipelineType::kStatsTiled);
   material->setImageLoadStoreAttribute("fragment_count_image", *counts_texture, view_id);
   material->updateDescriptorSets();
 
   auto* batch_counts_texture = getBatchCountsTexture();
   if (batch_counts_texture) {
-    material = getPipelineMaterial(PipelineType::kTileStatsCountOnly);
-    material->setImageLoadStoreAttribute("fragment_count_image",
+    auto* material = getPipelineMaterial(PipelineType::kStatsTiledBatches_Stage1);
+    material->setImageLoadStoreAttribute("batch_fragment_count_image",
                                          *batch_counts_texture,
                                          batch_counts_texture_->getViewId());
+    material->setImageLoadStoreAttribute(
+        "total_fragment_count_image", *getCountsTexture(), counts_texture_->getViewId());
     material->updateDescriptorSets();
   }
+
+  material = getPipelineMaterial(PipelineType::kStatsTiledBatches_Stage2);
+  material->setImageLoadStoreAttribute(
+      "total_fragment_count_image", *counts_texture, view_id);
+  material->updateDescriptorSets();
 
   material = getPipelineMaterial(PipelineType::kDebugVis);
   material->setImageLoadStoreAttribute("fragment_count_image", *counts_texture, view_id);
@@ -341,17 +368,6 @@ void PPLLResources::updateCountsTextureDependencies() {
 
   // Notify dependents
   notifyChanged(NotifyChangedCallback::kCountsImage);
-}
-
-void PPLLResources::updateBatchCountsTextureDependencies() {
-  Texture* batch_counts_texture = getBatchCountsTexture();
-  if (batch_counts_texture) {
-    auto* material = getPipelineMaterial(PipelineType::kTileStatsCountOnly);
-    material->setImageLoadStoreAttribute("fragment_count_image",
-                                         *batch_counts_texture,
-                                         batch_counts_texture_->getViewId());
-    material->updateDescriptorSets();
-  }
 }
 
 void PPLLResources::createOrResizeListBuffers(
@@ -428,6 +444,10 @@ BufferWrapper& PPLLResources::getStatsBuffer() const {
   return *stats_buffer_;
 }
 
+BufferWrapper& PPLLResources::getBatchStatsBuffer() const {
+  return *batch_stats_buffer_;
+}
+
 BufferWrapper& PPLLResources::getAllocBuffer() const {
   return *alloc_buffer_;
 }
@@ -446,6 +466,12 @@ Material* PPLLResources::getPipelineMaterial(PipelineType type) const {
 
 Pipeline* PPLLResources::getPipeline(PipelineType type) const {
   return pipeline_resources_[type].pipeline.get();
+}
+
+std::pair<Material&, Pipeline&> PPLLResources::getPipelineResources(
+    PipelineType type) const {
+  auto& r = pipeline_resources_[type];
+  return {*r.material, *r.pipeline};
 }
 
 void PPLLResources::addNotifyChangedCallback(NotifyChangedCallback* callback) {

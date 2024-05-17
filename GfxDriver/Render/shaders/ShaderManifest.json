@@ -106,7 +106,14 @@
       "class": "compute"
     },
     {
-      "filename": "ppllStatsCountOnlyTiled.comp",
+      "filename": "ppllStatsTiledBatches_Stage1.comp",
+      "file_path": "./PPLL/",
+      "internal_path": "PPLL/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
+      "filename": "ppllStatsTiledBatches_Stage2.comp",
       "file_path": "./PPLL/",
       "internal_path": "PPLL/",
       "language": "glsl",

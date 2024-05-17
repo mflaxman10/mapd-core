@@ -37,6 +37,7 @@
 #include <thrust/tuple.h>
 
 #include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
+#include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/RenderError.h"
 #include "Logger/Logger.h"
 #include "QueryEngine/GpuRtConstants.h"
@@ -1470,8 +1471,9 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
     uint32_t num_batches = (row_count + batch_size - 1) / batch_size;
 
     // Limit batch count to prevent batch loop overhead from overtaking benefits
-    if (num_batches > 50) {
-      batch_size = row_count / 50;
+    if (num_batches > gfx::kMaxNumPPLLPrimitiveBatches) {
+      // Subtract one to account for rounding up in the next step
+      batch_size = row_count / (gfx::kMaxNumPPLLPrimitiveBatches - 1);
       num_batches = (row_count + batch_size - 1) / batch_size;
     }
 

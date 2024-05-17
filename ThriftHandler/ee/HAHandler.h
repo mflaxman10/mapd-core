@@ -73,6 +73,12 @@ class HAHandler : public DBHandler {
 
   void disconnect(const TSessionId& session) override;
 
+  void switch_database(const TSessionId& session_id_or_json,
+                       const std::string& dbname) override;
+
+  void clone_session(TSessionId& session2_id,
+                     const TSessionId& session1_id_or_json) override;
+
   void get_server_status(TServerStatus& _return, const TSessionId& session) override;
 
   void get_status(std::vector<TServerStatus>& _return,

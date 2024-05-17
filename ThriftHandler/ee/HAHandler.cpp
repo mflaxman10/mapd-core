@@ -3,6 +3,7 @@
  */
 
 #include "HAHandler.h"
+#include "ThriftHandler/RequestInfo.h"
 
 #define THROW_DB_EXCEPTION(errstr) \
   {                                \
@@ -261,6 +262,41 @@ void HAHandler::disconnect(const TSessionId& session) {
   };
 
   DBHandler::disconnect(session);
+}
+
+void HAHandler::clone_session(TSessionId& session2_id,
+                              const TSessionId& session1_id_or_json) {
+  DBHandler::clone_session(session2_id, session1_id_or_json);
+
+  heavyai::RequestInfo const request_info(session1_id_or_json);
+  try {
+    TSessionId session2_id_master;
+    getClient()->clone_session(session2_id_master,
+                               getMasterSession(request_info.sessionId()));
+
+    heavyai::unique_lock<heavyai::shared_mutex> write_lock(master_session_map_mutex_);
+    master_session_map_[session2_id] = session2_id_master;
+
+  } catch (const std::exception& e) {
+    resetMasterSession(request_info.sessionId());
+    THROW_DB_EXCEPTION(
+        std::string("Could not clone_session from master node.  Issue was ") + e.what());
+  }
+}
+
+void HAHandler::switch_database(const TSessionId& session_id_or_json,
+                                const std::string& dbname) {
+  DBHandler::switch_database(session_id_or_json, dbname);
+
+  heavyai::RequestInfo const request_info(session_id_or_json);
+  try {
+    getClient()->switch_database(getMasterSession(request_info.sessionId()), dbname);
+  } catch (const std::exception& e) {
+    resetMasterSession(request_info.sessionId());
+    THROW_DB_EXCEPTION(
+        std::string("Could not switch_database from master node.  Issue was ") +
+        e.what());
+  }
 }
 
 void HAHandler::sql_execute(TQueryResult& _return,

@@ -100,15 +100,52 @@ void validate_int_option(const ForeignTable& foreign_table,
 }
 
 template <class T>
+boost::dynamic_bitset<> map_null_rows(const int8_t* byte_buffer, const int num_elems) {
+  const auto null_val = std::is_floating_point<T>::value ? inline_fp_null_value<T>()
+                                                         : inline_int_null_value<T>();
+
+  boost::dynamic_bitset<> row_null_map(num_elems);
+  auto typed_buf = reinterpret_cast<const T*>(byte_buffer);
+  for (auto i = 0; i < num_elems; ++i) {
+    if (typed_buf[i] == null_val) {
+      row_null_map.set(i);
+    }
+  }
+  return row_null_map;
+}
+
+boost::dynamic_bitset<> map_null_rows(int8_t* byte_buffer,
+                                      const int num_elems,
+                                      const SQLTypes& type) {
+  if (type == kTINYINT) {
+    return map_null_rows<int8_t>(byte_buffer, num_elems);
+  } else if (type == kSMALLINT) {
+    return map_null_rows<int16_t>(byte_buffer, num_elems);
+  } else if (type == kINT) {
+    return map_null_rows<int32_t>(byte_buffer, num_elems);
+  } else if (type == kBIGINT) {
+    return map_null_rows<int64_t>(byte_buffer, num_elems);
+  } else if (type == kFLOAT) {
+    return map_null_rows<float_t>(byte_buffer, num_elems);
+  } else if (type == kDOUBLE) {
+    return map_null_rows<double_t>(byte_buffer, num_elems);
+  } else {
+    UNREACHABLE() << "Unsupported pixel type: " << type;
+  }
+  return {};
+}
+
+template <class T>
 void replace_raster_nulls(int8_t* byte_buffer,
                           const int num_pixels,
                           const double null_value) {
   auto raster_null = static_cast<T>(null_value);
   const auto null_val = std::is_floating_point<T>::value ? inline_fp_null_value<T>()
                                                          : inline_int_null_value<T>();
+  // Replace raster null with our null (if different).
   if (raster_null != null_val) {
     auto typed_buf = reinterpret_cast<T*>(byte_buffer);
-    for (auto idx = 0; idx < num_pixels; idx++) {
+    for (auto idx = 0; idx < num_pixels; ++idx) {
       if (auto& value = typed_buf[idx]; value == raster_null) {
         value = null_val;
       }
@@ -424,6 +461,49 @@ shared::S3Config get_s3_config(const UserMapping* user_mapping,
 #endif  // HAVE_AWS_S3
   return config;
 }
+
+void drop_rows_if_all_null(
+    const ChunkToBufferMap& required_buffers,
+    const std::vector<boost::dynamic_bitset<>>& row_null_maps,
+    const std::map<ChunkKey, std::shared_ptr<ChunkMetadata>>& meta_map,
+    AbstractBuffer* delete_buffer) {
+  const auto& fragment = required_buffers.begin()->first[CHUNK_KEY_FRAGMENT_IDX];
+  for (const auto& [key, meta] : meta_map) {
+    if (key[CHUNK_KEY_FRAGMENT_IDX] == fragment) {
+      CHECK(required_buffers.find(key) != required_buffers.end())
+          << "Required buffers must contain only chunks in a requested fragment when "
+             "using drop_if_all_null";
+    }
+  }
+  for (const auto& [key, buffer] : required_buffers) {
+    CHECK_EQ(key[CHUNK_KEY_FRAGMENT_IDX], fragment)
+        << "Required buffers must contain only chunks in a requested fragment when "
+           "using drop_if_all_null";
+  }
+  for (auto band_idx = 0U; band_idx < row_null_maps.size(); ++band_idx) {
+    CHECK_EQ(row_null_maps[band_idx].size(), row_null_maps[0].size())
+        << "Chunks of different sizes detected.";
+  }
+  std::vector<int8_t> data(row_null_maps[0].size(), false);
+  auto need_drop_rows = false;
+  for (auto row_idx = 0U; row_idx < row_null_maps[0].size(); ++row_idx) {
+    bool all_null = true;
+    for (auto band_idx = 0U; band_idx < row_null_maps.size(); ++band_idx) {
+      all_null = all_null && row_null_maps[band_idx].test(row_idx);
+    }
+    if (all_null) {
+      need_drop_rows = true;
+      data[row_idx] = true;
+      LOG(INFO) << "all null detected in row: " << row_idx << "\n";
+    }
+  }
+  if (need_drop_rows) {
+    CHECK(delete_buffer) << "Attempting to drop rows with no delete buffer";
+    CHECK_EQ(delete_buffer->size(), 0U)
+        << "Attempting to drop rows with a pre-populated delete buffer";
+    delete_buffer->append(data.data(), row_null_maps[0].size());
+  }
+}
 }  // namespace
 
 const std::set<std::string_view> RasterDataWrapper::supported_table_options_{
@@ -692,6 +772,8 @@ RasterDataWrapper::getCoordinateCache(int32_t frag_id) {
 void RasterDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_buffers,
                                              const ChunkToBufferMap& optional_buffers,
                                              AbstractBuffer* delete_buffer) {
+  std::vector<boost::dynamic_bitset<>> row_null_maps;
+
   for (const auto& [key, buffer] : required_buffers) {
     if (is_varlen_index_key(key)) {
       // The only index buffers currently supported are for POINT type in the point
@@ -715,8 +797,13 @@ void RasterDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_bu
       }
       importPointChunk(buffer, key, idx_buffer);
     } else {
-      importBandChunk(buffer, key);
+      row_null_maps.emplace_back(importBandChunk(buffer, key, delete_buffer));
     }
+  }
+
+  if (hasDropIfAllNull()) {
+    drop_rows_if_all_null(
+        required_buffers, row_null_maps, chunk_metadata_map_, delete_buffer);
   }
 }
 
@@ -827,6 +914,7 @@ void RasterDataWrapper::validateTableOptions(const ForeignTable* foreign_table) 
   AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
   validate_int_option(*foreign_table, RASTER_WIDTH_KEY);
   validate_int_option(*foreign_table, RASTER_HEIGHT_KEY);
+  foreign_table->validateAndGetOptionAsBool(RASTER_DROP_IF_ALL_NULL_KEY);
 }
 
 const std::set<std::string_view>& RasterDataWrapper::getSupportedTableOptions() const {
@@ -843,7 +931,10 @@ std::set<std::string_view> RasterDataWrapper::getAllTableOptions() const {
   return supported_table_options;
 }
 
-void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& key) {
+boost::dynamic_bitset<> RasterDataWrapper::importBandChunk(
+    AbstractBuffer* buffer,
+    const ChunkKey& key,
+    AbstractBuffer* delete_buffer) {
   const auto& [db_id, tb_id, col_id, frag_id] = split_key(key);
   const auto& chunk_box = chunk_bounding_boxes_.at(frag_id);
   const auto& cd_type = cds_.at(col_id - 1)->columnType;  // -1 to start at base 0.
@@ -854,7 +945,8 @@ void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& 
 
   buffer->setSqlType(cd_type);
   buffer->initEncoder(cd_type);
-  // Set the metadata to empty for now so if we fail to read it will be accurate.
+  // Set the metadata to empty for now so if we fail to read it will be accurate.  If we
+  // have a delete buffer, we will need to reset the numElements on failure.
   buffer->getEncoder()->getMetadata(chunk_metadata_map_[key]);
 
   std::unique_ptr<int8_t[]> byte_buf_ptr(new int8_t[num_pixels * cd_type.get_size()]);
@@ -864,15 +956,30 @@ void RasterDataWrapper::importBandChunk(AbstractBuffer* buffer, const ChunkKey& 
     raster_importer.getRawPixelsFineGrained(0, band_idx, chunk_box, type, byte_buffer);
   } catch (std::runtime_error& e) {
     LOG(ERROR) << "could not get raw pixels: " << e.what();
-    return;
+    if (delete_buffer) {
+      // If we fail to read a block, then we set the entire block to empty via the
+      // delete_buffer.
+      CHECK_EQ(delete_buffer->size(), 0U) << "Delete buffer already populated";
+      std::vector<int8_t> data(num_pixels, true);
+      delete_buffer->append(data.data(), num_pixels);
+      buffer->getEncoder()->setNumElems(num_pixels);
+    } else {
+      throw;
+    }
+    return {};
   }
 
+  boost::dynamic_bitset<> row_null_map;
   const auto [null_value, null_value_valid] = raster_importer.getBandNullValue(band_idx);
   if (null_value_valid) {
     replace_raster_nulls(byte_buffer, num_pixels, null_value, type);
+    if (hasDropIfAllNull()) {
+      row_null_map = map_null_rows(byte_buffer, num_pixels, type);
+    }
   }
 
   append_buffer(buffer, chunk_metadata_map_[key], byte_buffer, num_pixels, cd_type);
+  return row_null_map;
 }
 
 void RasterDataWrapper::importPointChunk(AbstractBuffer* buffer,
@@ -965,6 +1072,11 @@ import_export::RasterImporter::PointType RasterDataWrapper::getPointType() const
   CHECK_GT(cds_.size(), 0U) << "Can't get point type if columns haven't been populated.";
   return import_export::RasterImporter::createPointType(
       toString(cds_.at(0)->columnType.get_type()));
+}
+
+bool RasterDataWrapper::hasDropIfAllNull() const {
+  CHECK(foreign_table_);
+  return foreign_table_->getOptionAsBool(RASTER_DROP_IF_ALL_NULL_KEY);
 }
 
 std::string RasterDataWrapper::getRasterFilterBands() const {

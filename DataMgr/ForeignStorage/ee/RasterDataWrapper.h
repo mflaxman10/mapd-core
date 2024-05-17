@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <boost/dynamic_bitset.hpp>
 #include <set>
 #include <string_view>
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
@@ -40,6 +41,7 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   inline static const std::string RASTER_FILTER_BANDS_KEY = "RASTER_FILTER_BANDS";
   inline static const std::string RASTER_POINT_TRANSFORM_KEY = "RASTER_POINT_TRANSFORM";
   inline static const std::string BOUNDING_BOX_CLIP_KEY = "BOUNDING_BOX_CLIP";
+  inline static const std::string RASTER_DROP_IF_ALL_NULL_KEY = "RASTER_DROP_IF_ALL_NULL";
 
   struct Shape {
     Shape(int32_t w, int32_t h) : width(w), height(h) {
@@ -91,6 +93,7 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   int32_t getChunkWidth(const import_export::RasterImporter&) const;
   int32_t getChunkHeight(const import_export::RasterImporter&) const;
   import_export::RasterImporter::PointType getPointType() const;
+  bool hasDropIfAllNull() const;
   bool isPointColumn(int32_t column_idx) const;
   std::string getRasterFilterBands() const;
   import_export::RasterImporter::PointTransform getRasterPointTransform() const;
@@ -114,7 +117,9 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
   void initializeMetadataMap(int32_t num_fragments);
   void initializeColumns();
 
-  void importBandChunk(AbstractBuffer* buffer, const ChunkKey& key);
+  boost::dynamic_bitset<> importBandChunk(AbstractBuffer* buffer,
+                                          const ChunkKey& key,
+                                          AbstractBuffer* delete_buffer = nullptr);
   void importPointChunk(AbstractBuffer* buffer,
                         const ChunkKey& key,
                         AbstractBuffer* idx_buffer = nullptr);

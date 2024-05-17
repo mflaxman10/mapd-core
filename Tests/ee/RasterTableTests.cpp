@@ -1688,6 +1688,37 @@ TEST_F(CreateTest, Auto) {
   sqlAndCompareResult("select count(*) from " + raster_ft, {{i(40000)}});
 }
 
+TEST_F(CreateTest, FailWithBadFile) {
+  sql("CREATE FOREIGN TABLE " + raster_ft +
+      " (x DOUBLE, y DOUBLE, band_1 FLOAT) SERVER default_local_raster WITH "
+      "(file_path='" +
+      raster_prefix + "USGS_1m_x30y441_OH_Columbus_2019_small_truncated.tif')");
+  queryAndAssertPartialException("select avg(band_1) from " + raster_ft,
+                                 "Failed to read raster pixels");
+}
+
+TEST_F(CreateTest, FailDropWithAllNull) {
+  queryAndAssertException(
+      "CREATE FOREIGN TABLE " + raster_ft +
+          " (x DOUBLE, y DOUBLE, band_1 FLOAT) SERVER default_local_raster WITH "
+          "(file_path='" +
+          raster_prefix +
+          "USGS_1m_x30y441_OH_Columbus_2019_small_truncated.tif', "
+          "raster_drop_if_all_null=true)",
+      "Invalid foreign table option \"RASTER_DROP_IF_ALL_NULL\".");
+}
+
+TEST_F(CreateTest, FailMaxReject) {
+  queryAndAssertException(
+      "CREATE FOREIGN TABLE " + raster_ft +
+          " (x DOUBLE, y DOUBLE, band_1 FLOAT) SERVER default_local_raster WITH "
+          "(file_path='" +
+          raster_prefix +
+          "USGS_1m_x30y441_OH_Columbus_2019_small_truncated.tif', "
+          "max_reject=1)",
+      "Invalid foreign table option \"MAX_REJECT\".");
+}
+
 #ifdef HAVE_AWS_S3
 class S3IntegrationTest : public DBHandlerTestFixture {
  public:

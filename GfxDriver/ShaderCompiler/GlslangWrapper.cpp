@@ -1,5 +1,8 @@
 #include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
 
+#include <iomanip>
+#include <sstream>
+
 #include <glslang/MachineIndependent/iomapper.h>
 #include <glslang/SPIRV/GlslangToSpv.h>
 
@@ -197,6 +200,34 @@ GlslangWrapper::~GlslangWrapper() {
   glslang::FinalizeProcess();
 }
 
+#ifndef NDEBUG
+namespace {
+int find_error_line_number(const std::string& info_log) {
+  // Extract line number from a message formatted:
+  // ERROR: 0:129: '' :  syntax error...
+  // Where 129 is the line number
+  auto start = info_log.find(":", 7);  // skip "ERROR: 0" where 0 is string #
+  CHECK_NE(start, std::string::npos);
+  auto end = info_log.find(":", start + 1);  // find ":" after line #
+  CHECK_NE(end, std::string::npos);
+  auto substr = info_log.substr(start + 1, end - start - 1);
+  return std::atoi(substr.c_str());
+}
+
+std::string add_line_numbers(const std::string& code, int error_line_num) {
+  std::stringstream ss;
+  std::istringstream input;
+  input.str(code);
+  int line_num = 1;
+  for (std::string line; std::getline(input, line); ++line_num) {
+    ss << (line_num == error_line_num ? "-->" : "   ");
+    ss << std::right << std::setw(5) << line_num << "  " << line << "\n";
+  }
+  return ss.str();
+}
+}  // namespace
+#endif
+
 GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     const std::string& pretty_name,
     const std::string& shader_source,
@@ -238,12 +269,14 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   if (!shader->parse(&resources_, 100, ECoreProfile, false, false, messages, includer_)) {
     // Just log the error but don't throw yet. This allows ShaderManager to save
     // artifacts and handle the error
-    error_string =
-        "Error parsing shader \"" + pretty_name + "\":\n" + shader->getInfoLog() + "\n";
+    std::string info_log(shader->getInfoLog());
+    error_string = "Error parsing shader \"" + pretty_name + "\":\n" + info_log;
 #ifndef NDEBUG
-    error_string += "\nShader Source:\n" + shader_source + "\nEnd Shader Source\n";
+    auto error_line_num = find_error_line_number(info_log);
+    error_string += "Shader Source:\n" + add_line_numbers(shader_source, error_line_num) +
+                    "End Shader Source\n";
 #endif
-    return {rtn_spirv, error_string};
+    return {std::move(rtn_spirv), std::move(error_string)};
   }
 
   if (!func_rebind_map.empty()) {

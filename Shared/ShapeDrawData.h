@@ -14,73 +14,55 @@
  * limitations under the License.
  */
 
-#ifndef SHARED_SHAPEDRAWDATA_H_
-#define SHARED_SHAPEDRAWDATA_H_
+#pragma once
+
+#include <cstdint>
 
 namespace gfx {
 
 struct IndirectDrawVertexData {
-  unsigned int count;
-  unsigned int instanceCount;
-  unsigned int firstIndex;
-  unsigned int baseInstance;
+  uint32_t vertex_count;
+  uint32_t instance_count;
+  uint32_t first_vertex;
+  uint32_t first_instance;
 
-  IndirectDrawVertexData() : count(0), instanceCount(0), firstIndex(0), baseInstance(0) {}
+  IndirectDrawVertexData()
+      : vertex_count{0}, instance_count{0}, first_vertex{0}, first_instance{0} {}
 
-  IndirectDrawVertexData(const unsigned int count,
-                         const unsigned int firstIndex = 0,
-                         const unsigned int instanceCount = 1,
-                         const unsigned int baseInstance = 0)
-      : count(count)
-      , instanceCount(instanceCount)
-      , firstIndex(firstIndex)
-      , baseInstance(baseInstance) {}
-
-  void set(const unsigned int inCount,
-           const unsigned int inFirstIndex = 0,
-           const unsigned int inInstanceCount = 1,
-           const unsigned int inBaseInstance = 0) {
-    count = inCount;
-    instanceCount = inInstanceCount;
-    firstIndex = inFirstIndex;
-    baseInstance = inBaseInstance;
-  }
+  IndirectDrawVertexData(const uint32_t vertex_count,
+                         const uint32_t instance_count = 1,
+                         const uint32_t first_vertex = 0,
+                         const uint32_t first_instance = 0)
+      : vertex_count{vertex_count}
+      , instance_count{instance_count}
+      , first_vertex{first_vertex}
+      , first_instance{first_instance} {}
 };
 
 struct IndirectDrawIndexData {
-  unsigned int count;
-  unsigned int instanceCount;
-  unsigned int firstIndex;
-  unsigned int baseVertex;
-  unsigned int baseInstance;
+  uint32_t index_count;
+  uint32_t instance_count;
+  uint32_t first_index;
+  uint32_t vertex_offset;
+  uint32_t first_instance;
 
   IndirectDrawIndexData()
-      : count(0), instanceCount(0), firstIndex(0), baseVertex(0), baseInstance(0) {}
+      : index_count{0}
+      , instance_count{0}
+      , first_index{0}
+      , vertex_offset{0}
+      , first_instance{0} {}
 
-  IndirectDrawIndexData(const unsigned int count,
-                        const unsigned int firstIndex = 0,
-                        const unsigned int baseVertex = 0,
-                        const unsigned int instanceCount = 1,
-                        const unsigned int baseInstance = 0)
-      : count(count)
-      , instanceCount(instanceCount)
-      , firstIndex(firstIndex)
-      , baseVertex(baseVertex)
-      , baseInstance(baseInstance) {}
-
-  void set(const unsigned int inCount,
-           const unsigned int inFirstIndex = 0,
-           const unsigned int inBaseVertex = 0,
-           const unsigned int inInstanceCount = 1,
-           const unsigned int inBaseInstance = 0) {
-    count = inCount;
-    instanceCount = inInstanceCount;
-    firstIndex = inFirstIndex;
-    baseVertex = inBaseVertex;
-    baseInstance = inBaseInstance;
-  }
+  IndirectDrawIndexData(const uint32_t index_count,
+                        const uint32_t instance_count = 1,
+                        const uint32_t first_index = 0,
+                        const uint32_t vertex_offset = 0,
+                        const uint32_t first_instance = 0)
+      : index_count{index_count}
+      , instance_count{instance_count}
+      , first_index{first_index}
+      , vertex_offset{vertex_offset}
+      , first_instance{first_instance} {}
 };
 
 }  // namespace gfx
-
-#endif  // SHARED_SHAPEDRAWDATA_H_

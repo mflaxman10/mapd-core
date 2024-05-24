@@ -143,34 +143,34 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
 
     // Num indices and start index for fill triangles
     if (!geom_fill_data.size()) {
-      geom_fill_data = {{6, 0},     // circle
-                        {6, 6},     // square
-                        {18, 12},   // cross
-                        {6, 30},    // diamond
-                        {3, 36},    // triangle-up
-                        {3, 39},    // triangle-down
-                        {3, 42},    // triangle-right
-                        {3, 45},    // triangle-left
-                        {12, 48},   // hexagon-horiz
-                        {12, 60},   // hexagon-vert
-                        {3, 72},    // wedge
-                        {15, 75},   // arrow
-                        {60, 90}};  // airplane
+      geom_fill_data = {{6, 1, 0},     // circle
+                        {6, 1, 6},     // square
+                        {18, 1, 12},   // cross
+                        {6, 1, 30},    // diamond
+                        {3, 1, 36},    // triangle-up
+                        {3, 1, 39},    // triangle-down
+                        {3, 1, 42},    // triangle-right
+                        {3, 1, 45},    // triangle-left
+                        {12, 1, 48},   // hexagon-horiz
+                        {12, 1, 60},   // hexagon-vert
+                        {3, 1, 72},    // wedge
+                        {15, 1, 75},   // arrow
+                        {60, 1, 90}};  // airplane
 
       // Num vertices and start vertex for stroke lines
-      geom_stroke_data = {{4, 0},     // circle
-                          {7, 4},     // square
-                          {15, 11},   // cross
-                          {7, 26},    // diamond
-                          {6, 33},    // triangle-up
-                          {6, 39},    // triangle-down
-                          {6, 45},    // triangle-right
-                          {6, 51},    // triangle-left
-                          {9, 57},    // hexgon-horiz
-                          {9, 66},    // hexagon-vert
-                          {6, 75},    // wedge
-                          {10, 81},   // arrow
-                          {25, 91}};  // airplane
+      geom_stroke_data = {{4, 1, 0},     // circle
+                          {7, 1, 4},     // square
+                          {15, 1, 11},   // cross
+                          {7, 1, 26},    // diamond
+                          {6, 1, 33},    // triangle-up
+                          {6, 1, 39},    // triangle-down
+                          {6, 1, 45},    // triangle-right
+                          {6, 1, 51},    // triangle-left
+                          {9, 1, 57},    // hexgon-horiz
+                          {9, 1, 66},    // hexagon-vert
+                          {6, 1, 75},    // wedge
+                          {10, 1, 81},   // arrow
+                          {25, 1, 91}};  // airplane
     }
 
     auto rect_layout = std::make_shared<InterleavedBufferLayout>();
@@ -1258,8 +1258,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       cmd_list.drawIndexed(*mark_gpu_data.graphics_pipelines[kFill0],
                            mark_gpu_data.vertex_buffer_refs_cache,
                            instanced_ibo,
-                           geom_fill_data[idx].count,
-                           geom_fill_data[idx].firstIndex,
+                           geom_fill_data[idx].index_count,
+                           geom_fill_data[idx].first_index,
                            num_instances);
     } else {
       // draw any circles
@@ -1271,8 +1271,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       cmd_list.drawIndexed(*mark_gpu_data.graphics_pipelines[kFill0],
                            mark_gpu_data.vertex_buffer_refs_cache,
                            instanced_ibo,
-                           geom_fill_data[circle_idx].count,
-                           geom_fill_data[circle_idx].firstIndex,
+                           geom_fill_data[circle_idx].index_count,
+                           geom_fill_data[circle_idx].first_index,
                            num_instances);
 
       // draw any other shapes
@@ -1287,8 +1287,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
         cmd_list.drawIndexed(pipeline,
                              mark_gpu_data.vertex_buffer_refs_cache,
                              instanced_ibo,
-                             geom_fill_data[i].count,
-                             geom_fill_data[i].firstIndex,
+                             geom_fill_data[i].index_count,
+                             geom_fill_data[i].first_index,
                              num_instances);
       }
     }
@@ -1315,8 +1315,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
         cmd_list.drawIndexed(*mark_gpu_data.graphics_pipelines[kStroke0],
                              mark_gpu_data.vertex_buffer_refs_cache,
                              instanced_ibo,
-                             geom_fill_data[idx].count,
-                             geom_fill_data[idx].firstIndex,
+                             geom_fill_data[idx].index_count,
+                             geom_fill_data[idx].first_index,
                              num_instances);
       } else {
         // draw non-circles
@@ -1326,8 +1326,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                                        idx);
         cmd_list.drawVertices(*mark_gpu_data.graphics_pipelines[kStroke0],
                               mark_gpu_data.vertex_buffer_refs_cache,
-                              geom_stroke_data[idx].count,
-                              geom_stroke_data[idx].firstIndex,
+                              geom_stroke_data[idx].vertex_count,
+                              geom_stroke_data[idx].first_vertex,
                               num_instances);
       }
     } else {
@@ -1349,8 +1349,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       cmd_list.drawIndexed(*mark_gpu_data.graphics_pipelines[kStroke0],
                            mark_gpu_data.vertex_buffer_refs_cache,
                            instanced_ibo,
-                           geom_fill_data[circle_idx].count,
-                           geom_fill_data[circle_idx].firstIndex,
+                           geom_fill_data[circle_idx].index_count,
+                           geom_fill_data[circle_idx].first_index,
                            num_instances);
 
       // draw any non-circles
@@ -1366,8 +1366,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                                        i);
         cmd_list.drawVertices(*mark_gpu_data.graphics_pipelines[kStroke1],
                               mark_gpu_data.vertex_buffer_refs_cache,
-                              geom_stroke_data[i].count,
-                              geom_stroke_data[i].firstIndex,
+                              geom_stroke_data[i].vertex_count,
+                              geom_stroke_data[i].first_vertex,
                               num_instances);
       }
     }

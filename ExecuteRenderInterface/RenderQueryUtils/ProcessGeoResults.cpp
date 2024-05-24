@@ -354,7 +354,7 @@ uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
                                lineDrawBufferData.secondary_vertices_ptr->size()) /
                                   2 -
                               vertex_ctr;
-        indvboData[row_idx] = gfx::IndirectDrawVertexData(numVerts, -1);
+        indvboData[row_idx] = gfx::IndirectDrawVertexData(numVerts, 1, -1);
 
         if (use_index_buffer) {
           // TODO(adb): support indices and indirect draw index buffer
@@ -465,8 +465,8 @@ uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
               }
 
               for (const auto& row_idx : worker_rowid_assignment[worker_idx]) {
-                indvboData[row_idx].firstIndex = vertex_ctr_offset;
-                vertex_ctr_offset += indvboData[row_idx].count;
+                indvboData[row_idx].first_vertex = vertex_ctr_offset;
+                vertex_ctr_offset += indvboData[row_idx].vertex_count;
               }
             },
             i));
@@ -499,7 +499,7 @@ uint64_t process_lines_non_in_situ(QueryRenderManager& render_manager,
               rows->getCurrentRowBufferIndex(),
               vertex_ctr,
               lineDrawBufferData);
-      indvboData[row_idx].firstIndex = vertex_ctr - indvboData[row_idx].count;
+      indvboData[row_idx].first_vertex = vertex_ctr - indvboData[row_idx].vertex_count;
 
       row_idx++;
     }

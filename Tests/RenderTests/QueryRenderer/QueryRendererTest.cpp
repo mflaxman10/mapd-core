@@ -746,7 +746,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
   std::vector<IndirectDrawVertexData> indirect_draw_data;
   uint32_t first_index{0u};
   for (uint32_t i = 0; i < kNumLines; i++) {
-    indirect_draw_data.emplace_back(kNumVertsPerLine, first_index);
+    indirect_draw_data.emplace_back(kNumVertsPerLine, 1, first_index);
     first_index += kNumVertsPerLine;
   }
 

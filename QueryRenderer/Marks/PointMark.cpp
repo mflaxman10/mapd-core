@@ -160,7 +160,7 @@ void PointMark::updateShader() {
   // Vertex/Mesh shader inputs
   builders[0]->replaceFirstTag(
       "VertexProperties",
-      useMeshShader() ? buildMeshShaderInputs() : buildVertexShaderInputs());
+      useMeshShader() ? buildVertexDataStruct() : buildVertexShaderInputs());
   builders[0]->replaceFirstTag("UniformProperties",
                                ubo_struct_builder.createStructString());
   builders[0]->replaceFirstTag("PropertyGetters", get_prop_ss.str());

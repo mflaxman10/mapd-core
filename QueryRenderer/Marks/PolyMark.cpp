@@ -146,8 +146,10 @@ void PolyMark::buildShaders(ShaderBuilderVector& builders,
                             const std::string& ssbo_name,
                             const std::string& ssbo_instance_name,
                             const bool auto_inject_main,
+                            const std::string& vertex_shader_inputs,
                             const std::string& ubo_block_string) {
-  builders[0]->replaceFirstTag("VertexProperties", buildVertexShaderInputs());
+  RENDER_LOG_SCOPE();
+  builders[0]->replaceFirstTag("VertexProperties", vertex_shader_inputs);
   builders[0]->replaceFirstTag("UniformProperties", std::move(ubo_block_string));
 
   // Inject remaining code (prop types, scales, projections, casting, etc.)
@@ -185,7 +187,6 @@ void PolyMark::updateShader() {
       (getFillBlockName().size() && !prop_buf_loc_state_.ssbo_props.empty());
 
   // Build vertex shader inputs and uniform block strings to use in the various shaders
-  auto vbo_str = buildVertexShaderInputs();
   gfx::GlslStructBuilder vertex_ubo_builder("POLYMARK_VERTEX_UBO");
   vertex_ubo_builder.addMember("uViewProjMatrix", gfx::BufferAttrType::kMat3x2f);
   addCommonRenderPropUniforms(vertex_ubo_builder);
@@ -195,8 +196,14 @@ void PolyMark::updateShader() {
   auto vertex_ubo_string = vertex_ubo_builder.createStructString();
 
   bool do_fill = render_props_->isFillActive();
-  auto& shader_mgr = ctx_.getShaderManager();
+  bool do_stroke = render_props_->isStrokeActive();
 
+  std::string vertex_shader_inputs_string;
+  if (do_fill || do_stroke) {
+    vertex_shader_inputs_string = buildVertexShaderInputs();
+  }
+
+  auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
     auto fragment_count_builders = shader_mgr.createBuilderVector(
         {{"Marks/ppllPolyTemplate_count.vert"}, {"PPLL/ppllCountFragments.frag"}});
@@ -205,8 +212,10 @@ void PolyMark::updateShader() {
         shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_capture.vert"},
                                         {"Marks/ppllPolyTemplate_capture.frag"}});
 
-    fragment_count_builders[0]->replaceFirstTag("VertexProperties", vbo_str);
-    fragment_capture_builders[0]->replaceFirstTag("VertexProperties", std::move(vbo_str));
+    fragment_count_builders[0]->replaceFirstTag("VertexProperties",
+                                                vertex_shader_inputs_string);
+    fragment_capture_builders[0]->replaceFirstTag("VertexProperties",
+                                                  vertex_shader_inputs_string);
 
     fragment_capture_builders[1]->setExternalUniformBuffers({"IMAGE_TILES_UBO"});
     auto num_samples_str = std::to_string(ctx_.getGlobalContext().getNumSamples());
@@ -263,18 +272,21 @@ void PolyMark::updateShader() {
                  getFillBlockName(),
                  "polyData",
                  false,
+                 vertex_shader_inputs_string,
                  vertex_ubo_string);
     buildShaders(fragment_capture_builders,
                  used_fill_props_const_,
                  getFillBlockName(),
                  "polyData",
                  false,
+                 vertex_shader_inputs_string,
                  vertex_ubo_string);
     buildShaders(fragment_composite_builders,
                  used_fill_props_const_,
                  getFillBlockName(),
                  "polyData",
                  false,
+                 vertex_shader_inputs_string,
                  comp_ubo_builder.createStructString());
 
     buildSubroutineBindings(*fragment_capture_builders[0], used_fill_props_const_);
@@ -297,7 +309,7 @@ void PolyMark::updateShader() {
                           std::move(fragment_composite_builders));
   }
 
-  if (render_props_->isStrokeActive()) {
+  if (do_stroke) {
     auto line_builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
                                                          {"Marks/lineTemplate.frag"},
                                                          {"Marks/lineTemplate.geom"}});
@@ -327,6 +339,7 @@ void PolyMark::updateShader() {
                  getStrokeBlockName(),
                  "lineData",
                  true,
+                 vertex_shader_inputs_string,
                  vertex_ubo_string);
     line_builders[2]->replaceFirstTag("doStrokeAccum", std::to_string(false));
 
@@ -823,13 +836,6 @@ void PolyMark::drawFill(const gfx::DeviceContext& device_ctx,
                             gfx::CommandList::SubmitType::kImmediateReturn);
 }
 
-// Enable draw loop timing
-// - Enable timer code and printing of results to stdout
-// - Disable stroke pass
-// - Call waitForCompletion before and after the draw loop which will wait on all
-//   pending commands in Vulkan
-#define PROFILE_DRAW_LOOP 0
-
 #define PROFILE_FILL false
 bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                     const MarkPerGpuData& mark_gpu_data,
@@ -856,12 +862,11 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
 
 #if PROFILE_FILL
   device_ctx.getCommandExecutor().waitForCompletion(true);
-  auto const wall_time = timer_stop(clock_begin);
-  std::cout << "total time for fill: " << wall_time << "(ms)" << std::endl;
+  auto const wall_time = timer_stop_microseconds(clock_begin);
+  std::cout << "total time for fill: " << wall_time << "(us)" << std::endl;
 #endif
 
   // now draw outlines
-#if PROFILE_DRAW_LOOP == 0
   if (!mark_gpu_data.stroke_materials.empty()) {
     VLOG(1) << "Drawing poly stroke";
     for (auto& sm : mark_gpu_data.stroke_materials) {
@@ -900,17 +905,6 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         .popLabel()
         .flush("PolyMark stroke", gfx::CommandList::SubmitType::kImmediateReturn);
   }
-#endif  // PROFILE_DRAW_LOOP
-
-#if PROFILE_DRAW_LOOP == 1
-  auto const wall_time =
-      timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
-          clock_begin);
-  std::cout << "  Wall time: " << wall_time << "  Total passes: " << total_ds_passes
-            << "  Bounds: " << total_bounds << "  Fans: " << total_poly_fans
-            << "  Max Commands: " << cmd_list.getMaxCount()
-            << "  Arena bytes: " << cmd_list.getMemoryArenaSize() << std::endl;
-#endif  // PROFILE_DRAW_LOOP
 
   return true;
 }

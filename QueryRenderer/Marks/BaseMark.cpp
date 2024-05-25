@@ -1047,7 +1047,7 @@ std::string BaseMark::buildVertexShaderInputs() const {
   return ss.str();
 }
 
-std::string BaseMark::buildMeshShaderInputs() const {
+std::string BaseMark::buildVertexDataStruct() const {
   //
   // For a vertex shader, we require the property names with incrementing locations.
   // The actual mapping from VBO column to vertex attribute is done in the primitive
@@ -1062,16 +1062,10 @@ std::string BaseMark::buildMeshShaderInputs() const {
   CHECK(data) << "Mark must have a valid BaseQueryDataTableSQLJSON data object";
   auto const* layout = data->getVboBufferLayout().get();
   CHECK(layout);
-  auto num_layout_attrs = layout->numAttributes();
-
+  gfx::GlslStructBuilder struct_builder("VertexData");
+  struct_builder.addMembersFromLayout(*layout);
   std::stringstream ss;
-  ss << "struct VertexData {" << std::endl;
-  for (int i = 0; i < num_layout_attrs; ++i) {
-    auto const& attr_info = (*layout)[i];
-    ss << "  " << attr_info.type_info->declString() << " " << attr_info.name << ";"
-       << std::endl;
-  }
-  ss << "};";
+  ss << "struct " << struct_builder.createStructString() << ";\n";
 
   return ss.str();
 }

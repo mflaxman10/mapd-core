@@ -28,6 +28,9 @@ class GlslStructBuilder {
                  bool is_array = false,
                  int array_size = 1);
 
+  // Add struct members for each attribute in a BufferLayout
+  void addMembersFromLayout(const BaseBufferLayout& layout);
+
   // Create a copy of this builder with a unique name
   GlslStructBuilder clone(const std::string& new_name);
 

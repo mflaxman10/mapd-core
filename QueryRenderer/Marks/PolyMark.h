@@ -68,6 +68,7 @@ class PolyMark : public BaseMark {
                     const std::string& ssbo_name,
                     const std::string& ssbo_instance_name,
                     const bool auto_inject_main,
+                    const std::string& vertex_shader_inputs,
                     const std::string& ubo_block_string);
 
   void updateShader() final;

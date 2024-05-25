@@ -2,6 +2,7 @@
 
 #include <sstream>
 
+#include "GfxDriver/Resources/BufferLayout.h"
 #include "Logger/Logger.h"
 
 namespace gfx {
@@ -34,6 +35,14 @@ void GlslStructBuilder::addMember(const std::string& name,
                                   const bool is_array,
                                   int array_size) {
   addMember(name, type.attrType(), qualifiers, is_array, array_size);
+}
+
+void GlslStructBuilder::addMembersFromLayout(const BaseBufferLayout& layout) {
+  auto num_layout_attrs = layout.numAttributes();
+  for (int i = 0; i < num_layout_attrs; ++i) {
+    auto const& attr_info = layout[i];
+    addMember(attr_info.name, attr_info.type);
+  }
 }
 
 GlslStructBuilder GlslStructBuilder::clone(const std::string& new_name) {

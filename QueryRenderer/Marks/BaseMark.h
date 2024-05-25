@@ -202,7 +202,7 @@ class BaseMark {
   void bindKeyPropUniformAttributes(gfx::Material& active_material);
 
   std::string buildVertexShaderInputs() const;
-  std::string buildMeshShaderInputs() const;
+  std::string buildVertexDataStruct() const;
   std::string buildVertexAttributeFetches() const;
   void addCommonRenderPropUniforms(gfx::GlslStructBuilder& ubo_struct_builder) const;
 

@@ -7,6 +7,16 @@ set -x
 mkdir /deps-build/
 pushd /deps-build/
 
+# Prevent apt-get asking for input
+export DEBIAN_FRONTEND=noninteractive
+# Implement workaround to prevent errors such as 
+#  error: RPC failed; curl 56 GnuTLS recv error (-110): The TLS connection was non-properly terminated.
+# See related issue: https://github.com/argoproj/argo-cd/issues/3994
+apt-get update
+apt-get install -y gnutls-bin
+git config --global http.sslVerify false
+git config --global http.postBuffer 1048576000
+
 git clone https://github.com/sqlite/sqlite.git
 pushd sqlite
 CFLAGS=-fPIC ./configure --prefix=/opt/sqlite --enable-shared=no

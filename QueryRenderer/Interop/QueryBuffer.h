@@ -15,7 +15,6 @@ struct PolyTableByteData {
   uint64_t num_vertex_bytes = 0;
   uint64_t num_line_indirect_draw_bytes = 0;
   uint64_t num_poly_indirect_draw_bytes = 0;
-  uint64_t num_bounds_indirect_draw_bytes = 0;
   uint64_t num_ssbo_bytes = 0;
   uint64_t num_poly_rowids_bytes = 0;
 };
@@ -24,7 +23,6 @@ struct PolyTableDataInfo {
   uint32_t num_vertices = 0;
   uint32_t num_lines = 0;
   uint32_t num_polys = 0;
-  uint32_t num_bounds = 0;
   uint64_t num_ssbo_bytes = 0;
   uint64_t num_poly_rowids_bytes = 0;
 };

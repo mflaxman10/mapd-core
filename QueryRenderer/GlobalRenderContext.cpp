@@ -801,14 +801,6 @@ void GlobalRenderContext::logMemorySummary(std::ostream& os) const {
   os << "========================\n";
 }
 
-bool GlobalRenderContext::alwaysGenerateBoundsForPolyRendering() const {
-  return false;  // flip this
-}
-
-bool GlobalRenderContext::generateTotalTrianglesForPPLL() const {
-  return false;  // flip this
-}
-
 bool GlobalRenderContext::canUseMeshShaders() const {
   return getGfxContext().queryDeviceCapabilities(gfx::DeviceCapabilityBits::kMeshShaders |
                                                  gfx::DeviceCapabilityBits::kTaskShaders);

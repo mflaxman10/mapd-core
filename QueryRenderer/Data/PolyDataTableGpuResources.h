@@ -18,7 +18,6 @@ class PolyDataTablePerGpuData : public BasePerGpuData {
   QueryShaderStorageBufferShPtr ssbo;
   QueryIndirectVboShPtr ivbo_lines;
   QueryIndirectVboShPtr ivbo_polys;
-  QueryIndirectVboShPtr ivbo_bounds;
   PolyDrawBatchInfoUqPtr poly_draw_batch_info;
   QueryShaderStorageBufferShPtr poly_rowids;
 
@@ -28,7 +27,6 @@ class PolyDataTablePerGpuData : public BasePerGpuData {
       const QueryShaderStorageBufferShPtr& ssbo = nullptr,
       const QueryIndirectVboShPtr& ivbo_lines = nullptr,
       const QueryIndirectVboShPtr& ivbo_polys = nullptr,
-      const QueryIndirectVboShPtr& ivbo_bounds = nullptr,
       const QueryShaderStorageBufferShPtr& poly_rowids = nullptr);
 
   ~PolyDataTablePerGpuData() override = default;
@@ -52,8 +50,6 @@ class PolyDataTableGpuResources
   const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_lines(
       const GpuId gpu_id) const;
   const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_polys(
-      const GpuId gpu_id) const;
-  const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_bounds(
       const GpuId gpu_id) const;
   const gfx::BufferWrapper* getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) const;
 

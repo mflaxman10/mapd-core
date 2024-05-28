@@ -15,9 +15,8 @@ class PolygonDataConverterInterface {
   //
   // Stage 1
   //
-  // Read the Render Groups from the query buffer
   // Create an index array (monotonically increasing)
-  // and sort it by Render Group
+  // and sort it by row_id
   // Read the number of Verts and Polys for each row
   // from the query buffer (in sorted index order)
   // Prefix-sum those array and get the totals
@@ -44,13 +43,11 @@ class PolygonDataConverterInterface {
 
   virtual void ConvertStage2(
       DataMgrThrustContext& thrust_context,
-      const bool generate_bounds,
       uint32_t row_count,
       int8_t* query_output_buffer_base_ptr,
       uint32_t query_output_buffer_stride,
       int32_t coords_ptr_buffer_col_idx,
       int32_t ring_sizes_ptr_buffer_col_idx,
-      int32_t bounds_ptr_buffer_col_idx,
       const EncodingType coords_encoding,
       const std::vector<uint32_t> per_row_data_buffer_col_idxs,
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
@@ -59,9 +56,6 @@ class PolygonDataConverterInterface {
       const PolyBufferMemoryDescriptors& buffer_memory_descriptors,
       std::vector<uint32_t>& num_rows_per_batch,
       std::vector<uint32_t>& num_polys_per_batch,
-      const bool generate_total_triangles,
-      uint32_t& total_triangles,
-      int8_t* bounds_buffer_base_ptr = nullptr,
       int8_t* coords_buffer_base_ptr = nullptr,
       int8_t* rings_buffer_base_ptr = nullptr) = 0;
 };

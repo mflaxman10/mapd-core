@@ -287,11 +287,11 @@ struct BuildDrawDataFunctor {
     uint32_t line_index = output_row_index * 4;
 
     // typedef  struct {
-    //    uint  count;
-    //    uint  instanceCount;
-    //    uint  first;
-    //    uint  baseInstance;
-    // } DrawArraysIndirectCommand;
+    //    uint  vertex_count;
+    //    uint  instance_count;
+    //    uint  first_vertex;
+    //    uint  base_instance;
+    // } IndirectDrawVertexData;
 
     if (this_num_verts_per_row > 0) {
       // line draw data
@@ -450,7 +450,7 @@ template <ThrustDeviceSystem device_system>
 class LineDataConverterImpl final : public LineDataConverterInterface {
  public:
   LineDataConverterImpl() : LineDataConverterInterface() {}
-  ~LineDataConverterImpl() = default;
+  ~LineDataConverterImpl() override = default;
 
   void ConvertStage1(DataMgrThrustContext& thrust_context,
                      uint32_t query_row_count,
@@ -461,7 +461,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
                      const EncodingType coords_encoding,
                      uint32_t& row_count,
                      uint32_t& vert_count,
-                     uint32_t& line_count) {
+                     uint32_t& line_count) override {
     if (!state_) {
       state_ = std::make_unique<InternalThrustState>(thrust_context);
     }

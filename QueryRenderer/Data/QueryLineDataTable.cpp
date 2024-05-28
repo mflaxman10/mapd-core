@@ -198,11 +198,6 @@ BufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeBufferLayout(
   return nullptr;
 }
 
-int SqlQueryLineDataTableJSON::numRows(const GpuId gpu_id) {
-  auto const& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
-  return (gpu_data.ind_ibo ? gpu_data.ind_ibo->numItems() : 0);
-}
-
 QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getVboQueryDataLayout() const {
   auto rtn = BaseQueryDataTableSQLJSON::getVboQueryDataLayout();
   if (rtn) {

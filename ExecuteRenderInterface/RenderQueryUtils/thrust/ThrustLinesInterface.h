@@ -15,11 +15,8 @@ class LineDataConverterInterface {
   //
   // Stage 1
   //
-  // Read the Render Groups from the query buffer
-  // Create an index array (monotonically increasing)
-  // and sort it by Render Group
-  // Read the number of Verts and Polys for each row
-  // from the query buffer (in sorted index order)
+  // Read the number of Verts and Lines for each row
+  // from the query buffer
   // Prefix-sum those array and get the totals
   // Return the totals so that buffers can be created
   //
@@ -33,7 +30,7 @@ class LineDataConverterInterface {
                              const EncodingType coords_encoding,
                              uint32_t& row_count,
                              uint32_t& vert_count,
-                             uint32_t& poly_count) = 0;
+                             uint32_t& line_count) = 0;
 
   //
   // Stage 2

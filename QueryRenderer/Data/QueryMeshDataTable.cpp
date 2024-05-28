@@ -154,11 +154,6 @@ gfx::BufferLayoutShPtr SqlQueryMeshDataTableJSON::getAttributeBufferLayout(
   return layout->getBufferLayout();
 }
 
-int SqlQueryMeshDataTableJSON::numRows(const GpuId gpu_id) {
-  auto& gpu_data = gpu_resources_->getGpuDataMap().getData(gpu_id);
-  return gpu_data.vbo->numVertices(getVboQueryDataLayout());
-}
-
 bool SqlQueryMeshDataTableJSON::updateSqlFromJSONObj(const JSONLocation& json_loc) {
   RENDER_LOG_SCOPE();
   query_sql_.updateFromJSONObj(json_loc, ctx_.doHitTest(), name_);

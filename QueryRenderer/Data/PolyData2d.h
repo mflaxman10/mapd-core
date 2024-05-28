@@ -16,24 +16,13 @@
 
 #pragma once
 
-#include <boost/geometry.hpp>
-#include <boost/geometry/geometries/box.hpp>
-#include <boost/geometry/geometries/point.hpp>
-
-#include "GfxDriver/Math/AABox.h"
 #include "GfxDriver/Math/Point.h"
 
 template <typename T, bool SEQUENTIAL>
 struct PolyData2d {
   using datatype = T;
 
-  using Bounds = gfx::Math::AABox<T, 2>;
   using Point = gfx::Math::Point<T, 2>;
-  using BoostPoint = boost::geometry::model::point<T, 2, boost::geometry::cs::cartesian>;
-  using BoostBox = boost::geometry::model::box<BoostPoint>;
-  using BoostRectangle = std::pair<BoostBox, PolyData2d<T, SEQUENTIAL>*>;
-
-  Bounds bounds;
   std::vector<T> coords, x_coords, y_coords;
   std::vector<int> ring_sizes;
   std::vector<int> poly_rings;
@@ -78,9 +67,6 @@ struct PolyData2d {
       coords.push_back(y);
     }
 
-    // expand bounds by this point
-    bounds.encapsulate({x, y});
-
     // add the point to the current ring
     ring_sizes.back()++;
   }
@@ -99,16 +85,6 @@ struct PolyData2d {
     // validate
     CHECK_EQ(in_poly_, true);
     in_poly_ = false;
-  }
-
-  BoostBox getBoostBox() {
-    BoostBox box;
-    boost::geometry::assign_inverse(box);
-    boost::geometry::expand(box,
-                            BoostPoint(bounds.getMinPoint()[0], bounds.getMinPoint()[1]));
-    boost::geometry::expand(box,
-                            BoostPoint(bounds.getMaxPoint()[0], bounds.getMaxPoint()[1]));
-    return box;
   }
 
  private:

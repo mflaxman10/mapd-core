@@ -37,7 +37,6 @@ class QuerySourceDataTable : public BaseDataTable, public BaseQueryDataTableSQLJ
 
   // not implemented
   bool hasData() const final;
-  int numRows(const GpuId gpu_id) final;
   std::set<std::string> getAllAttrNames() const final;
   QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
                                                 const std::string& attr_name) final;

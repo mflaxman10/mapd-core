@@ -35,7 +35,6 @@ class SqlQueryMeshDataTableJSON : public BaseDataTable, public BaseQueryDataTabl
   gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
 
-  int numRows(const GpuId gpu_id) final;
   std::vector<GpuId> getUsedGpuIds() const final;
 
   // local methods

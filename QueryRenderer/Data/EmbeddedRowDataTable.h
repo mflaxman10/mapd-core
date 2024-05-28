@@ -24,7 +24,6 @@ class EmbeddedRowDataTable : public BaseRowDataTable, public BaseEmbeddedDataTab
 
   // from BaseDataTable
   bool hasData() const final;
-  int numRows(const GpuId gpu_id) final { return num_rows_; }
 
   bool hasAttribute(const std::string& attr_name) const final {
     auto const& name_lookup = columns_.get<DataColumn::ColumnName>();

@@ -33,8 +33,6 @@ class SqlQueryPolyDataTableJSON : public BasePolyDataTable,
   gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
 
-  int numRows(const GpuId gpu_id) final;
-
   bool jsonNeedsUpdating() const final { return true; }
 
   // local methods
@@ -73,7 +71,6 @@ class SqlQueryPolyDataTableJSON : public BasePolyDataTable,
 
   // local methods
   const std::string& getSqlStrToUseRef() const;
-  bool hasTmpTableBuffers();
 };
 
 }  // namespace QueryRenderer

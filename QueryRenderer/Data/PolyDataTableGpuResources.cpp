@@ -14,14 +14,12 @@ PolyDataTablePerGpuData::PolyDataTablePerGpuData(
     const QueryShaderStorageBufferShPtr& ssbo,
     const QueryIndirectVboShPtr& ivbo_lines,
     const QueryIndirectVboShPtr& ivbo_polys,
-    const QueryIndirectVboShPtr& ivbo_bounds,
     const QueryShaderStorageBufferShPtr& poly_rowids)
     : BasePerGpuData{rootData}
     , vbo{vbo}
     , ssbo{ssbo}
     , ivbo_lines{ivbo_lines}
     , ivbo_polys{ivbo_polys}
-    , ivbo_bounds{ivbo_bounds}
     , poly_rowids{poly_rowids} {}
 
 void PolyDataTablePerGpuData::resetPointers() {
@@ -29,7 +27,6 @@ void PolyDataTablePerGpuData::resetPointers() {
   ssbo = nullptr;
   ivbo_lines = nullptr;
   ivbo_polys = nullptr;
-  ivbo_bounds = nullptr;
   poly_draw_batch_info = nullptr;
   poly_rowids = nullptr;
 }
@@ -47,12 +44,6 @@ const gfx::IndirectDrawVertexBuffer*
 PolyDataTableGpuResources::getIndirectDrawVertexBuffer_polys(const GpuId gpu_id) const {
   auto const& gpu_data = gpu_data_map_.getData(gpu_id);
   return (gpu_data.ivbo_polys ? gpu_data.ivbo_polys->unmapForDraw() : nullptr);
-}
-
-const gfx::IndirectDrawVertexBuffer*
-PolyDataTableGpuResources::getIndirectDrawVertexBuffer_bounds(const GpuId gpu_id) const {
-  auto const& gpu_data = gpu_data_map_.getData(gpu_id);
-  return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->unmapForDraw() : nullptr);
 }
 
 const gfx::BufferWrapper* PolyDataTableGpuResources::getShaderStorageBuffer_poly_rowids(
@@ -109,11 +100,6 @@ void PolyDataTableGpuResources::initGpuResourcesFromBuffers(
           auto poly_indirect_draw_vbo = tmp_data_ptrs->poly_draw_struct.lock();
           if (poly_indirect_draw_vbo) {
             rtn.first->second.ivbo_polys = poly_indirect_draw_vbo;
-          }
-
-          auto bounds_draw_indirect_vbo = tmp_data_ptrs->bounds_draw_struct.lock();
-          if (bounds_draw_indirect_vbo) {
-            rtn.first->second.ivbo_bounds = bounds_draw_indirect_vbo;
           }
 
           auto poly_ssbo = tmp_data_ptrs->per_row_data.lock();

@@ -40,8 +40,6 @@ class SqlQueryRowDataTableJSON : public BaseRowDataTable,
   gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
 
-  int numRows(const GpuId gpu_id) final;
-
   std::vector<GpuId> getUsedGpuIds() const final;
 
   // from BaseQueryDataTableSQLJSON

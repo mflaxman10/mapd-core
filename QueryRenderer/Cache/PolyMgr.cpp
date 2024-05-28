@@ -40,14 +40,6 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
     CHECK(buffer_ptrs.poly_draw_struct);
   }
 
-  if (table_byte_data.num_bounds_indirect_draw_bytes > 0) {
-    tmp_poly_buffer_wk_ptrs.bounds_draw_struct =
-        gpu_data.getIndVboBufferPool().getInactiveRsrc(
-            table_byte_data.num_bounds_indirect_draw_bytes);
-    buffer_ptrs.bounds_draw_struct = tmp_poly_buffer_wk_ptrs.bounds_draw_struct.lock();
-    CHECK(buffer_ptrs.bounds_draw_struct);
-  }
-
   if (table_byte_data.num_ssbo_bytes > 0) {
     tmp_poly_buffer_wk_ptrs.per_row_data =
         gpu_data.getSsboBufferPool().getInactiveRsrc(table_byte_data.num_ssbo_bytes);
@@ -145,10 +137,6 @@ PolyBufferMemoryDescriptors PolyMgr::getPolyTableInSituBufferDescriptors(
     if (buffers.poly_draw_struct) {
       rtn.poly_indirect_vbo_descriptor =
           buffers.poly_draw_struct->getBufferMemoryDescriptor();
-    }
-    if (buffers.bounds_draw_struct) {
-      rtn.bounds_indirect_vbo_descriptor =
-          buffers.bounds_draw_struct->getBufferMemoryDescriptor();
     }
     if (buffers.poly_rowids) {
       rtn.poly_rowids_ssbo_descriptor = buffers.poly_rowids->getBufferMemoryDescriptor();

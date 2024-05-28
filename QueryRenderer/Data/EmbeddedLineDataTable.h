@@ -37,8 +37,6 @@ class EmbeddedLineDataTable : public BaseLineDataTable, public BaseEmbeddedDataT
   gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
 
-  int numRows(const GpuId gpu_id) override { return num_rows_; }
-
   std::vector<GpuId> getUsedGpuIds() const override;
 
   // local methods

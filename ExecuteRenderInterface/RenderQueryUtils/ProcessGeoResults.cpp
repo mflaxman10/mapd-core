@@ -548,8 +548,7 @@ using DependentIdxArray = std::array<int, DependentColumns::MAX_DEPENDENCIES>;
 /**
  * A utility struct that describes the structure for the column slots of a query output
  * buffer (QOB) that are reserved for poly-related data when rendering a non-insitu poly
- * query. An instance of this struct will map out the layout of the geo slots in the QOB
- * dynamically where bounds is an optional slot.
+ * query. An instance of this struct will map out the layout of the geo slots in the QOB.
  * For more info on the layout here, see the comments ahead of the PolyResultBufferInfo
  * class.
  */
@@ -557,8 +556,8 @@ struct QOBGeoSlotDescriptor {
   // total # of 8-byte slots for geo-related data in the qob
   int32_t num_qob_geo_slots;
 
-  // the byte stride of the geo-related slots in the qob
-  // min 3 slots, max 5 slots, 8 bytes/slot
+  // the byte stride of the 3 geo-related slots in the qob
+  // 8 bytes/slot
   int32_t qob_geo_stride;
 
   // 1st geo slot - coords offset per row - required
@@ -573,12 +572,7 @@ struct QOBGeoSlotDescriptor {
   int32_t qob_geo_num_rings_slot;
   int32_t qob_geo_num_rings_slot_offset;
 
-  // 4th geo slot - bounds offset per row
-  // Required when not doing ppll poly rendering, optional otherwise
-  int32_t qob_geo_bounds_slot;
-  int32_t qob_geo_bounds_slot_offset;
-
-  QOBGeoSlotDescriptor(const bool generate_bounds = false)
+  QOBGeoSlotDescriptor()
       : num_qob_geo_slots{0}
       , qob_geo_stride{0}
       , qob_geo_coords_slot{-1}
@@ -586,9 +580,7 @@ struct QOBGeoSlotDescriptor {
       , qob_geo_rings_slot{-1}
       , qob_geo_rings_slot_offset{-1}
       , qob_geo_num_rings_slot{-1}
-      , qob_geo_num_rings_slot_offset{-1}
-      , qob_geo_bounds_slot{-1}
-      , qob_geo_bounds_slot_offset{-1} {
+      , qob_geo_num_rings_slot_offset{-1} {
     auto add_slot = [&](auto& slot_idx, auto& slot_offset) {
       slot_idx = num_qob_geo_slots++;
       slot_offset = DefaultNumBytesPerColumnType * slot_idx;
@@ -596,13 +588,8 @@ struct QOBGeoSlotDescriptor {
     add_slot(qob_geo_coords_slot, qob_geo_coords_slot_offset);
     add_slot(qob_geo_rings_slot, qob_geo_rings_slot_offset);
     add_slot(qob_geo_num_rings_slot, qob_geo_num_rings_slot_offset);
-    if (generate_bounds) {
-      add_slot(qob_geo_bounds_slot, qob_geo_bounds_slot_offset);
-    }
     qob_geo_stride = DefaultNumBytesPerColumnType * num_qob_geo_slots;
   }
-
-  bool generateBounds() const { return qob_geo_bounds_slot >= 0; }
 };
 
 template <class T>
@@ -629,16 +616,12 @@ class PolyPtrVisitor : public ::boost::static_visitor<>, public ::boost::noncopy
    *                    rendered.
    * @param coord_byte_sz The byte size for the geo coordinates in the geo column to be
    *                      rendered. If compressed - 4 bytes, otherwise 8.
-   * @param poly_deps_idxs An array of indices in the target_vals for the extra dependent
-   *                       poly data. As of 05/28/19 that data consists of bounds and
-   *                       render group data.
    */
   explicit PolyPtrVisitor(std::vector<TargetValue>&& target_vals,
                           QOBGeoSlotDescriptor& slot_descriptor,
                           const size_t entry_idx,
                           const int polygeo_idx,
-                          const int coord_byte_sz,
-                          const DependentIdxArray& poly_deps_idxs)
+                          const int coord_byte_sz)
       : row_target_vals_(std::move(target_vals))
       , entry_idx_(entry_idx)
       , coord_byte_sz_(coord_byte_sz) {
@@ -646,18 +629,6 @@ class PolyPtrVisitor : public ::boost::static_visitor<>, public ::boost::noncopy
     const auto geo_tv = ::boost::get<GeoTargetValuePtr>(&tv);
     CHECK(geo_tv);
     ::boost::apply_visitor(*this, *geo_tv);
-
-    // extract from xmin/max ymin/max
-    if (slot_descriptor.generateBounds()) {
-      bounds_[DependentColumns::XMIN] = extractPolyDataFromTargetValue<double>(
-          row_target_vals_[poly_deps_idxs[DependentColumns::XMIN]]);
-      bounds_[DependentColumns::XMAX] = extractPolyDataFromTargetValue<double>(
-          row_target_vals_[poly_deps_idxs[DependentColumns::XMAX]]);
-      bounds_[DependentColumns::YMIN] = extractPolyDataFromTargetValue<double>(
-          row_target_vals_[poly_deps_idxs[DependentColumns::YMIN]]);
-      bounds_[DependentColumns::YMAX] = extractPolyDataFromTargetValue<double>(
-          row_target_vals_[poly_deps_idxs[DependentColumns::YMAX]]);
-    }
   }
 
   /**
@@ -700,27 +671,16 @@ class PolyPtrVisitor : public ::boost::static_visitor<>, public ::boost::noncopy
   }
 
   inline size_t getEntryIdx() const { return entry_idx_; }
-  inline const std::array<double, 4>& getBoundsRef() const { return bounds_; }
   inline const std::vector<TargetValue>& getTargetValuesRef() const {
     return row_target_vals_;
   }
 
  private:
-  template <typename T>
-  static T extractPolyDataFromTargetValue(const TargetValue& tv) {
-    auto scalarv = ::boost::get<ScalarTargetValue>(&tv);
-    CHECK(scalarv) << "Cannot extract bounds from tv - expected a ScalarTargetValue";
-    auto boundsv = ::boost::get<T>(scalarv);
-    CHECK(boundsv);
-    return *boundsv;
-  }
-
   std::vector<TargetValue> row_target_vals_;
   const size_t entry_idx_;
   const int coord_byte_sz_;
   std::shared_ptr<VarlenDatum> coords_;
   std::shared_ptr<VarlenDatum> ring_sizes_;
-  std::array<double, 4> bounds_;
 };
 
 /**
@@ -771,7 +731,7 @@ struct PolyResultSetThreadState {
     if (curr_num_coords > 0 && curr_num_rings > 0) {
       coords_count += curr_num_coords;
       rings_count += curr_num_rings;
-      visited_rows.emplace(std::make_pair(row_idx, entry_idx));
+      visited_rows.emplace(row_idx, entry_idx);
     }
   }
 
@@ -831,21 +791,19 @@ void QueryOutputBufferDataVisitor::operator()<float>(const float& scalar) {
  * The initial data built before the thrust operations has a pre-defined layout, which
  * looks like the following:
  *
- * [Query-output-buffer (qob)][bounds per row (optional)][coords per row][rings per row]
+ * [Query-output-buffer (qob)][coords per row][rings per row]
  *
  * And the layout of the QOB looks like the following:
  *
  */
 // clang-format off
 /*
- * [--8bytes--] [--8bytes--] [--8bytes--]   [--0 or 8bytes--]      [--0 or 8bytes--]    [...8bytes per attr...]
- * [Coords Ptr] [PRings Ptr]  [# PRings] [Bounds Ptr (optional)]   [Rest of the attrs]
+ * [--8bytes--] [--8bytes--] [--8bytes--]   [--0 or 8bytes--]    [...8bytes per attr...]
+ * [Coords Ptr] [PRings Ptr]  [# PRings]   [Rest of the attrs]
  */
 // clang-format on
 /*
  * Coords ptr: byte offset into the coords data for this row
- * Bounds ptr: byte offset into the bounds data for this row
- *             optional, since the render may not require bounds
  * PRings ptr: byte offset into the rings data for this row
  * # PRings: Number of poly rings for this row. The number of vertices/coords from this
  *           row can be derived from the rings.
@@ -908,13 +866,7 @@ class PolyResultBufferInfo {
     auto qob_bytes = gpu_row_count * qob_stride;  // QOB
     qob_bytes += qob_bytes % 8;
 
-    uint64_t bounds_bytes{0}, coords_bytes{0}, rings_bytes{0};
-
-    // bounds. NOTE: this will always be 8-byte aligned as long as it's stored as doubles.
-    // If that were to change, we'll need to adjust the size for 8-byte alignment.
-    if (geo_slot_descriptor.generateBounds()) {
-      bounds_bytes = gpu_row_count * 4 * sizeof(double);
-    }
+    uint64_t coords_bytes{0}, rings_bytes{0};
 
     if (!_is_geo_data_on_device) {
       // if geo data is not on the gpu, then we need to build up the coordinate/rings
@@ -926,26 +878,13 @@ class PolyResultBufferInfo {
       rings_bytes += rings_bytes % 8;
     }
 
-    bounds_buffer_ptr_offset = qob_bytes;
-    coords_buffer_ptr_offset = bounds_buffer_ptr_offset + bounds_bytes;
+    coords_buffer_ptr_offset = qob_bytes;
     rings_buffer_ptr_offset = coords_buffer_ptr_offset + coords_bytes;
 
     // all together now
-    all_data.resize(qob_bytes + bounds_bytes + coords_bytes + rings_bytes, 0);
+    all_data.resize(qob_bytes + coords_bytes + rings_bytes, 0);
 
     CHECK_EQ(all_data.size() % 8, 0u);
-  }
-
-  static inline void applyBoundsPtr(const int qob_geo_bounds_slot_offset,
-                                    uint8_t* row_data_ptr,
-                                    const size_t bounds_idx) {
-    // add the bounds buffer offset to the QOB
-    // TODO(croot): can the bounds data be sitting on the device to retrieve? Could we
-    // use the "HeavyDB_Geo_PolyBoundsPtr" extension function to force that?
-    auto bounds_offset_ptr =
-        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_bounds_slot_offset);
-    *bounds_offset_ptr = static_cast<int64_t>(
-        bounds_idx * sizeof(std::remove_pointer_t<decltype(PolyBufferRawPtrs::bounds)>));
   }
 
   static inline void applyCoordsPtrOnDevice(const int qob_geo_coords_slot_offset,
@@ -1042,21 +981,6 @@ class PolyResultBufferInfo {
     }
   }
 
-  static inline void applyBoundsData(double* bounds,
-                                     const PolyPtrVisitor& poly_row,
-                                     size_t& bounds_idx) {
-    // Adds the bounds data.
-    // NOTE: ThrustPolygons::CopyVertexAndBoundsDataFunctor() expects
-    // xmin, ymin, xmax, ymax, as that's the form the bounds are stored by
-    // query engine
-    CHECK(bounds);
-    const auto& row_bounds = poly_row.getBoundsRef();
-    bounds[bounds_idx++] = row_bounds[DependentColumns::XMIN];
-    bounds[bounds_idx++] = row_bounds[DependentColumns::YMIN];
-    bounds[bounds_idx++] = row_bounds[DependentColumns::XMAX];
-    bounds[bounds_idx++] = row_bounds[DependentColumns::YMAX];
-  }
-
   template <typename T>
   static inline void applyCoordsData(int8_t* coords,
                                      const PolyPtrVisitor& poly_row,
@@ -1104,12 +1028,11 @@ class PolyResultBufferInfo {
       return;
     }
 
-    // get the buffer ptrs for the qob, bounds, coords, and rings
+    // get the buffer ptrs for the qob, coords, and rings
     auto buffer_ptrs = _getBufferPtrs();
 
-    size_t coords_idx{state.coords_offset};   // current coords index
-    size_t bounds_idx{state.row_offset * 4};  // current bounds index
-    size_t rings_idx{state.rings_offset};     // current rings index
+    size_t coords_idx{state.coords_offset};  // current coords index
+    size_t rings_idx{state.rings_offset};    // current rings index
 
     // qob pointer for this row
     uint8_t* row_data_ptr = buffer_ptrs.qob + state.row_offset * qob_stride;
@@ -1129,10 +1052,6 @@ class PolyResultBufferInfo {
             geo_slot_descriptor.qob_geo_rings_slot_offset, row_data_ptr, poly_row);
         applyNumRings(
             geo_slot_descriptor.qob_geo_num_rings_slot_offset, row_data_ptr, poly_row);
-        if (geo_slot_descriptor.generateBounds()) {
-          applyBoundsPtr(
-              geo_slot_descriptor.qob_geo_bounds_slot_offset, row_data_ptr, bounds_idx);
-        }
         applyResultSetColumns(geo_slot_descriptor.qob_geo_stride,
                               row_data_ptr,
                               poly_row,
@@ -1140,11 +1059,6 @@ class PolyResultBufferInfo {
                               result_targets,
                               entry_idx,
                               rowid_status);
-
-        // Apply bounds only to the buffers. Coords/rings are already on the device.
-        if (geo_slot_descriptor.generateBounds()) {
-          applyBoundsData(buffer_ptrs.bounds, poly_row, bounds_idx);
-        }
 
         row_data_ptr += qob_stride;
       }
@@ -1169,10 +1083,6 @@ class PolyResultBufferInfo {
             geo_slot_descriptor.qob_geo_rings_slot_offset, row_data_ptr, rings_idx);
         applyNumRings(
             geo_slot_descriptor.qob_geo_num_rings_slot_offset, row_data_ptr, poly_row);
-        if (geo_slot_descriptor.generateBounds()) {
-          applyBoundsPtr(
-              geo_slot_descriptor.qob_geo_bounds_slot_offset, row_data_ptr, bounds_idx);
-        }
 
         applyResultSetColumns(geo_slot_descriptor.qob_geo_stride,
                               row_data_ptr,
@@ -1182,10 +1092,7 @@ class PolyResultBufferInfo {
                               entry_idx,
                               rowid_status);
 
-        // apply bounds, coords, and rings to the buffers.
-        if (geo_slot_descriptor.generateBounds()) {
-          applyBoundsData(buffer_ptrs.bounds, poly_row, bounds_idx);
-        }
+        // apply coords and rings to the buffers.
         apply_coords_func(buffer_ptrs.coords, poly_row, coords_idx);
         applyRingSizesData(buffer_ptrs.ring_sizes, poly_row, rings_idx);
 
@@ -1263,16 +1170,11 @@ class PolyResultBufferInfo {
           {stage1_vert_count * sizeof(double) * 2,
            stage1_row_count * sizeof(gfx::IndirectDrawVertexData),
            stage1_poly_count * sizeof(gfx::IndirectDrawVertexData),
-           0,
            ssbo_align_bytes * stage1_row_count,
            0});
 
-      // allocate indirect draw for bounds?
+      // allocate row ids
       polyByteData.num_poly_rowids_bytes = stage1_poly_count * sizeof(uint32_t);
-      if (render_manager.alwaysGenerateBoundsForPolyRendering()) {
-        polyByteData.num_bounds_indirect_draw_bytes =
-            stage1_row_count * sizeof(gfx::IndirectDrawVertexData);
-      }
 
       // create the in-situ buffers
       auto& poly_mgr = render_manager.getPolyMgr();
@@ -1302,24 +1204,17 @@ class PolyResultBufferInfo {
       // outputs of thrust buffer builder stage 2
       std::vector<uint32_t> num_rows_per_batch;
       std::vector<uint32_t> num_polys_per_batch;
-      uint32_t total_triangles{0u};
 
       CHECK(pdc);
-
-      const bool generate_bounds = render_manager.alwaysGenerateBoundsForPolyRendering();
-      const bool generate_total_triangles =
-          render_manager.generateTotalTrianglesForPPLL();
 
       // run stage 2
       // @TODO simplify argument list with structs
       if (_is_geo_data_on_device) {
-        pdc->ConvertStage2(generate_bounds,
-                           stage1_row_count,
+        pdc->ConvertStage2(stage1_row_count,
                            qob_base_ptr,
                            qob_stride,
                            geo_slot_descriptor.qob_geo_coords_slot,
                            geo_slot_descriptor.qob_geo_rings_slot,
-                           geo_slot_descriptor.qob_geo_bounds_slot,
                            geo_enc_type,
                            per_row_data_buffer_col_idxs,
                            per_row_data_ssbo_offsets,
@@ -1328,19 +1223,14 @@ class PolyResultBufferInfo {
                            buffer_memory_descriptors,
                            num_rows_per_batch,
                            num_polys_per_batch,
-                           generate_total_triangles,
-                           total_triangles,
-                           qob_base_ptr + bounds_buffer_ptr_offset,
                            nullptr,
                            nullptr);
       } else {
-        pdc->ConvertStage2(generate_bounds,
-                           stage1_row_count,
+        pdc->ConvertStage2(stage1_row_count,
                            qob_base_ptr,
                            qob_stride,
                            geo_slot_descriptor.qob_geo_coords_slot,
                            geo_slot_descriptor.qob_geo_rings_slot,
-                           geo_slot_descriptor.qob_geo_bounds_slot,
                            geo_enc_type,
                            per_row_data_buffer_col_idxs,
                            per_row_data_ssbo_offsets,
@@ -1349,16 +1239,13 @@ class PolyResultBufferInfo {
                            buffer_memory_descriptors,
                            num_rows_per_batch,
                            num_polys_per_batch,
-                           generate_total_triangles,
-                           total_triangles,
-                           qob_base_ptr + bounds_buffer_ptr_offset,
                            qob_base_ptr + coords_buffer_ptr_offset,
                            qob_base_ptr + rings_buffer_ptr_offset);
       }
 
       // package and store the batch info
       poly_draw_batch_info = std::make_unique<PolyDrawBatchInfo>(
-          std::move(num_rows_per_batch), std::move(num_polys_per_batch), total_triangles);
+          std::move(num_rows_per_batch), std::move(num_polys_per_batch));
     }
   }
 
@@ -1387,20 +1274,16 @@ class PolyResultBufferInfo {
  private:
   struct PolyBufferRawPtrs {
     uint8_t* qob;
-    double* bounds;
     int8_t* coords;  // coords, will be casted later on to handle compressed/uncompressed
     int32_t* ring_sizes;
   };
   /**
-   * Gets the buffer ptrs for all the sections - qob, bounds, coords, rings
+   * Gets the buffer ptrs for all the sections - qob, coords, rings
    */
   PolyBufferRawPtrs _getBufferPtrs() {
     auto qob = all_data.data();
     return PolyBufferRawPtrs{
         qob,
-        geo_slot_descriptor.generateBounds()
-            ? reinterpret_cast<double*>(qob + bounds_buffer_ptr_offset)
-            : nullptr,                                               // bounds
         reinterpret_cast<int8_t*>(qob + coords_buffer_ptr_offset),   // uncasted coords
         reinterpret_cast<int32_t*>(qob + rings_buffer_ptr_offset)};  // rings
   }
@@ -1439,9 +1322,6 @@ class PolyResultBufferInfo {
   // total number of polys (rings) across all non-empty rows
   uint32_t stage1_poly_count = 0;
 
-  // byte offset to start of bounds data
-  uint64_t bounds_buffer_ptr_offset{0};
-
   // byte offset to start of coords data
   uint64_t coords_buffer_ptr_offset{0};
 
@@ -1449,7 +1329,7 @@ class PolyResultBufferInfo {
   uint64_t rings_buffer_ptr_offset{0};
 
   std::vector<uint8_t> all_data;  // byte vector containing all data, includes ssbo
-                                  // data, coords bytes, bounds bytes, and rings bytes
+                                  // data, coords bytes and rings bytes
 };                                // namespace
 
 /**
@@ -1562,8 +1442,6 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
 
   const auto rowid_status = get_rowid_status(result_targets, render_info);
 
-  const bool generate_bounds = render_manager.alwaysGenerateBoundsForPolyRendering();
-
   // Capture target column indices for any physical poly columns we need for rendering.
   // These will also be used to tell get_render_data_template() to ignore them when
   // building out the ssbo.
@@ -1576,12 +1454,6 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
   dependent_idxs.fill(-1);
 
   std::map<std::string, int> dependent_render_cols;
-  if (generate_bounds) {
-    dependent_render_cols = {{poly_column_prefix + "_xmin", DependentColumns::XMIN},
-                             {poly_column_prefix + "_xmax", DependentColumns::XMAX},
-                             {poly_column_prefix + "_ymin", DependentColumns::YMIN},
-                             {poly_column_prefix + "_ymax", DependentColumns::YMAX}};
-  }
   for (int i = 0; i < static_cast<int>(result_targets.size()); i++) {
     const std::string& tn = result_targets[i].get_resname();
     auto itr = dependent_render_cols.find(tn);
@@ -1629,7 +1501,7 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
   std::vector<uint32_t> per_row_data_ssbo_offsets;
   std::vector<gfx::BufferAttrType> per_row_data_buffer_col_types;
 
-  QOBGeoSlotDescriptor geo_slot_descriptor(generate_bounds);
+  QOBGeoSlotDescriptor geo_slot_descriptor;
 
   uint32_t curr_buf_idx = geo_slot_descriptor.num_qob_geo_slots;
   const auto addSsboMetaData = [&](const std::string& name) {
@@ -1872,8 +1744,7 @@ uint64_t process_polygons_non_in_situ(QueryRenderManager& render_manager,
                                                                   geo_slot_descriptor,
                                                                   entry_idx,
                                                                   polygeo_idx,
-                                                                  num_coord_bytes,
-                                                                  dependent_idxs);
+                                                                  num_coord_bytes);
         thread_state.addRow(row_idx, entry_idx, *poly_row_data[row_idx]);
       };
 
@@ -2163,7 +2034,6 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
   // case
   int32_t linestring_sizes_ptr_buffer_col_idx = 0;
 
-  int32_t bounds_ptr_buffer_col_idx = -1;
   int32_t rowid_buffer_col_idx = -1;
   std::map<uint32_t, std::string> other_buffer_col_idx_to_name;
 
@@ -2172,9 +2042,6 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
   // the first one is mandatory
   // the others are captured so we can tell get_render_data_template() to ignore them
   unsigned int geo_target_col_idx = 0;
-
-  const bool generate_bounds = render_manager.alwaysGenerateBoundsForPolyRendering();
-  const bool generate_total_triangles = render_manager.generateTotalTrianglesForPPLL();
 
   // first buffer column is 'key' which we skip
   int32_t buffer_col_idx = 1;
@@ -2208,12 +2075,6 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
         default:
           break;
       }
-    } else if (t.get_resname() == geo_column_name + "_bounds") {
-      // capture bounds (just the ptr, cast to a BIGINT)
-      CHECK(in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS);
-      CHECK(ti.get_type() == kBIGINT);
-      CHECK(generate_bounds) << "Bounds projected for non-bounds PPLL";
-      bounds_ptr_buffer_col_idx = buffer_col_idx++;
     } else {
       // capture rowid
       if (t.get_resname() == kRowIdColumnName) {
@@ -2503,17 +2364,12 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
             {state->results.out_vert_count * coord_value_size * 2,
              state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData),
              state->results.out_item_count * sizeof(gfx::IndirectDrawVertexData),
-             0,
              data_query_result.align_bytes * state->results.out_row_count,
              0});
 
-        // allocate rowids and maybe bounds
+        // allocate rowids
         polyByteData.num_poly_rowids_bytes =
             state->results.out_item_count * sizeof(uint32_t);
-        if (generate_bounds) {
-          polyByteData.num_bounds_indirect_draw_bytes =
-              state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData);
-        }
 
         // create the in-situ buffers
         auto& poly_mgr = render_manager.getPolyMgr();
@@ -2565,19 +2421,16 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
         // outputs of stage 2
         std::vector<uint32_t> num_rows_per_batch;
         std::vector<uint32_t> num_polys_per_batch;
-        uint32_t total_triangles{0u};
 
         // run stage 2
         CHECK(state->poly_data_converter);
         START_RENDERER_TIMER(thrust_stage2_timer);
         // @TODO simplify argument list with structs
-        state->poly_data_converter->ConvertStage2(generate_bounds,
-                                                  state->results.out_row_count,
+        state->poly_data_converter->ConvertStage2(state->results.out_row_count,
                                                   state->query_output_buffer_base_ptr,
                                                   query_output_buffer_stride,
                                                   coords_ptr_buffer_col_idx,
                                                   ring_sizes_ptr_buffer_col_idx,
-                                                  bounds_ptr_buffer_col_idx,
                                                   coords_encoding,
                                                   per_row_data_buffer_col_idxs,
                                                   per_row_data_ssbo_offsets,
@@ -2585,16 +2438,12 @@ uint64_t process_geo_in_situ(QueryRenderManager& render_manager,
                                                   data_query_result.align_bytes,
                                                   state->poly_buffer_memory_descriptors,
                                                   num_rows_per_batch,
-                                                  num_polys_per_batch,
-                                                  generate_total_triangles,
-                                                  total_triangles);
+                                                  num_polys_per_batch);
         STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
 
         // package the batch info
-        auto poly_draw_batch_info =
-            std::make_unique<PolyDrawBatchInfo>(std::move(num_rows_per_batch),
-                                                std::move(num_polys_per_batch),
-                                                total_triangles);
+        auto poly_draw_batch_info = std::make_unique<PolyDrawBatchInfo>(
+            std::move(num_rows_per_batch), std::move(num_polys_per_batch));
 
         // attach it to the table
         auto& poly_mgr = render_manager.getPolyMgr();

@@ -27,11 +27,6 @@ bool QuerySourceDataTable::hasData() const {
   return false;
 }
 
-int QuerySourceDataTable::numRows(const GpuId gpu_id) {
-  CHECK(false) << "to be implemented";
-  return 0;
-}
-
 bool QuerySourceDataTable::hasAttribute(const std::string& attr_name) const {
   CHECK(xform_);
   return xform_->hasAttribute(attr_name);

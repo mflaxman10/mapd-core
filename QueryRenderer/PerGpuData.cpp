@@ -311,7 +311,6 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
     vbo_buffer_pool_->setRsrcInactive(entry.second.verts);
     indvbo_buffer_pool_->setRsrcInactive(entry.second.line_draw_struct);
     indvbo_buffer_pool_->setRsrcInactive(entry.second.poly_draw_struct);
-    indvbo_buffer_pool_->setRsrcInactive(entry.second.bounds_draw_struct);
     ssbo_buffer_pool_->setRsrcInactive(entry.second.per_row_data);
     ssbo_buffer_pool_->setRsrcInactive(entry.second.poly_rowids);
   }

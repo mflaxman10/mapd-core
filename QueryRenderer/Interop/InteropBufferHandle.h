@@ -10,7 +10,6 @@ struct PolyBufferMemoryDescriptors {
   BufferMemoryDescriptor vbo_descriptor;
   BufferMemoryDescriptor line_indirect_vbo_descriptor;
   BufferMemoryDescriptor poly_indirect_vbo_descriptor;
-  BufferMemoryDescriptor bounds_indirect_vbo_descriptor;
   BufferMemoryDescriptor ssbo_descriptor;
   BufferMemoryDescriptor poly_rowids_ssbo_descriptor;
 };

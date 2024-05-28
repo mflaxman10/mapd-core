@@ -25,8 +25,6 @@ class EmbeddedPolyDataTable : public BasePolyDataTable, public BaseEmbeddedDataT
   ~EmbeddedPolyDataTable() override;
 
   // from BaseDataTable
-  int numRows(const GpuId gpu_id) override { return num_rows_; }
-
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
@@ -79,7 +77,6 @@ class EmbeddedPolyDataTable : public BasePolyDataTable, public BaseEmbeddedDataT
   createSSBOData() const;
   std::vector<gfx::IndirectDrawVertexData> createLineDrawData() const;
   std::vector<gfx::IndirectDrawVertexData> createPolyDrawData() const;
-  std::vector<gfx::IndirectDrawVertexData> createBoundsDrawData() const;
   std::pair<gfx::ShaderBlockLayoutShPtr, std::vector<uint32_t>> createPolyRowIDsData()
       const;
 };

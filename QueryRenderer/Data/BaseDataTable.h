@@ -31,7 +31,6 @@ class BaseDataTable {
 
   // Data
   virtual bool hasData() const = 0;
-  virtual int numRows(const GpuId gpu_id) = 0;
 
   // Attributes
   virtual bool hasAttribute(const std::string& attr_name) const = 0;

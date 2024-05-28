@@ -140,11 +140,8 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
     // now we know how many repeats and separators will be inserted
     int num_repeat_verts = num_rings * 3;
     int num_separator_verts = num_rings - 1;
-    // how many bounds verts
-    int num_bounds_verts = 4;
     // total verts
-    num_total_verts +=
-        (num_raw_verts + num_repeat_verts + num_separator_verts + num_bounds_verts);
+    num_total_verts += (num_raw_verts + num_repeat_verts + num_separator_verts);
     // total polys
     num_total_polys += pd.ring_sizes.size();
   }
@@ -153,7 +150,7 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
   std::vector<uint32_t> num_rows_per_batch(1, poly_data_vec->size());
   std::vector<uint32_t> num_polys_per_batch(1, num_total_polys);
   poly_draw_batch_info = std::make_unique<PolyDrawBatchInfo>(
-      std::move(num_rows_per_batch), std::move(num_polys_per_batch), 0u);
+      std::move(num_rows_per_batch), std::move(num_polys_per_batch));
 
   // how many total bytes
   int num_total_bytes = num_total_verts * data_size * 2;
@@ -207,18 +204,7 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
         // next ring
         start_vert += rs;
       }
-      // bounds
-      typename T::datatype bounds[8] = {pd.bounds.getMinPoint()[0],  // LL
-                                        pd.bounds.getMinPoint()[1],
-                                        pd.bounds.getMinPoint()[0],  // UL
-                                        pd.bounds.getMaxPoint()[1],
-                                        pd.bounds.getMaxPoint()[0],  // UR
-                                        pd.bounds.getMaxPoint()[1],
-                                        pd.bounds.getMaxPoint()[0],  // LR
-                                        pd.bounds.getMinPoint()[1]};
       CHECK_LT(start_bytes, num_total_bytes);
-      memcpy(byte_data.get() + start_bytes, &bounds, data_size * 8);
-      start_bytes += data_size * 8;
     }
     CHECK_EQ(start_bytes, num_total_bytes);
   } else {
@@ -266,21 +252,8 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
         // next ring
         start_vert += rs;
       }
-      // bounds
-      typename T::datatype boundsX[4] = {pd.bounds.getMinPoint()[0],   // LLX
-                                         pd.bounds.getMinPoint()[0],   // ULX
-                                         pd.bounds.getMaxPoint()[0],   // URX
-                                         pd.bounds.getMaxPoint()[0]};  // LRX
-      typename T::datatype boundsY[4] = {pd.bounds.getMinPoint()[1],   // LLY
-                                         pd.bounds.getMaxPoint()[1],   // ULY
-                                         pd.bounds.getMaxPoint()[1],   // URY
-                                         pd.bounds.getMinPoint()[1]};  // LRY
       CHECK_LT(start_bytes_x, num_total_bytes);
       CHECK_LT(start_bytes_y, num_total_bytes);
-      memcpy(byte_data.get() + start_bytes_x, &boundsX, data_size * 4);
-      memcpy(byte_data.get() + start_bytes_y, &boundsY, data_size * 4);
-      start_bytes_x += data_size * 4;
-      start_bytes_y += data_size * 4;
     }
     CHECK_EQ(start_bytes_x, num_total_verts * data_size);
     CHECK_EQ(start_bytes_y, num_total_bytes);
@@ -721,10 +694,6 @@ void EmbeddedPolyDataTable::initBuffers(PolyDataTablePerGpuData& gpu_data) const
     auto poly_data = createPolyDrawData();
     gpu_data.ivbo_polys = std::make_shared<QueryIndirectVbo>(query_buffer_mgr, poly_data);
 
-    auto bounds_data = createBoundsDrawData();
-    gpu_data.ivbo_bounds =
-        std::make_shared<QueryIndirectVbo>(query_buffer_mgr, bounds_data);
-
     auto poly_rowids_data = createPolyRowIDsData();
     gpu_data.poly_rowids = std::make_shared<QueryShaderStorageBuffer>(
         query_buffer_mgr,
@@ -921,8 +890,6 @@ std::vector<IndirectDrawVertexData> EmbeddedPolyDataTable::createLineDrawData() 
         data.emplace_back(count, first_index);
         // next row
         first_index += count;
-        // skip bounds
-        first_index += 4;
       }
 
       break;
@@ -963,48 +930,6 @@ std::vector<IndirectDrawVertexData> EmbeddedPolyDataTable::createPolyDrawData() 
             first_index++;
           }
         }
-        // skip bounds
-        first_index += 4;
-      }
-
-      break;
-    }
-    default:
-      THROW_RUNTIME_EX(
-          createJSONRefError("Column type for polygonal data is not "
-                             "supported. Cannot build vertex buffer."));
-      break;
-  }
-
-  return data;
-}
-
-std::vector<IndirectDrawVertexData> EmbeddedPolyDataTable::createBoundsDrawData() const {
-  std::vector<IndirectDrawVertexData> data;
-  auto poly_data_column = getPolyDataColumn();
-
-  switch (poly_data_column->getColumnType()) {
-    case QueryDataType::POLYGON_DOUBLE: {
-      auto t_poly_data_column =
-          dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
-      auto* poly_data_vec = t_poly_data_column->getColumnData().get();
-
-      unsigned int first_index = 0U;
-      for (const auto& pd : *poly_data_vec) {
-        // all lines for row together
-        unsigned int count = 0U;
-        for (auto rs : pd.ring_sizes) {
-          // ring plus three repeated points plus separator
-          count += rs + 4;
-        }
-        // no separator after last ring of row
-        count--;
-        // next four are the bounds
-        data.emplace_back(4, first_index + count);
-        // next row
-        first_index += count;
-        // skip bounds
-        first_index += 4;
       }
 
       break;

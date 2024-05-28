@@ -703,14 +703,6 @@ std::string QueryRenderManager::encodePNG(const RenderPixels& pixels,
   return std::move(pngdata.acquireString());
 }
 
-bool QueryRenderManager::alwaysGenerateBoundsForPolyRendering() const {
-  return global_context_->alwaysGenerateBoundsForPolyRendering();
-}
-
-bool QueryRenderManager::generateTotalTrianglesForPPLL() const {
-  return global_context_->generateTotalTrianglesForPPLL();
-}
-
 bool QueryRenderManager::canUseMeshShaders() const {
   return global_context_->canUseMeshShaders();
 }

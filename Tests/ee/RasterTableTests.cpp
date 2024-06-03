@@ -894,36 +894,76 @@ class PngTest : public RasterTableUnitTest {
 
   std::list<ColumnDescriptor> createDefaultSchema() const override {
     std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kSMALLINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createSingleFilteredSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kSMALLINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createDoubleFilteredSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kSMALLINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createNoRenameFilteredSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1_2", kSMALLINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createInvalidPointColumnTypeSchema() const {
+    std::list<ColumnDescriptor> columns{};
     columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kSMALLINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createInvalidBandColumnTypeSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kINT, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kINT, db_id_));
     return columns;
   }
 
-  std::list<ColumnDescriptor> createSingleFilteredSchema() const {
+  std::list<ColumnDescriptor> createInvalidBandColumnCountSchema1() const {
     std::list<ColumnDescriptor> columns{};
-    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
-    return columns;
-  }
-
-  std::list<ColumnDescriptor> createDoubleFilteredSchema() const {
-    std::list<ColumnDescriptor> columns{};
-    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kINT, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
     columns.emplace_back(ColumnDescriptor(0, 0, "band_3", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_4", kINT, db_id_));
     return columns;
   }
 
-  std::list<ColumnDescriptor> createNoRenameFilteredSchema() const {
+  std::list<ColumnDescriptor> createInvalidBandColumnCountSchema2() const {
     std::list<ColumnDescriptor> columns{};
-    columns.emplace_back(ColumnDescriptor(0, 0, "x", kDOUBLE, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "y", kDOUBLE, db_id_));
-    columns.emplace_back(ColumnDescriptor(0, 0, "band_1_2", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_1", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
     return columns;
   }
 };
@@ -982,6 +1022,34 @@ TEST_F(PngTest, FilterBandNoRename) {
   wrapper_->populateChunkMetadata(meta_vec);
   // One band.
   ASSERT_EQ(288U, meta_vec.size());
+}
+
+TEST_F(PngTest, DISABLED_InvalidPointColumnTypeFail) {
+  // this really SHOULD fail due to the table having
+  // a POINT point column but the file requiring SMALLINT
+  // but RDW currently tolerates that mismatch
+  // @TODO misiu/simon change that?
+  createWrapper(20, 40, createInvalidPointColumnTypeSchema());
+  ChunkMetadataVector meta_vec;
+  ASSERT_THROW(wrapper_->populateChunkMetadata(meta_vec), ColumnTypeMismatchException);
+}
+
+TEST_F(PngTest, InvalidBandColumnTypeFail) {
+  createWrapper(20, 40, createInvalidBandColumnTypeSchema());
+  ChunkMetadataVector meta_vec;
+  ASSERT_THROW(wrapper_->populateChunkMetadata(meta_vec), ColumnTypeMismatchException);
+}
+
+TEST_F(PngTest, InvalidBandColumnCountFail1) {
+  createWrapper(20, 40, createInvalidBandColumnCountSchema1());
+  ChunkMetadataVector meta_vec;
+  ASSERT_THROW(wrapper_->populateChunkMetadata(meta_vec), ForeignStorageException);
+}
+
+TEST_F(PngTest, InvalidBandColumnCountFail2) {
+  createWrapper(20, 40, createInvalidBandColumnCountSchema2());
+  ChunkMetadataVector meta_vec;
+  ASSERT_THROW(wrapper_->populateChunkMetadata(meta_vec), ForeignStorageException);
 }
 
 class GeoTiffTest : public RasterTableUnitTest {
@@ -1771,10 +1839,11 @@ class S3IntegrationTest : public DBHandlerTestFixture {
 
   static void createForeignTable(const std::string& server,
                                  const std::string& file_name = "s1b_small.tiff",
+                                 const std::string& band_type = "INT",
                                  const std::string& options = "") {
     std::stringstream ss;
-    ss << "CREATE FOREIGN TABLE raster_ft (x DOUBLE, y DOUBLE, band_1 INTEGER) SERVER "
-       << server << " WITH (file_path = '" << file_name << "'";
+    ss << "CREATE FOREIGN TABLE raster_ft (x DOUBLE, y DOUBLE, band_1 " << band_type
+       << ") SERVER " << server << " WITH (file_path = '" << file_name << "'";
     if (options != "") {
       ss << ", " << options;
     }
@@ -1839,18 +1908,19 @@ TEST_F(S3IntegrationTest, Import) {
 }
 
 TEST_F(S3IntegrationTest, MultipleFiles) {
-  createForeignTable(public_server, "geotif");
+  createForeignTable(public_server, "geotif", "FLOAT");
   sqlAndCompareResult("select count(*) from raster_ft;", {{i(93312)}});
 }
 
 TEST_F(S3IntegrationTest, PathFilter) {
-  createForeignTable(public_server, "geotif", "REGEX_PATH_FILTER='.*n33.*'");
+  createForeignTable(public_server, "geotif", "FLOAT", "REGEX_PATH_FILTER='.*n33.*'");
   sqlAndCompareResult("select count(*) from raster_ft;", {{i(46656)}});
 }
 
 TEST_F(S3IntegrationTest, FileSortOrder) {
   createForeignTable(public_server,
                      "geotif",
+                     "FLOAT",
                      "FILE_SORT_ORDER_BY='REGEX', FILE_SORT_REGEX='.*w1[0-9]([0-9])'");
   // This isnt' really testing anything beyond that the option does not error out.
   sqlAndCompareResult("select count(*) from raster_ft;", {{i(93312)}});

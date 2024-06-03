@@ -548,9 +548,58 @@ void RasterDataWrapper::initializeRasterImporter(
     throw ForeignStorageException(e.what());
   }
 
+  //
+  // validate file structure against columns
+  //
+
+  auto const point_names_and_types = raster_importer.getPointNamesAndSQLTypes();
+  const int num_point_types = point_names_and_types.size();
+
+  auto const band_names_and_types = raster_importer.getBandNamesAndSQLTypes();
+  const int num_band_types = band_names_and_types.size();
+
+  const int num_band_cols = cds_.size() - kNumPointColumns;
+
+  // until we implement packed color, we only support 1:1 mapping
+  if (num_band_types != num_band_cols) {
+    throw ForeignStorageException("Column/band count mismatch for file '" +
+                                  raster_importer.getFileName() + "', file contains " +
+                                  std::to_string(num_band_types) + " bands, table has " +
+                                  std::to_string(num_band_cols) + " non-coord columns");
+  }
+
+  // validate point columns
+  for (int col_idx = 0; col_idx < num_point_types; col_idx++) {
+    auto const* cd = cds_[col_idx];
+    auto const col_type = cd->columnType.get_type();
+    auto const point_type = point_names_and_types[col_idx].second;
+    if (point_type != col_type) {
+      throw ColumnTypeMismatchException(
+          "Column/point type mismatch for file '" + raster_importer.getFileName() +
+          "', column '" + cd->columnName + "', column is type " + toString(col_type) +
+          ", file point is type " + toString(point_type));
+    }
+  }
+
+  // validate band columns
+  for (int band_col_idx = 0; band_col_idx < num_band_cols; band_col_idx++) {
+    auto const* cd = cds_[band_col_idx + kNumPointColumns];
+    auto const col_type = cd->columnType.get_type();
+    // validate single band to column
+    auto const band_idx = band_col_idx;
+    CHECK_LT(band_idx, num_band_types);
+    auto const band_type = band_names_and_types[band_idx].second;
+    if (band_type != col_type) {
+      throw ColumnTypeMismatchException(
+          "Column/band type mismatch for file '" + raster_importer.getFileName() +
+          "', column '" + cd->columnName + "', column is type " + toString(col_type) +
+          ", file band is type " + toString(band_type));
+    }
+  }
+
+  // log what we found
   if (g_raster_logging) {
     const auto point_names_and_sql_types = raster_importer.getPointNamesAndSQLTypes();
-    const auto band_names_and_types = raster_importer.getBandNamesAndSQLTypes();
     std::stringstream ss;
     ss << "col names and sql types in raster file: {";
     for (const auto& names_and_sql_types :

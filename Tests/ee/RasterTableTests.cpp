@@ -966,6 +966,23 @@ class PngTest : public RasterTableUnitTest {
     columns.emplace_back(ColumnDescriptor(0, 0, "band_2", kINT, db_id_));
     return columns;
   }
+
+  std::list<ColumnDescriptor> createPackedColorSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "packed_color", kINT, db_id_));
+    return columns;
+  }
+
+  std::list<ColumnDescriptor> createMultiplePackedColorSchema() const {
+    std::list<ColumnDescriptor> columns{};
+    columns.emplace_back(ColumnDescriptor(0, 0, "x", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "y", kSMALLINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "packed_color1", kINT, db_id_));
+    columns.emplace_back(ColumnDescriptor(0, 0, "packed_color2", kINT, db_id_));
+    return columns;
+  }
 };
 
 TEST_F(PngTest, NumFragments20x40) {  // 16x6
@@ -986,7 +1003,7 @@ TEST_F(PngTest, FilterBand) {
   createWrapper(20,
                 40,
                 createSingleFilteredSchema(),
-                {{RDW::RASTER_FILTER_BANDS_KEY, "band_1_2=band_2"}});
+                {{RDW::RASTER_FILTER_BANDS_KEY, "band_2=band_1_2"}});
   ChunkMetadataVector meta_vec;
   wrapper_->populateChunkMetadata(meta_vec);
   // Only one band.
@@ -998,7 +1015,7 @@ TEST_F(PngTest, FilterBandsFail) {
       createWrapper(20,
                     40,
                     createSingleFilteredSchema(),
-                    {{RDW::RASTER_FILTER_BANDS_KEY, "band_1_2=band_2, band_1_3=band_3"}}),
+                    {{RDW::RASTER_FILTER_BANDS_KEY, "band_2=band_1_2, band_3=band_1_3"}}),
       ColumnTypeMismatchException);
 }
 
@@ -1006,11 +1023,23 @@ TEST_F(PngTest, FilterBands) {
   createWrapper(20,
                 40,
                 createDoubleFilteredSchema(),
-                {{RDW::RASTER_FILTER_BANDS_KEY, "band_1_2=band_2, band_1_3=band_3"}});
+                {{RDW::RASTER_FILTER_BANDS_KEY, "band_2=band_1_2, band_3=band_1_3"}});
   ChunkMetadataVector meta_vec;
   wrapper_->populateChunkMetadata(meta_vec);
   // Two bands.
   ASSERT_EQ(384U, meta_vec.size());
+}
+
+TEST_F(PngTest, DISABLED_FilterBandsRepeatedFail) {
+  // this test does not fail as expected as simply creating the wrapper
+  // does not reach the test in RasterImporter which would throw
+  // presumably this condition needs to be checked at the validation stage
+  ASSERT_THROW(
+      createWrapper(20,
+                    40,
+                    createDoubleFilteredSchema(),
+                    {{RDW::RASTER_FILTER_BANDS_KEY, "band_2=band_1_2, band_3=band_1_2"}}),
+      std::runtime_error);
 }
 
 TEST_F(PngTest, FilterBandNoRename) {
@@ -1022,6 +1051,44 @@ TEST_F(PngTest, FilterBandNoRename) {
   wrapper_->populateChunkMetadata(meta_vec);
   // One band.
   ASSERT_EQ(288U, meta_vec.size());
+}
+
+TEST_F(PngTest, PackedColor) {
+  createWrapper(
+      20,
+      40,
+      createPackedColorSchema(),
+      {{RDW::RASTER_FILTER_BANDS_KEY, "packed_color=band_1_1/band_1_2/band_1_3/sRGB"}});
+  ChunkMetadataVector meta_vec;
+  wrapper_->populateChunkMetadata(meta_vec);
+  ASSERT_EQ(288U, meta_vec.size());
+}
+
+TEST_F(PngTest, DISABLED_PackedColorMultipleFail) {
+  // this test does not fail as expected as simply creating the wrapper
+  // does not reach the test in RasterImporter which would throw
+  // presumably this condition needs to be checked at the validation stage
+  ASSERT_THROW(
+      createWrapper(
+          20,
+          40,
+          createMultiplePackedColorSchema(),
+          {{RDW::RASTER_FILTER_BANDS_KEY,
+            "packed_color1=band_1_1/band_1_2/band_1_3/sRGB,packed_color2=band_1_1/"
+            "band_1_2/band_1_3/sRGB"}}),
+      std::runtime_error);
+}
+
+TEST_F(PngTest, DISABLED_PackedColorBandDoesNotExistFail) {
+  // this test does not fail as expected as simply creating the wrapper
+  // does not reach the test in RasterImporter which would throw
+  // presumably this condition needs to be checked at the validation stage
+  ASSERT_THROW(createWrapper(20,
+                             40,
+                             createPackedColorSchema(),
+                             {{RDW::RASTER_FILTER_BANDS_KEY,
+                               "packed_color=band_1_1/band_1_2/band_1_4/sRGB"}}),
+               std::runtime_error);
 }
 
 TEST_F(PngTest, DISABLED_InvalidPointColumnTypeFail) {

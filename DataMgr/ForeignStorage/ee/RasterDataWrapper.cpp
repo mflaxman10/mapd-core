@@ -25,6 +25,7 @@
 #include "Catalog/SysCatalog.h"
 #include "DataMgr/ForeignStorage/FsiChunkUtils.h"
 #include "DataMgr/StringNoneEncoder.h"
+#include "ForeignStorageException.h"
 #include "Geospatial/Compression.h"
 #include "Geospatial/GDAL.h"
 #include "ImportExport/DelimitedParserUtils.h"
@@ -524,6 +525,70 @@ RasterDataWrapper::RasterDataWrapper(const int db_id,
 void RasterDataWrapper::initializeRasterImporter(
     import_export::RasterImporter& raster_importer,
     const std::string& file) {
+  //
+  // first we need to disassemble any raster_filter_bands string
+  // pull out and parse any packed color syntax and then reassemble
+  // the raw bands list to pass to RasterImporter
+  //
+
+  std::string raster_filter_bands = getRasterFilterBands();
+  std::string packed_color_column, packed_color_encoding;
+  std::vector<std::string> packed_color_bands;
+  bool raster_filter_bands_specified{false};
+  if (raster_filter_bands.length()) {
+    raster_filter_bands_specified = true;
+    std::vector<std::string> rebuilt_band_names;
+    // first split by comma
+    auto const keys_and_values = split(raster_filter_bands, ",");
+    for (auto const& key_and_value : keys_and_values) {
+      // for each, split by equals
+      auto const tokens = split(key_and_value, "=");
+      if (tokens.size() < 1u || tokens.size() > 2u) {
+        throw InvalidRasterFilterBandsOptionException(
+            getRasterFilterBands(), "failed to parse band name(s) (invalid syntax)");
+      }
+      auto const key = strip(tokens[0]);
+      auto const value = (tokens.size() == 2u) ? strip(tokens[1]) : "";
+      // if there's value, try splitting it by slash (extended packed color syntax)
+      if (value.length()) {
+        auto const tokens = split(value, "/");
+        if (tokens.size() == 1u) {
+          // it's not RGB/RGBA, just add key=value (rename)
+          rebuilt_band_names.emplace_back(key + "=" + value);
+        } else if (tokens.size() < 4u || tokens.size() > 5u) {
+          // error
+          throw InvalidRasterFilterBandsOptionException(getRasterFilterBands(),
+                                                        "invalid packed-color syntax");
+        } else if (packed_color_column.size()) {
+          // error
+          throw InvalidRasterFilterBandsOptionException(
+              getRasterFilterBands(),
+              "found multiple packed-color expressions (only one supported per "
+              "table/import)");
+        } else {
+          // capture packed color column/bands/encoding and add band names for import
+          packed_color_column = key;
+          packed_color_encoding = to_lower(tokens[tokens.size() - 1]);
+          if (packed_color_encoding != "srgb") {
+            // non-sRGB encoding not yet supported
+            // @TODO (simon) support other types of color encoding
+            throw InvalidRasterFilterBandsOptionException(
+                getRasterFilterBands(), "unsupported packed-color encoding");
+          }
+          for (size_t i = 0; i < tokens.size() - 1; i++) {
+            packed_color_bands.emplace_back(tokens[i]);
+            rebuilt_band_names.emplace_back(tokens[i]);
+          }
+        }
+      } else {
+        // just add the key as a band (no rename)
+        rebuilt_band_names.emplace_back(key);
+      }
+    }
+    // reassemble the linear string of names for the importer
+    raster_filter_bands = join(rebuilt_band_names, ",");
+  }
+
   auto& server = foreign_table_->foreign_server;
   try {
     gdal::init();
@@ -531,8 +596,8 @@ void RasterDataWrapper::initializeRasterImporter(
     gdal::setAuthorizationTokens(s3_config);
 
     raster_importer.detect(file,
-                           getRasterFilterBands(),  // specified band names
-                           "",                      // specified band dimensions
+                           raster_filter_bands,  // specified band names
+                           "",                   // specified band dimensions
                            getPointType(),
                            getRasterPointTransform(),
                            true,  // throw on error
@@ -560,12 +625,105 @@ void RasterDataWrapper::initializeRasterImporter(
 
   const int num_band_cols = cds_.size() - kNumPointColumns;
 
-  // until we implement packed color, we only support 1:1 mapping
-  if (num_band_types != num_band_cols) {
-    throw ForeignStorageException("Column/band count mismatch for file '" +
-                                  raster_importer.getFileName() + "', file contains " +
-                                  std::to_string(num_band_types) + " bands, table has " +
-                                  std::to_string(num_band_cols) + " non-coord columns");
+  auto map_band_to_column = [&](const size_t col_idx) {
+    // find the non-color band by name
+    auto const& col_name = cds_[col_idx]->columnName;
+    bool found_match{false};
+    for (size_t band_idx = 0u; band_idx < band_names_and_types.size(); band_idx++) {
+      auto const& bnt = band_names_and_types[band_idx];
+      if (bnt.first == col_name) {
+        column_band_info_.push_back(
+            {{static_cast<int>(band_idx)}, BandCombineMode::kNone});
+        found_match = true;
+        break;
+      }
+    }
+    if (!found_match) {
+      throw InvalidRasterFilterBandsOptionException(
+          getRasterFilterBands(),
+          "failed to find matching band for column '" + col_name + "'");
+    }
+  };
+
+  // build column band info
+  // first init does this
+  // @TODO confirm all files have the same structure
+  if (column_band_info_.empty()) {
+    if (packed_color_column.length()) {
+      // find target column
+      int target_col_idx = -1;
+      for (size_t col_idx = kNumPointColumns; col_idx < cds_.size(); col_idx++) {
+        auto const* cd = cds_[col_idx];
+        if (cd->columnName == packed_color_column) {
+          target_col_idx = col_idx;
+          break;
+        }
+      }
+      if (target_col_idx < 0) {
+        throw InvalidRasterFilterBandsOptionException(
+            getRasterFilterBands(), "failed to find target column for packed color");
+      }
+      // find color and optional alpha bands
+      // and build a vector of the non-color bands
+      int band_idx_r = -1, band_idx_g = -1, band_idx_b = -1, band_idx_a = -1;
+      for (size_t band_idx = 0u; band_idx < band_names_and_types.size(); band_idx++) {
+        auto const& band_name = band_names_and_types[band_idx].first;
+        if (band_name == packed_color_bands[0]) {
+          band_idx_r = band_idx;
+        } else if (band_name == packed_color_bands[1]) {
+          band_idx_g = band_idx;
+        } else if (band_name == packed_color_bands[2]) {
+          band_idx_b = band_idx;
+        } else if (packed_color_bands.size() == 4u &&
+                   band_name == packed_color_bands[3]) {
+          band_idx_a = band_idx;
+        }
+      }
+      if (band_idx_r < 0 || band_idx_g < 0 || band_idx_b < 0) {
+        throw InvalidRasterFilterBandsOptionException(
+            getRasterFilterBands(),
+            "failed to find one or more specified RGB bands for packed color");
+      }
+      if (packed_color_bands.size() == 4u && band_idx_a < 0) {
+        throw InvalidRasterFilterBandsOptionException(
+            getRasterFilterBands(), "failed to find specified A band for packed color");
+      }
+      // build band info
+      for (int col_idx = kNumPointColumns; col_idx < static_cast<int>(cds_.size());
+           col_idx++) {
+        if (col_idx == target_col_idx) {
+          // the packed color column
+          if (band_idx_a < 0) {
+            column_band_info_.push_back(
+                {{band_idx_r, band_idx_g, band_idx_b}, BandCombineMode::kColor});
+          } else {
+            column_band_info_.push_back({{band_idx_r, band_idx_g, band_idx_b, band_idx_a},
+                                         BandCombineMode::kColor});
+          }
+        } else {
+          map_band_to_column(col_idx);
+        }
+      }
+    } else {
+      // default, 1:1 mapping
+      if (num_band_types != num_band_cols) {
+        throw ForeignStorageException(
+            "Column/band count mismatch for file '" + raster_importer.getFileName() +
+            "', file contains " + std::to_string(num_band_types) + " bands, table has " +
+            std::to_string(num_band_cols) + " non-coord columns");
+      }
+      if (raster_filter_bands_specified) {
+        // names must match, supports reordering
+        for (size_t col_idx = kNumPointColumns; col_idx < cds_.size(); col_idx++) {
+          map_band_to_column(col_idx);
+        }
+      } else {
+        // names do not have to match, map to columns in file order only
+        for (int i = 0; i < num_band_cols; i++) {
+          column_band_info_.push_back({{i}, BandCombineMode::kNone});
+        }
+      }
+    }
   }
 
   // validate point columns
@@ -585,15 +743,44 @@ void RasterDataWrapper::initializeRasterImporter(
   for (int band_col_idx = 0; band_col_idx < num_band_cols; band_col_idx++) {
     auto const* cd = cds_[band_col_idx + kNumPointColumns];
     auto const col_type = cd->columnType.get_type();
-    // validate single band to column
-    auto const band_idx = band_col_idx;
-    CHECK_LT(band_idx, num_band_types);
-    auto const band_type = band_names_and_types[band_idx].second;
-    if (band_type != col_type) {
-      throw ColumnTypeMismatchException(
-          "Column/band type mismatch for file '" + raster_importer.getFileName() +
-          "', column '" + cd->columnName + "', column is type " + toString(col_type) +
-          ", file band is type " + toString(band_type));
+    auto const& cbi = column_band_info_[band_col_idx];
+    switch (cbi.combine_mode) {
+      case BandCombineMode::kNone: {
+        // validate single band to column
+        CHECK_EQ(cbi.band_indices.size(), 1u);
+        auto const band_idx = cbi.band_indices[0];
+        CHECK_LT(band_idx, num_band_types);
+        auto const band_type = band_names_and_types[band_idx].second;
+        if (band_type != col_type) {
+          throw ColumnTypeMismatchException(
+              "Column/band type mismatch for file '" + raster_importer.getFileName() +
+              "', column '" + cd->columnName + "', column is type " + toString(col_type) +
+              ", file band is type " + toString(band_type));
+        }
+      } break;
+      case BandCombineMode::kColor: {
+        // validate 3 or 4 SMALLINT bands to INT column only
+        if (col_type != kINT) {
+          throw ColumnTypeMismatchException(
+              "Column type mismatch for packed-color band extraction, column '" +
+              cd->columnName + "', column is type " + toString(col_type) +
+              " (must be INT)");
+        }
+        CHECK_GE(cbi.band_indices.size(), 3u);
+        CHECK_LE(cbi.band_indices.size(), 4u);
+        for (auto const& band_idx : cbi.band_indices) {
+          CHECK_LT(band_idx, num_band_types);
+          auto const band_type = band_names_and_types[band_idx].second;
+          if (band_type != kSMALLINT) {
+            throw ColumnTypeMismatchException(
+                "Band type mismatch for file '" + raster_importer.getFileName() +
+                "', column '" + cd->columnName + "' is packed color, file band is type " +
+                toString(band_type));
+          }
+        }
+      } break;
+      default:
+        UNREACHABLE();
     }
   }
 
@@ -733,6 +920,9 @@ void RasterDataWrapper::initializeColumns() {
   const auto& second_col_type = cds_.at(1)->columnType.get_type();
   CHECK(is_point_type_pair(first_col_type, second_col_type) ||
         is_lat_lon_type_pair_compatible(first_col_type, second_col_type));
+
+  // clear this so that the first RasterImporter init builds it
+  column_band_info_.clear();
 }
 
 std::vector<std::string> RasterDataWrapper::getFilesFromPath() const {
@@ -989,7 +1179,6 @@ boost::dynamic_bitset<> RasterDataWrapper::importBandChunk(
   const auto& cd_type = cds_.at(col_id - 1)->columnType;  // -1 to start at base 0.
   const auto& type = cd_type.get_type();
   const auto& num_pixels = chunk_box.num_pixels;
-  const auto band_idx = col_id - kNumPointColumns - 1;  // -1 to start at base 0.
   auto& raster_importer = getRasterImporter(frag_id);
 
   buffer->setSqlType(cd_type);
@@ -998,36 +1187,114 @@ boost::dynamic_bitset<> RasterDataWrapper::importBandChunk(
   // have a delete buffer, we will need to reset the numElements on failure.
   buffer->getEncoder()->getMetadata(chunk_metadata_map_[key]);
 
-  std::unique_ptr<int8_t[]> byte_buf_ptr(new int8_t[num_pixels * cd_type.get_size()]);
-  auto byte_buffer = byte_buf_ptr.get();
-
-  try {
-    raster_importer.getRawPixelsFineGrained(0, band_idx, chunk_box, type, byte_buffer);
-  } catch (std::runtime_error& e) {
-    LOG(ERROR) << "could not get raw pixels: " << e.what();
-    if (delete_buffer) {
-      // If we fail to read a block, then we set the entire block to empty via the
-      // delete_buffer.
-      CHECK_EQ(delete_buffer->size(), 0U) << "Delete buffer already populated";
-      std::vector<int8_t> data(num_pixels, true);
-      delete_buffer->append(data.data(), num_pixels);
-      buffer->getEncoder()->setNumElems(num_pixels);
-    } else {
-      throw;
+  class FastByteBuffer {
+   public:
+    explicit FastByteBuffer(const size_t size, const bool zero) {
+      ptr_.reset(new int8_t[size]);
+      if (zero) {
+        memset(ptr_.get(), 0, size);
+      }
     }
-    return {};
-  }
+    FastByteBuffer() = delete;
+    int8_t* data() const { return ptr_.get(); }
+
+   private:
+    std::unique_ptr<int8_t[]> ptr_;
+  };
 
   boost::dynamic_bitset<> row_null_map;
-  const auto [null_value, null_value_valid] = raster_importer.getBandNullValue(band_idx);
-  if (null_value_valid) {
-    replace_raster_nulls(byte_buffer, num_pixels, null_value, type);
-    if (hasDropIfAllNull()) {
-      row_null_map = map_null_rows(byte_buffer, num_pixels, type);
+
+  auto get_raw_pixels = [&](const int band_idx,
+                            const SQLTypes column_sql_type,
+                            int8_t* band_buffer_data) -> bool {
+    try {
+      raster_importer.getRawPixelsFineGrained(
+          0, band_idx, chunk_box, column_sql_type, band_buffer_data);
+    } catch (std::runtime_error& e) {
+      LOG(ERROR) << "could not get raw pixels: " << e.what();
+      if (delete_buffer) {
+        // If we fail to read a block, then we set the entire block to empty via the
+        // delete_buffer.
+        CHECK_EQ(delete_buffer->size(), 0U) << "Delete buffer already populated";
+        std::vector<int8_t> data(num_pixels, true);
+        delete_buffer->append(data.data(), num_pixels);
+        buffer->getEncoder()->setNumElems(num_pixels);
+      } else {
+        throw;
+      }
+      return false;
     }
+    return true;
+  };
+
+  auto const& cbi = column_band_info_[col_id - 1 - kNumPointColumns];
+  switch (cbi.combine_mode) {
+    case BandCombineMode::kNone: {
+      //
+      // single band to column
+      // the existing case
+      //
+      CHECK_EQ(cbi.band_indices.size(), 1u);
+      auto const band_idx = cbi.band_indices[0];
+      FastByteBuffer band_buffer(num_pixels * cd_type.get_size(), false);
+      if (!get_raw_pixels(band_idx, type, band_buffer.data())) {
+        return {};
+      }
+      const auto [null_value, null_value_valid] =
+          raster_importer.getBandNullValue(band_idx);
+      if (null_value_valid) {
+        replace_raster_nulls(band_buffer.data(), num_pixels, null_value, type);
+        if (hasDropIfAllNull()) {
+          row_null_map = map_null_rows(band_buffer.data(), num_pixels, type);
+        }
+      }
+      append_buffer(
+          buffer, chunk_metadata_map_[key], band_buffer.data(), num_pixels, cd_type);
+    } break;
+    case BandCombineMode::kColor: {
+      //
+      // 3 or 4 SMALLINT bands to INT column
+      //
+      CHECK_EQ(type, kINT);
+      FastByteBuffer col_buffer(num_pixels * sizeof(int32_t), true);
+      auto* col_ptr = reinterpret_cast<int32_t*>(col_buffer.data());
+      // fetch and pack channels
+      // R is bits 24-31
+      // G is bits 16-23
+      // B is bits 8-15
+      // A is bits 0-7 (set to 255 if no alpha)
+      int bitshift = 24;
+      for (auto const& band_idx : cbi.band_indices) {
+        // read one color band
+        FastByteBuffer band_buffer(num_pixels * sizeof(int16_t), false);
+        if (!get_raw_pixels(band_idx, kSMALLINT, band_buffer.data())) {
+          return {};
+        }
+        // clamp values and OR into the INT buffer
+        // @TODO multi-thread this?
+        auto* band_ptr = reinterpret_cast<int16_t*>(band_buffer.data());
+        for (int i = 0; i < num_pixels; i++) {
+          auto const band_val = std::clamp(static_cast<int>(band_ptr[i]), 0, 255);
+          col_ptr[i] |= (band_val << bitshift);
+        }
+        bitshift -= 8;
+      }
+      // fill alpha as opaque if not provided
+      // @TODO multi-thread this?
+      if (cbi.band_indices.size() == 3u) {
+        for (int i = 0; i < num_pixels; i++) {
+          col_ptr[i] |= 255;
+        }
+      }
+      // do not consider nulls in this code path, TCI data probably won't have any
+      // and they'll just get clamped to zero/black anyway
+      append_buffer(
+          buffer, chunk_metadata_map_[key], col_buffer.data(), num_pixels, cd_type);
+    } break;
+    default:
+      UNREACHABLE();
   }
 
-  append_buffer(buffer, chunk_metadata_map_[key], byte_buffer, num_pixels, cd_type);
   return row_null_map;
 }
 

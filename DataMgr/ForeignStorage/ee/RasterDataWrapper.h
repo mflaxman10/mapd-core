@@ -157,5 +157,12 @@ class RasterDataWrapper : public AbstractFileStorageDataWrapper {
 
   static constexpr int32_t kNumPointColumns{2};
   bool is_restored_{false};
+
+  enum class BandCombineMode { kNone, kColor };  // extend as required
+  struct ColumnBandInfo {
+    std::vector<int32_t> band_indices;
+    BandCombineMode combine_mode = BandCombineMode::kNone;
+  };
+  std::vector<ColumnBandInfo> column_band_info_;
 };
 }  // namespace foreign_storage

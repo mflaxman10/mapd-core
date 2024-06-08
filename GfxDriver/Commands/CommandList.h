@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "GfxDriver/Commands/MemoryArena.h"
+#include "GfxDriver/Commands/QueryPool.h"
+#include "GfxDriver/Pipeline/Enums.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/ShaderBindingTable.h"
 #include "GfxDriver/Resources/Framebuffer.h"
@@ -294,6 +296,16 @@ class CommandList : boost::noncopyable {
   CommandList& insertLabel(const std::string_view name);
   CommandList& pushLabel(const std::string_view name);
   CommandList& popLabel();
+
+  //
+  // Queries
+  //
+  CommandList& resetQueryPool(QueryPool& query_pool,
+                              uint32_t first_query,
+                              uint32_t query_count);
+  CommandList& writeTimestamp(QueryPool& query_pool,
+                              PipelineStageBits pipeline_stage,
+                              uint32_t query_id);
 
  private:
   CommandExecutor& executor_;

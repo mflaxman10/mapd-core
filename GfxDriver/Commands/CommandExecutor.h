@@ -174,6 +174,13 @@ class CommandExecutor : boost::noncopyable {
   virtual void insertLabel(const std::string_view name) = 0;
   virtual void pushLabel(const std::string_view name) = 0;
   virtual void popLabel() = 0;
+
+  virtual void resetQueryPool(QueryPool& query_pool,
+                              uint32_t first_query,
+                              uint32_t query_count) = 0;
+  virtual void writeTimestamp(QueryPool& query_pool,
+                              PipelineStageBits pipeline_stage,
+                              uint32_t query_id) = 0;
 };
 
 using CommandExecutorUqPtr = std::unique_ptr<CommandExecutor>;

@@ -9,6 +9,7 @@
 #include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/Render/shaders/PPLL/ppllCommon.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Utils/LoggingUtils.h"
 #include "Logger/Logger.h"
@@ -18,6 +19,7 @@ namespace gfx {
 
 // Dev mode compile constants
 constexpr bool kPrintPPLLStats = false;
+constexpr bool kPrintTimestampStats = false;
 constexpr bool kPrintCaptureAllocMaxima = false;
 
 constexpr bool kAllowBatching = true;
@@ -26,6 +28,10 @@ constexpr bool kAllowShallowPixelOptimization = false;
 
 static std::vector<uint32_t> tile_indices = {0, 1, 2, 3};
 static std::vector<uint32_t> image_tile_index = {kNumPPLLTiles};
+
+// Timestamp pool needs to accomodate start and end timing pairs
+// for capture and composite (4 timestamps per batch)
+constexpr uint32_t kQueryPoolSize = kMaxNumPPLLPrimitiveBatches * 4;
 
 // Stats formatter
 #ifdef __clang__
@@ -63,6 +69,9 @@ PPLLRender::PPLLRender(const DeviceContext& device,
   if (enable_2_stage_comp_) {
     CHECK_GT(initial_comp_array_size_, 0u);
   }
+  query_pool_ = device_.getResourceManager().createQueryPool(
+      "PPLLRender Timestamps", QueryPool::Type::kTimestamp, kQueryPoolSize);
+
   resources_changed_cb_ = std::make_unique<PPLLResources::NotifyChangedCallback>(
       [this](PPLLResources::NotifyChangedCallback::Type t) {
         using Type = PPLLResources::NotifyChangedCallback::Type;
@@ -81,6 +90,9 @@ PPLLRender::PPLLRender(const DeviceContext& device,
 }
 
 PPLLRender::~PPLLRender() {
+  if (query_pool_) {
+    device_.getResourceManager().destroyQueryPool(std::move(query_pool_));
+  }
   global_resources_.removeNotifyChangedCallback(resources_changed_cb_.get());
 }
 
@@ -257,6 +269,7 @@ bool PPLLRender::countFragmentsAndComputeStats() {
   // doesn't _guarantee_ a safe and efficient barrier setup
   auto& cmd_list = device_.getCommandList();
   auto& counts_texture = *global_resources_.getCountsTexture();
+
   cmd_list.clearTexture(counts_texture, ImageLayout::kGeneral)
       .flush("Clear counts", CommandList::SubmitType::kWaitComplete);
 
@@ -353,7 +366,7 @@ bool PPLLRender::countFragmentsAndComputeStats() {
   if constexpr (kPrintPPLLStats) {
     stats_stream << "num primitives: " << num_primitives_ << std::endl;
     stats_stream << "\nFragment stats:\n";
-    print_stat("  compute and cpu time", stats_time, " (us)");
+    print_stat("  compute and cpu time", stats_time, " us");
   }
 
   // Check for stats count visualization before 0 fragments to
@@ -410,7 +423,14 @@ bool PPLLRender::countFragmentsAndComputeStats(
   auto stats_clock_start = timer_start();
   uint32_t start_primitive = 0;
 
+  // Timestamps
+  enum Timestamps { kDrawStart, kDrawEnd, kComputeStart, kComputeEnd, kNumTimestamps };
+
+  // Reset the timestamps in the query pool
+  cmd_list.resetQueryPool(*query_pool_, 0, kNumTimestamps);
+
   cmd_list.pushLabel("Frags per batch");
+  cmd_list.writeTimestamp(*query_pool_, PipelineStageBits::kTopOfPipeBit, kDrawStart);
 
   // Clear the (unbatched) per-pixel fragment counts image. The memory barrier is
   // necessary as clearTexture only barriers if there is a layout transition
@@ -431,6 +451,7 @@ bool PPLLRender::countFragmentsAndComputeStats(
   // After batch loop, run stage 2 stats shader on total fragment count texture
   // to determine deep pixel count and max fragments per pixel which cannot be determined
   // from the per batch counts
+
   for (size_t batch_index = 0; batch_index < num_batches; ++batch_index) {
     auto num_primitives_in_batch = num_primitives_per_batch[batch_index];
     if (batch_index > 0) {
@@ -489,8 +510,10 @@ bool PPLLRender::countFragmentsAndComputeStats(
   // image
   auto& unbatched_stats_pipeline = *global_resources_.getPipeline(
       PPLLResources::PipelineType::kStatsTiledBatches_Stage2);
+  cmd_list.writeTimestamp(*query_pool_, PipelineStageBits::kBottomOfPipeBit, kDrawEnd);
   cmd_list.imageMemoryBarrier(counts_texture,
                               ImageMemoryBarrierType::kStorageImageWriteRead);
+  cmd_list.writeTimestamp(*query_pool_, PipelineStageBits::kTopOfPipeBit, kComputeStart);
   for (auto tile_index : tile_indices) {
     cmd_list
         .setPushConstantUInt32(unbatched_stats_pipeline,
@@ -508,6 +531,8 @@ bool PPLLRender::countFragmentsAndComputeStats(
   //
   // Submit commands and wait
   //
+  cmd_list.writeTimestamp(
+      *query_pool_, PipelineStageBits::kComputeShaderBit, kComputeEnd);
   cmd_list.popLabel();
   cmd_list.flush("Stats compute", gfx::CommandList::SubmitType::kWaitComplete);
 
@@ -577,10 +602,24 @@ bool PPLLRender::countFragmentsAndComputeStats(
 
   auto total_time = timer_stop_microseconds(stats_clock_start);
   VLOG(1) << "Max batch fragment count time: " << total_time;
+  if constexpr (kPrintPPLLStats || kPrintTimestampStats) {
+    print_stat << "\nGenerate fragment stats (batched)" << std::endl;
+  }
   if constexpr (kPrintPPLLStats) {
-    print_stat << "\nGenerate fragment stats (batched)\n";
     print_stat("  Num batches", num_primitives_per_batch.size());
-    print_stat("  Total time", total_time);
+  }
+  // Read timestamps
+  if constexpr (kPrintTimestampStats) {
+    auto timestamps = query_pool_->getTimestampResults(0, kNumTimestamps);
+    print_stat("  Total time (CPU)", total_time, " us");
+    print_stat("    Count fragments (GPU)",
+               query_pool_->timestampToMicroseconds(timestamps[kDrawEnd] -
+                                                    timestamps[kDrawStart]),
+               " us");
+    print_stat("    Stats compute (GPU)",
+               query_pool_->timestampToMicroseconds(timestamps[kComputeEnd] -
+                                                    timestamps[kComputeStart]),
+               " us");
   }
 
   // Check for stats count visualization before 0 fragments to
@@ -819,12 +858,26 @@ void PPLLRender::captureAndComposite(
   auto& composite_pipeline = *pipeline_resources_[PipelineType::kComposite].pipeline;
   auto subgroup_size = device_.getLimits().subgroup_size;
 
+  // Capture and composite timestamps per batch
+  enum Timestamps {
+    kCaptureStart,
+    kCaptureEnd,
+    kCompositeStart,
+    kCompositeEnd,
+    kNumTimestampsPerBatch
+  };
+
   auto process_batch = [&](DrawPrimitivesCB draw_callback,
+                           uint32_t batch_index,
                            uint32_t batch_size,
                            uint32_t batch_offset,
                            const gfx::Rect2D& tile,
                            uint32_t tile_index) {
     CHECK_NE(batch_size, 0u);
+    auto base_timestamp = batch_index * kNumTimestampsPerBatch;
+    cmd_list.writeTimestamp(
+        *query_pool_, PipelineStageBits::kTopOfPipeBit, base_timestamp);
+
     // Clear buffers alloc and stats buffers
     cmd_list.fillBuffer(alloc_buffer.getBuffer(), 0u, sizeof(uint32_t))
         .fillBuffer(stats_buffer.getBuffer(), 0u, sizeof(PPLLResolveStats))
@@ -862,14 +915,24 @@ void PPLLRender::captureAndComposite(
           gfx::BufferMemoryBarrierType::kFragmentShaderToCompute);
     }
 
+    cmd_list.writeTimestamp(*query_pool_,
+                            PipelineStageBits::kFragmentShaderBit,
+                            base_timestamp + kCaptureEnd);
+
     // Composite fragments
     // TODO: replace flush with memory barrier if 2-stage disabled
     cmd_list.pushLabel("Comp fragments 1")
+        .writeTimestamp(*query_pool_,
+                        PipelineStageBits::kTopOfPipeBit,
+                        base_timestamp + kCompositeStart)
         .dispatchCompute(composite_pipeline,
                          kDefaultComposite,
                          (tile.w + subgroup_size - 1) / subgroup_size,
                          tile.h,
                          1u)
+        .writeTimestamp(*query_pool_,
+                        PipelineStageBits::kComputeShaderBit,
+                        base_timestamp + kCompositeEnd)
         .popLabel()
         .flush("Capture and comp", gfx::CommandList::SubmitType::kWaitComplete);
 
@@ -958,28 +1021,60 @@ void PPLLRender::captureAndComposite(
   //
   // Capture and composite batches
   //
+  auto num_batches = num_primitives_per_batch.size();
   auto const& tile_rects = global_resources_.getTileRects();
   const std::vector<uint32_t>& render_tile_indices =
       using_tiles_ ? tile_indices : image_tile_index;
 
+  // Timing
+  uint64_t total_capture_time{0}, total_comp_time{0};
+  std::array<std::pair<uint64_t, uint64_t>, kNumPPLLTiles> per_tile_times;
+  auto start_time = timer_start();
   for (auto const tile_index : render_tile_indices) {
     CHECK_LE(tile_index, 4U);
     auto const& tile = tile_rects[tile_index];
     cmd_list.setRenderArea(tile.x, tile.y, tile.w, tile.h);
+    // reset timestamps
+    cmd_list.resetQueryPool(*query_pool_, 0, num_batches * kNumTimestampsPerBatch);
 
     if (using_batches_) {
       uint32_t batch_offset = 0u;
-      for (auto const batch_size : num_primitives_per_batch) {
+      for (uint32_t batch_index = 0; batch_index < num_batches; ++batch_index) {
+        auto batch_size = num_primitives_per_batch[batch_index];
         CHECK_NE(batch_size, 0U);
-        process_batch(draw_callback_, batch_size, batch_offset, tile, tile_index);
+        process_batch(
+            draw_callback_, batch_index, batch_size, batch_offset, tile, tile_index);
         batch_offset += batch_size;
       }
     } else {
-      process_batch(draw_callback_, num_primitives_, 0u, tile, tile_index);
+      process_batch(draw_callback_, 0, num_primitives_, 0u, tile, tile_index);
       cmd_list.flush("Render batches", gfx::CommandList::SubmitType::kImmediateReturn);
     }
-  }
 
+    // Read timestamps for this tile
+    if constexpr (kPrintTimestampStats) {
+      auto timestamps = query_pool_->getTimestampResults(0, num_batches * 4);
+      uint64_t tile_capture_time{0}, tile_comp_time{0};
+      for (uint32_t batch_index = 0; batch_index < num_batches; ++batch_index) {
+        auto base_timestamp = batch_index * kNumTimestampsPerBatch;
+        auto capture_time_us = query_pool_->timestampToMicroseconds(
+            timestamps[base_timestamp + kCaptureEnd] -
+            timestamps[base_timestamp + kCaptureStart]);
+        auto comp_time_us = query_pool_->timestampToMicroseconds(
+            timestamps[base_timestamp + kCompositeEnd] -
+            timestamps[base_timestamp + kCompositeStart]);
+
+        tile_capture_time += capture_time_us;
+        tile_comp_time += comp_time_us;
+      }
+
+      if (using_tiles_) {
+        per_tile_times[tile_index] = {tile_capture_time, tile_comp_time};
+      }
+      total_capture_time += tile_capture_time;
+      total_comp_time += tile_comp_time;
+    }
+  }
   LOG_IF(WARNING, max_complex_pixel_count > 0u)
       << "Maximum polygon depth complexity exceeded in at least "
       << max_complex_pixel_count << " pixels";
@@ -991,6 +1086,26 @@ void PPLLRender::captureAndComposite(
   // Ensure all commands submitted and wait
   //
   cmd_list.flush("Render batches", gfx::CommandList::SubmitType::kWaitComplete);
+  auto total_time = timer_stop_microseconds(start_time);
+
+  if constexpr (kPrintTimestampStats) {
+    stats_stream << "Capture and Composite" << std::endl;
+    print_stat("  Total time (CPU)", total_time, " us");
+    if (using_tiles_) {
+      for (uint32_t tile_index = 0; tile_index < kNumPPLLTiles; ++tile_index) {
+        auto [capture_time, comp_time] = per_tile_times[tile_index];
+        stats_stream << "    Tile " << tile_index << " (GPU):  "
+                     << "capture " << std::left << std::setw(7) << capture_time
+                     << "  composite " << comp_time << std::endl;
+      }
+      stats_stream << "    Totals (GPU):  "
+                   << "capture " << std::left << std::setw(7) << total_capture_time
+                   << "  composite " << total_comp_time << std::endl;
+    } else {
+      print_stat("    Capture (GPU)", total_capture_time, " us");
+      print_stat("    Composite (GPU)", total_comp_time, " us");
+    }
+  }
 
   if constexpr (kPrintPPLLStats) {
     stats_stream << "Render and Composite stats:\n";

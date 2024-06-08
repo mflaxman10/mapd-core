@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanQueryPool.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
@@ -302,6 +303,15 @@ void VulkanResourceManager::destroyAccelerationStructure(
 ShaderBindingTableUqPtr VulkanResourceManager::createShaderBindingTable(
     const RaytracingPipeline& pipeline) const {
   return std::make_unique<VulkanShaderBindingTable>(pipeline);
+}
+
+resource_ptr<QueryPool> VulkanResourceManager::createQueryPool(
+    std::string_view resource_tracking_string,
+    QueryPool::Type type,
+    uint32_t size) {
+  auto r(std::make_unique<VulkanQueryPool>(
+      device_ctx_, resource_tracking_string, type, size));
+  return make_resource_ptr<QueryPool>(addResource(std::move(r)));
 }
 
 void VulkanResourceManager::logImageResourceDetails() {

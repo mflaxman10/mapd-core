@@ -1463,21 +1463,48 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
 
   pipeline->create(*render_pass);
 
+  enum Timestamps { kTopOfPipe, kClearTexture, kDraw, kNumTimestamps };
+
+  // QueryPool
+  auto query_pool = resource_mgr.createQueryPool(
+      kTestName, QueryPool::Type::kTimestamp, kNumTimestamps);
+
   // Draw
   device.getCommandExecutor().setDefaultViewportAndRenderArea(
       0, 0, kRenderWidth, kRenderHeight);
   material->setImageLoadStoreAttribute("output_image", *output_texture);
   material->updateDescriptorSets();
 
+  auto start_time = timer_start();
   device.getCommandList()
+      .resetQueryPool(*query_pool, 0, kNumTimestamps)
+      .writeTimestamp(*query_pool, PipelineStageBits::kTopOfPipeBit, kTopOfPipe)
       .clearTexture(*output_texture, ImageLayout::kGeneral)
+      .writeTimestamp(*query_pool, PipelineStageBits::kTransferBit, kClearTexture)
       .beginRenderPass(*render_pass, *framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, kNumPoints)
+      .writeTimestamp(*query_pool, PipelineStageBits::kBottomOfPipeBit, kDraw)
       .endRenderPass()
       .flush(kTestName);
+  std::cout << "Command list time: " << timer_stop_microseconds(start_time) << std::endl;
+
+  auto timestamps = query_pool->getTimestampResults(
+      0, kNumTimestamps, QueryPool::GetResultMode::kWithAvailability);
+  std::cout << "Timestamps:\n";
+  for (auto timestamp : timestamps) {
+    std::cout << timestamp << "\n";
+  }
+  std::cout << std::endl;
+  auto clear_time = query_pool->timestampToMicroseconds(timestamps[kClearTexture * 2] -
+                                                        timestamps[kTopOfPipe * 2]);
+  auto draw_time = query_pool->timestampToMicroseconds(timestamps[kDraw * 2] -
+                                                       timestamps[kClearTexture * 2]);
+  std::cout << "Clear time: " << clear_time << " (us)" << std::endl;
+  std::cout << "Draw time: " << draw_time << "(us)" << std::endl;
 
   EXPECT_TRUE(this->golden_image_->compare(*output_texture, "fragment_shader_interlock"));
 
+  resource_mgr.destroyQueryPool(std::move(query_pool));
   resource_mgr.destroyPipeline(std::move(pipeline));
   resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));

@@ -150,4 +150,12 @@ void CmdPopLabel::executeImpl(CommandExecutor& executor) {
   executor.popLabel();
 }
 
+void CmdResetQueryPool::executeImpl(CommandExecutor& executor) {
+  executor.resetQueryPool(query_pool, first_query, query_count);
+}
+
+void CmdWriteTimestamp::executeImpl(CommandExecutor& executor) {
+  executor.writeTimestamp(query_pool, pipeline_stage, query_id);
+}
+
 }  // namespace gfx

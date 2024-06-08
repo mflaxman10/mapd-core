@@ -262,6 +262,8 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
   limits_.max_framebuffer_width = vk_limits.maxFramebufferWidth;
   limits_.max_framebuffer_height = vk_limits.maxFramebufferHeight;
 
+  limits_.timestamp_period = vk_limits.timestampPeriod;
+
   if (any_bits_set(capability_bits_ & DeviceCapabilityBits::kRaytracing)) {
     auto const& rt_props = properties_.raytracing_pipeline_props;
     limits_.shader_group_handle_size = rt_props.shaderGroupHandleSize;

@@ -27,7 +27,8 @@ enum class ResourceType : uint8_t {
   kAccelerationStructureBuffer,
   kAccelerationStructure,
   kShaderBindingTableBuffer,
-  kSlabWrapperBuffer
+  kSlabWrapperBuffer,
+  kQueryPool
 };
 
 /**

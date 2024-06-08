@@ -55,7 +55,8 @@ list(APPEND GFXDRIVER_SOURCES
 list(APPEND GFXDRIVER_SOURCES
   Commands/MemoryArena.cpp
   Commands/CommandList.cpp
-  Commands/CommandImpls.cpp)
+  Commands/CommandImpls.cpp
+  Commands/QueryPool.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp
@@ -167,7 +168,8 @@ list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Commands/VulkanCommandBuffers.cpp
   Drivers/Vulkan/Commands/VulkanCommandExecutor.cpp
   Drivers/Vulkan/Commands/VulkanCommandExecutionContext.cpp
-  Drivers/Vulkan/Commands/StagingContext.cpp)
+  Drivers/Vulkan/Commands/StagingContext.cpp
+  Drivers/Vulkan/Commands/VulkanQueryPool.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/WSI/VulkanSwapchain.cpp

@@ -3,6 +3,8 @@
 #include <string_view>
 #include <vector>
 
+#include "GfxDriver/Commands/QueryPool.h"
+#include "GfxDriver/Pipeline/Enums.h"
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PushConstantRanges.h"
 #include "GfxDriver/Pipeline/Types.h"
@@ -200,6 +202,15 @@ class ResourceManager {
       const RaytracingPipeline& pipeline) const = 0;
 
   //
+  // Query Pool
+  //
+  virtual resource_ptr<QueryPool> createQueryPool(
+      std::string_view resource_tracking_string,
+      QueryPool::Type type,
+      uint32_t size) = 0;
+  virtual void destroyQueryPool(resource_ptr<QueryPool> query_pool);
+
+  //
   // stats
   //
 
@@ -214,6 +225,7 @@ class ResourceManager {
     uint32_t num_pipelines;
     uint32_t num_render_passes;
     uint32_t num_acceleration_structures;
+    uint32_t num_query_pools;
     uint64_t bytes_used_textures;
     uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)];
 

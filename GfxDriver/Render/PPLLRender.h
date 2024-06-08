@@ -8,6 +8,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Commands/CommandList.h"
+#include "GfxDriver/Commands/QueryPool.h"
 #include "GfxDriver/Render/PPLLResources.h"
 #include "GfxDriver/Render/shaders/PPLL/ppllCommon.h"
 #include "GfxDriver/Types.h"
@@ -221,6 +222,8 @@ class PPLLRender : private boost::noncopyable {
   } max_fragments_stats_;
 
   uint32_t current_comp_specialization_size_;
+
+  resource_ptr<QueryPool> query_pool_;
 
   void updateCountDescriptorSets();
   void updateCaptureAndCompositeDescriptorSets();

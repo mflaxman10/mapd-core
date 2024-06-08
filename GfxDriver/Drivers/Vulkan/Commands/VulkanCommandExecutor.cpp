@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanQueryPool.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
@@ -980,6 +981,26 @@ void VulkanCommandExecutor::pushLabel(const std::string_view name) {
 void VulkanCommandExecutor::popLabel() {
   CHECK(active_buffer_);
   active_buffer_->popLabel();
+}
+
+void VulkanCommandExecutor::resetQueryPool(QueryPool& query_pool,
+                                           uint32_t first_query,
+                                           uint32_t query_count) {
+  CHECK(active_buffer_);
+  vkCmdResetQueryPool(active_buffer_->getHandle(),
+                      reinterpret_cast<VkQueryPool>(query_pool.getResourceHandle()),
+                      first_query,
+                      query_count);
+}
+
+void VulkanCommandExecutor::writeTimestamp(QueryPool& query_pool,
+                                           PipelineStageBits pipeline_stage,
+                                           uint32_t query_id) {
+  CHECK(active_buffer_);
+  vkCmdWriteTimestamp(active_buffer_->getHandle(),
+                      static_cast<VkPipelineStageFlagBits>(pipeline_stage),
+                      reinterpret_cast<VkQueryPool>(query_pool.getResourceHandle()),
+                      query_id);
 }
 
 }  // namespace gfx

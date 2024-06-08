@@ -530,6 +530,17 @@ class ExecutorMock : public CommandExecutor {
   void pushLabel(const std::string_view name) override { maybe_throw(); }
   void popLabel() override { maybe_throw(); }
 
+  void resetQueryPool(QueryPool& query_pool,
+                      uint32_t first_query,
+                      uint32_t query_count) override {
+    maybe_throw();
+  }
+  void writeTimestamp(QueryPool& query_pool,
+                      PipelineStageBits pipeline_stage,
+                      uint32_t query_id) override {
+    maybe_throw();
+  }
+
  private:
   const DeviceContext& device_ctx_;
 };

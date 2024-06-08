@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "Logger/Logger.h"
+
 namespace gfx {
 
 struct DeviceLimits {
@@ -18,6 +20,8 @@ struct DeviceLimits {
 
   uint32_t max_framebuffer_width = 0U;
   uint32_t max_framebuffer_height = 0U;
+
+  float timestamp_period = 1.0f;
 
   // Raytracing (optional)
   uint32_t shader_group_handle_size = 0U;
@@ -58,6 +62,8 @@ struct DeviceLimits {
   }
 
   inline void combine(const DeviceLimits& other) {
+    // We require all devices to return the same timestamp period
+    CHECK_EQ(timestamp_period, other.timestamp_period);
     uniform_buffer_alignment =
         std::max(uniform_buffer_alignment, other.uniform_buffer_alignment);
     shader_storage_buffer_alignment =

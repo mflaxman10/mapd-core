@@ -419,6 +419,20 @@ CommandList& CommandList::popLabel() {
   return *this;
 }
 
+CommandList& CommandList::resetQueryPool(QueryPool& query_pool,
+                                         uint32_t first_query,
+                                         uint32_t query_count) {
+  addCommand<CmdResetQueryPool>(query_pool, first_query, query_count);
+  return *this;
+}
+
+CommandList& CommandList::writeTimestamp(QueryPool& query_pool,
+                                         PipelineStageBits pipeline_stage,
+                                         uint32_t query_id) {
+  addCommand<CmdWriteTimestamp>(query_pool, pipeline_stage, query_id);
+  return *this;
+}
+
 //
 // CommandListIterator class
 //

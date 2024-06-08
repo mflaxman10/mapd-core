@@ -41,6 +41,8 @@ std::string to_string(const ResourceType value) {
       return "ShaderBindingTableBuffer";
     case ResourceType::kSlabWrapperBuffer:
       return "SlabWrapperBuffer";
+    case ResourceType::kQueryPool:
+      return "QueryPool";
   }
   return "";
 }

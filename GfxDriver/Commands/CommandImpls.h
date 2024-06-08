@@ -404,4 +404,24 @@ struct CmdPopLabel final : public Command<CmdPopLabel> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdResetQueryPool final : public Command<CmdResetQueryPool> {
+  QueryPool& query_pool;
+  uint32_t first_query;
+  uint32_t query_count;
+  CmdResetQueryPool(QueryPool& query_pool, uint32_t first_query, uint32_t query_count)
+      : query_pool{query_pool}, first_query{first_query}, query_count{query_count} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdWriteTimestamp final : public Command<CmdWriteTimestamp> {
+  QueryPool& query_pool;
+  PipelineStageBits pipeline_stage;
+  uint32_t query_id;
+  CmdWriteTimestamp(QueryPool& query_pool,
+                    PipelineStageBits pipeline_stage,
+                    uint32_t query_id)
+      : query_pool{query_pool}, pipeline_stage{pipeline_stage}, query_id{query_id} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 }  // namespace gfx

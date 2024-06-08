@@ -174,6 +174,14 @@ class VulkanCommandExecutor : public CommandExecutor {
   void pushLabel(const std::string_view name) override;
   void popLabel() override;
 
+  void resetQueryPool(QueryPool& query_pool,
+                      uint32_t first_query,
+                      uint32_t query_count) override;
+
+  void writeTimestamp(QueryPool& query_pool,
+                      PipelineStageBits pipeline_stage,
+                      uint32_t query_id) override;
+
  private:
   const VulkanDeviceContext& device_context_;
   const VulkanDeviceFunctions& device_funcs_;

@@ -133,6 +133,10 @@ class VulkanResourceManager : public ResourceManager {
   ShaderBindingTableUqPtr createShaderBindingTable(
       const RaytracingPipeline& pipeline) const override;
 
+  resource_ptr<QueryPool> createQueryPool(std::string_view resource_tracking_string,
+                                          QueryPool::Type type,
+                                          uint32_t size) override;
+
   void logImageResourceDetails() override;
 
  private:

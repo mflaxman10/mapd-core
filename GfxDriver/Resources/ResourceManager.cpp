@@ -130,6 +130,10 @@ void ResourceManager::destroyRenderPass(resource_ptr<RenderPass> render_pass) {
   removeResource(unlockResourcePtr(render_pass), ResourceType::kRenderPass);
 }
 
+void ResourceManager::destroyQueryPool(resource_ptr<QueryPool> query_pool) {
+  removeResource(unlockResourcePtr(query_pool), ResourceType::kQueryPool);
+}
+
 const ResourceManager::Stats ResourceManager::getStats() const {
   Stats stats = {};
   for (auto const& resource : resources_) {
@@ -181,6 +185,9 @@ const ResourceManager::Stats ResourceManager::getStats() const {
           break;
         case ResourceType::kRenderPass:
           stats.num_render_passes++;
+          break;
+        case ResourceType::kQueryPool:
+          stats.num_query_pools++;
           break;
       }
     }

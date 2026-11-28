@@ -3250,6 +3250,184 @@ void DBHandler::get_tables_meta(std::vector<TTableMeta>& _return,
   }
 }
 
+namespace {
+
+bool is_geo_sql_type(const SQLTypes type) {
+  // IS_GEO covers the specific types; kGEOMETRY/kGEOGRAPHY are the
+  // generic declarations and must be included for completeness.
+  return IS_GEO(type) || type == kGEOMETRY || type == kGEOGRAPHY;
+}
+
+// Same predicate for the wire enum (view row_desc columns come back as
+// TTypeInfo, not SQLTypeInfo).
+bool is_geo_datum_type(const TDatumType::type t) {
+  return t == TDatumType::POINT || t == TDatumType::LINESTRING ||
+         t == TDatumType::MULTILINESTRING || t == TDatumType::MULTIPOINT ||
+         t == TDatumType::POLYGON || t == TDatumType::MULTIPOLYGON ||
+         t == TDatumType::GEOMETRY || t == TDatumType::GEOGRAPHY;
+}
+
+// hasTableAccessPrivileges variant that loads the object key against an
+// explicitly-given catalog — required when enumerating tables from a
+// catalog other than the session's (the base version always resolves
+// against session_info.getCatalog()).
+bool has_table_access_privileges_for_catalog(
+    const TableDescriptor* td,
+    const Catalog_Namespace::SessionInfo& session_info,
+    const Catalog_Namespace::Catalog& cat) {
+  const auto& user_metadata = session_info.get_currentUser();
+  if (user_metadata.isSuper) {
+    return true;
+  }
+  DBObject dbObject(td->tableName,
+                    td->isView ? ViewDBObjectType : TableDBObjectType);
+  dbObject.loadKey(cat);
+  std::vector<DBObject> privObjects = {dbObject};
+  return td->isView
+             ? SysCatalog::instance().hasAnyPrivileges(user_metadata, privObjects)
+             : SysCatalog::instance().hasAnyTablePrivileges(user_metadata,
+                                                            privObjects);
+}
+
+}  // namespace
+
+void DBHandler::get_geo_catalog_impl(
+    std::vector<TGeoTableInfo>& _return,
+    QueryStateProxy query_state_proxy,
+    const Catalog_Namespace::SessionInfo& session_info,
+    const Catalog_Namespace::Catalog& cat,
+    const std::string& db_name,
+    const bool with_table_locks) {
+  // Copies to avoid dangling pointers if tables drop concurrently.
+  const auto tables = cat.getAllTableMetadataCopy();
+  for (const auto& td : tables) {
+    if (td.shard >= 0) {
+      continue;  // shards are not standalone tables
+    }
+    if (!has_table_access_privileges_for_catalog(&td, session_info, cat)) {
+      continue;
+    }
+
+    TGeoTableInfo info;
+    info.table_name = td.tableName;
+    info.database_name = db_name;
+    info.is_view = td.isView;
+    info.row_count = td.maxRows;
+
+    if (td.isView) {
+      // View output columns come from validating its SQL — the same path
+      // get_tables_meta uses (broken views log + skip). Caveat: the parse
+      // resolves against the session's catalog, so views in OTHER
+      // databases may resolve wrong and be skipped by the catch below.
+      try {
+        TPlanResult parse_result;
+        lockmgr::LockedTableDescriptors locks;
+        std::tie(parse_result, locks) =
+            parse_to_ra(query_state_proxy, td.viewSQL, {}, with_table_locks,
+                        system_parameters_);
+        const auto query_ra = parse_result.plan_result;
+        ExecutionResult ex_result;
+        execute_rel_alg(ex_result,
+                        query_state_proxy,
+                        query_ra,
+                        true,
+                        ExecutorDeviceType::CPU,
+                        -1,
+                        -1,
+                        /*just_validate=*/true,
+                        /*find_push_down_candidates=*/false,
+                        ExplainInfo(),
+                        Executor::UNITARY_EXECUTOR_ID,
+                        /*query_session_id=*/"",
+                        /*query_submitted_time_str=*/"");
+        TQueryResult result;
+        DBHandler::convertData(result, ex_result, query_state_proxy, true, -1, -1);
+        for (const auto& col : result.row_set.row_desc) {
+          if (col.is_physical || !is_geo_datum_type(col.col_type.type)) {
+            continue;
+          }
+          TGeoColumnInfo gc;
+          gc.col_name = col.col_name;
+          gc.col_type = col.col_type;
+          gc.srid = col.col_type.scale;
+          info.geo_cols.push_back(std::move(gc));
+        }
+      } catch (std::exception& e) {
+        LOG(WARNING) << "get_geo_catalog: Ignoring view " << db_name << "."
+                     << td.tableName << ": " << e.what();
+        continue;
+      }
+    } else {
+      const auto col_descriptors =
+          cat.getAllColumnMetadataForTable(td.tableId, false, true, false);
+      const auto deleted_cd = cat.getDeletedColumn(&td);
+      for (const auto cd : col_descriptors) {
+        if (cd == deleted_cd) {
+          continue;
+        }
+        const auto& ti = cd->columnType;
+        if (!is_geo_sql_type(ti.get_type())) {
+          continue;
+        }
+        TGeoColumnInfo gc;
+        gc.col_name = cd->columnName;
+        gc.col_type = ThriftSerializers::type_info_to_thrift(ti);
+        gc.srid = ti.get_output_srid();
+        info.geo_cols.push_back(std::move(gc));
+      }
+    }
+
+    if (!info.geo_cols.empty()) {
+      _return.push_back(std::move(info));
+    }
+  }
+}
+
+void DBHandler::get_geo_catalog(std::vector<TGeoTableInfo>& _return,
+                                const TSessionId& session_id_or_json,
+                                const std::string& database_name) {
+  heavyai::RequestInfo const request_info(session_id_or_json);
+  SET_REQUEST_ID(request_info.requestId());
+  auto stdlog = STDLOG(get_session_ptr(request_info.sessionId()));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
+  auto session_ptr = stdlog.getConstSessionInfo();
+  auto query_state = create_query_state(session_ptr, "");
+  stdlog.setQueryState(query_state);
+  auto execute_read_lock = legacylockmgr::getExecuteReadLock();
+
+  try {
+    if (database_name.empty()) {
+      // Every database the session's user can see — the same RBAC
+      // list get_databases uses, so a superuser gets the union view and a
+      // regular user gets exactly the DBs they hold privileges on.
+      for (const auto& db : SysCatalog::instance().getDatabaseListForUser(
+               session_ptr->get_currentUser())) {
+        if (auto cat = SysCatalog::instance().getCatalog(db.dbName)) {
+          get_geo_catalog_impl(_return,
+                               query_state->createQueryStateProxy(),
+                               *session_ptr,
+                               *cat,
+                               db.dbName);
+        }
+      }
+    } else {
+      auto cat = SysCatalog::instance().getCatalog(database_name);
+      if (!cat) {
+        THROW_DB_EXCEPTION("Database " + database_name + " does not exist.");
+      }
+      get_geo_catalog_impl(_return,
+                           query_state->createQueryStateProxy(),
+                           *session_ptr,
+                           *cat,
+                           database_name);
+    }
+  } catch (const TDBException&) {
+    throw;
+  } catch (const std::exception& e) {
+    THROW_DB_EXCEPTION(e.what());
+  }
+}
+
 void DBHandler::get_users(std::vector<std::string>& user_names,
                           const TSessionId& session_id_or_json) {
   heavyai::RequestInfo const request_info(session_id_or_json);

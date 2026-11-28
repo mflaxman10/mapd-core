@@ -370,6 +370,24 @@ struct TTableMeta {
   11: list<string> col_names;
 }
 
+struct TGeoColumnInfo {
+  1: string col_name;
+  2: common.TTypeInfo col_type;
+  // geo_coords_srid — TTypeInfo.scale for geo types; 0 = unspecified.
+  3: i32 srid;
+}
+
+struct TGeoTableInfo {
+  1: string table_name;
+  2: string database_name;
+  3: bool is_view;
+  4: i64 row_count;
+  5: list<TGeoColumnInfo> geo_cols;
+  // Reserved for a future cheap extent source (fragment stats do not
+  // exist for geo coord arrays today — extents stay caller-side lazy).
+  6: optional list<double> extent_bbox;
+}
+
 struct TTableRefreshInfo {
   1: TTableRefreshUpdateType update_type;
   2: TTableRefreshTimingType timing_type;
@@ -693,6 +711,7 @@ service Heavy {
   list<string> get_physical_tables(1: TSessionId session) throws (1: TDBException e)
   list<string> get_views(1: TSessionId session) throws (1: TDBException e)
   list<TTableMeta> get_tables_meta(1: TSessionId session) throws (1: TDBException e)
+  list<TGeoTableInfo> get_geo_catalog(1: TSessionId session, 2: string database_name = "") throws (1: TDBException e)
   TTableDetails get_table_details(1: TSessionId session, 2: string table_name) throws (1: TDBException e)
   TTableDetails get_table_details_for_database(1: TSessionId session, 2: string table_name, 3: string database_name) throws (1: TDBException e)
   TTableDetails get_internal_table_details(1: TSessionId session, 2: string table_name, 3: bool include_system_columns = true) throws (1: TDBException e)

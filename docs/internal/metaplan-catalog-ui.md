@@ -223,8 +223,12 @@ RBAC-verified), **P1** (keywords/summaries live, Theme+Size+Time facets,
 GPU preview thumbs — real `render_vega` PNGs, see P5 note), **P2**
 (datetime on `/stac/search` verified against fed sentinel items; Items tab
 filter-aware + paged), **P3** (fed panel: status chips + refresh/enable/
-disable/remove/register, `can_manage` gate — harvest-stat surfacing still
-thin). Bonus beyond plan: card thumbs are real GPU renders
+disable/remove/register, `can_manage` gate, harvest stats surfaced:
+`harvested_at`/`collection_count`/`item_count` from the manifest flow
+into `/stac/federation` + panel chips), **P5** (density toggle, popstate
+sync, a11y pass incl. skiplink/aria/focus-visible, content-visibility
+virtualization for >500 cards, `catalog-nav.js` Immerse nav link via the
+login-attrs injection seam). Bonus beyond plan: card thumbs are real GPU renders
 (`/stac/collections/{id}/preview.png`, disk-cached, point+centroid
 families, value-channel quantize), not footprint cartoons.
 

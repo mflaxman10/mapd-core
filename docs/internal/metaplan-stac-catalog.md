@@ -125,15 +125,35 @@ federation privilege — a registered URL is an SSRF oracle otherwise.
 1. **PoC (webserver only)** — `/stac` landing + collections composed from
    existing thrift calls, session-filtered, extent lazy+TTL cache. No
    federation. Verify with `stac-validator` on the rendered JSON.
+   **DONE — live on maraathi; `stac_validator` reports VALID against the
+   STAC 1.0.0 collection schema.**
 2. **Geo metadata RPC** — `get_geo_catalog` thrift call (C++) for bulk
    extents/geo columns; catalog switches to it. RBAC full-view gate.
+   **DONE — deployed on maraathi (`install-render-20261128-geocat`);
+   webserver consumes it with a composed-calls fallback on pre-RPC
+   binaries. RBAC verified: a non-super session sees only its own DB's
+   geo tables (35 → 1), session-DB entries get bare ids, cross-DB get
+   `db.table`.**
 3. **Federation proxy** — registry table, admin write API, proxy-on-read
    normalization + href rewriting, SSRF guard.
+   **MOSTLY DONE — registry (federation.json PoC shortcut), superuser
+   POST/GET/PATCH/DELETE + /refresh, proxy-on-read + `fed:{id}:` merge +
+   href rewriting, headers-as-auth_ref (masked on read), SSRF: https-only
+   default + resolved-IP private deny incl. redirect hops (dev flags:
+   `--stac-federation-allow-http`, `--stac-federation-allow-private`).
+   Open: durable `heavyai.federated_stac` table.**
 4. **Harvest + search + UI** — crawl cache, `/stac/search` across local+fed,
    Immerse catalog page on STAC, federation management UI.
+   **PARTIAL — `/stac/search` now merges fed items (bbox + collections
+   filtering, provenance props). Open: harvest crawl cache, Immerse
+   catalog page, federation management UI.**
 5. **Portolan bridge** — export the served tree to a git-backed Portolan
    catalog (`catalog.json` + collections) for `sand-portolan` publishing —
    the same data visible as a static public catalog.
+   **DONE — `POST /stac/portolan/export` (superuser) writes
+   `data-catalog/portolan/`: catalog.json + `<coll>/collection.json` +
+   dataset items, relative doc links, absolute asset hrefs back at the
+   live API.**
 
 ## Verification
 

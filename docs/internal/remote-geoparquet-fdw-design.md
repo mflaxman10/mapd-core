@@ -1,0 +1,180 @@
+# Design: HeavyConnect over remote GeoParquet — ST-bounded fast reads
+
+Goal: foreign tables backed by **remote GeoParquet** (S3/HTTPS) answer
+spatiotemporally-bounded queries in interactive time, by exploiting the
+indices that already exist inside well-formed files — hive partitions,
+row-group zone maps, bbox covering columns, cell-index columns — instead
+of scanning. Correctness never depends on the index tiers: zone maps only
+skip provably-disjoint data and exact predicates always re-verify.
+
+## Non-goals
+
+- Writing GeoParquet in the FDW path (writes stay in import/export tooling;
+  the layout contract below constrains what we produce, not the scan path).
+- Replacing `S3SelectDataWrapper` — it survives for CSV-ish text tables but
+  is the wrong tool for parquet (per-scanned-byte cost, no zone maps, no
+  geometry semantics).
+- GeoArrow-native geometry encoding in v1 — WKB decode cost is acceptable
+  until arrow-cpp geoarrow support matures; the design does not depend on it.
+- A distributed cache tier — the NVMe region cache is per-node.
+
+## Current state — inventory and gaps
+
+Existing bones in `DataMgr/ForeignStorage/`:
+
+- Parquet FDW stack: `ParquetDataWrapper`, `LazyParquetChunkLoader`,
+  `TypedParquetStorageBuffer`, per-type encoders incl.
+  `ParquetGeospatialImportEncoder` (WKB → heavydb geometry).
+- S3 transport: `ee/FileReaderS3`, `ee/ParquetS3FileSystem`, `ee/S3Utils`.
+- Cache tier: `CachingForeignStorageMgr`, `ForeignStorageCache`,
+  `FileRegions` (byte-region bookkeeping — currently text-file oriented).
+- Raster analog: `ee/RasterDataWrapper` for remote COGs.
+- GDAL vendored via `scripts/common-functions.sh`.
+
+Confirmed gaps (as of writing):
+
+1. **No GeoParquet awareness** — the `geo` key-value metadata (CRS,
+   encoding, bbox covering) is never parsed; geometry arrives as opaque
+   binary unless re-encoded.
+2. **No filter pushdown into the FDW scan** — spatial/temporal predicates
+   evaluate after full row-group materialization.
+3. **No row-group pruning by statistics** — parquet zone maps are invisible
+   to the planner; every referenced row group is fetched.
+4. **`FileRegions` granularity is text-file rows**, not parquet row groups,
+   so the cache can't pin "row group 7 of file X".
+
+## Architecture — four planes
+
+### 1. Data-layout plane (write-time contract)
+
+Fast remote reads are mostly layout. Contract for any GeoParquet intended
+for remote query — binding on files *we* produce (Portolan/ARD exports,
+mirrored rewrites), aspirational for third-party files:
+
+- **GeoParquet 1.1**: `geo` metadata, `"encoding": "WKB"`, and a bbox
+  covering struct column (`bbox.xmin/ymin/xmax/ymax`) declared in
+  `"covering"` — makes every row group self-indexing.
+- **Spatially sorted** (Hilbert or quadkey order) before write. Row groups
+  then carry tight min/max zones. This alone is the difference between
+  pruning 95% vs 5% of row groups.
+- **Hive partitioning** beyond ~1GB: `tile=<quadkey-prefix>/` or
+  `dt=<date>/` prefixes (mirroring Overture's `theme=/type=` layout) —
+  partition pruning eliminates whole files before footers are read.
+- **Time as a first-class column** (`datetime`, sorted within spatial
+  tiles) so row-group stats double as a temporal zone map.
+- Row groups ~64–256MB uncompressed / 50k–500k rows — big enough for
+  range-read efficiency, small enough for meaningful pruning.
+- For billion-row point datasets: an **`h3_cell`/`quadkey` column** (tier-3
+  index, below).
+
+### 2. Index plane — "remote indices" in three tiers
+
+**Tier 1 — dataset/file index: the STAC catalog** (already built in
+heavyai/webserver). Collections carry bbox + datetime extents; assets point
+at specific files/partitions. Answers "*which files could possibly match*"
+without network. Extension: foreign tables register as collections with
+`via:heavyconnect` provenance keywords (the `COMMENT ON TABLE` provenance
+machinery is the carrier); per-file extents live in collection `summaries`
+or a sidecar manifest so file selection is a local lookup.
+
+**Tier 2 — footer zone-map cache (the new piece).** Parquet footers are the
+remote index already inside every well-formed file; the trick is not
+re-fetching them per query. Persistent cache inside heavydb:
+
+```
+table: heavyai.parquet_footer_cache
+key:   (url, etag | last-modified)
+rows:  per row-group {
+         row_group_idx, byte_offset, compressed_size, row_count,
+         bbox xmin/ymin/xmax/ymax,      -- from covering col stats
+         datetime min/max,              -- when present
+         column_stats_json              -- remaining stats, passthrough
+       }
+```
+
+Populated lazily on first touch (tail probe + footer range read — two HTTP
+requests per file), etag-invalidated. At query time, row-group selection is
+a **local relational scan** — zero network in the pruning loop.
+
+**Tier 3 — in-file cell index columns.** For point-heavy datasets even zone
+maps saturate; the layout contract adds `h3_cell`/`quadkey`. heavydb
+computes the covering cell set for the query envelope locally (pure math)
+and pushes `h3_cell IN (...)` as a zone-map/equality predicate — pruning
+*within* row groups via page-level statistics. This is what keeps
+Overture-scale data interactive.
+
+### 3. Execution plane — the pushdown pipeline
+
+Query flow for
+`SELECT ... FROM ft_x WHERE ST_Intersects(geom, env) AND datetime BETWEEN ...`:
+
+```
+planner extracts spatial/temporal predicates on the foreign table
+  → scan node receives PushDownExpr {column → envelope/interval}
+  → ParquetDataWrapper consults footer cache; row groups whose zone
+    maps are provably disjoint are dropped
+  → surviving row groups fetched by HTTP range read, parallel, through
+    FileReaderS3; adjacent survivors coalesced into single range reads
+    (range latency ~30–80ms dominates — coalescing + parallelism matter
+    more than bandwidth)
+  → byte regions cached locally: FileRegions generalized to row-group
+    granularity, key (url, etag, byte_range), LRU on NVMe — repeat
+    queries never re-download
+  → decode: WKB via existing ParquetGeospatialImportEncoder path;
+    scalars through the in-place encoders
+  → exact ST predicates re-verify rows (zone maps are conservative —
+    correct by construction)
+```
+
+heavydb-internal changes by component:
+
+| Component | Change |
+|---|---|
+| `ParquetDataWrapper` | parse `geo` kv-metadata; accept `PushDownExpr`; prune against footer-cache zone maps |
+| `ParquetFooterCache` (new) | internal table + lazy populate + etag invalidation; reuse `ForeignStorageCache` infra |
+| `FileRegions` | generalize to byte ranges of parquet row groups (already byte-offset based — small extension) |
+| `LazyParquetChunkLoader` | row-group-level lazy loading keyed by the pruned set |
+| scan/optimizer seam | minimal protocol passing spatial intersector + interval constraints down through `ForeignDataWrapper::scan` |
+| arrow/parquet-cpp | upgrade to current release — page index, DELTA encodings, bloom filters, async ranged-read IO with coalescing (`arrow::io::RandomAccessFile` over S3) |
+| GDAL | 3.10/3.11+: its Parquet driver reads GeoParquet 1.1 with bbox-covering spatial filtering — roles: reference impl for covering-metadata parsing, validation/QA of files we write, writer side for our own exports. Not the runtime scan path. |
+
+### 4. Serving plane
+
+- Foreign tables surface as STAC collections (`via:heavyconnect` keyword);
+  existing preview pipeline works unchanged once rows materialize —
+  thumbnails for remote datasets with zero copy.
+- Federation composes: a peer catalog advertising GeoParquet assets →
+  register → query; the STAC extent is the tier-1 index for free.
+
+## Layout quality caveat
+
+Zone-map quality is a function of write-time sort order. Third-party files
+we don't control — including Overture, which is not Hilbert-sorted within
+types — prune poorly. Degradation is graceful (more row groups fetched,
+never wrong answers), but the mitigation for hot datasets is
+**mirror-and-rewrite** into our own layout on our own bucket — a one-pass
+GDAL/DuckDB job per refresh.
+
+## Phasing
+
+1. **Layout contract + registration tooling** — scripts/config only: write
+   exports to the contract (GDAL CLI suffices), register existing remote
+   parquet (Overture divisions/buildings) as foreign tables today, catalog
+   them. Correctness immediate; partial perf via partition pruning.
+2. **Footer cache + zone-map pruning** — the core C++ win; this is where
+   "quick response given ST bounds" is actually decided.
+3. **Row-group region cache** — NVMe tiering for repeat/interactive loads.
+4. **Cell-index columns + bloom filters** — billion-row datasets; needs the
+   arrow upgrade.
+5. **GeoArrow native** — drops WKB decode (~30–40% of scan CPU on
+   geometry-heavy scans); adopt when arrow-cpp support matures.
+
+## Verification approach
+
+- Correctness: queries over FT vs the same data imported natively must
+  match exactly — zone-map pruning is skip-only, but the harness catches
+  stats edge cases (null stats, NaN bboxes, antimeridian).
+- Perf harness: fixed ST-bounded query set against a spatially-sorted
+  reference dataset; measure bytes-fetched and wall time per phase gate.
+  Bytes-fetched is the honest metric — it isolates pruning quality from
+  network weather.

@@ -238,6 +238,7 @@ function install_required_ubuntu_packages() {
       libgoogle-perftools-dev \
       libiberty-dev \
       libicu-dev \
+      libjpeg-turbo8-dev \
       liblzma-dev \
       libmd-dev \
       libncurses5-dev \

@@ -218,6 +218,17 @@ with Linear's restraint:
 
 ## Phases + acceptance bars
 
+Shipped on maraathi (`/catalog/`, webserver `110f113`): **P0** (deployed,
+RBAC-verified), **P1** (keywords/summaries live, Theme+Size+Time facets,
+GPU preview thumbs — real `render_vega` PNGs, see P5 note), **P2**
+(datetime on `/stac/search` verified against fed sentinel items; Items tab
+filter-aware + paged), **P3** (fed panel: status chips + refresh/enable/
+disable/remove/register, `can_manage` gate — harvest-stat surfacing still
+thin). Bonus beyond plan: card thumbs are real GPU renders
+(`/stac/collections/{id}/preview.png`, disk-cached, point+centroid
+families, value-channel quantize), not footprint cartoons.
+
+
 | Phase | Ships | Acceptance |
 |---|---|---|
 | **P0 — shell + browse** | `catalog-ui/` scaffold, top bar, card grid w/ footprint thumbs, facet rail (source/type/geo/text) w/ live counts, overview map, detail drawer skeleton, auth redirect, deploy recipe | On maraathi: logged-in user sees ≥35 collections, filters work, admin vs non-super shows different local sets (RBAC visibly honored) |

@@ -107,8 +107,6 @@ GeoParquetMetadata parseGeoParquetMetadata(
   return out;
 }
 
-}  // namespace foreign_storage
-
 int epsg_from_projjson_crs(const std::string& crs_json) {
   if (crs_json.empty()) {
     return 0;
@@ -124,3 +122,5 @@ int epsg_from_projjson_crs(const std::string& crs_json) {
   }
   return 0;
 }
+
+}  // namespace foreign_storage

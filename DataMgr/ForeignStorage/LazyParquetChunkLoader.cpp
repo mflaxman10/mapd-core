@@ -1698,11 +1698,23 @@ MaxRowGroupSizeStats validate_column_mapping_and_row_group_metadata(
           auto stats = column_chunk->statistics();
           bool is_all_nulls = stats->null_count() == column_chunk->num_values();
           bool is_list = is_valid_parquet_list_column(file_metadata->schema()->Column(i));
+          // Opaque binary columns (BYTE_ARRAY / FIXED_LEN_BYTE_ARRAY with no
+          // logical type — GeoParquet WKB geometry being the common case) can
+          // never carry min/max statistics: the sort order is undefined for
+          // them, so no writer emits them. Requiring stats here makes every
+          // WKB-bearing GeoParquet file unqueryable regardless of writer.
+          // Exempting them degrades row-group pruning for that column only —
+          // never correctness — matching the all-nulls and list exemptions.
+          const auto* col_schema = file_metadata->schema()->Column(i);
+          bool is_opaque_binary =
+              col_schema->logical_type()->is_none() &&
+              (col_schema->physical_type() == parquet::Type::BYTE_ARRAY ||
+               col_schema->physical_type() == parquet::Type::FIXED_LEN_BYTE_ARRAY);
           // Given a list, it is possible it has no min or max if it is comprised
           // only of empty lists & nulls. This can not be detected by comparing
           // the null count; therefore we afford list types the benefit of the
           // doubt in this situation.
-          if (!(stats->HasMinMax() || is_all_nulls || is_list)) {
+          if (!(stats->HasMinMax() || is_all_nulls || is_list || is_opaque_binary)) {
             contains_metadata = false;
           }
         }

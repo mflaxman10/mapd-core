@@ -182,3 +182,33 @@ call sites grep-visible in ImportExport/ThriftHandler/Parser; needs gdb or
 targeted logging to locate). UNRESOLVED.
 Note: the kerchunk-refs production shape needs NO patch — refs files are
 local, chunks resolve inside GDAL.
+
+## 2026-11-29 band-ordering root cause (RESOLVED with mitigation)
+
+Three layered facts, empirically established with constant-value probe bands
+(b02=100, b04=200, b08=300):
+
+1. **zarr array enumeration order is host-filesystem-dependent** — GDAL zarr v2
+   enumerates arrays in directory readdir() order, not alphabetically and not
+   insertion order. heavydb's import log showed `_b08, _b02, _b04` for a store
+   created as b02,b04,b08. Enumeration order can differ across systems and even
+   across copies of the same store (scp -r reorders). macOS APFS happened to
+   enumerate alphabetically in local tests — do not trust local ordering tests.
+2. **Detected band names are underscore-prefixed**: array `b02` becomes `_b02`
+   (zarr subdataset path `/b02` gets `/`→`_` sanitized). This is the source of
+   the "name mismatch (got '_b01', expected 'b01')" warnings in EOPF imports.
+3. **COPY maps bands to table columns positionally** in enumeration order —
+   hence wrong values per column whenever readdir order ≠ column order.
+
+### MITIGATION — always specify raster_import_bands
+```
+COPY t FROM '/path/scene.zarr' WITH (
+  source_type='raster_file',
+  raster_import_bands='_b02,_b03,_b04,_b08'   -- underscore-prefixed, in exact column order
+);
+```
+Verified: explicit selection yields correct deterministic mapping (b02 col = 100,
+b04 = 200, b08 = 300). NOTE: must use the underscore-prefixed detected names —
+bare `b02` errors with "not found in the input raster file". Production scene
+pipeline MUST always generate the COPY with explicit raster_import_bands; never
+rely on default enumeration.

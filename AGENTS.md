@@ -58,13 +58,15 @@ End-to-end validation details live in `GEOZARR_RASTER_HANDOFF.md`. Core facts:
   (patch applied on host 2026-11-29 in `Utils/DdlUtils.cpp` — port status
   tracked in handoff).
 
-## Band-to-column mapping is POSITIONAL
+## Band mapping: ALWAYS use raster_import_bands explicitly
 
-COPY assigns GDAL-enumerated band subdatasets to table columns by position,
-not by name — zarr array enumeration order is not alphabetical and heavydb
-imports positionally even when it warns about name mismatches. After first
-import of any new scene layout, probe actual values per column and adjust
-the CREATE TABLE column order to match GDAL enumeration order.
+zarr array enumeration order is host-filesystem-dependent (readdir order,
+neither alphabetical nor insertion order — differs across systems/copies).
+Detected band names are underscore-prefixed (`/b02` -> `_b02`). COPY maps
+bands to table columns POSITIONALLY in enumeration order, so default imports
+silently permute band data. Mitigation (verified): always COPY with
+`raster_import_bands='_b02,_b04,...'` in exact column order using the
+underscore-prefixed names. Never rely on default enumeration.
 
 ## Operational traps
 

@@ -178,3 +178,82 @@ GDAL/DuckDB job per refresh.
   reference dataset; measure bytes-fetched and wall time per phase gate.
   Bytes-fetched is the honest metric — it isolates pruning quality from
   network weather.
+
+---
+
+## Addendum: native WKB decode — the throughput-critical core (phase 2 prerequisite)
+
+Found while grounding the live-link work (2026-11-29): heavydb's parquet
+geo support was built for **WKT-in-string-columns**. Every existing WKB
+path — scan and import alike — is OGR-mediated
+(`Geospatial/Types.cpp: createFromWkbView → OGRGeometryFactory::createFromWkb`).
+For scan throughput on geometry-heavy files this is the dominant cost,
+not I/O.
+
+### Why OGR is the wrong shape for the scan hot loop
+
+The OGR roundtrip per row is: allocate an `OGRGeometry` object tree
+(heap nodes per ring/point sequence, virtual dispatch per type), walk
+the WKB once to build it, walk the object tree again to extract
+coordinates into heavydb's buffers, then destroy the tree. Two
+traversals + allocation churn per row, single-threaded latency
+dominated by malloc, not bytes.
+
+heavydb's physical geometry storage is **decomposed sub-columns** — a
+flat `coords` double array, `bounds` (4 doubles), ring/line sizes,
+poly ring counts. WKB's wire layout is nearly the same shape: polygon
+rings are contiguous little-endian double runs separated only by count
+prefixes. A native decoder can therefore be **single-pass,
+zero-allocation in the loop**:
+
+```
+per row:
+  read endianness byte + type word (fixed 5-byte header)
+  switch(type):
+    POINT:      append 2 doubles; bounds = the point
+    LINESTRING: read count; bulk-copy count*2 doubles; line size = count
+    POLYGON:    per ring: read count; bulk-copy; ring size append
+    MULTI*:     recurse over members sharing the row's buffers
+  bounds min/max accumulated inline during the copies
+```
+
+- Little-endian WKB on x86 (the overwhelmingly common case — geopandas,
+  GDAL, duckdb all default to it) makes each ring copy a **memcpy plus
+  a running min/max** — memory-bandwidth speed, hundreds of MB/s/core.
+- Big-endian rows (legal but rare) take a byte-swap branch per double;
+  correct, slower, never wrong.
+- Z/M ordinates: GeoParquet 1.1 practice is XY-only for most holdings,
+  but the type word carries the dimensionality — stride handling is a
+  constant, not a redesign.
+- Output buffers are the chunk's own column buffers — no per-row
+  allocation at all beyond the amortized buffer growth.
+
+Expected gap versus OGR: conservatively 3–10× on polygon-heavy scans,
+more on point clouds (where per-row fixed costs dominate entirely).
+
+### Correctness posture
+
+WKB is a dead-simple format — the risk is not complexity but edge
+coverage: empty geometries, empty rings, multi-type heterogeneity,
+endianness mix within a file, NaN coordinates, truncated/corrupt rows
+(must fail the row, not the scan). The decoder is exactly the kind of
+component that should be built **standalone-first with a fuzz-ish test
+corpus** — round-trip against OGR's parser as the reference oracle on
+real files (Overture, geopandas output, our own mirrors) — before the
+scan path integration, which is then mechanical:
+
+1. `geo` kv-metadata parse (gap 1) feeds encoding detection.
+2. `ParquetGeospatialEncoder` gains a WKB branch selected by that
+   metadata — WKT path untouched, no regression surface for
+   string-column geo.
+3. Validation: `geos_validate_wkb`-equivalent checks only under the
+   existing `geo_validate_geometry` table option; default is trust
+   (validation is per-row cost the format rarely justifies).
+
+### What this buys beyond scan speed
+
+The same decoder is the import-path win too — GeoParquet imports
+currently pay the same OGR tax. One component, two hot paths.
+And it is the prerequisite for everything downstream in the execution
+plane: pruning only matters when decode isn't the bottleneck anyway,
+so this sequences strictly before the pushdown work in gap 4.

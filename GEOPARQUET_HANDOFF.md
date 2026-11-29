@@ -427,3 +427,29 @@ helper-refactor/fold fixes + SRID leniency hunk`. KEY LEARNINGS:
   typed GEOMETRY columns + flat bbox columns. livelink users should write
   spatial literals as ST_GeomFromText(wkt, 0) until column SRIDs carry
   real EPSG codes (see CRS coherence user-facing rule above).
+
+
+## 2026-11-29 — v2 ADOPTION STARTED: first production v2 foreign table live
+- Inventory: exactly ONE v2 mirror exists in prod s3 — lemgo landuse
+  (system/livelink-mirror/v2/private/tenant/lemgo/lemgo-parcels/v2026-11-06.r1/
+  files/landuse.parquet, 1594 rows, 1 rowgroup, WKB encoding, PROJJSON crs,
+  flat bbox DOUBLE cols). All existing prod foreign tables (livelink_test_landuse,
+  livelink_mirror_test, livelink_test_landuse2) still point at v1 TEXT-geometry
+  mirrors — they can never inject (see mechanism notes: bare-RexInput requirement
+  + per-row WKT parse cost dominates).
+- CREATED livelink_mirror_landuse_v2 on prod (server livelink_test_landuse2_server,
+  s3 firescore-data us-west-1): geom GEOMETRY(MULTIPOLYGON) ENCODING NONE + bbox cols.
+  VALIDATED: count 1594, non-null geoms 1594, ST_DWithin(pt,1000.0)=163,
+  reversed=163, selective-window ST_Intersects=15, impossible window=0 in 6ms
+  (vs ~120ms scan path — injection fires in prod: even single-rowgroup files
+  prune when the window falls outside the rowgroup bbox-stat extent).
+- v1 tables left in place untouched; consumers migrate by pointing at the v2
+  table name. firescore-api is generic — no api-side change needed.
+- MIRROR WRITER analysis (api.py ~3143): iter_batches(batch_size=50000) +
+  write_table per batch → files >50k rows get multiple rowgroups automatically.
+  CAVEAT: pruning effectiveness requires spatial clustering of rows — mirror
+  writes preserve source-file row order, so benefit depends on source ordering.
+  No sort is applied; if pruning matters for a dataset, sort by bbox/hilbert
+  at mirror time (future work, ties into gap 4).
+- pyarrow S3 footnote: S3FileSystem paths need bucket prefix
+  ("firescore-data/system/...") else 301s with misleading bucket parse.

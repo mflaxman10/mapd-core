@@ -364,6 +364,7 @@ void Executor::update_extension_modules(bool update_runtime_modules_only) {
       case Executor::ExtModuleKinds::template_module:
       case Executor::ExtModuleKinds::rt_geos_module:
       case Executor::ExtModuleKinds::rt_h3_module:
+      case Executor::ExtModuleKinds::rt_dggs_module:
       case Executor::ExtModuleKinds::rt_libdevice_module: {
         return read_llvm_module_from_bc_file(source, getContext());
       }
@@ -426,6 +427,7 @@ void Executor::update_extension_modules(bool update_runtime_modules_only) {
     update_module(Executor::ExtModuleKinds::rt_geos_module);
 #endif
     update_module(Executor::ExtModuleKinds::rt_h3_module);
+    update_module(Executor::ExtModuleKinds::rt_dggs_module, true);
     // load-time modules, these are optional:
     update_module(Executor::ExtModuleKinds::udf_cpu_module, true);
 #ifdef HAVE_CUDA

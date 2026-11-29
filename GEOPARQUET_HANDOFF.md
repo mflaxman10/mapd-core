@@ -145,3 +145,28 @@ SRID 4326 — projected-CRS predicates should use ST_GeomFromText(wkt, 0) or
 ST_SetSRID literals; (2) INSERT VALUES with geo literal unsupported in this
 build (OTHER_FUNCTION) — use COPY. Spatial filtering on remote geoparquet
 is empirically validated end-to-end as of build11.
+
+## Gap 4 spatial: Path B validated; user decision = B now + A incrementally
+- Fork: (A) engine-native struct-leaf flattening + planner rewrite vs
+  (B) mirror normalization writing FLAT bbox_xmin/xmax/ymin/ymax float columns.
+  User chose both: B now, A incrementally. Feasibility seam for A confirmed:
+  schema.getParquetColumnIndex(col_id) already abstracts column->leaf mapping,
+  metadata scan iterates leaves directly (LazyParquetChunkLoader.cpp:1705).
+- VALIDATED: flat double bbox columns in parquet DO fragment-prune end-to-end
+  on the shipped build11 binary. prune_bbox2 (10 row groups x 1M rows, ~1200
+  chars junk/row, row-group-correlated bbox zones): impossible-value probe
+  (bbox_xmin <= -100.1) -> 8-29ms even cold-first-run; full scans take minutes
+  (12GB decoded). Scalar skipFragment machinery is type-agnostic for fp columns
+  with stats — no exemptions or engine work needed.
+- CAVEAT correction to earlier 450x claim: the original prune_big val=42-vs->=0
+  measurement was partly confounded (JIT compile + cold metadata scan inflated
+  the 9769ms full-scan figure). Warm full scans of small files are fast; use
+  scan-cost-dominated files + impossible-value probes, and note heavydb result
+  cache means identical repeated queries measure nothing (vary constants).
+- NEXT: extend firescore-api mirror pipeline (parquet/ensure) to append flat
+  bbox columns computed per batch via shapely.bounds when the file has a geo
+  column — then spatial pruning works with explicit SQL quals today; webserver
+  can inject bbox quals for spatial filters until Path A planner rewrite lands.
+  Endpoint lives in the firescore-api service on maraathi port 6275 (source
+  location unconfirmed — NOT in firescore_backend/app; process predates patch,
+  needs rediscovery next session).

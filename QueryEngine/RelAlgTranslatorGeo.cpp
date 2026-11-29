@@ -1332,8 +1332,20 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
 
   if (func_resolve(
           rex_function->getName(), "ST_XMin"sv, "ST_YMin"sv, "ST_XMax"sv, "ST_YMax"sv)) {
-    // If type has bounds - use them, otherwise look at coords
-    if (arg_ti.has_bounds()) {
+    // If type has bounds - use them, otherwise look at coords. The bounds
+    // specialization is only valid when the operand expanded into physical
+    // geo column parts, in which case the trailing geoarg is the stored
+    // DOUBLE[] bounds array. Computed geo expressions (e.g. DGGS cell
+    // boundary constructors behind views) carry bounds metadata in their
+    // type but expand to a bare geometry expression instead; binding that
+    // to the _Bounds UDF (which expects DOUBLE[]) fails at runtime with
+    // "Could not bind ST_XMin_Bounds(GEOMETRY...)". Detect the mismatch and
+    // fall through to the coords-based path.
+    const bool have_physical_bounds =
+        arg_ti.has_bounds() && !geoargs.empty() &&
+        geoargs.back()->get_type_info().is_array() &&
+        geoargs.back()->get_type_info().get_subtype() == kDOUBLE;
+    if (have_physical_bounds) {
       // Only need the bounds argument, discard the rest
       geoargs.erase(geoargs.begin(), geoargs.end() - 1);
 

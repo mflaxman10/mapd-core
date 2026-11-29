@@ -1342,8 +1342,9 @@ namespace {
 // Extract all coordinate pairs from a WKT literal and return extent as
 // {xmin, ymin, xmax, ymax}. WKT coordinate sequences are always x-y pairs,
 // so a pairwise scan of every number in the literal is sufficient for a
-// bounding box regardless of geometry type. Returns false if fewer than
-// two ordinate pairs are found.
+// bounding box regardless of geometry type. Returns false if not even one
+// full ordinate pair is found (a single pair is a valid degenerate extent,
+// e.g. for POINT literals).
 bool wkt_extent(const std::string& wkt, double* ext) {
   std::vector<double> nums;
   const char* p = wkt.c_str();
@@ -1359,7 +1360,7 @@ bool wkt_extent(const std::string& wkt, double* ext) {
     }
     ++p;
   }
-  if (nums.size() < 4) {
+  if (nums.size() < 2) {
     return false;
   }
   ext[0] = ext[2] = nums[0];
@@ -1368,7 +1369,7 @@ bool wkt_extent(const std::string& wkt, double* ext) {
     ext[0] = std::min(ext[0], nums[i]);
     ext[2] = std::max(ext[2], nums[i]);
     ext[1] = std::min(ext[1], nums[i + 1]);
-    ext[3] = std::max(ext[1 + 2], nums[i + 1]);
+    ext[3] = std::max(ext[3], nums[i + 1]);
   }
   return true;
 }

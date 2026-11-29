@@ -39,6 +39,33 @@ DATASETS = {
         "time_coord": "time", "grid": "latlon",
         "vars": {"temperature_2m": "2m temperature", "precipitation_surface": "surface precip"},
     },
+    "gefs-analysis": {
+        "bucket": "dynamical-noaa-gefs", "prefix": "noaa-gefs-analysis/v0.1.2.icechunk",
+        "region": "us-west-2", "group": None,
+        "time_coord": "time", "grid": "latlon",
+        "vars": {"temperature_2m": "2m temperature", "precipitation_surface": "surface precip"},
+    },
+    "imerg-analysis": {
+        "bucket": "dynamical-nasa-imerg", "prefix": "nasa-imerg-analysis-late/v0.1.0.icechunk",
+        "region": "us-west-2", "group": None,
+        "time_coord": "time", "grid": "latlon",
+        "vars": {"precipitation_surface": "half-hourly precipitation"},
+    },
+    # forecast cubes: time structure is init_time x lead_time rather than a
+    # single time axis. mean mode extracts the operational forecast: latest
+    # init_time <= window start, valid-time window [t0-init, t1-init].
+    "ecmwf-aifs-single": {
+        "bucket": "dynamical-ecmwf-aifs-single", "prefix": "ecmwf-aifs-single-forecast/v0.1.0.icechunk",
+        "region": "us-west-2", "group": None,
+        "time_coord": "lead_time", "grid": "latlon", "time_structure": "forecast",
+        "vars": {"temperature_2m": "2m temperature", "precipitation_surface": "surface precip"},
+    },
+    "dwd-icon-eu": {
+        "bucket": "dynamical-dwd-icon-eu", "prefix": "dwd-icon-eu-forecast-5-day/v0.2.0.icechunk",
+        "region": "us-west-2", "group": None,
+        "time_coord": "lead_time", "grid": "latlon", "time_structure": "forecast",
+        "vars": {"temperature_2m": "2m temperature", "precipitation_surface": "surface precip"},
+    },
     # NEX-GDDP-CMIP6 downscaled projections — carbonplan virtual icechunk store.
     # Group path selects model/scenario, e.g. "GISS-E2-1-G/ssp245". Daily data.
     # Virtual chunks live in s3://nex-gddp-cmip6/ (anonymous netcdf).
@@ -102,7 +129,25 @@ def main():
 
     ds = open_store(spec, group_override=a.group)
     tc = spec["time_coord"]
-    sub = ds.sel({tc: slice(t0, t1)})
+    if spec.get("time_structure") == "forecast":
+        if a.mode != "mean":
+            raise RuntimeError(f"{a.dataset} is a forecast cube (init_time x lead_time) -- "
+                               "only mean mode is meaningful for forecasts")
+        # operational-forecast semantics: latest init <= window start, then
+        # lead times whose valid time (init + lead) falls in [t0, t1].
+        inits = ds["init_time"].values
+        t0np = np.datetime64(t0)
+        valid = inits[inits <= t0np]
+        init = valid.max() if len(valid) else inits.min()
+        lead0 = t0np - init
+        lead1 = np.datetime64(t1) - init
+        sub = ds.sel(init_time=init).sel({tc: slice(lead0, lead1)})
+        print(f"forecast init {str(init)[:19]}, lead window {lead0}..{lead1}, "
+              f"{sub.sizes.get(tc, 0)} leads", file=sys.stderr)
+        if sub.sizes.get(tc, 0) == 0:
+            raise RuntimeError("empty lead-time selection: window does not overlap the forecast range")
+    else:
+        sub = ds.sel({tc: slice(t0, t1)})
 
     if spec["grid"] == "latlon":
         latc = spec.get("lat_coord", "latitude")

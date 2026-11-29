@@ -23,8 +23,8 @@ import icechunk
 DATASETS = {
     "era5": {
         "bucket": "earthmover-icechunk-era5", "prefix": "icechunkV2",
-        "region": "us-east-1", "group": "spatial",
-        "time_coord": "time", "grid": "latlon",
+        "region": "us-east-1", "group": "single/temporal",
+        "time_coord": "valid_time", "grid": "latlon",
         "vars": {"t2m": "2m temperature", "tp": "total precipitation"},
     },
     "hrrr-analysis": {
@@ -40,7 +40,7 @@ def open_store(spec):
                                   region=spec["region"], anonymous=True)
     repo = icechunk.Repository.open(storage)
     ds = xr.open_zarr(repo.readonly_session("main").store, consolidated=False,
-                      group=spec["group"])
+                      group=spec["group"], chunks=None)
     return ds
 
 def convert_units(da):
@@ -60,7 +60,7 @@ def main():
     p.add_argument("--bbox", required=True, help="west,south,east,north")
     p.add_argument("--time", required=True, help="start,end ISO")
     p.add_argument("--vars", required=True, help="comma list")
-    p.add_argument("--mode", default="mean", choices=["mean", "timeseries"])
+    p.add_argument("--mode", default="mean", choices=["mean", "timeseries", "climatology"])
     p.add_argument("--out", required=True)
     p.add_argument("--name", default=None)
     a = p.parse_args()
@@ -81,7 +81,14 @@ def main():
         latc, lonc = "latitude", "longitude"
         # earthmover era5 lat descending; slice accordingly
         lat0, lat1 = (north, south) if sub[latc].values[0] > sub[latc].values[-1] else (south, north)
-        sub = sub.sel({latc: slice(lat0, lat1), lonc: slice(west, east)})
+        # longitude convention normalization: datasets may be 0..360 rather than +-180.
+        lons = sub[lonc].values
+        w, e = west, east
+        if float(lons.min()) >= 0.0 and w < 0.0:
+            w, e = w + 360.0, e + 360.0
+        sub = sub.sel({latc: slice(lat0, lat1), lonc: slice(w, e)})
+        if sub.sizes.get(lonc, 0) == 0:
+            raise RuntimeError(f"empty longitude selection: bbox {west},{east} vs dataset lon range {float(lons.min())}..{float(lons.max())}")
     else:
         # lambert: need x/y window covering bbox. compute in spherical-lambert grid coords.
         import pyproj
@@ -105,8 +112,12 @@ def main():
             print(f"SKIP {v}: not in dataset", file=sys.stderr); continue
         da = sub[v]
         da = convert_units(da)  # xarray already decoded CF scale/offset at open
+        # compute() the small spatial subset FIRST, then aggregate in memory —
+        # lazy groupby/resample graphs over icechunk stores are pathologically slow.
         if a.mode == "mean":
             agg = da.mean(dim=tc).compute()
+        elif a.mode == "climatology":
+            agg = da.compute().groupby(f"{tc}.month").mean(dim=tc)
         else:
             agg = da.compute()
         out[v] = agg
@@ -123,12 +134,23 @@ def main():
             inv = pyproj.Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
             lon2d, lat2d = inv.transform(xx, yy)
     else:
-        lon2d, lat2d = np.meshgrid(sub["longitude"].values, sub["latitude"].values)
-    base = {"lon": lon2d.ravel(), "lat": lat2d.ravel()}
-    for v, agg in out.items():
-        vals = agg.values
-        if a.mode == "mean":
-            base[v] = vals[0].ravel() if vals.ndim == 3 else vals.ravel()
+        xlon = sub["longitude"].values
+        xlon = np.where(xlon > 180.0, xlon - 360.0, xlon)
+        lon2d, lat2d = np.meshgrid(xlon, sub["latitude"].values)
+    if a.mode == "climatology":
+        # xarray groupby puts month first: agg is (12, y, x); ravel() is month-slowest,
+        # matching np.repeat(month, npix) row ordering below.
+        npix = lon2d.size
+        base = {"lon": np.tile(lon2d.ravel(), 12), "lat": np.tile(lat2d.ravel(), 12),
+                "month_num": np.repeat(np.arange(1, 13), npix)}
+        for v, agg in out.items():
+            base[v] = agg.values.ravel()
+    else:
+        base = {"lon": lon2d.ravel(), "lat": lat2d.ravel()}
+        for v, agg in out.items():
+            vals = agg.values
+            if a.mode == "mean":
+                base[v] = vals[0].ravel() if vals.ndim == 3 else vals.ravel()
     df = pd.DataFrame(base)
     pq = f"{a.out}/{name}.parquet"
     df.to_parquet(pq, index=False)
@@ -147,20 +169,27 @@ def main():
         root.create_array("y", data=ys_reg)
         wkt = 'PROJCS["lcc-wgs84-contract",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["standard_parallel_1",38.5],PARAMETER["standard_parallel_2",38.5],PARAMETER["latitude_of_origin",38.5],PARAMETER["central_meridian",-97.5],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1]]'
     else:
-        root.create_array("x", data=sub["longitude"].values.astype("float64"))
+        xout = sub["longitude"].values.astype("float64")
+        xout = np.where(xout > 180.0, xout - 360.0, xout)  # +-180 output contract
+        root.create_array("x", data=xout)
         root.create_array("y", data=sub["latitude"].values.astype("float64"))
         wkt = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
     bandnames = []
     crs_attr = {"wkt": wkt}
     for v, agg in out.items():
         vals = agg.values.astype("float32")
-        if a.mode == "mean" and vals.ndim == 3:
-            vals = vals[0]
-        arrname = f"{v}_{a.mode}"
-        arr = root.create_array(arrname, data=vals)
-        arr.attrs["_ARRAY_DIMENSIONS"] = ["y", "x"]
-        arr.attrs["_CRS"] = crs_attr
-        bandnames.append(arrname)
+        if a.mode == "climatology":
+            # one 2D array per month: heavydb raster bands are strictly 2D
+            slices = [(f"{v}_m{m:02d}", vals[mi]) for mi, m in enumerate(range(1, 13))]
+        else:
+            if a.mode == "mean" and vals.ndim == 3:
+                vals = vals[0]
+            slices = [(f"{v}_{a.mode}", vals)]
+        for arrname, arr2d in slices:
+            arr = root.create_array(arrname, data=arr2d)
+            arr.attrs["_ARRAY_DIMENSIONS"] = ["y", "x"]
+            arr.attrs["_CRS"] = crs_attr
+            bandnames.append(arrname)
     root["x"].attrs["_ARRAY_DIMENSIONS"] = ["x"]
     root["y"].attrs["_ARRAY_DIMENSIONS"] = ["y"]
 

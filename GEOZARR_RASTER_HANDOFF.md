@@ -367,3 +367,27 @@ Hard-won rules, in order of pain caused:
    positional error is bounded small (sub-pixel at 3 km) and documented.
 6. Heavydb reprojects per-pixel to raster_lon/raster_lat correctly for
    projected CRS — the half-pixel center fix applies here too.
+
+## Earthmover extraction performance contract (validated 2026-11-29, second session)
+
+1. **`chunks=None` is mandatory in `xr.open_zarr` over icechunk.** With dask
+   (the default), groupby/mean graphs over ~87 time chunks explode — a 2-year
+   small-window climatology NEVER finishes (15+ min, CPU-bound in graph
+   construction). With chunks=None the identical operation completes in
+   16.7s. This is a >50x difference, not a constant factor.
+2. **Group choice matters**: `single/temporal` (time-chunked) is the right
+   access pattern for climatology/timeseries extraction; `single/spatial`
+   measured ~20x slower for the same time-scan workload.
+3. **ERA5 longitudes are 0..360.** User-facing -180/180 bboxes must be
+   normalized (+360) before `.sel`, and outputs normalized back. An
+   empty-selection guard now raises rather than silently producing NaN.
+4. **Zombie dask workers survive `pkill -f <script>`** — worker process
+   cmdlines don't carry the script name. After killing extraction runs,
+   check `ps` for high-CPU python processes before concluding anything
+   about performance.
+5. Use `python -u` for extraction runs — block-buffered stdout hid all
+   progress output and confused diagnosis for an entire session.
+
+Reference numbers (2yr x 5x5px window, residential network):
+open 2.7s, climatology groupby+compute 16.7s, correct values
+(285.23K = 12C January LA).

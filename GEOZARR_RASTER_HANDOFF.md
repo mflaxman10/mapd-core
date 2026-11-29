@@ -294,14 +294,37 @@ Newly discovered constraints:
    no extension autodetect; without it the delimited parser eats the file and
    throws the misleading "Unable to trim quotes".
 3. **`month` is a reserved word** — quote or rename in DDL/queries.
-4. **Half-pixel corner-vs-center offset**: GDAL zarr derives corner-anchored
-   geotransform (-118.875 origin for -118.75 centers); heavydb point coords
-   land at pixel CORNERS. Immaterial at 1-60m scene scale but significant at
-   climate resolution (0.125° ≈ 14km). Open item: verify in importer source
-   and decide contract (patch heavydb to center, or adjust VRT/zarr coords).
+4. **Half-pixel corner-vs-center offset — RESOLVED by heavydb patch
+   (2026-11-29)**: heavydb applied integer pixel indices directly to GDAL's
+   corner-anchored geotransform, so points landed at pixel corners. Patch
+   applied on heavydb-smoke host tree (`ImportExport/RasterImporter.cpp`,
+   backup `/tmp/RasterImporter.cpp.pre-centerfix`): +0.5 shift at all three
+   affine-application sites (bulk `point_transform()`, pointwise
+   `getProjectedPixelCoord()`, scanline `getProjectedPixelCoords()`), only in
+   georeferenced paths — pixel-index imports (PointTransform::kNone) unaffected.
+   Verified: ERA5 import raster_lon exactly -118.75 (cell center, was -118.875);
+   full fixture suite 17/17 green on patched binary. This is now the correct
+   rasterio/xarray-convention behavior: points = cell centers. NOTE: fork delta
+   to maintain; tables imported BEFORE the patch carry corner-shifted coords.
 5. Time-series extraction cost: 30yr hourly regional window streams in ~1min
    from a laptop via temporal-chunked group — climatology-on-demand is viable.
 
 Subscription-ready note: extractor is written against the public bucket with
 anonymous access; swapping to Arraylake subscription repos only changes the
 storage/session setup (arraylake client auth) — extraction logic identical.
+
+## 2026-11-29 climate/forecast source landscape (all anonymous-public, one pipeline)
+
+| Need | Dataset | Access |
+|---|---|---|
+| Historical climatologies | ERA5 1940-2025 hourly 0.25° global | `earthmover-icechunk-era5/icechunkV2` us-east-1 — VALIDATED |
+| Weather forecasts/analysis | HRRR analysis 2014→present hourly 3km CONUS, 27 vars, updated realtime | `dynamical-noaa-hrrr/noaa-hrrr-analysis/v0.2.0.icechunk` us-west-2 anon — probed live (time dim 106624 to today) |
+| Weather forecasts | HRRR 48h forecast, GFS analysis/forecast | `dynamical-noaa-hrrr/noaa-hrrr-forecast-48-hour/v0.1.0.icechunk`, `dynamical-noaa-gfs/noaa-gfs-analysis/v0.1.0.icechunk` us-west-2 anon |
+| Climate change scenarios | NEX-GDDP-CMIP6 downscaled daily 0.25°, all SSPs, 38TB as 740MB virtual icechunk | `us-west-2.opendata.source.coop/carbonplan/virtual-datasets/nex-gddp-cmip6/store.icechunk` — needs `authorize_virtual_chunk_access` for underlying nex-gddp-cmip6 bucket (also anon) |
+
+All consumable through the ONE validated icechunk-extraction pipeline
+(Tests/climate/extract_era5_climatology.py pattern). Note hrrrzarr bucket
+(Univ. Utah) is STALE (ends 2020-07) — do not use. dynamical.org HRRR coords:
+x/y grid indices + lambert conformal — lat/lat are 2D arrays, so the zarr
+georef recipe needs the same x/y+_CRS injection treatment, or extraction to
+regular grid. Requires icechunk>=2 client for v2 repos.

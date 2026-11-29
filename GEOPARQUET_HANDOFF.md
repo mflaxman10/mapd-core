@@ -56,3 +56,61 @@ check ~/build-geoparquet2.log for next errors. Expect more iterations.
   reserved word → geom, but geo metadata keys the parquet name).
 - pkill footgun: use pattern "[b]in/heavydb" — bare pattern self-matches
   the invoking shell through ssh.
+
+## 2026-11-29 update — gaps 1-3 VALIDATED end-to-end; gap 4 re-scoped by empirics
+
+### Validated on heavydb-smoke (build8 binary, CUDA build-render tree)
+foreign table landuse_ll over geopandas-written landuse mirror parquet:
+COUNT(geom)/COUNT(*) = 1594/1594, zero rejections; ST_Area byte-exact vs
+python/shapely oracle (4380.1499/53211.9897/5968.1218). Column-rename fix:
+encoding resolution must use the PARQUET column name (geometry), not the
+heavydb name (geom) — DDL renames reserved words.
+
+### Gap 4 empirics (prune_big: 10 row groups x 1M rows, val correlated 0-9)
+SELECT SUM(length(junk)) WHERE val = 42  -> execution_time_ms 30   (all pruned)
+                            val = 5   -> 21   (one row group)
+                            val >= 0  -> 9769 (full scan)
+CONCLUSION: scalar fragment pruning ALREADY WORKS end-to-end for foreign
+tables (footer stats -> chunk metadata -> Executor::skipFragment). Gap 4's
+scalar half needs NOTHING.
+
+### Spatial pruning: bigger than documented — a novel engine capability
+- skipFragment (QueryEngine/Execute.cpp:4741) only handles simple
+  column-vs-constant integer/time/fp quals; spatial function predicates
+  never reach it.
+- kBBOX_INTERSECT exists ONLY as a join-hash-table accelerator
+  (ExpressionRewrite.cpp); nothing uses it for fragment pruning.
+- Even NATIVE heavydb tables do not spatially fragment-prune. Implementing
+  bbox-covering pruning for foreign tables would exceed native capability —
+  real planner/engine work, not FDW glue.
+- PRE-EXISTING BUG (orthogonal, reproduces on native tables):
+  ST_Intersects(multipolygon_col, ST_GeomFromText(polygon)) returns 0 rows
+  even when the polygon covers everything; native CTAS copy behaves
+  identically. ST_Distance/ST_Contains-style point predicates work fine.
+  Decode path is proven correct (ST_AsText round-trips) — this is a
+  heavydb-native poly-poly predicate gap, NOT a foreign scan bug.
+
+### pdal / deps image — the real story
+- heavydb DOES use pdal: point cloud table functions
+  (QueryEngine/TableFunctions/SystemFunctions/PointCloudTableFunctions.cpp
+  + Shared/Loaders/PdalLoader.cpp), gated on ENABLE_POINT_CLOUD_TFS /
+  find_package(PDAL). Link enters via PDAL_LIBRARIES (pdal_base pdal_util
+  target names from pdal 2.4.2's own cmake config) appended to
+  MAPD_LIBRARIES at CMakeLists.txt:972.
+- Deps image inconsistency: gdal 3.13.3 (user upgrade) vs pdal 2.4.2 objects
+  referencing removed no-arg OGRGeometry::IsValid -> shim bridges the link,
+  but ABI purity argues for real upgrade.
+- pdal 2.8.4 DOES compile clean against gdal 3.13 (libpdalcpp.a, single
+  merged archive — vendor libs are object-merged). Fixes needed: CSLConstList
+  constness (Raster.cpp:698), neuter unconditional add_subdirectory(faux),
+  cmake -DPDAL_LIB_TYPE=STATIC (libraries.cmake).
+- make install broken upstream: install(EXPORT) references vendor targets
+  not in export set. Manual install done inside container pdalrun:
+  libpdalcpp.a + headers into /usr/local/mapd-deps, old split libs
+  (base/util/arbiter/kazhdan/lazperf/libpdalcpp.so) REMOVED, hand-written
+  PDALConfig.cmake (PDAL_LIBRARIES=/usr/local/mapd-deps/lib/libpdalcpp.a).
+- New deps image committed on host: heavydb-deps-pdal284 (29GB).
+  Rebuild: build9 = dev.sh build heavydb --deps-image=heavydb-deps-pdal284
+  --output-dir=~/heavydb/build-render, log ~/build-geoparquet9.log.
+  Risk: PdalLoader.cpp API drift 2.4->2.8; missing transitive static deps
+  (zstd/lzma etc.) at final link. Shim is now dead code — drop after green.

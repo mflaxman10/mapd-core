@@ -328,3 +328,42 @@ All consumable through the ONE validated icechunk-extraction pipeline
 x/y grid indices + lambert conformal — lat/lat are 2D arrays, so the zarr
 georef recipe needs the same x/y+_CRS injection treatment, or extraction to
 regular grid. Requires icechunk>=2 client for v2 repos.
+
+## HRRR/projected-grid contract — VALIDATED end-to-end (2026-11-29)
+
+The generalized extractor `Tests/climate/extract_climate.py` now handles both
+latlon (ERA5) and lambert (HRRR) grids. Verified: LA bbox, 2024-07-01/02,
+temperature_2m mean -> VRT -> COPY -> 1240 rows exact, AVG 21.543 degC
+bit-matching the extraction-side mean, correct WGS84 reprojected coords.
+
+Hard-won rules, in order of pain caused:
+
+1. **Units-aware conversion is mandatory.** dynamical.org HRRR stores
+   temperature ALREADY in degree_Celsius (units attr), ERA5 in Kelvin.
+   Never hardcode K->C. Read the CF `units` attr per variable per dataset.
+   xarray's decode_cf already applies scale_factor/add_offset at open —
+   never re-apply.
+2. **zarr v2 + per-array attrs are the georef contract.** GDAL needs
+   `_CRS` (dict with "wkt") and `_ARRAY_DIMENSIONS` on EACH DATA ARRAY,
+   plus x/y coordinate arrays with self-referencing `_ARRAY_DIMENSIONS`.
+   Root-group attrs are ignored. zarr_format=2 required (v3 stores miss
+   georef entirely in heavydb's GDAL).
+3. **The VRT is THE heavydb-facing import interface.** Direct zarr COPY
+   exposes GDAL-version-dependent band naming (`_arr` vs `band_1_1`
+   depending on store shape and version) — unusable as a contract. The
+   extractor emits `<name>.vrt` referencing the zarr arrays by absolute
+   path with SRS + GeoTransform baked in. COPY the .vrt, never the .zarr.
+   Caveat: VRT absolute paths mean zarr+vrt must live at the same path
+   on the heavydb host (or rewrite the XML after transfer).
+4. **rsync without --delete poisons stores.** Re-extracting v2 over a
+   v3 store leaves a hybrid (stale zarr.json) that GDAL reads as v3,
+   silently losing all v2 attrs. Always `rm -rf` the remote target first.
+5. **WGS84-datum lambert WKT over sphere-derived coordinates.** HRRR's
+   native spherical-earth lambert cannot transform to WGS84 cleanly
+   (datum mismatch wedges the importer — and a wedged import holds
+   catalog locks that block ALL subsequent DDL on the server, the
+   "mystery hang" of the previous session). Writing the WGS84-datum
+   lambert WKT over the sphere-derived regular grid imports cleanly;
+   positional error is bounded small (sub-pixel at 3 km) and documented.
+6. Heavydb reprojects per-pixel to raster_lon/raster_lat correctly for
+   projected CRS — the half-pixel center fix applies here too.

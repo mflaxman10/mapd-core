@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Generalized climate/weather extraction for heavydb import.
+
+Sources: anonymous-public icechunk/zarr stores (Earthmover + dynamical.org).
+Subscription (Arraylake) sources can be added by swapping storage setup only.
+
+Contract:
+  - units-aware: reads CF `units` attr per variable; converts K->degC only
+    when source is Kelvin; precipitation m->mm only when source is metres.
+    Never hardcodes conversions.
+  - xarray decode_cf applies scale_factor/add_offset automatically at open;
+    values here are already geophysically scaled -- never re-apply.
+  - outputs per extraction:
+      <out>/<name>.parquet  -- long-format rows (lon, lat, time?, vars) true WGS84 coords
+      <out>/<name>.zarr     -- regular-grid raster store for heavydb COPY
+      <out>/catalog_item.json -- Portolan catalog entry stub
+"""
+import argparse, json, sys
+import numpy as np
+import xarray as xr
+import icechunk
+
+DATASETS = {
+    "era5": {
+        "bucket": "earthmover-icechunk-era5", "prefix": "icechunkV2",
+        "region": "us-east-1", "group": "spatial",
+        "time_coord": "time", "grid": "latlon",
+        "vars": {"t2m": "2m temperature", "tp": "total precipitation"},
+    },
+    "hrrr-analysis": {
+        "bucket": "dynamical-noaa-hrrr", "prefix": "noaa-hrrr-analysis/v0.2.0.icechunk",
+        "region": "us-west-2", "group": None,
+        "time_coord": "time", "grid": "lambert",
+        "vars": {"temperature_2m": "2m temperature", "precipitation_surface": "surface precip"},
+    },
+}
+
+def open_store(spec):
+    storage = icechunk.s3_storage(bucket=spec["bucket"], prefix=spec["prefix"],
+                                  region=spec["region"], anonymous=True)
+    repo = icechunk.Repository.open(storage)
+    ds = xr.open_zarr(repo.readonly_session("main").store, consolidated=False,
+                      group=spec["group"])
+    return ds
+
+def convert_units(da):
+    """Units-aware conversion to analysis-ready SI display units. Reads CF attrs."""
+    units = (da.attrs.get("units") or "").lower()
+    if units in ("k", "kelvin"):
+        da = da - 273.15
+        da.attrs["units"] = "degree_Celsius"
+    elif units in ("m", "metre", "meter", "meters", "metres") and "precip" in (da.attrs.get("long_name") or "").lower() + da.name.lower():
+        da = da * 1000.0
+        da.attrs["units"] = "mm"
+    return da
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("dataset", choices=list(DATASETS))
+    p.add_argument("--bbox", required=True, help="west,south,east,north")
+    p.add_argument("--time", required=True, help="start,end ISO")
+    p.add_argument("--vars", required=True, help="comma list")
+    p.add_argument("--mode", default="mean", choices=["mean", "timeseries"])
+    p.add_argument("--out", required=True)
+    p.add_argument("--name", default=None)
+    a = p.parse_args()
+
+    spec = DATASETS[a.dataset]
+    west, south, east, north = [float(x) for x in a.bbox.split(",")]
+    t0, t1 = a.time.split(",")
+    varnames = a.vars.split(",")
+    name = a.name or f"{a.dataset}_{a.mode}"
+    import os
+    os.makedirs(a.out, exist_ok=True)
+
+    ds = open_store(spec)
+    tc = spec["time_coord"]
+    sub = ds.sel({tc: slice(t0, t1)})
+
+    if spec["grid"] == "latlon":
+        latc, lonc = "latitude", "longitude"
+        # earthmover era5 lat descending; slice accordingly
+        lat0, lat1 = (north, south) if sub[latc].values[0] > sub[latc].values[-1] else (south, north)
+        sub = sub.sel({latc: slice(lat0, lat1), lonc: slice(west, east)})
+    else:
+        # lambert: need x/y window covering bbox. compute in spherical-lambert grid coords.
+        import pyproj
+        crs = pyproj.CRS("+proj=lcc +lat_1=38.5 +lat_2=38.5 +lat_0=38.5 +lon_0=-97.5 +a=6371229 +b=6371229 +units=m +no_defs")
+        tf = pyproj.Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+        xs, ys = [], []
+        for lo, la in [(west, south), (east, south), (west, north), (east, north)]:
+            xx, yy = tf.transform(lo, la)
+            xs.append(xx); ys.append(yy)
+        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+        xc, yc = sub["x"].values, sub["y"].values
+        xi = np.where((xc >= x0 - 3000) & (xc <= x1 + 3000))[0]
+        yi = np.where((yc >= y0 - 3000) & (yc <= y1 + 3000))[0]
+        sub = sub.isel(x=slice(int(xi.min()), int(xi.max()) + 1),
+                       y=slice(int(yi.min()), int(yi.max()) + 1))
+
+    rows = []
+    out = {}
+    for v in varnames:
+        if v not in sub:
+            print(f"SKIP {v}: not in dataset", file=sys.stderr); continue
+        da = sub[v]
+        da = convert_units(da)  # xarray already decoded CF scale/offset at open
+        if a.mode == "mean":
+            agg = da.mean(dim=tc).compute()
+        else:
+            agg = da.compute()
+        out[v] = agg
+        print(f"{v}: units={agg.attrs.get('units')} mean={float(agg.mean()):.3f}")
+
+    # parquet long-format with true lon/lat
+    import pandas as pd
+    if spec["grid"] == "lambert":
+        lon2d = sub["longitude"].values if "longitude" in sub else None
+        lat2d = sub["latitude"].values if "latitude" in sub else None
+        if lon2d is None or lat2d is None:
+            # compute from grid coords
+            yy, xx = np.meshgrid(sub["y"].values, sub["x"].values, indexing="ij")
+            inv = pyproj.Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
+            lon2d, lat2d = inv.transform(xx, yy)
+    else:
+        lon2d, lat2d = np.meshgrid(sub["longitude"].values, sub["latitude"].values)
+    base = {"lon": lon2d.ravel(), "lat": lat2d.ravel()}
+    for v, agg in out.items():
+        vals = agg.values
+        if a.mode == "mean":
+            base[v] = vals[0].ravel() if vals.ndim == 3 else vals.ravel()
+    df = pd.DataFrame(base)
+    pq = f"{a.out}/{name}.parquet"
+    df.to_parquet(pq, index=False)
+
+    # zarr regular-grid store for heavydb raster import
+    import zarr
+    zpath = f"{a.out}/{name}.zarr"
+    root = zarr.open_group(zpath, mode="w", zarr_format=2)
+    if spec["grid"] == "lambert":
+        xs_reg = sub["x"].values.astype("float64"); ys_reg = sub["y"].values.astype("float64")
+        # snap to regular spacing
+        dxs = np.diff(xs_reg); dys = np.diff(ys_reg)
+        xs_reg = xs_reg[0] + np.arange(len(xs_reg)) * dxs.mean()
+        ys_reg = ys_reg[0] + np.arange(len(ys_reg)) * dys.mean()
+        root.create_array("x", data=xs_reg)
+        root.create_array("y", data=ys_reg)
+        wkt = 'PROJCS["lcc-wgs84-contract",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["standard_parallel_1",38.5],PARAMETER["standard_parallel_2",38.5],PARAMETER["latitude_of_origin",38.5],PARAMETER["central_meridian",-97.5],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1]]'
+    else:
+        root.create_array("x", data=sub["longitude"].values.astype("float64"))
+        root.create_array("y", data=sub["latitude"].values.astype("float64"))
+        wkt = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
+    bandnames = []
+    crs_attr = {"wkt": wkt}
+    for v, agg in out.items():
+        vals = agg.values.astype("float32")
+        if a.mode == "mean" and vals.ndim == 3:
+            vals = vals[0]
+        arrname = f"{v}_{a.mode}"
+        arr = root.create_array(arrname, data=vals)
+        arr.attrs["_ARRAY_DIMENSIONS"] = ["y", "x"]
+        arr.attrs["_CRS"] = crs_attr
+        bandnames.append(arrname)
+    root["x"].attrs["_ARRAY_DIMENSIONS"] = ["x"]
+    root["y"].attrs["_ARRAY_DIMENSIONS"] = ["y"]
+
+    # VRT import interface: deterministic band order + baked CRS/geotransform.
+    # This is the heavydb-facing artifact (immune to zarr version/naming quirks).
+    xs_arr = root["x"][:]
+    ys_arr = root["y"][:]
+    dx = float(np.abs(np.diff(xs_arr).mean()))
+    dy = float(np.abs(np.diff(ys_arr).mean()))
+    gt_x = float(xs_arr[0]) - dx / 2.0
+    if ys_arr[-1] < ys_arr[0]:
+        gt_y = float(ys_arr[0]) + dy / 2.0
+        py = -dy
+    else:
+        gt_y = float(ys_arr[0]) - dy / 2.0
+        py = dy
+    ny, nx = root[bandnames[0]].shape
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    lines = [f'<VRTDataset rasterXSize="{nx}" rasterYSize="{ny}">',
+             f'  <SRS>{esc(wkt)}</SRS>',
+             f'  <GeoTransform>{gt_x!r}, {dx!r}, 0.0, {gt_y!r}, 0.0, {py!r}</GeoTransform>']
+    zabs = os.path.abspath(zpath)
+    for bi, bn in enumerate(bandnames, 1):
+        lines += [
+            f'  <VRTRasterBand dataType="Float32" band="{bi}">',
+            f'    <ComplexSource>',
+            f'      <SourceFilename>ZARR:"{zabs}":/{bn}</SourceFilename>',
+            f'      <SourceBand>1</SourceBand>',
+            f'    </ComplexSource>',
+            f'  </VRTRasterBand>']
+    lines.append('</VRTDataset>')
+    vrt_path = f"{a.out}/{name}.vrt"
+    with open(vrt_path, "w") as vf:
+        vf.write("\n".join(lines) + "\n")
+
+    item = {
+        "id": name, "dataset": a.dataset, "bbox": [west, south, east, north],
+        "time_range": [t0, t1], "vars": varnames, "mode": a.mode,
+        "assets": {"parquet": pq, "zarr": zpath, "vrt": vrt_path},
+        "heavydb": {"raster_bands": ",".join("_" + b for b in bandnames)},
+    }
+    with open(f"{a.out}/catalog_item.json", "w") as f:
+        json.dump(item, f, indent=2)
+    print(f"OK vrt={vrt_path} rows={len(df)}")
+
+if __name__ == "__main__":
+    main()

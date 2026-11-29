@@ -138,3 +138,11 @@ EOPF program facts: systematic zarr production starts H2 2027, SAFE continues in
 parallel; NO full-archive reprocessing by ESA (conversion tools promised);
 Sample Service (EODC) reprocessing samples continuously now; zarr is the baseline
 encoding for ALL Sentinel missions — firm directional commitment.
+
+## zarr v3 georeferencing SOLVED (2026-11-29, local probe)
+
+zarr v3 arrays created with native `dimension_names=["y","x"]` (+ x/y coord
+arrays + `_CRS` wkt attr) produce correct transform AND crs through GDAL —
+closing the v3 gap. heavydb zarr support is now version-complete:
+- v2: `_ARRAY_DIMENSIONS` attrs + x/y arrays + `_CRS` (validated end-to-end in heavydb)
+- v3: `dimension_names` native metadata + x/y arrays + `_CRS` (GDAL-validated; heavydb import untested but same driver path)

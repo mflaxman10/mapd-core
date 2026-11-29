@@ -197,6 +197,22 @@ def main():
     pq = f"{a.out}/{name}.parquet"
     df.to_parquet(pq, index=False)
 
+    # heavydb registration SQL — DDL matching the parquet schema exactly,
+    # then COPY. Identifiers quoted: month/time are reserved words.
+    def sqltype(dt):
+        s = str(dt)
+        if s.startswith("float"):
+            return "DOUBLE"
+        if s.startswith("int"):
+            return "BIGINT"
+        if s.startswith("datetime"):
+            return "TIMESTAMP"
+        return "TEXT ENCODING NONE"
+    cols_ddl = ", ".join(f'"{c}" {sqltype(df[c].dtype)}' for c in df.columns)
+    sqltxt = (f'CREATE TABLE IF NOT EXISTS "{name}" ({cols_ddl});\n'
+              f'COPY "{name}" FROM \'{pq}\' WITH (source_type=\'parquet_file\');\n')
+    open(f"{a.out}/{name}.sql", "w").write(sqltxt)
+
     # zarr regular-grid store for heavydb raster import.
     # timeseries mode is parquet-only: hundreds of 2D bands is not a raster contract.
     import zarr

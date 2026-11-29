@@ -107,6 +107,27 @@ void GDAL::init() {
     }
   }
 
+  // /vsicurl/ + /vsis3/ streaming defaults for large remote rasters:
+  // multi-range GETs merge adjacent block reads into one request, the
+  // curl page cache avoids re-fetching overlapping ranges, and
+  // DISABLE_READDIR_ON_OPEN skips a directory listing (one S3 LIST per
+  // open) on every dataset open. Environment variables always win —
+  // these are only defaults for operators who haven't set them.
+  static constexpr std::array<std::pair<const char*, const char*>, 6>
+      vsi_network_defaults{{
+          {"GDAL_HTTP_MULTIRANGE", "YES"},
+          {"GDAL_HTTP_MERGE_CONSECUTIVE_RANGES", "YES"},
+          {"VSI_CACHE", "TRUE"},
+          {"VSI_CACHE_SIZE", "67108864"},
+          {"CPL_VSIL_CURL_CACHE_SIZE", "268435456"},
+          {"GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR"},
+      }};
+  for (const auto& [key, val] : vsi_network_defaults) {
+    if (!getenv(key)) {
+      CPLSetConfigOption(key, val);
+    }
+  }
+
   GDALAllRegister();
   OGRRegisterAll();
   CPLSetErrorHandler(*gdal_error_handler);
@@ -220,7 +241,7 @@ import_export::SourceType GDAL::getDataSourceType(const std::string& name) {
   return source_type;
 }
 
-std::vector<std::string> GDAL::unpackMetadata(char** metadata) {
+std::vector<std::string> GDAL::unpackMetadata(const char* const* metadata) {
   CHECK(initialized_) << "GDAL not initialized!";
   std::vector<std::string> strings;
   if (metadata) {
@@ -251,7 +272,7 @@ void GDAL::logMetadata(GDALMajorObject* object) {
   }
 }
 
-std::string GDAL::getMetadataString(char** metadata, const std::string& key) {
+std::string GDAL::getMetadataString(const char* const* metadata, const std::string& key) {
   CHECK(initialized_) << "GDAL not initialized!";
   auto const key_len = key.length();
   auto const strings = unpackMetadata(metadata);

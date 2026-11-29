@@ -259,3 +259,46 @@ binary (executor augmentation is harmless alone) or keep only for
 debugging. ST_DWithin expanded-window injection is implemented in source
 (host + local, committed) but UNBUILT — needs rebuild after the base
 mechanism is fixed; same crash class will apply to it.
+
+
+## CRS coherence — analysis complete, implementation BLOCKED ON DESIGN DECISION (2026-11-29)
+
+The seam is located: `LazyParquetChunkLoader.cpp` ~line 2524, detect path
+constructs geo column types as bare `SQLTypeInfo(geo_type, false)` — no
+SRID/dimension/compression args. `GeoParquetMetadata` already parses and
+retains the serialized PROJJSON crs per column (`col.crs`); EPSG code is
+extractable from PROJJSON `id.code` (standard member, geopandas writes it).
+
+THE CATCH-22 that blocks naive stamping: heavydb geo literals only
+support SRID 0/4326/900913 — `RelAlgTranslatorGeo.cpp` ~line 505 throws
+QueryNotSupported for anything else. So stamping a UTM column with its
+true EPSG:25832 makes it UNQUERYABLE: a matching literal cannot even be
+written, and an SRID-0 literal vs a 25832 column either triggers
+transform insertion (unsupported SRID — runtime failure) or silent
+mismatched-comparison depending on the transform-insertion rule for
+srid-0 operands (needs checking before any implementation).
+
+Correct implementation order for next session:
+1. FIRST relax the literal SRID restriction — accept any EPSG code in
+   ST_GeomFromText/ST_GeogFromText, treating unsupported transforms as
+   pass-through ONLY when both operands carry the SAME srid (correct
+   for same-CRS data, which is the geoparquet workflow); throw loudly
+   on genuine mismatches instead of silently comparing wrong units.
+2. THEN stamp detect-path columns with the true EPSG code extracted
+   from PROJJSON id.code; fall back to SRID 0 when crs absent
+   (geoparquet spec default is 4326 per spec, but data in the wild
+   often omits crs for projected data — treat absent as 0/unknown,
+   NOT 4326, to avoid false confidence).
+3. Decide compression interaction: GEOINT32 quantization is designed
+   for lon/lat ranges — projected columns may need kENCODING_NONE or
+   validated comp_param. Check what the current bare constructor
+   yields and whether areas were byte-exact BECAUSE of or DESPITE it.
+
+USER-FACING RULE until then (document for livelink users): write spatial
+literal windows with explicit SRID 0 — `ST_GeomFromText(wkt, 0)` — for
+projected-CRS data. Bare ST_GeomFromText defaults to 4326, and 4326
+literals get compressed onto the lon/lat-oriented GEOINT32 grid, which
+mangles projected coordinates. The data-scanned columns currently carry
+whatever the bare constructor defaults to; same-units comparisons work
+only when literals are SRID 0. Validated correct in the lemgo landuse
+workflow (10-row selective window, exact-match counts).

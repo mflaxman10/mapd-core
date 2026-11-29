@@ -13,6 +13,8 @@
 
 #include "Geospatial/Types.h"
 
+#include "QueryEngine/A5BoundaryDevice.hpp"
+
 namespace {
 
 // inverse Hilbert lookup: index = state*4 + pos2, value = (i<<3)|(j<<2)|newstate
@@ -188,14 +190,36 @@ extern "C" RUNTIME_EXPORT bool A5_CellToBoundary_POLYGON(const int64_t cell_in,
                                                          int64_t* result_coords_size,
                                                          int32_t** result_ring_sizes,
                                                          int64_t* result_ring_sizes_size) {
-  // A5 boundary math pending integration; do not emit invalid geometry.
-  (void)cell_in;
-  (void)result_type;
-  (void)result_coords;
-  (void)result_coords_size;
-  (void)result_ring_sizes;
-  (void)result_ring_sizes_size;
-  return false;
+  // Geometric pentagon corners (segments=1, no duplicated closure vertex);
+  // heavydb auto-closes polygon rings, matching the S2/H3 constructor behavior.
+  double xy[12];
+  const int n = a5dev::a5_cell_boundary_options(
+      static_cast<uint64_t>(cell_in), xy, 6, /*closed_ring=*/false, /*segments=*/1);
+  if (n < 3) {
+    return false;
+  }
+
+  *result_type = static_cast<int>(kPOLYGON);
+
+  const int64_t coords_size = sizeof(double) * 2 * n;
+  auto* coords_buf = malloc(coords_size);
+  if (!coords_buf) {
+    return false;
+  }
+  std::memcpy(coords_buf, xy, coords_size);
+  *result_coords = reinterpret_cast<int8_t*>(coords_buf);
+  *result_coords_size = coords_size;
+
+  int32_t* ring_sizes_buf = reinterpret_cast<int32_t*>(malloc(sizeof(int32_t)));
+  if (!ring_sizes_buf) {
+    free(coords_buf);
+    return false;
+  }
+  *ring_sizes_buf = n;
+  *result_ring_sizes = ring_sizes_buf;
+  *result_ring_sizes_size = static_cast<int64_t>(1);
+
+  return true;
 }
 
 #endif

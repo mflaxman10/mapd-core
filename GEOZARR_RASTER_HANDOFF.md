@@ -146,3 +146,39 @@ arrays + `_CRS` wkt attr) produce correct transform AND crs through GDAL —
 closing the v3 gap. heavydb zarr support is now version-complete:
 - v2: `_ARRAY_DIMENSIONS` attrs + x/y arrays + `_CRS` (validated end-to-end in heavydb)
 - v3: `dimension_names` native metadata + x/y arrays + `_CRS` (GDAL-validated; heavydb import untested but same driver path)
+
+## 2026-11-29 late additions
+
+### Test suite green
+`Tests/zarr_raster/run_tests.sh` — 15/15 pass on heavydb-smoke (v2/v3 georef,
+no-CRS pixel-index, exact counts/values). Parsing pitfalls: heavysql output
+includes `User admin connected` framing lines — filter before line-indexing.
+
+### CRITICAL: band-to-column mapping is POSITIONAL, not nominal
+COPY assigns GDAL-enumerated band subdatasets to table columns **by position**,
+not by name — and zarr array enumeration order is NOT alphabetical (fixture:
+column `b02` received the 2000-series = b08's data in both v2 and v3).
+Importer warns on name mismatch ("got '_b01', expected 'b01'") but imports
+by position regardless. Consequences:
+- The earlier eopf60-vs-eopfvirt b02 max discrepancy (16292 vs 16130) is
+  explained by column/series permutation, not decode error.
+- Production scene tables MUST verify actual column assignment with a probe
+  query after first import, and COPY target column order must match GDAL
+  enumeration order (determine empirically per scene layout).
+- Open question: what determines zarr array enumeration order in GDAL
+  (insertion order? reverse? hash?) — needs source-level investigation.
+
+### /vsicurl patch status: INCOMPLETE
+3-hunk patch to `Utils/DdlUtils.cpp` on heavydb-smoke host (backup at
+`/tmp/DdlUtils.cpp.bak` — wiped in reboot, re-derive from git if host tree
+is a repo): skips canonical()/glob for `/vsi*` paths in
+validate_expanded_file_path + get_expanded_file_paths, skips startup
+whitelist-root existence check for /vsi entries. Compiled into binary
+(object 09:46, binary 16:55). Validation now passes — but COPY of a
+`/vsicurl/https://...zarr` path still dies in the first millisecond with
+`boost::filesystem::canonical: No such file or directory` thrown from
+somewhere in the COPY execution path (NOT validation — no other canonical()
+call sites grep-visible in ImportExport/ThriftHandler/Parser; needs gdb or
+targeted logging to locate). UNRESOLVED.
+Note: the kerchunk-refs production shape needs NO patch — refs files are
+local, chunks resolve inside GDAL.

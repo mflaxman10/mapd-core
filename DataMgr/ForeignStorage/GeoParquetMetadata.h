@@ -78,6 +78,10 @@ struct GeoParquetMetadata {
 // cannot interpret — malformed JSON degrades to empty with a warning,
 // since a corrupt geo key must not make an otherwise-readable file
 // unusable.
+// Extract the EPSG code from a serialized PROJJSON crs object via its
+// standard id.code member. Returns 0 when absent or unparseable —
+// 0 means "unknown CRS", never a false-confident default.
+int epsg_from_projjson_crs(const std::string& crs_json);
 GeoParquetMetadata parseGeoParquetMetadata(
     const std::shared_ptr<const parquet::KeyValueMetadata>& kv_metadata);
 

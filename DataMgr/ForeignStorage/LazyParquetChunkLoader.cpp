@@ -2521,9 +2521,18 @@ DataPreview LazyParquetChunkLoader::previewFiles(const std::vector<std::string>&
       if (const auto* geo_col = geo_metadata.columnNamed(col->name());
           geo_col != nullptr &&
           (geo_col->encoding == "WKB" || geo_col->encoding == "WKT")) {
+        // CRS coherence step 2: stamp the declared CRS as the column
+        // SRID (input == output — no reprojection anywhere). 0 means the
+        // file declares no crs member; per plan this is "unknown", not a
+        // false-confident 4326. kENCODING_NONE is retained — GEOINT32
+        // quantization is a lon/lat grid and must never touch projected
+        // coordinates.
+        const int epsg = epsg_from_projjson_crs(geo_col->crs);
         sql_type = SQLTypeInfo(
             sql_type_for_geoparquet_geometry_types(geo_col->geometry_types,
                                                    col->name()),
+            epsg,
+            epsg,
             false);
       }
       cd.columnType = sql_type;

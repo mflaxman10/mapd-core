@@ -318,3 +318,17 @@ literal-vs-literal comparison should work; confirm compression behavior
 for non-4326 literals (expected kENCODING_NONE — verify GEOINT32 is not
 applied, else projected literals still get mangled — CHECK
 translateGeoLiteral compression selection before trusting).
+
+
+## CRS step 2 IMPLEMENTED (unbuilt) — 2026-11-29
+Detect path stamps parquet-declared CRS as column SRID: epsg extracted
+from PROJJSON id.code via new epsg_from_projjson_crs() helper in
+GeoParquetMetadata (returns 0 when crs/id absent — 0 means unknown,
+never false-4326). LazyParquetChunkLoader detect seam now builds
+SQLTypeInfo(geo_type, epsg, epsg, false) with kENCODING_NONE retained —
+GEOINT32 never touches projected coords. Host + local, committed.
+UNVALIDATED — depends on step 1 build for end-to-end use (a 25832
+column literal comparison needs relaxed literal SRIDs). Build queue now:
+injection fix + DWithin + SRID relax + CRS stamping + shim removal —
+one rebuild validates all. Compile risks flagged: header decl insertion
+anchor is heuristic; include guard may duplicate in some trees.

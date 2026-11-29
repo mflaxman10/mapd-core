@@ -108,3 +108,19 @@ GeoParquetMetadata parseGeoParquetMetadata(
 }
 
 }  // namespace foreign_storage
+
+int epsg_from_projjson_crs(const std::string& crs_json) {
+  if (crs_json.empty()) {
+    return 0;
+  }
+  rapidjson::Document doc;
+  doc.Parse(crs_json.c_str());
+  if (doc.HasParseError() || !doc.IsObject()) {
+    return 0;
+  }
+  if (doc.HasMember("id") && doc["id"].IsObject() && doc["id"].HasMember("code") &&
+      doc["id"]["code"].IsInt()) {
+    return doc["id"]["code"].GetInt();
+  }
+  return 0;
+}

@@ -179,6 +179,11 @@ class RelAlgTranslator {
   std::shared_ptr<Analyzer::Expr> translateBinaryGeoFunction(
       const RexFunctionOperator*) const;
 
+  std::shared_ptr<Analyzer::Expr> injectFlatBBoxPrefilter(
+      const RexFunctionOperator*,
+      std::shared_ptr<Analyzer::Expr>,
+      double) const;
+
   std::shared_ptr<Analyzer::Expr> translateTernaryGeoFunction(
       const RexFunctionOperator*) const;
 

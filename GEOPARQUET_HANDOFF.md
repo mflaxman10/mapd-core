@@ -302,3 +302,19 @@ mangles projected coordinates. The data-scanned columns currently carry
 whatever the bare constructor defaults to; same-units comparisons work
 only when literals are SRID 0. Validated correct in the lemgo landuse
 workflow (10-row selective window, exact-match counts).
+
+
+## CRS step 1 IMPLEMENTED (unbuilt) — 2026-11-29
+Literal SRID restriction relaxed in RelAlgTranslatorGeo.cpp (host + local,
+committed): any non-negative SRID now accepted in ST_GeomFromText/
+ST_GeogFromText; negative still throws. Same-SRID comparisons are
+pass-through by construction since literals carry identical input/output
+SRIDs. Mixed SRIDs flow to transform machinery as before (4326/900913
+native, others loud failure). UNVALIDATED — no build yet. NOTE: patched
+mid-build18 (same TU); build18 output is ambiguous wrt this change —
+needs a clean rebuild regardless once the injection fix lands. Validation
+plan: ST_GeomFromText(wkt, 25832) should parse without error; same-SRID
+literal-vs-literal comparison should work; confirm compression behavior
+for non-4326 literals (expected kENCODING_NONE — verify GEOINT32 is not
+applied, else projected literals still get mangled — CHECK
+translateGeoLiteral compression selection before trusting).

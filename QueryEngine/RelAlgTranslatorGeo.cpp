@@ -503,8 +503,14 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
         } else {
           throw QueryNotSupported(rex_function->getName() + " expecting integer SRID");
         }
-        if (srid != 0 && srid != 4326 && srid != 900913) {
-          throw QueryNotSupported(rex_function->getName() + ": unsupported SRID " +
+        // Accept any non-negative SRID (CRS coherence step 1): literals
+        // carry identical input/output SRIDs, so same-SRID comparisons are
+        // pass-through by construction — correct for same-CRS data. Mixed
+        // SRIDs still flow to the transform machinery, which supports
+        // 4326/900913 natively and fails loudly for anything else; that is
+        // the intended behavior versus silently comparing mismatched units.
+        if (srid < 0) {
+          throw QueryNotSupported(rex_function->getName() + ": negative SRID " +
                                   std::to_string(srid));
         }
       }
@@ -1369,6 +1375,78 @@ bool wkt_extent(const std::string& wkt, double* ext) {
 
 }  // namespace
 
+std::shared_ptr<Analyzer::Expr> RelAlgTranslator::injectFlatBBoxPrefilter(
+    const RexFunctionOperator* rex_function,
+    std::shared_ptr<Analyzer::Expr> predicate,
+    const double expansion) const {
+  try {
+    for (size_t col_op_idx = 0; col_op_idx < 2 && predicate; ++col_op_idx) {
+      const size_t lit_op_idx = 1 - col_op_idx;
+      const auto col_rex =
+          dynamic_cast<const RexInput*>(rex_function->getOperand(col_op_idx));
+      const auto lit_rex = dynamic_cast<const RexFunctionOperator*>(
+          rex_function->getOperand(lit_op_idx));
+      if (!col_rex || !lit_rex ||
+          !func_resolve(lit_rex->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv)) {
+        continue;
+      }
+      const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));
+      const auto scan_source = dynamic_cast<const RelScan*>(col_rex->getSourceNode());
+      if (!wkt_lit || !scan_source || wkt_lit->getType() != kTEXT) {
+        continue;
+      }
+      double ext[4];
+      if (!wkt_extent(wkt_lit->getVal<std::string>(), ext)) {
+        continue;
+      }
+      ext[0] -= expansion;
+      ext[1] -= expansion;
+      ext[2] += expansion;
+      ext[3] += expansion;
+      const auto& catalog = scan_source->getCatalog();
+      const int32_t table_id = scan_source->getTableDescriptor()->tableId;
+      const int32_t db_id = catalog.getDatabaseId();
+      const auto it_rte = input_to_nest_level_.find(col_rex->getSourceNode());
+      if (it_rte == input_to_nest_level_.end()) {
+        continue;
+      }
+      const int rte_idx = it_rte->second;
+      const char* names[4] = {"bbox_xmin", "bbox_ymin", "bbox_xmax", "bbox_ymax"};
+      const ColumnDescriptor* cds[4] = {nullptr, nullptr, nullptr, nullptr};
+      bool all_found = true;
+      for (int k = 0; k < 4; ++k) {
+        cds[k] = catalog.getMetadataForColumn(table_id, names[k]);
+        if (!cds[k] || (cds[k]->columnType.get_type() != kDOUBLE &&
+                        cds[k]->columnType.get_type() != kFLOAT)) {
+          all_found = false;
+          break;
+        }
+      }
+      if (!all_found) {
+        continue;
+      }
+      const int col_idx[4] = {0, 2, 1, 3};
+      const double vals[4] = {ext[2], ext[0], ext[3], ext[1]};
+      const SQLOps ops[4] = {kLE, kGE, kLE, kGE};
+      std::shared_ptr<Analyzer::Expr> conjunct;
+      for (int k = 0; k < 4; ++k) {
+        const auto cd = cds[col_idx[k]];
+        Datum d;
+        d.doubleval = vals[k];
+        auto lhs = std::make_shared<Analyzer::ColumnVar>(
+            cd->columnType, shared::ColumnKey{db_id, table_id, cd->columnId}, rte_idx);
+        auto rhs = makeExpr<Analyzer::Constant>(kDOUBLE, false, d);
+        auto cmp = makeExpr<Analyzer::BinOper>(kBOOLEAN, ops[k], kONE, lhs, rhs);
+        conjunct = conjunct ? makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, cmp)
+                            : cmp;
+      }
+      return makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, predicate);
+    }
+  } catch (...) {
+  }
+  return predicate;
+}
+
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
     const RexFunctionOperator* rex_function) const {
   auto function_name = rex_function->getName();
@@ -1690,72 +1768,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
                                      "ST_Intersects"sv,
                                      "ST_Contains"sv,
                                      "ST_Approx_Overlaps"sv)) {
-    try {
-      for (size_t col_op_idx = 0; col_op_idx < 2 && result; ++col_op_idx) {
-        const size_t lit_op_idx = 1 - col_op_idx;
-        const auto col_rex =
-            dynamic_cast<const RexInput*>(rex_function->getOperand(col_op_idx));
-        const auto lit_rex = dynamic_cast<const RexFunctionOperator*>(
-            rex_function->getOperand(lit_op_idx));
-        if (!col_rex || !lit_rex ||
-            !func_resolve(lit_rex->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv)) {
-          continue;
-        }
-        const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));
-        const auto scan_source = dynamic_cast<const RelScan*>(col_rex->getSourceNode());
-        if (!wkt_lit || !scan_source || wkt_lit->getType() != kTEXT) {
-          continue;
-        }
-        double ext[4];
-        if (!wkt_extent(wkt_lit->getVal<std::string>(), ext)) {
-          continue;
-        }
-        const auto& catalog = scan_source->getCatalog();
-        const int32_t table_id = scan_source->getTableDescriptor()->tableId;
-        const int32_t db_id = catalog.getDatabaseId();
-        const auto it_rte = input_to_nest_level_.find(col_rex->getSourceNode());
-        if (it_rte == input_to_nest_level_.end()) {
-          continue;
-        }
-        const int rte_idx = it_rte->second;
-        const char* names[4] = {"bbox_xmin", "bbox_ymin", "bbox_xmax", "bbox_ymax"};
-        const ColumnDescriptor* cds[4] = {nullptr, nullptr, nullptr, nullptr};
-        bool all_found = true;
-        for (int k = 0; k < 4; ++k) {
-          cds[k] = catalog.getMetadataForColumn(table_id, names[k]);
-          if (!cds[k] || (cds[k]->columnType.get_type() != kDOUBLE &&
-                          cds[k]->columnType.get_type() != kFLOAT)) {
-            all_found = false;
-            break;
-          }
-        }
-        if (!all_found) {
-          continue;  // no flat bbox columns — nothing to inject
-        }
-        // overlap: col.xmin <= win.xmax && col.xmax >= win.xmin &&
-        //          col.ymin <= win.ymax && col.ymax >= win.ymin
-        const int col_idx[4] = {0, 2, 1, 3};   // xmin xmax ymin ymax
-        const double vals[4] = {ext[2], ext[0], ext[3], ext[1]};
-        const SQLOps ops[4] = {kLE, kGE, kLE, kGE};
-        std::shared_ptr<Analyzer::Expr> conjunct;
-        for (int k = 0; k < 4; ++k) {
-          const auto cd = cds[col_idx[k]];
-          Datum d;
-          d.doubleval = vals[k];
-          auto lhs = std::make_shared<Analyzer::ColumnVar>(
-              cd->columnType, shared::ColumnKey{db_id, table_id, cd->columnId}, rte_idx);
-          auto rhs = makeExpr<Analyzer::Constant>(kDOUBLE, false, d);
-          auto cmp = makeExpr<Analyzer::BinOper>(kBOOLEAN, ops[k], kONE, lhs, rhs);
-          conjunct = conjunct ? makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, cmp)
-                              : cmp;
-        }
-        final_result =
-            makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, result);
-        break;
-      }
-    } catch (...) {
-      // injection is best-effort — never break query translation
-    }
+    final_result = injectFlatBBoxPrefilter(rex_function, result, 0.0);
   }
 
   if (negate_result) {
@@ -1776,6 +1789,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
   if (distance_expr->get_type_info().get_type() != kDOUBLE) {
     distance_expr = distance_expr->add_cast(distance_ti);
   }
+  distance_expr = fold_expr(distance_expr.get());
 
   auto function_name = rex_function->getName();
   if (function_name == "ST_DWithin"sv) {
@@ -1862,6 +1876,14 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
 
     auto result =
         makeExpr<Analyzer::FunctionOper>(return_type, specialized_geofunc, geoargs);
+    if (arg0_ti.get_subtype() != kGEOGRAPHY) {
+      const auto dist_const =
+          std::dynamic_pointer_cast<Analyzer::Constant>(distance_expr);
+      if (dist_const && dist_const->get_type_info().get_type() == kDOUBLE) {
+        return injectFlatBBoxPrefilter(
+            rex_function, result, dist_const->get_constval().doubleval);
+      }
+    }
     return result;
   }
 
@@ -1871,89 +1893,6 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
   // and generate the comparison
   auto cmp_expr =
       makeExpr<Analyzer::BinOper>(kBOOLEAN, kLE, kONE, geo_distance, distance_expr);
-
-  // Expanded-window bbox prefilter for ST_DWithin: being within distance d
-  // of the literal implies bbox overlap with the literal extent expanded by
-  // d in all directions — a necessary condition, so correctness is
-  // structural. Same scan/catalog resolution as the binary injection.
-  if (rex_function->getName() == "ST_DWithin"sv) {
-    try {
-      const auto dist_const =
-          std::dynamic_pointer_cast<Analyzer::Constant>(distance_expr);
-      if (dist_const && dist_const->get_type_info().get_type() == kDOUBLE) {
-        const double d = dist_const->get_constval().doubleval;
-        for (size_t col_op_idx = 0; col_op_idx < 2; ++col_op_idx) {
-          const size_t lit_op_idx = 1 - col_op_idx;
-          const auto col_rex =
-              dynamic_cast<const RexInput*>(rex_function->getOperand(col_op_idx));
-          const auto lit_rex = dynamic_cast<const RexFunctionOperator*>(
-              rex_function->getOperand(lit_op_idx));
-          if (!col_rex || !lit_rex ||
-              !func_resolve(
-                  lit_rex->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv)) {
-            continue;
-          }
-          const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));
-          const auto scan_source =
-              dynamic_cast<const RelScan*>(col_rex->getSourceNode());
-          if (!wkt_lit || !scan_source || wkt_lit->getType() != kTEXT) {
-            continue;
-          }
-          double ext[4];
-          if (!wkt_extent(wkt_lit->getVal<std::string>(), ext)) {
-            continue;
-          }
-          ext[0] -= d;
-          ext[1] -= d;
-          ext[2] += d;
-          ext[3] += d;
-          const auto& catalog = scan_source->getCatalog();
-          const int32_t table_id = scan_source->getTableDescriptor()->tableId;
-          const int32_t db_id = catalog.getDatabaseId();
-          const auto it_rte = input_to_nest_level_.find(col_rex->getSourceNode());
-          if (it_rte == input_to_nest_level_.end()) {
-            continue;
-          }
-          const int rte_idx = it_rte->second;
-          const char* names[4] = {"bbox_xmin", "bbox_ymin", "bbox_xmax", "bbox_ymax"};
-          const ColumnDescriptor* cds[4] = {nullptr, nullptr, nullptr, nullptr};
-          bool all_found = true;
-          for (int k = 0; k < 4; ++k) {
-            cds[k] = catalog.getMetadataForColumn(table_id, names[k]);
-            if (!cds[k] || (cds[k]->columnType.get_type() != kDOUBLE &&
-                            cds[k]->columnType.get_type() != kFLOAT)) {
-              all_found = false;
-              break;
-            }
-          }
-          if (!all_found) {
-            continue;
-          }
-          const int col_idx[4] = {0, 2, 1, 3};
-          const double vals[4] = {ext[2], ext[0], ext[3], ext[1]};
-          const SQLOps ops[4] = {kLE, kGE, kLE, kGE};
-          std::shared_ptr<Analyzer::Expr> conjunct;
-          for (int k = 0; k < 4; ++k) {
-            const auto cd = cds[col_idx[k]];
-            Datum dt;
-            dt.doubleval = vals[k];
-            auto lhs = std::make_shared<Analyzer::ColumnVar>(
-                cd->columnType, shared::ColumnKey{db_id, table_id, cd->columnId}, rte_idx);
-            auto rhs = makeExpr<Analyzer::Constant>(kDOUBLE, false, dt);
-            auto cmp = makeExpr<Analyzer::BinOper>(kBOOLEAN, ops[k], kONE, lhs, rhs);
-            conjunct = conjunct
-                           ? makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, cmp)
-                           : cmp;
-          }
-          cmp_expr =
-              makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, cmp_expr);
-          break;
-        }
-      }
-    } catch (...) {
-      // injection is best-effort — never break query translation
-    }
-  }
   return cmp_expr;
 }
 

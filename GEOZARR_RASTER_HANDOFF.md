@@ -212,3 +212,35 @@ b04 = 200, b08 = 300). NOTE: must use the underscore-prefixed detected names —
 bare `b02` errors with "not found in the input raster file". Production scene
 pipeline MUST always generate the COPY with explicit raster_import_bands; never
 rely on default enumeration.
+
+## 2026-11-29 STAC-driven semantic band naming (verified)
+
+Both metadata sources carry rich band info:
+- **STAC item assets** (EODC STAC API): asset-level `bands` arrays with
+  `name` ("B02"), `eo:common_name` ("blue"), `eo:center_wavelength` (0.49),
+  `eo:full_width_half_max`, description.
+- **zarr array attrs** (`<array>/.zattrs`): `long_name` ("BOA reflectance
+  ... spectral band 02 490 nm"), plus `scale_factor` 0.0001, `add_offset` -0.1,
+  `valid_min/max`, `units` — note heavydb imports RAW digital counts; scale/offset
+  is NOT applied. Pipeline should capture these in table metadata/comments or
+  apply at query time.
+
+### Verified: arbitrary semantic column names
+heavydb accepts any column names for raster bands when mapping is explicit —
+test: columns `blue, green1, nir` received correct values via
+`raster_import_bands='_b02,_b04,_b08'` (positional correspondence between the
+band list and the column list after the point columns).
+
+### Production pipeline pattern
+```
+for each scene:
+  1. read STAC item asset bands[] -> {zarr array "b02" -> common_name "blue"}
+  2. CREATE TABLE scene_x (raster_lon DOUBLE, raster_lat DOUBLE,
+                           blue INT, green INT, red INT, nir INT, ...)
+     -- columns in the pipeline-chosen order, named by eo:common_name
+     -- (fallback to lowercased array name when common_name absent)
+  3. COPY ... WITH (source_type='raster_file',
+       raster_import_bands='_b02,_b03,_b04,_b08,...')  -- same order as columns
+```
+Column-name caveats: must be valid heavydb identifiers, avoid collisions with
+point columns/reserved words; sanitize common_name (lowercase, no hyphens).

@@ -1330,6 +1330,45 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
       rex_function->getType(), specialized_geofunc, geoargs);
 }
 
+
+namespace {
+
+// Extract all coordinate pairs from a WKT literal and return extent as
+// {xmin, ymin, xmax, ymax}. WKT coordinate sequences are always x-y pairs,
+// so a pairwise scan of every number in the literal is sufficient for a
+// bounding box regardless of geometry type. Returns false if fewer than
+// two ordinate pairs are found.
+bool wkt_extent(const std::string& wkt, double* ext) {
+  std::vector<double> nums;
+  const char* p = wkt.c_str();
+  char* end = nullptr;
+  while (*p) {
+    if ((*p >= '0' && *p <= '9') || *p == '-' || *p == '+' || *p == '.') {
+      const double v = strtod(p, &end);
+      if (end != p) {
+        nums.push_back(v);
+        p = end;
+        continue;
+      }
+    }
+    ++p;
+  }
+  if (nums.size() < 4) {
+    return false;
+  }
+  ext[0] = ext[2] = nums[0];
+  ext[1] = ext[3] = nums[1];
+  for (size_t i = 0; i + 1 < nums.size(); i += 2) {
+    ext[0] = std::min(ext[0], nums[i]);
+    ext[2] = std::max(ext[2], nums[i]);
+    ext[1] = std::min(ext[1], nums[i + 1]);
+    ext[3] = std::max(ext[1 + 2], nums[i + 1]);
+  }
+  return true;
+}
+
+}  // namespace
+
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
     const RexFunctionOperator* rex_function) const {
   auto function_name = rex_function->getName();
@@ -1635,6 +1674,89 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
 
   auto result =
       makeExpr<Analyzer::FunctionOper>(return_type, specialized_geofunc, geoargs);
+
+  // Mirror-bbox spatial prefilter injection: when this is a positive
+  // ST_Intersects/ST_Contains/ST_Approx_Overlaps against a scan-level geo
+  // column and a constant window, and the scanned table carries flat
+  // bbox_xmin/ymin/xmax/ymax columns (mirror-normalized geoparquet), AND
+  // the equivalent bbox range comparisons. These decompose into simple
+  // quals upstream, so fragment zone-map pruning and row-level prefiltering
+  // fire without any change to scan or execution machinery. Bbox overlap
+  // is a necessary condition for intersection in either argument order,
+  // so correctness is preserved by construction; literals at other SRIDs
+  // are rejected upstream before reaching here.
+  if (!negate_result && func_resolve(function_name,
+                                     "ST_Intersects"sv,
+                                     "ST_Contains"sv,
+                                     "ST_Approx_Overlaps"sv)) {
+    try {
+      for (size_t col_op_idx = 0; col_op_idx < 2 && result; ++col_op_idx) {
+        const size_t lit_op_idx = 1 - col_op_idx;
+        const auto col_rex =
+            dynamic_cast<const RexInput*>(rex_function->getOperand(col_op_idx));
+        const auto lit_rex = dynamic_cast<const RexFunctionOperator*>(
+            rex_function->getOperand(lit_op_idx));
+        if (!col_rex || !lit_rex ||
+            !func_resolve(lit_rex->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv)) {
+          continue;
+        }
+        const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));
+        const auto scan_source = dynamic_cast<const RelScan*>(col_rex->getSourceNode());
+        if (!wkt_lit || !scan_source ||
+            wkt_lit->getType() != kTEXT || !wkt_lit->getConstval().stringval) {
+          continue;
+        }
+        double ext[4];
+        if (!wkt_extent(*wkt_lit->getConstval().stringval, ext)) {
+          continue;
+        }
+        const auto& catalog = scan_source->getCatalog();
+        const int32_t table_id = scan_source->getTableDescriptor()->tableId;
+        const int32_t db_id = catalog.getDatabaseId();
+        const auto it_rte = input_to_nest_level_.find(col_rex->getSourceNode());
+        if (it_rte == input_to_nest_level_.end()) {
+          continue;
+        }
+        const int rte_idx = it_rte->second;
+        const char* names[4] = {"bbox_xmin", "bbox_ymin", "bbox_xmax", "bbox_ymax"};
+        const ColumnDescriptor* cds[4] = {nullptr, nullptr, nullptr, nullptr};
+        bool all_found = true;
+        for (int k = 0; k < 4; ++k) {
+          cds[k] = catalog.getMetadataForColumn(table_id, names[k]);
+          if (!cds[k] || (cds[k]->columnType.get_type() != kDOUBLE &&
+                          cds[k]->columnType.get_type() != kFLOAT)) {
+            all_found = false;
+            break;
+          }
+        }
+        if (!all_found) {
+          continue;  // no flat bbox columns — nothing to inject
+        }
+        // overlap: col.xmin <= win.xmax && col.xmax >= win.xmin &&
+        //          col.ymin <= win.ymax && col.ymax >= win.ymin
+        const int col_idx[4] = {0, 2, 1, 3};   // xmin xmax ymin ymax
+        const double vals[4] = {ext[2], ext[0], ext[3], ext[1]};
+        const SQLOps ops[4] = {kLE, kGE, kLE, kGE};
+        std::shared_ptr<Analyzer::Expr> conjunct;
+        for (int k = 0; k < 4; ++k) {
+          const auto cd = cds[col_idx[k]];
+          Datum d;
+          d.doubleval = vals[k];
+          auto lhs = std::make_shared<Analyzer::ColumnVar>(
+              cd->columnType, shared::ColumnKey{db_id, table_id, cd->columnId}, rte_idx);
+          auto rhs = makeExpr<Analyzer::Constant>(kDOUBLE, false, d);
+          auto cmp = makeExpr<Analyzer::BinOper>(kBOOLEAN, ops[k], kONE, lhs, rhs);
+          conjunct = conjunct ? makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, cmp)
+                              : cmp;
+        }
+        result = makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, result);
+        break;
+      }
+    } catch (...) {
+      // injection is best-effort — never break query translation
+    }
+  }
+
   if (negate_result) {
     return makeExpr<Analyzer::UOper>(kBOOLEAN, kNOT, result);
   }

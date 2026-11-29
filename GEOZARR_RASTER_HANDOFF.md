@@ -82,3 +82,21 @@ band-stacking is solved upstream. Two viable scene-materialization paths:
   B. COG direct import (.tif already routed as raster in api.py s3_import)
 Path A aligns with the geozarr cube direction; path B is zero-new-format.
 Both need: clip-to-AOI (size), whitelist/s3 access, mirror registration.
+
+## Virtual zarr (kerchunk) — experiment pair results (2026-11-29)
+
+S2DR3 dept-scale band COGs: LZW compression, tiled 512x512, single-band-per-file,
+1m super-res, EPSG:32611, small (3-11MB) — Arcadia/BotanicalGarden probe.
+
+- EX1 kerchunk-over-LZW: FAIL — "Decompressor imagecodecs_lzw not handled".
+  kerchunk writes compressor {id: imagecodecs_lzw} which is NOT a zarr-spec
+  codec; GDAL cannot decode it. Virtual zarr over existing LZW COGs is dead.
+- EX2 kerchunk-over-deflate: PASS byte-exact — compressor {id: zlib}, GDAL
+  opens ZARR:"refs.json":/0, window mean 1672.9 == truth 1672.9.
+- kerchunk tiff_to_zarr exposes overview levels as separate arrays (0,1,2).
+- Refs carry NO usable georeferencing (crs=None) — x/y coord arrays + _CRS
+  must be injected at reference-build time (coord arrays are tiny; can be
+  inlined directly into the refs JSON).
+- Implication: ingest pipeline must write deflate/zstd COGs (not LZW) for
+  the virtual-zarr path; existing archive needs one-time recompression
+  (cheap at 3-11MB/file).

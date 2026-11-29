@@ -113,7 +113,7 @@ scalar half needs NOTHING.
   Rebuild: build9 = dev.sh build heavydb --deps-image=heavydb-deps-pdal284
   --output-dir=~/heavydb/build-render, log ~/build-geoparquet9.log.
   Risk: PdalLoader.cpp API drift 2.4->2.8; missing transitive static deps
-  (zstd/lzma etc.) at final link. Shim is now dead code — drop after green.
+  (zstd/lzma etc.) at final link. Shim REMOVED 2026-11-29: Geospatial/Gdal313CompatShim.cpp deleted from host tree + CMakeLists add_library ref removed; never existed in internal repo. Caveat: removal happened mid-build18 — if the shim object had not yet compiled, build18 may fail on the missing file; simply rebuild, the removal is correct.
 
 ## build11 FINAL: pdal 2.8.4 upgrade COMPLETE and validated
 - lazperf/lepcc/h3/json_schema/kazhdan/arbiter vendor libs are SEPARATE

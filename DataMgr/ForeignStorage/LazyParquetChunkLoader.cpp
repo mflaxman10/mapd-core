@@ -2527,7 +2527,7 @@ DataPreview LazyParquetChunkLoader::previewFiles(const std::vector<std::string>&
         // false-confident 4326. kENCODING_NONE is retained — GEOINT32
         // quantization is a lon/lat grid and must never touch projected
         // coordinates.
-        const int epsg = epsg_from_projjson_crs(geo_col->crs);
+        const int epsg = epsg_from_projjson_crs(geo_col->crs.value_or(""));
         sql_type = SQLTypeInfo(
             sql_type_for_geoparquet_geometry_types(geo_col->geometry_types,
                                                    col->name()),

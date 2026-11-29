@@ -188,3 +188,47 @@ is empirically validated end-to-end as of build11.
 - Remaining: webserver can inject bbox quals for spatial filters (until
   Path A planner rewrite); bbox columns are in native CRS units (no
   reprojection — consistent with the CRS-ignorance caveat).
+
+
+## Automatic spatial-prefilter injection (in-flight, build16)
+
+Two-part mechanism, both halves REQUIRED:
+
+1. **Translator injection** (`QueryEngine/RelAlgTranslatorGeo.cpp`,
+   end of `translateBinaryGeoFunction`): positive
+   `ST_Intersects/ST_Contains/ST_Approx_Overlaps` with one scan-level geo
+   column operand and one `ST_GeomFromText`/`ST_GeogFromText` literal
+   operand get ANDed with four bbox range quals
+   (`bbox_xmin<=xmax_w AND bbox_xmax>=xmin_w AND bbox_ymin<=ymax_w AND
+   bbox_ymax>=ymin_w`) when the scanned table carries flat
+   `bbox_xmin/ymin/xmax/ymax` double columns. WKT extent extracted by
+   pairwise number scan (`wkt_extent` helper). Never applied to negated
+   forms (ST_Disjoint). Best-effort: any failure leaves query unmodified.
+   Overlap is a necessary condition for intersection in EITHER argument
+   order, so correctness is structural.
+
+2. **Scan input augmentation** (`QueryEngine/RelAlgExecutor.cpp`,
+   `collect_used_input_desc`): when a logical geometry column of a scan
+   is in the used-input set AND the table has the four flat bbox columns,
+   InputColDescriptors for the bbox columns are added at the same nest
+   level. WITHOUT THIS the injected quals crash the server with
+   `Expected to find (db_id, table_id, column_id)` in PlanState.cpp —
+   input collection is Rex-level and runs off the original calcite tree,
+   so translator-injected columns are otherwise never scanned or
+   registered in `global_to_local_col_ids_`. This was crash-proven on
+   build14: pure translator injection is architecturally insufficient.
+   Cost: bbox columns scan whenever geom scans even without spatial
+   filters (small doubles, acceptable; refine later if it matters).
+
+Interaction with simple-qual pruning: the four injected comparisons
+decompose into simple quals in `qual_to_conjunctive_form`, so fragment
+zone-map pruning fires through the existing scalar machinery (validated
+empirically for flat bbox columns: impossible-value probes 8-29ms vs
+minutes for full scans on scan-cost-dominated tables).
+
+Validation status: compile-level only (zero errors in build16 at time of
+writing). Live validation pending: (a) correctness — selective-window
+ST_Intersects on landuse_v2 must return same count as exact-only
+baseline; (b) pruning — impossible-window ST_Intersects on prune_bbox2
+must return in ms not minutes; (c) negative controls — ST_Disjoint
+unchanged, tables without bbox columns unaffected.

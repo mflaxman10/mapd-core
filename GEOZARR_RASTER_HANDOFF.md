@@ -271,3 +271,37 @@ Production shape per scene:
   chunks -> generate one scene.vrt (bands: semantic order, scaled ComplexSources,
   injected SRS/GeoTransform) -> CREATE TABLE with semantic FLOAT columns ->
   COPY WITH (source_type='raster_file'). Tiny XML artifact, pixels stay remote.
+
+## 2026-11-29 Earthmover ERA5 climatology slice — BOTH contracts landed
+
+Vertical slice complete: ERA5 1991-2020 monthly climatology, SoCal window
+(-118.75..-117.0, 33.25..34.75; 8×7 grid at 0.25°), vars t2m(°C)/tp(mm),
+extractor at `Tests/climate/extract_era5_climatology.py` (public anonymous
+icechunk bucket, no account needed).
+
+Validated on heavydb-smoke:
+- **Raster contract** `era5_clim_raster`: 56 rows = 7×8 exact, 24 semantic
+  monthly FLOAT columns (t2m_jan..tp_dec) via raster_import_bands; values
+  correct (t2m_jul 23.7°C, tp_jan 67.9mm at grid edge).
+- **Parquet contract** `era5_clim_rows`: 672 rows, monthly means correct
+  (Jan 11.0°C/66.6mm .. winter-wet Mediterranean pattern).
+
+Newly discovered constraints:
+1. **Earthmover icechunk is NOT GDAL-readable** (repo/chunks/manifests layout,
+   not plain zarr) — extraction-through-icechunk-client is mandatory. Also
+   requires `pcodec` pip package for numcodecs (Earthmover compresses with it).
+2. **parquet COPY requires explicit `WITH (source_type='parquet_file')`** —
+   no extension autodetect; without it the delimited parser eats the file and
+   throws the misleading "Unable to trim quotes".
+3. **`month` is a reserved word** — quote or rename in DDL/queries.
+4. **Half-pixel corner-vs-center offset**: GDAL zarr derives corner-anchored
+   geotransform (-118.875 origin for -118.75 centers); heavydb point coords
+   land at pixel CORNERS. Immaterial at 1-60m scene scale but significant at
+   climate resolution (0.125° ≈ 14km). Open item: verify in importer source
+   and decide contract (patch heavydb to center, or adjust VRT/zarr coords).
+5. Time-series extraction cost: 30yr hourly regional window streams in ~1min
+   from a laptop via temporal-chunked group — climatology-on-demand is viable.
+
+Subscription-ready note: extractor is written against the public bucket with
+anonymous access; swapping to Arraylake subscription repos only changes the
+storage/session setup (arraylake client auth) — extraction logic identical.

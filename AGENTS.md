@@ -85,3 +85,30 @@ Tests/zarr_raster/run_tests.sh <heavysql> /tmp/zarr_fixtures
 
 Validates row counts, band values, v2/v3 georeferencing, and the
 CRS/point-naming coupling end-to-end through COPY.
+
+## Climate extraction — canonical tooling (Tests/climate/)
+
+- **`extract_climate.py` is the ONE canonical extractor** — units-aware
+  (CF attrs, never hardcoded conversions), registry-driven, emits
+  DDL+COPY SQL matching its parquet schema exactly. `extract_era5_climatology.py`
+  is the original single-purpose script, kept for reference only.
+  There was once a divergent copy in `tools/` — do not resurrect it.
+- Deployed copy on maraathi: `/data/heavyai/climate/extract_climate.py`
+  with its own uv-managed python3.12 venv at `/data/heavyai/climate/venv`
+  (system python3.10 is too old for icechunk). Deploys are plain scp.
+- Registry covers: era5 (earthmover), hrrr/gfs/gefs/imerg analysis,
+  ecmwf-aifs-single + dwd-icon-eu forecasts, cmip6 (virtual store,
+  needs `--group` model/scenario). NOT covered: `-virtual` dynamical
+  cubes (virtual chunk auth unwired), ENS cubes (need member-aware
+  semantics), HRDPS (lambert but different projection than HRRR),
+  icosahedral ICON (unstructured mesh — different machinery entirely).
+- Forecast cubes (`time_structure: "forecast"` in the registry) support
+  mean mode ONLY: latest init_time <= window start, valid-time lead
+  window. timeseries/climatology are ill-defined for init x lead cubes.
+- Performance contract, learned the hard way: `open_zarr(..., chunks=None)`
+  — dask-over-icechunk is pathologically slow (15+min vs 17s for the
+  identical operation); compute() the small spatial subset BEFORE
+  groupby/resample; use the temporal group for ERA5 (`single/temporal`,
+  ~20x faster than spatial).
+- ERA5 native longitudes are 0..360 — the extractor normalizes bbox in
+  and coords out; do not bypass this with raw xarray work.

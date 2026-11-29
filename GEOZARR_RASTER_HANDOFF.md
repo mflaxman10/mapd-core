@@ -244,3 +244,30 @@ for each scene:
 ```
 Column-name caveats: must be valid heavydb identifiers, avoid collisions with
 point columns/reserved words; sanitize common_name (lowercase, no hyphens).
+
+## 2026-11-29 SCALING CONTRACT — zero-copy scaled imports via VRT (verified e2e)
+
+Decision: where source arrays carry scale_factor/add_offset (EOPF zarr attrs),
+the heavydb contract is SCALED values in FLOAT columns, not raw digital counts.
+
+Mechanism — per-scene multiband VRT wrapper, zero data copies:
+- one `<VRTRasterBand dataType="Float32">` per band, each a `<ComplexSource>`
+  pointing at `ZARR:"/abs/path/store.zarr":/<array>` (or kerchunk refs) with
+  `<ScaleRatio>`/`<ScaleOffset>` from source attrs
+- GDAL applies scaling at RasterIO time; heavydb detects Float32 → FLOAT columns
+- VERIFIED on smoke box: values 100/200 scaled to exactly 2.0/0.2 in FLOAT cols
+
+Critical implementation facts:
+- SourceFilename must be ABSOLUTE — relativeToVRT with compound ZARR:"..." names
+  silently reads nothing (zero rows, no error)
+- single multiband VRT hits heavydb's base-file path — NO subdataset enumeration,
+  so band order = VRT band order, deterministic by construction; column order in
+  CREATE TABLE must match VRT band order (no raster_import_bands needed)
+- FLOAT columns pass heavydb type validation when GDAL reports Float32
+- VRT also carries its own SRS/GeoTransform — solves CRS injection in the same artifact
+
+Production shape per scene:
+  STAC item -> band metadata (common_name, scale, offset) + kerchunk refs for
+  chunks -> generate one scene.vrt (bands: semantic order, scaled ComplexSources,
+  injected SRS/GeoTransform) -> CREATE TABLE with semantic FLOAT columns ->
+  COPY WITH (source_type='raster_file'). Tiny XML artifact, pixels stay remote.

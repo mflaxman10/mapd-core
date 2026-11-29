@@ -114,3 +114,22 @@ scalar half needs NOTHING.
   --output-dir=~/heavydb/build-render, log ~/build-geoparquet9.log.
   Risk: PdalLoader.cpp API drift 2.4->2.8; missing transitive static deps
   (zstd/lzma etc.) at final link. Shim is now dead code — drop after green.
+
+## build11 FINAL: pdal 2.8.4 upgrade COMPLETE and validated
+- lazperf/lepcc/h3/json_schema/kazhdan/arbiter vendor libs are SEPARATE
+  archives in 2.8.4 (not object-merged) — all copied to mapd-deps/lib and
+  listed in PDALConfig.cmake PDAL_LIBRARIES after libpdalcpp.a.
+- pdal io/filters headers live in top-level io//filters/ source dirs, must be
+  copied into include/pdal/; vendor headers into include/pdal/vendor/ + arbiter
+  at include root.
+- heavydb binary linked clean against pdal 2.8.4 (zero undefined refs),
+  tarball generated: build/heavyai-10.1.0dev-20261129-512ee9f2e5-...render.tar.gz
+- Smoke boot gotchas: flag is --cpu-only (not --cpu), --allowed-import-paths
+  needs JSON list syntax '["/tmp"]' — write boot script via scp not ssh
+  heredoc (quoting). libcuda.so.1 stub at ~/cuda-stubs on host
+  (LD_LIBRARY_PATH). Working launcher: /tmp/boot-smoke.sh on host.
+- Validated: COUNT(geom)=1594 on landuse_ll with the new binary.
+- TODO cleanup: Geospatial/Gdal313CompatShim.cpp is now dead code (nothing
+  references no-arg OGRGeometry::IsValid with pdal 2.8.4) — drop + relink
+  when convenient. prune test tables (prune_test, prune_big) and
+  landuse_native CTAS copy persist in ~/heavydata-smoke.

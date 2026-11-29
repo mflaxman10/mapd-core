@@ -232,3 +232,30 @@ ST_Intersects on landuse_v2 must return same count as exact-only
 baseline; (b) pruning — impossible-window ST_Intersects on prune_bbox2
 must return in ms not minutes; (c) negative controls — ST_Disjoint
 unchanged, tables without bbox columns unaffected.
+
+
+## INJECTION VALIDATION FAILED — unresolved (build16, 2026-11-29)
+
+Crash persists identically after executor augmentation:
+`Expected to find (db_id: 1, table_id: 15, column_id: 10)` in
+PlanState.cpp during executeRelAlgSeq, core-dumping the server on the
+first ST_Intersects against landuse_v2. The augmentation in
+collect_used_input_desc did NOT cure resolution. Debug hypotheses for
+next session, ranked: (1) input_col_descs feed the scan fetch list but
+`global_to_local_col_ids_` registration may happen through a different
+structure keyed off used_inputs-derived descriptors — trace who calls
+PlanState col-id registration (addColumnToFetch/getColId paths) and
+whether augmented descs reach it; (2) rte/nest-level mismatch — injected
+ColumnVar uses input_to_nest_level_[scan] but execution-time nest level
+for a simple scan-filter query may differ; compare with how the geo
+coords ColumnVar (which resolves fine) gets its rte; (3) the augmentation
+condition never fires — verify with a debug print whether geom appears in
+used_inputs as the logical geo column id at all (physical expansion may
+mean only logical-id-by-position is present, and
+getColumnIdBySpi translation may yield an id whose is_geometry check
+fails). NOTE: build16 binary crashes server on spatial queries vs
+bbox-carrying tables — either revert translator injection for a stable
+binary (executor augmentation is harmless alone) or keep only for
+debugging. ST_DWithin expanded-window injection is implemented in source
+(host + local, committed) but UNBUILT — needs rebuild after the base
+mechanism is fixed; same crash class will apply to it.

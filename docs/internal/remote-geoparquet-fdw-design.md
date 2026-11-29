@@ -257,3 +257,87 @@ currently pay the same OGR tax. One component, two hot paths.
 And it is the prerequisite for everything downstream in the execution
 plane: pruning only matters when decode isn't the bottleneck anyway,
 so this sequences strictly before the pushdown work in gap 4.
+
+---
+
+## Addendum 2: gap 4 implementation plan — grounded in scan-path archaeology (2026-11-29)
+
+What the source actually showed (correcting earlier assumptions):
+
+- **Row groups already map to fragments** (`fragment_to_row_group_interval_map_`,
+  `ParquetDataWrapper::metadataScanRowGroupMetadata`) — the granularity
+  substrate exists.
+- **The executor already fragment-skips** (`Executor::skipFragment`,
+  Execute.cpp:4656) comparing conjunctive simple quals against per-fragment
+  chunk-metadata min/max — generically, foreign tables included. No planner
+  surgery is needed for scalar/temporal pruning: it engages automatically
+  once chunk stats exist.
+- **CORRECTION (same day, closer read): scalar chunk stats ALREADY come
+  from footer statistics, not data scans** — `ParquetInPlaceEncoder::
+  getRowGroupMetadata` reads `stats->EncodeMin/EncodeMax` directly.
+  Metadata scan does NOT scan data for scalar columns. The original
+  tier-2 sketch overstated the problem; what remains is genuinely
+  spatial-only.
+
+### Increment 0 — verify scalar pruning end-to-end (empirical gate)
+
+The chain footer-stats → chunk metadata → fragment skipping *should*
+already prune scalar/temporal predicates on foreign tables. Verify on a
+multi-row-group test file before building anything: bytes-fetched or
+scan time for a selective scalar predicate vs full scan. If it already
+works, increment 1 as originally scoped is unnecessary — the substrate
+exists and only the spatial half of gap 4 is real work.
+
+### Increment 1 — spatial zone maps on geometry physical columns
+
+The genuine gap: geometry columns carry no usable zone maps. heavydb
+geo physical layout includes a `bounds` fixed-array column (4 doubles
+per row: xmin/ymin/xmax/ymax per row). Footer stats don't cover arrays,
+but GeoParquet 1.1 bbox covering leaves are scalar floats WITH stats —
+the zone map data exists in the file, one indirection removed.
+
+Implementation: during metadata scan, when the geo metadata declares a
+covering for the geometry column, read the bbox leaf stats and populate
+chunk stats for the geometry column's `bounds` physical column —
+per-dimension min/max across the row group. This requires chunk stats
+on fixed-length arrays to mean elementwise min/max (check how
+ChunkStats encodes array bounds — may already exist for geo import
+path, which computes bounds stats per chunk natively).
+
+### Increment 2 — spatial-aware fragment skipping in the executor
+
+Teach the qual extraction: `ST_Intersects(geom_col, <const envelope>)`
+(and the ST_Contains/ST_Within family where semantics allow) →
+envelope-overlap test against the bounds physical column's fragment
+stats. Conservative skip-only: fragment pruned iff provably disjoint.
+Envelope extraction handles the constant-geometry cases first —
+parameterized/dynamic envelopes fall back to scan.
+### Increment 2 — bbox columns as user-visible pruning substrate
+
+GeoParquet 1.1 covering bbox struct leaves are scalar float columns in
+the parquet schema. When present, they can be mapped as ordinary foreign
+table columns (xmin/ymin/xmax/ymax DOUBLE) — queries written as
+`WHERE xmax >= :x1 AND xmin <= :x2 AND ymax >= :y1 AND ymin <= :y2`
+then prune through increment 1 with zero additional code. This is the
+manual-but-honest spatial path; document the pattern in the livelink
+endpoint's DDL generation so linked bbox-aware tables expose the columns
+by default.
+
+### Increment 3 — automatic spatial seam (sized after 1+2 land)
+
+Teaching skipFragment spatial semantics: ST_Intersects(geom, const-env)
+on a geo column → envelope overlap test against the bounds physical
+column's stats. Requires (a) bounds array stats populated per fragment
+(min/max per dimension — computable from bbox footer stats covering
+the row group), (b) executor qual extraction for geo function forms.
+This is the planner-adjacent work; do not start before increments 1-2
+prove the substrate.
+
+### What is deliberately out
+
+- The relational `parquet_footer_cache` table from the original tier-2
+  sketch — unnecessary for v1: footers are already cached in-process by
+  FileReaderCache; a persistent cross-restart cache is a refinement, not
+  the critical path.
+- Row-group byte-region NVMe cache (design phase 3) — orthogonal,
+  unchanged.

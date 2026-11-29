@@ -100,3 +100,41 @@ S2DR3 dept-scale band COGs: LZW compression, tiled 512x512, single-band-per-file
 - Implication: ingest pipeline must write deflate/zstd COGs (not LZW) for
   the virtual-zarr path; existing archive needs one-time recompression
   (cheap at 3-11MB/file).
+
+## EOPF (EU/ESA) Sentinel zarr — validation results (2026-11-29)
+
+ESA is reprocessing Sentinel archives to zarr: zarr v2, blosc-zstd compression,
+consolidated .zmetadata, per-resolution groups (measurements/reflectance/r10m|r20m|r60m)
+with per-band arrays + x/y coordinate arrays (2048x2048 chunks, uint16).
+Public anonymous https access via data.eodc.eu; STAC at stac.core.eopf.eodc.eu.
+
+heavydb import of a mirrored r60m group VALIDATED end-to-end on smoke:
+- 3,348,900 rows = 1830x1830 exact; blosc-zstd decodes correctly in static libgdal
+- values plausible + spatially coherent (b02 max 16130, neighbors coherent)
+- x/y coord arrays correctly NOT imported as bands (1D excluded)
+- detection enumerates exactly the 11 band subdatasets
+
+Georeferencing gaps found:
+- EOPF stores CRS as `horizontal_crs_code` in root other_metadata — NOT GDAL `_CRS`
+  convention, so crs=None through stock GDAL. Geotransform DOES come through
+  (x/y arrays -> correct 60m UTM transform in rasterio probe).
+- heavydb point-column naming keys off CRS presence: CRS present -> demands
+  raster_lon/raster_lat DOUBLE (auto-reprojects to WGS84); absent -> demands
+  raster_x/raster_y SMALLINT pixel indices. Copy params raster_point_transform
+  (NONE/AUTO/FILE/WORLD) unexplored — may apply geotransform without CRS.
+- Production shape: inject `_CRS` wkt into mirrored .zattrs (trivial json edit)
+  -> AUTO transform then yields proper lon/lat.
+
+Network import path BLOCKED architecturally: heavydb COPY validates file existence
+on local filesystem before GDAL open; /vsicurl/ paths fail both the startup
+whitelist-root check (needs literal /vsicurl dir — hack works) AND the runtime
+existence check (no workaround without patching Importer/DBHandler).
+Options: (a) patch heavydb to pass /vsi* paths through to GDAL — consistent with
+the fork's existing custom-build posture; (b) mirror chunks to server-local disk
+(zarr chunk files are individually fetchable — spatially selective AOI mirroring
+is possible since chunks are spatial tiles).
+
+EOPF program facts: systematic zarr production starts H2 2027, SAFE continues in
+parallel; NO full-archive reprocessing by ESA (conversion tools promised);
+Sample Service (EODC) reprocessing samples continuously now; zarr is the baseline
+encoding for ALL Sentinel missions — firm directional commitment.

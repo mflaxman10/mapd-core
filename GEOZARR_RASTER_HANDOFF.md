@@ -1,0 +1,84 @@
+# GeoZarr Raster Import — Validated Findings (2026-11-29)
+
+Question: can heavydb serve as the live-link backend for Sentinel-2 scenes
+via geozarr, using the existing S2DR3/cube (Earthmover-style zarr) infra?
+
+## Verdict: YES — validated end-to-end on heavydb-smoke (build23 binary)
+
+zarr v2 multiband scene import works with correct georeferencing:
+65536 rows (256x256 px), 4 band subdatasets auto-enumerated, values exact,
+raster_lon/lat correct after AUTO reprojection UTM11N -> WGS84.
+
+## What heavydb's raster model is
+
+RasterImporter converts rasters to POINT TABLES: one row per pixel,
+`raster_lon`/`raster_lat` DOUBLE (naming strict — 'raster_x' rejected,
+must be raster_lon/raster_lat under AUTO transform) + one column per band.
+Band type strictness: uint16 zarr arrays -> INT columns (SMALLINT rejected).
+For netCDF/Zarr drivers heavydb enumerates SUBDATASETS as bands:
+`<FORMAT>:"<file>":<bandname>`, one band per datasource.
+
+Scale economics: rows = pixels. Full S2 tile at 10m = 10980x10980 = 120M
+rows per import — untenable. Must clip. `bounding_box_clip` copy param
+EXISTS but legacy importer rejects it ("not supported by Legacy Raster
+Importer") — implies a newer importer path supports it; selection mechanism
+not yet determined (OPEN ITEM).
+
+## Georeferencing conventions (empirically determined)
+
+GDAL zarr driver (3.13.3 statically linked, v2+v3 support compiled in):
+- CRS: `_CRS` attribute dict with `wkt` key on each band array — WORKS v2+v3.
+- Geotransform: NO attribute works. GDAL convention = X/Y 1D coordinate
+  arrays in the same group, linked from the band array.
+- zarr v2: write x/y center-coordinate arrays, set `_ARRAY_DIMENSIONS`
+  ["y","x"] on band arrays, ["x"]/["y"] on the coord arrays ->
+  transform+CRS both correct (verified via rasterio AND heavydb import).
+- zarr v3: same attrs DO NOT work (identity transform). zarr v3 native
+  `dimension_names` array metadata is the likely fix — UNTESTED.
+- Attribute-only conventions (transform/geotransform/crs_wkt attrs) are
+  IGNORED by the GDAL zarr driver regardless of version.
+
+## Operational gotchas hit
+
+- Import path whitelist: server started with `--allowed-import-paths '["/tmp"]'`
+  rejects anything outside /tmp with "not whitelisted" — zarr stores must
+  live under a whitelisted root. Per-chunk files are checked individually.
+- COPY syntax: `COPY t FROM '/path/store.zarr' WITH (source_type='raster_file');`
+  after CREATE TABLE with exact column names/types.
+- Error messages are strict and informative (column names, types) — schema
+  discovery loop is fast.
+
+## Prototype artifacts
+
+Local mac: /tmp/zarr_probe/{make_zarr.py,fix_gt2.py,s2scene_v3.zarr,gt2.zarr,...}
+Smoke box: /tmp/gt2.zarr + tables zprobe (v3, bad coords) zprobe2 (v2, correct).
+
+## Open items before productionizing
+
+1. zarr v3 georeferencing: use dimension_names metadata; retest. (Cubes in
+   firescore-ai are v3 — matters if importing those directly.)
+2. Compressor support in static libgdal: docs warn liblz4/zstd/blosc needed.
+   Test store chunks read correctly, but verify blosc-lz4/zstd explicitly —
+   zarr-python defaults differ v2 (blosc) vs v3 (zstd).
+3. s3 direct import: does raster COPY accept s3:// or /vsis3/ paths?
+   Whitelist semantics for remote paths unknown. Alternative: mirror-sync
+   to server-local disk (scenes are small after clipping).
+4. bounding_box_clip: find the non-legacy importer path — critical for
+   full-tile scenes.
+5. Multi-resolution/overviews: GDAL zarr multiscales support exists;
+   heavydb behavior unknown.
+6. Time dimension: cubes are (time,y,x) — GDAL exposes 3D arrays as
+   per-slice subdatasets; heavydb import semantics for those untested.
+   Scene-level (single-date) stores avoid this entirely.
+7. Perf at scale: point-table row counts explode fast; measure import time
+   and query perf at realistic dept scale (LHH ~4km^2).
+
+## Architecture implication for S2 livelink
+
+The S2DR3 MS COGs in firescore-ai are ALREADY multiband single files —
+band-stacking is solved upstream. Two viable scene-materialization paths:
+  A. COG -> clip -> geozarr v2 per scene (fits cube infra, chunked,
+     cloud-native, validated working in heavydb)
+  B. COG direct import (.tif already routed as raster in api.py s3_import)
+Path A aligns with the geozarr cube direction; path B is zero-new-format.
+Both need: clip-to-AOI (size), whitelist/s3 access, mirror registration.

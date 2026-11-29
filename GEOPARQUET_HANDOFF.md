@@ -170,3 +170,21 @@ is empirically validated end-to-end as of build11.
   Endpoint lives in the firescore-api service on maraathi port 6275 (source
   location unconfirmed — NOT in firescore_backend/app; process predates patch,
   needs rediscovery next session).
+
+## Path B SHIPPED (2026-11-29): firescore-api mirror writes flat bbox columns
+- Endpoint source: /data/heavyai/firescore-api/api.py on maraathi (port 6275,
+  runs as mike, restart: kill pid + bash run-api.sh --detach; backup at
+  api.py.bak-pre-bbox). venv python has shapely 2.1.2.
+- Gate extended: geoparquet files (geo kv metadata primary_column) lacking
+  flat bbox_xmin/ymin/xmax/ymax now mirror even when stats-compatible.
+  Mirror prefix bumped to system/livelink-mirror/v2/ (v1 mirrors lack bbox).
+  GOTCHA fixed: FileMetaData.schema is parquet-level with no .metadata —
+  must use pq.read_schema().metadata for kv keys.
+- VALIDATED end-to-end on real lemgo landuse: v2 mirror (1594 rows) ->
+  foreign table landuse_v2 on smoke host -> bbox prefilter window query 11
+  rows; bbox+ST_Intersects 10 rows == exact-only count. Textbook two-phase
+  spatial filtering works: fragment pruning + bbox row prefilter + exact
+  geometry. Mirror rewrite cost ~0.5s for this file (0.17s bbox decode).
+- Remaining: webserver can inject bbox quals for spatial filters (until
+  Path A planner rewrite); bbox columns are in native CRS units (no
+  reprojection — consistent with the CRS-ignorance caveat).

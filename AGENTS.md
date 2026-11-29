@@ -1,0 +1,77 @@
+# AGENTS.md — heavydb-internal (heavyai fork + firescore geo work)
+
+Operational knowledge for this fork. Read before touching raster/geo import
+paths or deploying to heavydb-smoke / maraathi.
+
+## Fork divergence — critical
+
+- The heavydb-smoke host tree (`~/heavydb`) is the **NVIDIA/H3 lineage**;
+  this repo is the **heavyai lineage**. They are NOT file-interchangeable.
+  Never copy whole files between them — compare and port hunks. (2026-11-29
+  incident: host `RelAlgTranslatorGeo.cpp` overwritten by the internal
+  version, requiring reconstruction from git HEAD + patches.)
+
+## Zarr raster import — validated conventions (2026-11-29)
+
+End-to-end validation details live in `GEOZARR_RASTER_HANDOFF.md`. Core facts:
+
+- Raster import converts rasters to **point tables**: one row per pixel.
+  Rows = pixels — full Sentinel-2 tiles at 10m are untenable (120M rows);
+  clip or use coarse resolution groups.
+- **Point column naming is coupled to CRS presence**: dataset WITH crs
+  demands `raster_lon`/`raster_lat` DOUBLE (AUTO reprojects to WGS84);
+  WITHOUT crs demands `raster_x`/`raster_y` SMALLINT (pixel indices).
+  `raster_point_transform='file'` yields geotransformed coords
+  (e.g. UTM meters) even without CRS — useful intermediate shape.
+- Band columns: uint16 arrays → INT (SMALLINT rejected). Strict names/types,
+  but errors are informative — iterate.
+- heavydb enumerates zarr subdatasets as bands; 1D coordinate arrays (x/y)
+  are correctly excluded.
+- COPY syntax: `COPY t FROM '/path/store.zarr' WITH (source_type='raster_file');`
+  Paths must be under `--allowed-import-paths` — checked per chunk file.
+
+### Georeferencing recipes (empirically derived — attributes alone are IGNORED)
+
+- **zarr v2**: x/y 1D center-coordinate arrays in group + `_ARRAY_DIMENSIONS`
+  `["y","x"]` on band arrays + `_CRS: {"wkt": ...}` per band.
+- **zarr v3**: same but `dimension_names=[...]` native array metadata instead
+  of `_ARRAY_DIMENSIONS` attrs.
+- GDAL never reads `transform`/`geotransform`/`crs_wkt` plain attributes.
+
+### Compression / codecs
+
+- blosc-zstd decodes fine in the static libgdal (validated with EOPF chunks).
+- **LZW is NOT a zarr codec** — kerchunk over LZW COGs fails
+  (`imagecodecs_lzw not handled`). Deflate/zstd COGs work byte-exact.
+  Any ingest pipeline feeding this ecosystem must write deflate or zstd.
+
+### EOPF (ESA Sentinel zarr distribution)
+
+- Public anonymous zarr v2 at data.eodc.eu; STAC stac.core.eopf.eodc.eu.
+  Layout: `measurements/reflectance/r{10,20,60}m/<band>` + x/y coords,
+  blosc-zstd, consolidated `.zmetadata`.
+- CRS only as `horizontal_crs_code` in root metadata — NOT GDAL-visible.
+  Inject `_CRS` into `.zattrs` when mirroring, or accept raster_x/y + SQL-side
+  transform. Kerchunk refs can wrap remote chunks byte-exact with `_CRS`
+  injected — zero-copy scene materialization.
+- heavydb COPY rejects `/vsicurl/` paths at local-filesystem validation
+  (patch applied on host 2026-11-29 in `Utils/DdlUtils.cpp` — port status
+  tracked in handoff).
+
+## Operational traps
+
+- **Never run large raster imports concurrently with builds** — 2026-11-29:
+  3.3M-row network import + parallel link bricked heavydb-smoke for 30+ min
+  (sshd starvation). Serialize heavy operations or cap build parallelism.
+- Never write remote scripts via ssh heredoc — write locally, scp.
+- Server restart: `~/start-smoke.sh` on the host; whitelist config lives there.
+
+## Verification
+
+```
+python3 Tests/zarr_raster/make_fixtures.py /tmp/zarr_fixtures   # needs python zarr
+Tests/zarr_raster/run_tests.sh <heavysql> /tmp/zarr_fixtures
+```
+
+Validates row counts, band values, v2/v3 georeferencing, and the
+CRS/point-naming coupling end-to-end through COPY.

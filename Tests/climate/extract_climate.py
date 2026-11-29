@@ -33,14 +33,39 @@ DATASETS = {
         "time_coord": "time", "grid": "lambert",
         "vars": {"temperature_2m": "2m temperature", "precipitation_surface": "surface precip"},
     },
+    "gfs-analysis": {
+        "bucket": "dynamical-noaa-gfs", "prefix": "noaa-gfs-analysis/v0.1.0.icechunk",
+        "region": "us-west-2", "group": None,
+        "time_coord": "time", "grid": "latlon",
+        "vars": {"temperature_2m": "2m temperature", "precipitation_surface": "surface precip"},
+    },
+    # NEX-GDDP-CMIP6 downscaled projections — carbonplan virtual icechunk store.
+    # Group path selects model/scenario, e.g. "GISS-E2-1-G/ssp245". Daily data.
+    # Virtual chunks live in s3://nex-gddp-cmip6/ (anonymous netcdf).
+    "cmip6": {
+        "bucket": "us-west-2.opendata.source.coop",
+        "prefix": "carbonplan/virtual-datasets/nex-gddp-cmip6/store.icechunk",
+        "region": "us-west-2", "group": None,  # group chosen via --group arg
+        "time_coord": "time", "grid": "latlon", "virtual": True,
+        "lon_coord": "lon", "lat_coord": "lat",
+        "vars": {"tas": "near-surface air temperature", "pr": "precipitation"},
+    },
 }
 
-def open_store(spec):
+def open_store(spec, group_override=None):
     storage = icechunk.s3_storage(bucket=spec["bucket"], prefix=spec["prefix"],
                                   region=spec["region"], anonymous=True)
-    repo = icechunk.Repository.open(storage)
+    if spec.get("virtual"):
+        # virtual stores reference chunks in other buckets; authorize access
+        creds = icechunk.containers_credentials(
+            {"s3://nex-gddp-cmip6/": icechunk.s3_anonymous_credentials()})
+        repo = icechunk.Repository.open(storage, authorize_virtual_chunk_access=creds)
+    else:
+        repo = icechunk.Repository.open(storage)
+    group = group_override or spec["group"]
+    # decode_times=False fallback is caller's concern (cftime in cmip6 calendars)
     ds = xr.open_zarr(repo.readonly_session("main").store, consolidated=False,
-                      group=spec["group"], chunks=None)
+                      group=group, chunks=None)
     return ds
 
 def convert_units(da):
@@ -63,6 +88,8 @@ def main():
     p.add_argument("--mode", default="mean", choices=["mean", "timeseries", "climatology"])
     p.add_argument("--out", required=True)
     p.add_argument("--name", default=None)
+    p.add_argument("--group", default=None, help="override dataset group path (e.g. cmip6 model/scenario)")
+    p.add_argument("--s3-upload", default=None, help="dest prefix, e.g. s3://firescore-data/climate/<name>")
     a = p.parse_args()
 
     spec = DATASETS[a.dataset]
@@ -73,12 +100,13 @@ def main():
     import os
     os.makedirs(a.out, exist_ok=True)
 
-    ds = open_store(spec)
+    ds = open_store(spec, group_override=a.group)
     tc = spec["time_coord"]
     sub = ds.sel({tc: slice(t0, t1)})
 
     if spec["grid"] == "latlon":
-        latc, lonc = "latitude", "longitude"
+        latc = spec.get("lat_coord", "latitude")
+        lonc = spec.get("lon_coord", "longitude")
         # earthmover era5 lat descending; slice accordingly
         lat0, lat1 = (north, south) if sub[latc].values[0] > sub[latc].values[-1] else (south, north)
         # longitude convention normalization: datasets may be 0..360 rather than +-180.
@@ -134,9 +162,10 @@ def main():
             inv = pyproj.Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
             lon2d, lat2d = inv.transform(xx, yy)
     else:
-        xlon = sub["longitude"].values
+        _lonc = spec.get("lon_coord", "longitude"); _latc = spec.get("lat_coord", "latitude")
+        xlon = sub[_lonc].values
         xlon = np.where(xlon > 180.0, xlon - 360.0, xlon)
-        lon2d, lat2d = np.meshgrid(xlon, sub["latitude"].values)
+        lon2d, lat2d = np.meshgrid(xlon, sub[_latc].values)
     if a.mode == "climatology":
         # xarray groupby puts month first: agg is (12, y, x); ravel() is month-slowest,
         # matching np.repeat(month, npix) row ordering below.
@@ -145,95 +174,143 @@ def main():
                 "month_num": np.repeat(np.arange(1, 13), npix)}
         for v, agg in out.items():
             base[v] = agg.values.ravel()
+    elif a.mode == "timeseries":
+        # rows per (time, pixel); time-slowest ordering matches (time, y, x) ravel
+        npix = lon2d.size
+        times = out[varnames[0] if varnames[0] in out else list(out)[0]][tc].values if out else np.array([])
+        nt = len(times)
+        base = {"time": np.repeat(times, npix),
+                "lon": np.tile(lon2d.ravel(), nt), "lat": np.tile(lat2d.ravel(), nt)}
+        for v, agg in out.items():
+            base[v] = agg.values.ravel()  # (time,y,x) C-order ravel is already time-slowest
     else:
         base = {"lon": lon2d.ravel(), "lat": lat2d.ravel()}
         for v, agg in out.items():
             vals = agg.values
             if a.mode == "mean":
                 base[v] = vals[0].ravel() if vals.ndim == 3 else vals.ravel()
+    # uniform float64 contract: heavydb COPY parquet type-matching is strict
+    # (float32 parquet columns reject DOUBLE targets). Coordinates want f64 anyway.
+    base = {k: (v.astype("float64") if hasattr(v, "dtype") and v.dtype.kind == "f" else v)
+            for k, v in base.items()}
     df = pd.DataFrame(base)
     pq = f"{a.out}/{name}.parquet"
     df.to_parquet(pq, index=False)
 
-    # zarr regular-grid store for heavydb raster import
+    # zarr regular-grid store for heavydb raster import.
+    # timeseries mode is parquet-only: hundreds of 2D bands is not a raster contract.
     import zarr
     zpath = f"{a.out}/{name}.zarr"
-    root = zarr.open_group(zpath, mode="w", zarr_format=2)
-    if spec["grid"] == "lambert":
-        xs_reg = sub["x"].values.astype("float64"); ys_reg = sub["y"].values.astype("float64")
-        # snap to regular spacing
-        dxs = np.diff(xs_reg); dys = np.diff(ys_reg)
-        xs_reg = xs_reg[0] + np.arange(len(xs_reg)) * dxs.mean()
-        ys_reg = ys_reg[0] + np.arange(len(ys_reg)) * dys.mean()
-        root.create_array("x", data=xs_reg)
-        root.create_array("y", data=ys_reg)
-        wkt = 'PROJCS["lcc-wgs84-contract",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["standard_parallel_1",38.5],PARAMETER["standard_parallel_2",38.5],PARAMETER["latitude_of_origin",38.5],PARAMETER["central_meridian",-97.5],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1]]'
-    else:
-        xout = sub["longitude"].values.astype("float64")
-        xout = np.where(xout > 180.0, xout - 360.0, xout)  # +-180 output contract
-        root.create_array("x", data=xout)
-        root.create_array("y", data=sub["latitude"].values.astype("float64"))
-        wkt = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
+    skip_raster = (a.mode == "timeseries")
     bandnames = []
-    crs_attr = {"wkt": wkt}
-    for v, agg in out.items():
-        vals = agg.values.astype("float32")
-        if a.mode == "climatology":
-            # one 2D array per month: heavydb raster bands are strictly 2D
-            slices = [(f"{v}_m{m:02d}", vals[mi]) for mi, m in enumerate(range(1, 13))]
+    if not skip_raster:
+        root = zarr.open_group(zpath, mode="w", zarr_format=2)
+        if spec["grid"] == "lambert":
+            xs_reg = sub["x"].values.astype("float64"); ys_reg = sub["y"].values.astype("float64")
+            # snap to regular spacing
+            dxs = np.diff(xs_reg); dys = np.diff(ys_reg)
+            xs_reg = xs_reg[0] + np.arange(len(xs_reg)) * dxs.mean()
+            ys_reg = ys_reg[0] + np.arange(len(ys_reg)) * dys.mean()
+            root.create_array("x", data=xs_reg)
+            root.create_array("y", data=ys_reg)
+            wkt = 'PROJCS["lcc-wgs84-contract",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["standard_parallel_1",38.5],PARAMETER["standard_parallel_2",38.5],PARAMETER["latitude_of_origin",38.5],PARAMETER["central_meridian",-97.5],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1]]'
         else:
-            if a.mode == "mean" and vals.ndim == 3:
-                vals = vals[0]
-            slices = [(f"{v}_{a.mode}", vals)]
-        for arrname, arr2d in slices:
-            arr = root.create_array(arrname, data=arr2d)
-            arr.attrs["_ARRAY_DIMENSIONS"] = ["y", "x"]
-            arr.attrs["_CRS"] = crs_attr
-            bandnames.append(arrname)
-    root["x"].attrs["_ARRAY_DIMENSIONS"] = ["x"]
-    root["y"].attrs["_ARRAY_DIMENSIONS"] = ["y"]
+            _lonc = spec.get("lon_coord", "longitude"); _latc = spec.get("lat_coord", "latitude")
+            xout = sub[_lonc].values.astype("float64")
+            xout = np.where(xout > 180.0, xout - 360.0, xout)  # +-180 output contract
+            root.create_array("x", data=xout)
+            root.create_array("y", data=sub[_latc].values.astype("float64"))
+            wkt = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
+        bandnames = []
+        crs_attr = {"wkt": wkt}
+        for v, agg in out.items():
+            vals = agg.values.astype("float32")
+            if a.mode == "climatology":
+                # one 2D array per month: heavydb raster bands are strictly 2D
+                slices = [(f"{v}_m{m:02d}", vals[mi]) for mi, m in enumerate(range(1, 13))]
+            else:
+                if a.mode == "mean" and vals.ndim == 3:
+                    vals = vals[0]
+                slices = [(f"{v}_{a.mode}", vals)]
+            for arrname, arr2d in slices:
+                arr = root.create_array(arrname, data=arr2d)
+                arr.attrs["_ARRAY_DIMENSIONS"] = ["y", "x"]
+                arr.attrs["_CRS"] = crs_attr
+                bandnames.append(arrname)
+        root["x"].attrs["_ARRAY_DIMENSIONS"] = ["x"]
+        root["y"].attrs["_ARRAY_DIMENSIONS"] = ["y"]
 
-    # VRT import interface: deterministic band order + baked CRS/geotransform.
-    # This is the heavydb-facing artifact (immune to zarr version/naming quirks).
-    xs_arr = root["x"][:]
-    ys_arr = root["y"][:]
-    dx = float(np.abs(np.diff(xs_arr).mean()))
-    dy = float(np.abs(np.diff(ys_arr).mean()))
-    gt_x = float(xs_arr[0]) - dx / 2.0
-    if ys_arr[-1] < ys_arr[0]:
-        gt_y = float(ys_arr[0]) + dy / 2.0
-        py = -dy
-    else:
-        gt_y = float(ys_arr[0]) - dy / 2.0
-        py = dy
-    ny, nx = root[bandnames[0]].shape
-    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
-    lines = [f'<VRTDataset rasterXSize="{nx}" rasterYSize="{ny}">',
-             f'  <SRS>{esc(wkt)}</SRS>',
-             f'  <GeoTransform>{gt_x!r}, {dx!r}, 0.0, {gt_y!r}, 0.0, {py!r}</GeoTransform>']
-    zabs = os.path.abspath(zpath)
-    for bi, bn in enumerate(bandnames, 1):
-        lines += [
-            f'  <VRTRasterBand dataType="Float32" band="{bi}">',
-            f'    <ComplexSource>',
-            f'      <SourceFilename>ZARR:"{zabs}":/{bn}</SourceFilename>',
-            f'      <SourceBand>1</SourceBand>',
-            f'    </ComplexSource>',
-            f'  </VRTRasterBand>']
-    lines.append('</VRTDataset>')
-    vrt_path = f"{a.out}/{name}.vrt"
-    with open(vrt_path, "w") as vf:
-        vf.write("\n".join(lines) + "\n")
+        # VRT import interface: deterministic band order + baked CRS/geotransform.
+        # This is the heavydb-facing artifact (immune to zarr version/naming quirks).
+        xs_arr = root["x"][:]
+        ys_arr = root["y"][:]
+        dx = float(np.abs(np.diff(xs_arr).mean()))
+        dy = float(np.abs(np.diff(ys_arr).mean()))
+        gt_x = float(xs_arr[0]) - dx / 2.0
+        if ys_arr[-1] < ys_arr[0]:
+            gt_y = float(ys_arr[0]) + dy / 2.0
+            py = -dy
+        else:
+            gt_y = float(ys_arr[0]) - dy / 2.0
+            py = dy
+        ny, nx = root[bandnames[0]].shape
+        esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+        lines = [f'<VRTDataset rasterXSize="{nx}" rasterYSize="{ny}">',
+                 f'  <SRS>{esc(wkt)}</SRS>',
+                 f'  <GeoTransform>{gt_x!r}, {dx!r}, 0.0, {gt_y!r}, 0.0, {py!r}</GeoTransform>']
+        zabs = os.path.abspath(zpath)
+        for bi, bn in enumerate(bandnames, 1):
+            lines += [
+                f'  <VRTRasterBand dataType="Float32" band="{bi}">',
+                f'    <ComplexSource>',
+                f'      <SourceFilename>ZARR:"{zabs}":/{bn}</SourceFilename>',
+                f'      <SourceBand>1</SourceBand>',
+                f'    </ComplexSource>',
+                f'  </VRTRasterBand>']
+        lines.append('</VRTDataset>')
+        vrt_path = f"{a.out}/{name}.vrt"
+        with open(vrt_path, "w") as vf:
+            vf.write("\n".join(lines) + "\n")
 
     item = {
         "id": name, "dataset": a.dataset, "bbox": [west, south, east, north],
         "time_range": [t0, t1], "vars": varnames, "mode": a.mode,
-        "assets": {"parquet": pq, "zarr": zpath, "vrt": vrt_path},
-        "heavydb": {"raster_bands": ",".join("_" + b for b in bandnames)},
+        "assets": {"parquet": pq, **({} if skip_raster else {"zarr": zpath, "vrt": vrt_path})},
+        "heavydb": {"raster_bands": "" if skip_raster else ",".join("_" + b for b in bandnames)},
     }
     with open(f"{a.out}/catalog_item.json", "w") as f:
         json.dump(item, f, indent=2)
-    print(f"OK vrt={vrt_path} rows={len(df)}")
+
+    # Portolan MANIFEST.json — the catalog generator's source of truth.
+    # bbox is read by build_catalog (extent_source "manifest").
+    import datetime as _dt
+    manifest = {
+        "schema": "firescore-climate-extraction/1",
+        "dataset": a.dataset,
+        "version": _dt.datetime.utcnow().strftime("%Y-%m-%d.r1"),
+        "immutable": False,
+        "created": _dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "created_by": "extract_climate.py",
+        "bbox": [west, south, east, north],
+        "time_range": [t0, t1],
+        "mode": a.mode,
+        "variables": varnames,
+        "licence": "copernicus/NOAA/NASA public data — see dataset source terms",
+        "status": "analysis-ready extraction: scaled units, true WGS84 coords",
+        "heavydb": item["heavydb"],
+    }
+    with open(f"{a.out}/MANIFEST.json", "w") as f:
+        json.dump(manifest, f, indent=1)
+
+    # optional S3 publish: artifacts land at the portolan-discoverable layout
+    if getattr(a, "s3_upload", None):
+        import subprocess
+        dest = a.s3_upload.rstrip("/") + "/"
+        subprocess.run(["aws", "s3", "sync", a.out, dest, "--exclude", "*.log"],
+                       check=True)
+        item["s3_prefix"] = dest
+        print(f"uploaded to {dest}")
+    print(f"OK parquet={pq} rows={len(df)}" + ("" if skip_raster else f" vrt={vrt_path}"))
 
 if __name__ == "__main__":
     main()

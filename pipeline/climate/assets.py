@@ -105,39 +105,59 @@ if dg is not None:
 
         ddl = _registration_sql(item, raster_table, rows_table, config.remote_dir)
         sql_runner(ddl)
+        # verification: heavysql exits 0 even when individual statements fail.
+        # count rows in every expected table; raise unless all non-empty.
+        checks = [rows_table] + ([raster_table] if "vrt" in item["assets"] else [])
+        verify_ddl = "".join(f"SELECT COUNT(*) AS n_{t} FROM {t};\n" for t in checks)
+        out = sql_runner(verify_ddl, capture=True)
+        import re as _re
+        for t in checks:
+            m = _re.search(rf"n_{t}\s*\n\s*(\d+)", out or "")
+            n = int(m.group(1)) if m else 0
+            if n == 0:
+                raise RuntimeError(
+                    f"heavydb registration verification failed: {t} empty or missing. "
+                    f"heavysql output tail: {(out or '')[-400:]}")
         return {"raster_table": raster_table, "rows_table": rows_table,
                 "rows": item.get("heavydb", {}), "catalog_item": item["id"]}
 
     def _registration_sql(item, raster_table, rows_table, remote_dir):
-        vrt = item["assets"]["vrt"]
         pq = item["assets"]["parquet"]
-        if item["vars"] and item["mode"] == "climatology":
-            band_cols = []
-            col_defs = []
-            for v in item["vars"]:
-                for m in range(1, 13):
-                    band_cols.append(f"{v}_m{m:02d}")
-                    col_defs.append(f"{v}_m{m:02d} FLOAT")
-            bands = ",".join(f"band_{i+1}" for i in range(len(band_cols)))
-            cols = ", ".join(col_defs)
+        mode = item["mode"]
+        varcols = ", ".join(f"{v} DOUBLE" for v in item["vars"])  # parquet contract is uniform float64
+
+        # rows-table schema mirrors the extraction mode exactly —
+        # heavydb COPY parquet type/column matching is strict
+        if mode == "climatology":
+            rows_cols = f"lon DOUBLE, lat DOUBLE, month_num INT, {varcols}"
+        elif mode == "timeseries":
+            rows_cols = f'"time" TIMESTAMP, lon DOUBLE, lat DOUBLE, {varcols}'
+        else:
+            rows_cols = f"lon DOUBLE, lat DOUBLE, {varcols}"
+        rows_ddl = f"""
+DROP TABLE IF EXISTS {rows_table};
+CREATE TABLE {rows_table} ({rows_cols});
+COPY {rows_table} FROM '{pq}' WITH (source_type='parquet_file');
+"""
+
+        # timeseries mode has no raster artifact — parquet-only contract
+        if "vrt" not in item["assets"]:
+            return rows_ddl
+
+        if mode == "climatology":
+            cols = ", ".join(f"{v}_m{m:02d} FLOAT"
+                             for v in item["vars"] for m in range(1, 13))  # raster FLOAT is correct: GDAL reads are float32
         else:
             cols = ", ".join(f"{v} FLOAT" for v in item["vars"])
-            bands = ""
         raster_ddl = f"""
 DROP TABLE IF EXISTS {raster_table};
 CREATE TABLE {raster_table} (raster_lon DOUBLE, raster_lat DOUBLE, {cols});
-COPY {raster_table} FROM '{vrt}' WITH (source_type='raster_file');
-"""
-        rows_ddl = f"""
-DROP TABLE IF EXISTS {rows_table};
-CREATE TABLE {rows_table} (lon DOUBLE, lat DOUBLE, month_num INT,
-  {', '.join(f'{v} FLOAT' for v in item['vars'])});
-COPY {rows_table} FROM '{pq}' WITH (source_type='parquet_file');
+COPY {raster_table} FROM '{item["assets"]["vrt"]}' WITH (source_type='raster_file');
 """
         return raster_ddl + rows_ddl
 
     def _remote_sql(config):
-        def run(ddl):
+        def run(ddl, capture=False):
             # file-transfer pattern: nested shell quoting of DDL over ssh is fragile
             import tempfile
             with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as tf:
@@ -149,23 +169,27 @@ COPY {rows_table} FROM '{pq}' WITH (source_type='parquet_file');
                  local_sql, f"{config.heavydb_host}:{remote_sql}"],
                 check=True, timeout=120,
             )
-            subprocess.run(
+            r = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-i", config.ssh_key, config.heavydb_host,
                  f"cd {config.heavydb_build_dir} && "
                  f"LD_LIBRARY_PATH=/home/ubuntu/cuda-stubs "
                  f"{config.heavysql_bin} -u {config.heavydb_user} "
                  f"-p {config.heavydb_password} < {remote_sql}"],
                 check=True, timeout=3600,
+                capture_output=capture, text=True,
             )
+            return r.stdout if capture else None
         return run
 
     def _local_sql(config):
-        def run(ddl):
-            subprocess.run(
+        def run(ddl, capture=False):
+            r = subprocess.run(
                 [config.heavysql_bin, "-u", config.heavydb_user, "-p", config.heavydb_password],
                 input=ddl, text=True, check=True, timeout=3600,
                 cwd=os.path.expanduser(config.heavydb_build_dir),
+                capture_output=capture,
             )
+            return r.stdout if capture else None
         return run
 
     defs = dg.Definitions(assets=[climate_extraction, heavydb_registration])

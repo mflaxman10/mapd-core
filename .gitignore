@@ -1,97 +1,81 @@
+
+!ThirdParty/go/src/mapd/
+!docker/build/
+!docs/**/Makefile
+# CMake files
+# Compiled Dynamic libraries
 # Compiled Object files
-*.slo
+# Compiled Static libraries
+# Eclipse build files
+# Emacs editor files
+# Executables
+# IntelliJ/CLion settings files
+# Python
+# Thrift-generated files
+# VIM editor files
+# VS code settings files (and symlinks)
+# VS settings files
+# clangd
+# go files
+# history files
+# java-generated files
+# sphinx docs
+*.a
+*.app
+*.classpath
+*.code-workspace
+*.dll
+*.dylib
+*.egg-info/
+*.exe
+*.iml
+*.la
+*.lai
+*.lib
 *.lo
 *.o
 *.obj
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
 *.out
-*.app
-
-# CMake files
+*.project
+*.pyc
+*.slo
+*.so
+*~
+.*.swp
+.cache/
+.gdb_history
+.idea
+.settings/
+.vs
+.vscode
+.vscode/
 CMakeCache.txt
 CMakeFiles
-Makefile
-cmake_install.cmake
-install_manifest.txt
-_build/
-build/
-build_debug/
-build_release/
-build3.6/
-!docker/build/
-
-# history files
-omnisql_history.txt
-.gdb_history
-
-# Eclipse build files
-Debug/
-.settings/
-
-# VS code settings files (and symlinks)
-.vscode/
-.vscode
-*.code-workspace
-
-# VS settings files
-.vs
 CMakeSettings.json
-
-# VIM editor files
-.*.swp
-
-# Emacs editor files
-*~
-
-# Thrift-generated files
-java/src/gen/
-gen-js/
-gen-py/
-java/target/
-java/**/log/
-
-# go files
+Debug/
+Makefile
+ThirdParty/
 ThirdParty/go/bin/
 ThirdParty/go/pkg/
 ThirdParty/go/src/*
-!ThirdParty/go/src/mapd/
-
-# sphinx docs
-!docs/**/Makefile
-*.pyc
+_build/
+build/
+build3.6/
+build_debug/
+build_release/
+cmake_install.cmake
+data/
 docs/build/
 docs/generated-docs/
-docs/sphinx-env
 docs/source/api/*
-
-# java-generated files
+docs/sphinx-env
+gen-js/
+gen-py/
+install_manifest.txt
+java/**/log/
 java/**/target/
+java/src/gen/
+java/target/
 java/thrift/src/
-*.classpath
-*.project
-
-ThirdParty/
-data/
-
-# IntelliJ/CLion settings files
-.idea
-*.iml
-
-# Python
-*.egg-info/
-
-# clangd
-.cache/
+omnisql_history.txt
+pipeline/.venv/

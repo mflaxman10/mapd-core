@@ -1685,6 +1685,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
   // is a necessary condition for intersection in either argument order,
   // so correctness is preserved by construction; literals at other SRIDs
   // are rejected upstream before reaching here.
+  std::shared_ptr<Analyzer::Expr> final_result = result;
   if (!negate_result && func_resolve(function_name,
                                      "ST_Intersects"sv,
                                      "ST_Contains"sv,
@@ -1748,7 +1749,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
           conjunct = conjunct ? makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, cmp)
                               : cmp;
         }
-        result = makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, result);
+        final_result =
+            makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, result);
         break;
       }
     } catch (...) {
@@ -1760,9 +1762,9 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
     return makeExpr<Analyzer::UOper>(kBOOLEAN, kNOT, result);
   }
   if (compare_expr) {
-    return makeExpr<Analyzer::BinOper>(kBOOLEAN, kLE, kONE, result, compare_expr);
+    return makeExpr<Analyzer::BinOper>(kBOOLEAN, kLE, kONE, final_result, compare_expr);
   }
-  return result;
+  return final_result;
 }
 
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(

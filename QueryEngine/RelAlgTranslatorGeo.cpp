@@ -493,8 +493,14 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
         } else {
           throw QueryNotSupported(rex_function->getName() + " expecting integer SRID");
         }
-        if (srid != 0 && srid != 4326 && srid != 900913) {
-          throw QueryNotSupported(rex_function->getName() + ": unsupported SRID " +
+        // Accept any non-negative SRID (CRS coherence step 1): literals
+        // carry identical input/output SRIDs, so same-SRID comparisons are
+        // pass-through by construction — correct for same-CRS data. Mixed
+        // SRIDs still flow to the transform machinery, which supports
+        // 4326/900913 natively and fails loudly for anything else; that is
+        // the intended behavior versus silently comparing mismatched units.
+        if (srid < 0) {
+          throw QueryNotSupported(rex_function->getName() + ": negative SRID " +
                                   std::to_string(srid));
         }
       }
@@ -747,6 +753,8 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
       return {makeExpr<Analyzer::UOper>(tia_ti, false, kCAST, ae)};
     } else if (func_resolve(rex_function->getName(),
                             "H3_CellToBoundary_POLYGON"sv,
+                            "S2_CellToBoundary_POLYGON"sv,
+                            "A5_CellToBoundary_POLYGON"sv,
                             "H3_CellToPoint"sv)) {
       return {translateGeoH3Function(rex_function, arg_ti)};
     } else if (rex_function->getName() == "ST_Centroid"sv) {
@@ -809,10 +817,20 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
       CHECK_EQ(size_t(2), rex_function->size());
       // What geo type will the constructor return? Could be anything.
       return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
-    } else if (func_resolve(rex_function->getName(), "ST_IsEmpty"sv, "ST_IsValid"sv)) {
+    } else if (func_resolve(rex_function->getName(),
+                            "ST_IsEmpty"sv,
+                            "ST_IsValid"sv,
+                            "ST_IsSimple"sv,
+                            "ST_IsRing"sv)) {
       CHECK_EQ(size_t(1), rex_function->size());
       return {translateUnaryGeoPredicate(rex_function, arg_ti, with_bounds)};
-    } else if (func_resolve(rex_function->getName(), "ST_Equals"sv)) {
+    } else if (func_resolve(rex_function->getName(),
+                            "ST_Equals"sv,
+                            "ST_Touches"sv,
+                            "ST_Crosses"sv,
+                            "ST_Overlaps"sv,
+                            "ST_Covers"sv,
+                            "ST_CoveredBy"sv)) {
       CHECK_EQ(size_t(2), rex_function->size());
       return {translateBinaryGeoPredicate(rex_function, arg_ti, with_bounds)};
     } else {
@@ -935,7 +953,9 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoH3Function(
   // when we get to it
   if (rex_function->getName() == "H3_CellToPoint") {
     ti.set_type(kPOINT);
-  } else if (rex_function->getName() == "H3_CellToBoundary_POLYGON") {
+  } else if (rex_function->getName() == "H3_CellToBoundary_POLYGON" ||
+             rex_function->getName() == "S2_CellToBoundary_POLYGON" ||
+             rex_function->getName() == "A5_CellToBoundary_POLYGON") {
     ti.set_type(kPOLYGON);
   } else {
     CHECK(false) << "Unexpected function name '" << rex_function->getName() << "'";
@@ -1064,9 +1084,16 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoPredicate(
   auto geoargs =
       translateGeoFunctionArg(rex_function->getOperand(0), arg_ti, false, true, true);
   ti = SQLTypeInfo(kBOOLEAN, false);
-  auto op = (rex_function->getName() == "ST_IsEmpty"sv)
-                ? Geospatial::GeoBase::GeoOp::kISEMPTY
-                : Geospatial::GeoBase::GeoOp::kISVALID;
+  Geospatial::GeoBase::GeoOp op;
+  if (rex_function->getName() == "ST_IsEmpty"sv) {
+    op = Geospatial::GeoBase::GeoOp::kISEMPTY;
+  } else if (rex_function->getName() == "ST_IsValid"sv) {
+    op = Geospatial::GeoBase::GeoOp::kISVALID;
+  } else if (rex_function->getName() == "ST_IsSimple"sv) {
+    op = Geospatial::GeoBase::GeoOp::kISSIMPLE;
+  } else {
+    op = Geospatial::GeoBase::GeoOp::kISRING;
+  }
   return makeExpr<Analyzer::GeoUOper>(op, ti, arg_ti, geoargs);
 }
 
@@ -1074,7 +1101,20 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoPredicate(
     const RexFunctionOperator* rex_function,
     SQLTypeInfo& ti,
     const bool with_bounds) const {
-  if (rex_function->getName() != "ST_Equals"sv) {
+  Geospatial::GeoBase::GeoOp op;
+  if (rex_function->getName() == "ST_Equals"sv) {
+    op = Geospatial::GeoBase::GeoOp::kEQUALS;
+  } else if (rex_function->getName() == "ST_Touches"sv) {
+    op = Geospatial::GeoBase::GeoOp::kTOUCHES;
+  } else if (rex_function->getName() == "ST_Crosses"sv) {
+    op = Geospatial::GeoBase::GeoOp::kCROSSES;
+  } else if (rex_function->getName() == "ST_Overlaps"sv) {
+    op = Geospatial::GeoBase::GeoOp::kOVERLAPS;
+  } else if (rex_function->getName() == "ST_Covers"sv) {
+    op = Geospatial::GeoBase::GeoOp::kCOVERS;
+  } else if (rex_function->getName() == "ST_CoveredBy"sv) {
+    op = Geospatial::GeoBase::GeoOp::kCOVEREDBY;
+  } else {
     throw QueryNotSupported(rex_function->getName() + " geo predicate is not supported");
   }
 #ifndef ENABLE_GEOS
@@ -1088,7 +1128,6 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoPredicate(
   auto geoargs1 =
       translateGeoFunctionArg(rex_function->getOperand(1), arg1_ti, false, true, true);
   ti = SQLTypeInfo(kBOOLEAN, false);
-  auto op = Geospatial::GeoBase::GeoOp::kEQUALS;
   return makeExpr<Analyzer::GeoBinOper>(op, ti, arg0_ti, arg1_ti, geoargs0, geoargs1);
 }
 
@@ -1356,6 +1395,118 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
 
   return makeExpr<Analyzer::FunctionOper>(
       rex_function->getType(), specialized_geofunc, geoargs);
+}
+
+
+namespace {
+
+// Extract all coordinate pairs from a WKT literal and return extent as
+// {xmin, ymin, xmax, ymax}. WKT coordinate sequences are always x-y pairs,
+// so a pairwise scan of every number in the literal is sufficient for a
+// bounding box regardless of geometry type. Returns false if not even one
+// full ordinate pair is found (a single pair is a valid degenerate extent,
+// e.g. for POINT literals).
+bool wkt_extent(const std::string& wkt, double* ext) {
+  std::vector<double> nums;
+  const char* p = wkt.c_str();
+  char* end = nullptr;
+  while (*p) {
+    if ((*p >= '0' && *p <= '9') || *p == '-' || *p == '+' || *p == '.') {
+      const double v = strtod(p, &end);
+      if (end != p) {
+        nums.push_back(v);
+        p = end;
+        continue;
+      }
+    }
+    ++p;
+  }
+  if (nums.size() < 2) {
+    return false;
+  }
+  ext[0] = ext[2] = nums[0];
+  ext[1] = ext[3] = nums[1];
+  for (size_t i = 0; i + 1 < nums.size(); i += 2) {
+    ext[0] = std::min(ext[0], nums[i]);
+    ext[2] = std::max(ext[2], nums[i]);
+    ext[1] = std::min(ext[1], nums[i + 1]);
+    ext[3] = std::max(ext[3], nums[i + 1]);
+  }
+  return true;
+}
+
+}  // namespace
+
+std::shared_ptr<Analyzer::Expr> RelAlgTranslator::injectFlatBBoxPrefilter(
+    const RexFunctionOperator* rex_function,
+    std::shared_ptr<Analyzer::Expr> predicate,
+    const double expansion) const {
+  try {
+    for (size_t col_op_idx = 0; col_op_idx < 2 && predicate; ++col_op_idx) {
+      const size_t lit_op_idx = 1 - col_op_idx;
+      const auto col_rex =
+          dynamic_cast<const RexInput*>(rex_function->getOperand(col_op_idx));
+      const auto lit_rex = dynamic_cast<const RexFunctionOperator*>(
+          rex_function->getOperand(lit_op_idx));
+      if (!col_rex || !lit_rex ||
+          !func_resolve(lit_rex->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv)) {
+        continue;
+      }
+      const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));
+      const auto scan_source = dynamic_cast<const RelScan*>(col_rex->getSourceNode());
+      if (!wkt_lit || !scan_source || wkt_lit->getType() != kTEXT) {
+        continue;
+      }
+      double ext[4];
+      if (!wkt_extent(wkt_lit->getVal<std::string>(), ext)) {
+        continue;
+      }
+      ext[0] -= expansion;
+      ext[1] -= expansion;
+      ext[2] += expansion;
+      ext[3] += expansion;
+      const auto& catalog = scan_source->getCatalog();
+      const int32_t table_id = scan_source->getTableDescriptor()->tableId;
+      const int32_t db_id = catalog.getDatabaseId();
+      const auto it_rte = input_to_nest_level_.find(col_rex->getSourceNode());
+      if (it_rte == input_to_nest_level_.end()) {
+        continue;
+      }
+      const int rte_idx = it_rte->second;
+      const char* names[4] = {"bbox_xmin", "bbox_ymin", "bbox_xmax", "bbox_ymax"};
+      const ColumnDescriptor* cds[4] = {nullptr, nullptr, nullptr, nullptr};
+      bool all_found = true;
+      for (int k = 0; k < 4; ++k) {
+        cds[k] = catalog.getMetadataForColumn(table_id, names[k]);
+        if (!cds[k] || (cds[k]->columnType.get_type() != kDOUBLE &&
+                        cds[k]->columnType.get_type() != kFLOAT)) {
+          all_found = false;
+          break;
+        }
+      }
+      if (!all_found) {
+        continue;
+      }
+      const int col_idx[4] = {0, 2, 1, 3};
+      const double vals[4] = {ext[2], ext[0], ext[3], ext[1]};
+      const SQLOps ops[4] = {kLE, kGE, kLE, kGE};
+      std::shared_ptr<Analyzer::Expr> conjunct;
+      for (int k = 0; k < 4; ++k) {
+        const auto cd = cds[col_idx[k]];
+        Datum d;
+        d.doubleval = vals[k];
+        auto lhs = std::make_shared<Analyzer::ColumnVar>(
+            cd->columnType, shared::ColumnKey{db_id, table_id, cd->columnId}, rte_idx);
+        auto rhs = makeExpr<Analyzer::Constant>(kDOUBLE, false, d);
+        auto cmp = makeExpr<Analyzer::BinOper>(kBOOLEAN, ops[k], kONE, lhs, rhs);
+        conjunct = conjunct ? makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, cmp)
+                            : cmp;
+      }
+      return makeExpr<Analyzer::BinOper>(kBOOLEAN, kAND, kONE, conjunct, predicate);
+    }
+  } catch (...) {
+  }
+  return predicate;
 }
 
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
@@ -1663,13 +1814,32 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
 
   auto result =
       makeExpr<Analyzer::FunctionOper>(return_type, specialized_geofunc, geoargs);
+
+  // Mirror-bbox spatial prefilter injection: when this is a positive
+  // ST_Intersects/ST_Contains/ST_Approx_Overlaps against a scan-level geo
+  // column and a constant window, and the scanned table carries flat
+  // bbox_xmin/ymin/xmax/ymax columns (mirror-normalized geoparquet), AND
+  // the equivalent bbox range comparisons. These decompose into simple
+  // quals upstream, so fragment zone-map pruning and row-level prefiltering
+  // fire without any change to scan or execution machinery. Bbox overlap
+  // is a necessary condition for intersection in either argument order,
+  // so correctness is preserved by construction; literals at other SRIDs
+  // are rejected upstream before reaching here.
+  std::shared_ptr<Analyzer::Expr> final_result = result;
+  if (!negate_result && func_resolve(function_name,
+                                     "ST_Intersects"sv,
+                                     "ST_Contains"sv,
+                                     "ST_Approx_Overlaps"sv)) {
+    final_result = injectFlatBBoxPrefilter(rex_function, result, 0.0);
+  }
+
   if (negate_result) {
     return makeExpr<Analyzer::UOper>(kBOOLEAN, kNOT, result);
   }
   if (compare_expr) {
-    return makeExpr<Analyzer::BinOper>(kBOOLEAN, kLE, kONE, result, compare_expr);
+    return makeExpr<Analyzer::BinOper>(kBOOLEAN, kLE, kONE, final_result, compare_expr);
   }
-  return result;
+  return final_result;
 }
 
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
@@ -1681,6 +1851,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
   if (distance_expr->get_type_info().get_type() != kDOUBLE) {
     distance_expr = distance_expr->add_cast(distance_ti);
   }
+  distance_expr = fold_expr(distance_expr.get());
 
   auto function_name = rex_function->getName();
   if (function_name == "ST_DWithin"sv) {
@@ -1767,6 +1938,14 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
 
     auto result =
         makeExpr<Analyzer::FunctionOper>(return_type, specialized_geofunc, geoargs);
+    if (arg0_ti.get_subtype() != kGEOGRAPHY) {
+      const auto dist_const =
+          std::dynamic_pointer_cast<Analyzer::Constant>(distance_expr);
+      if (dist_const && dist_const->get_type_info().get_type() == kDOUBLE) {
+        return injectFlatBBoxPrefilter(
+            rex_function, result, dist_const->get_constval().doubleval);
+      }
+    }
     return result;
   }
 
@@ -1774,7 +1953,10 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
   // with optional short-circuiting threshold held in the third operand
   const auto geo_distance = translateBinaryGeoFunction(rex_function);
   // and generate the comparison
-  return makeExpr<Analyzer::BinOper>(kBOOLEAN, kLE, kONE, geo_distance, distance_expr);
+  auto cmp_expr =
+      makeExpr<Analyzer::BinOper>(kBOOLEAN, kLE, kONE, geo_distance, distance_expr);
+
+  return cmp_expr;
 }
 
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoComparison(

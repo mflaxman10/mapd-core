@@ -222,6 +222,13 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_Approx_Overlaps());
     addOperator(new ST_Disjoint());
     addOperator(new ST_Within());
+    addOperator(new GeoBinaryPredicateFunction("ST_Touches"));
+    addOperator(new GeoBinaryPredicateFunction("ST_Crosses"));
+    addOperator(new GeoBinaryPredicateFunction("ST_Overlaps"));
+    addOperator(new GeoBinaryPredicateFunction("ST_Covers"));
+    addOperator(new GeoBinaryPredicateFunction("ST_CoveredBy"));
+    addOperator(new GeoUnaryPredicateFunction("ST_IsSimple"));
+    addOperator(new GeoUnaryPredicateFunction("ST_IsRing"));
     addOperator(new ST_DWithin());
     addOperator(new ST_DFullyWithin());
     addOperator(new ST_Distance());
@@ -297,6 +304,8 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
 
     // H3 functions
     addOperator(new H3_CellToBoundary_POLYGON());
+    addOperator(new S2_CellToBoundary_POLYGON());
+    addOperator(new A5_CellToBoundary_POLYGON());
     addOperator(new H3_CellToPoint());
 
     if (extSigs == null) {
@@ -2436,6 +2445,67 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     }
   }
 
+  // Generic GEOS-backed binary DE-9IM predicate over two geometry
+  // arguments (ST_Touches, ST_Crosses, ST_Overlaps, ST_Covers,
+  // ST_CoveredBy). Evaluated through the Geos_Wkb_Wkb_Predicate
+  // runtime entry point.
+  static class GeoBinaryPredicateFunction extends SqlFunction {
+    GeoBinaryPredicateFunction(String name) {
+      super(name,
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createTypeWithNullability(
+              typeFactory.createSqlType(SqlTypeName.BOOLEAN),
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable());
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig = new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.ANY);
+      return sig;
+    }
+  }
+
+  // Generic GEOS-backed unary predicate over a geometry argument
+  // (ST_IsSimple, ST_IsRing). Evaluated through the Geos_Wkb runtime
+  // entry point.
+  static class GeoUnaryPredicateFunction extends SqlFunction {
+    GeoUnaryPredicateFunction(String name) {
+      super(name,
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 1;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createTypeWithNullability(
+              typeFactory.createSqlType(SqlTypeName.BOOLEAN),
+              opBinding.getOperandType(0).isNullable());
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig = new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      return sig;
+    }
+  }
+
   static class ST_Intersects extends SqlFunction {
     ST_Intersects() {
       super("ST_Intersects",
@@ -2748,7 +2818,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
-              typeFactory.createSqlType(SqlTypeName.INTEGER),
+              typeFactory.createSqlType(SqlTypeName.GEOMETRY),
               opBinding.getOperandType(0).isNullable());
     }
   }
@@ -2888,7 +2958,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
-              typeFactory.createSqlType(SqlTypeName.INTEGER),
+              typeFactory.createSqlType(SqlTypeName.GEOMETRY),
               opBinding.getOperandType(0).isNullable());
     }
   }
@@ -2908,7 +2978,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
-              typeFactory.createSqlType(SqlTypeName.INTEGER),
+              typeFactory.createSqlType(SqlTypeName.GEOMETRY),
               opBinding.getOperandType(0).isNullable());
     }
   }
@@ -2928,7 +2998,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
-              typeFactory.createSqlType(SqlTypeName.INTEGER),
+              typeFactory.createSqlType(SqlTypeName.GEOMETRY),
               opBinding.getOperandType(0).isNullable());
     }
   }
@@ -3088,7 +3158,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
-              typeFactory.createSqlType(SqlTypeName.INTEGER),
+              typeFactory.createSqlType(SqlTypeName.GEOMETRY),
               opBinding.getOperandType(0).isNullable());
     }
   }
@@ -3107,7 +3177,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
   }
 
@@ -3125,7 +3195,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -3150,7 +3220,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -3176,7 +3246,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -3202,7 +3272,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -3227,7 +3297,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -3253,7 +3323,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -3279,7 +3349,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -3305,7 +3375,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
   }
 
@@ -4259,7 +4329,44 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 1;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+  }
+
+
+  static class S2_CellToBoundary_POLYGON extends SqlFunction {
+    S2_CellToBoundary_POLYGON() {
+      super("S2_CellToBoundary_POLYGON",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(SqlTypeFamily.INTEGER),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 1;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+  }
+
+  static class A5_CellToBoundary_POLYGON extends SqlFunction {
+    A5_CellToBoundary_POLYGON() {
+      super("A5_CellToBoundary_POLYGON",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(SqlTypeFamily.INTEGER),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 1;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }
   }
 

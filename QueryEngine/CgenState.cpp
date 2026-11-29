@@ -9,6 +9,7 @@
 #include "OutputBufferInitialization.h"
 
 #include <llvm/IR/InstIterator.h>
+#include <dlfcn.h>
 #include <llvm/Transforms/Utils/BasicBlockUtils.h>
 #include <llvm/Transforms/Utils/Cloning.h>
 
@@ -167,15 +168,66 @@ llvm::Value* CgenState::castToTypeIn(llvm::Value* val, const size_t dst_bits) {
   return ir_builder_.CreateFPCast(val, dst_type);
 }
 
+namespace {
+
+// A runtime callee is legitimate when resolvable from the query module,
+// one of the runtime bitcode modules (base/GEOS/H3 — the latter two merge
+// into the query module when codegen sets needs_geos_/needs_h3_), or the
+// process symbol table (host-exported builtins like array_buff and the
+// *_cpu_ extension functions, which the ExecutionEngine binds at link).
+bool runtime_symbol_resolvable(Executor* executor, llvm::Module* module,
+                               const std::string& fname) {
+  if (module->getFunction(fname)) {
+    return true;
+  }
+  if (executor) {
+    for (const auto* rt : {executor->get_rt_module().get(),
+                           executor->get_geos_module().get(),
+                           executor->get_h3_module().get(),
+                           executor->get_dggs_module().get()}) {
+      if (rt && rt->getFunction(fname)) {
+        return true;
+      }
+    }
+  }
+  return dlsym(RTLD_DEFAULT, fname.c_str()) != nullptr;
+}
+
+}  // namespace
+
 void CgenState::maybeCloneFunctionRecursive(llvm::Function* fn) {
   CHECK(fn);
   if (!fn->isDeclaration()) {
     return;
   }
 
-  // Get the implementation from the runtime module.
-  auto func_impl = getExecutor()->get_rt_module()->getFunction(fn->getName());
-  CHECK(func_impl) << fn->getName().str();
+  // Get the implementation from the runtime module. A declared call
+  // with no runtime body is a caller bug (e.g. a suffixed geo builtin
+  // name that was never implemented); fail the query cleanly instead
+  // of aborting the server.
+  const std::string fname = fn->getName().str();
+  auto ex = getExecutor();
+  llvm::Function* func_impl = nullptr;
+  if (ex) {
+    for (const auto* rt : {ex->get_rt_module().get(),
+                           ex->get_geos_module().get(),
+                           ex->get_h3_module().get(),
+                           ex->get_dggs_module().get()}) {
+      if (rt && (func_impl = rt->getFunction(fname))) {
+        break;
+      }
+    }
+  }
+  if (!func_impl) {
+    // Host-exported runtime builtins (array_buff, check_interrupt_rt,
+    // *_cpu_ extension fns) arent in the rt modules; the ExecutionEngine
+    // binds them from the process symbol table at link time.
+    if (dlsym(RTLD_DEFAULT, fname.c_str())) {
+      return;
+    }
+    throw std::runtime_error("no implementation for runtime function: " +
+                             fname);
+  }
 
   if (func_impl->isDeclaration()) {
     return;
@@ -381,6 +433,18 @@ llvm::Value* CgenState::emitExternalCall(
     const std::vector<llvm::Value*> args,
     const std::vector<llvm::Attribute::AttrKind>& fnattrs,
     const bool has_struct_return) {
+  // Guard against emitting a call to a name with no implementation.
+  // getOrInsertFunction() below happily creates an undefined declaration
+  // for any name; the execution engine then binds the unresolved symbol
+  // to nullptr and the JIT'd code crashes with a call to address 0
+  // (e.g. ST_MaxDistance_MultiPolygon_MultiPolygon — a suffixed name
+  // constructed by geo codegen that has no runtime builtin). All
+  // legitimate callees are already declared in this module (runtime
+  // functions via the shallow copy of rt_module, registered UDF/TF and
+  // helper decls) or resolvable from the runtime module.
+  if (!runtime_symbol_resolvable(getExecutor().get(), module_, fname)) {
+    throw std::runtime_error("no implementation for runtime function: " + fname);
+  }
   std::vector<llvm::Type*> arg_types;
   for (const auto arg : args) {
     CHECK(arg);

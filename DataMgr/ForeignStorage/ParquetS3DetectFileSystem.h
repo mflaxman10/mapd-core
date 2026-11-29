@@ -16,6 +16,8 @@
 #include <aws/core/Globals.h>
 #include <aws/core/auth/AWSCredentialsProviderChain.h>
 
+#include "DataMgr/ForeignStorage/S3RegionResolver.h"
+
 extern bool g_allow_s3_server_privileges;
 
 namespace foreign_storage {
@@ -26,6 +28,8 @@ class ParquetS3DetectFileSystem {
     std::optional<std::string> s3_secret_key = std::nullopt;
     std::optional<std::string> s3_session_token = std::nullopt;
     std::string s3_region;
+    std::string s3_bucket;
+    std::string s3_endpoint;
   };
 
   static std::shared_ptr<arrow::fs::FileSystem> create(
@@ -60,7 +64,8 @@ class ParquetS3DetectFileSystem {
         }
       }
     }
-    s3_options.region = config.s3_region;
+    s3_options.region =
+        resolve_s3_bucket_region(config.s3_region, config.s3_bucket, config.s3_endpoint);
 
 #ifdef HAVE_TSAN
     // TSAN requires more retry attempts to succeed

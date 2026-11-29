@@ -133,3 +133,15 @@ scalar half needs NOTHING.
   references no-arg OGRGeometry::IsValid with pdal 2.8.4) — drop + relink
   when convenient. prune test tables (prune_test, prune_big) and
   landuse_native CTAS copy persist in ~/heavydata-smoke.
+
+## ST_Intersects "bug" — RESOLVED: never existed
+The suspected poly-poly intersects bug was a test artifact: data is UTM-32
+(y ~5.76e6) but test envelopes spanned only y 0-2e6 — nothing was contained.
+ST_Distance "wrong" value 3766496 was exactly correct (5766496-2000000).
+Validated working on foreign tables: cover-everything envelope at correct
+coords -> 1594/1594; selective small envelope -> 10 rows correct selectivity.
+REAL footguns discovered instead: (1) geo literals compress to GEOINT32 when
+SRID 4326 — projected-CRS predicates should use ST_GeomFromText(wkt, 0) or
+ST_SetSRID literals; (2) INSERT VALUES with geo literal unsupported in this
+build (OTHER_FUNCTION) — use COPY. Spatial filtering on remote geoparquet
+is empirically validated end-to-end as of build11.

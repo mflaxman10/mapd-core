@@ -1702,12 +1702,11 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
         }
         const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));
         const auto scan_source = dynamic_cast<const RelScan*>(col_rex->getSourceNode());
-        if (!wkt_lit || !scan_source ||
-            wkt_lit->getType() != kTEXT || !wkt_lit->getConstval().stringval) {
+        if (!wkt_lit || !scan_source || wkt_lit->getType() != kTEXT) {
           continue;
         }
         double ext[4];
-        if (!wkt_extent(*wkt_lit->getConstval().stringval, ext)) {
+        if (!wkt_extent(wkt_lit->getVal<std::string>(), ext)) {
           continue;
         }
         const auto& catalog = scan_source->getCatalog();

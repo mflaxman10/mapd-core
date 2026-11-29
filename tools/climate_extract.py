@@ -194,6 +194,25 @@ def main():
     df.to_parquet(pq, index=False)
     print(f"parquet: {pq} rows={len(df)}", flush=True)
 
+    # heavydb registration SQL — DDL matching the parquet schema exactly,
+    # then COPY. Identifiers quoted: month/time are reserved words.
+    def sqltype(dt):
+        s = str(dt)
+        if s.startswith("float"):
+            return "DOUBLE"
+        if s.startswith("int"):
+            return "BIGINT"
+        if s.startswith("datetime"):
+            return "TIMESTAMP"
+        return "TEXT ENCODING NONE"
+    tname = f"{args.dataset}_{args.mode}"
+    cols_ddl = ", ".join(f'"{c}" {sqltype(df[c].dtype)}' for c in df.columns)
+    sql = (f'CREATE TABLE IF NOT EXISTS "{tname}" ({cols_ddl});\n'
+           f'COPY "{tname}" FROM \'{pq}\' WITH (source_type=\'parquet_file\');\n')
+    sqlpath = os.path.join(args.outdir, f"{args.dataset}_{args.mode}.sql")
+    open(sqlpath, "w").write(sql)
+    print(f"sql: {sqlpath}", flush=True)
+
     zpath = None
     if args.mode in ("climatology", "mean"):
         log("zarr")

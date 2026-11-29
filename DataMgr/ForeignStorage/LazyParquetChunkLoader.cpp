@@ -1738,7 +1738,7 @@ MaxRowGroupSizeStats validate_column_mapping_and_row_group_metadata(
           // WKB-bearing GeoParquet file unqueryable regardless of writer.
           // Exempting them degrades row-group pruning for that column only —
           // never correctness — matching the all-nulls and list exemptions.
-          const auto* col_schema = file_metadata->schema()->Column(i);
+          const auto* col_schema = file_metadata->schema()->Column(pcol_idx);
           bool is_opaque_binary =
               col_schema->logical_type()->is_none() &&
               (col_schema->physical_type() == parquet::Type::BYTE_ARRAY ||
@@ -1921,7 +1921,7 @@ std::list<std::unique_ptr<ChunkMetadata>> LazyParquetChunkLoader::appendRowGroup
       foreign_table_->getOptionAsBool(ForeignTable::GEO_VALIDATE_GEOMETRY_KEY);
   const auto scan_geo_encoding =
       column_descriptor->columnType.is_geometry()
-          ? geo_encoding_for_column(first_file_reader, column_descriptor->columnName)
+          ? geo_encoding_for_column(first_file_reader, first_parquet_column_descriptor->name())
           : GeoEncoding::WKT;
   auto encoder = create_parquet_encoder(column_descriptor,
                                         first_parquet_column_descriptor,

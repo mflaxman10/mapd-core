@@ -262,6 +262,24 @@ class CudaMgr {
   bool log_memory_activity_;
   DeviceMemoryAllocationMapUqPtr device_memory_allocation_map_;
   std::unique_ptr<JumpBufferTransferMgr> jump_buffer_transfer_mgr_;
+
+  // Pinned staging pool for async H2D copies. copyHostToDevice cannot go
+  // truly async from a pageable caller-owned buffer — the source may be
+  // freed on return — so streamed copies stage through a pooled pinned
+  // block that is released once its recorded stream event completes.
+  struct StagingBlock {
+    int8_t* ptr;
+    size_t size;
+    CUevent event;
+  };
+  StagingBlock* acquireStagingBlock(const size_t num_bytes);
+  void queueStagingBlock(StagingBlock* block);
+  void reclaimCompletedStaging();
+  void freeAllStagingBlocks();
+
+  std::mutex staging_mutex_;
+  std::map<size_t, std::vector<StagingBlock*>> staging_free_;
+  std::vector<StagingBlock*> staging_pending_;
 #endif
 };
 

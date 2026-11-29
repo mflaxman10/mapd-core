@@ -174,7 +174,8 @@ void JumpBufferTransferMgr::resetTransferState(QueuedJumpBuffer& jump_buffer) {
   jump_buffer.write_allowed[1] = true;
   jump_buffer.write_finished = false;
   jump_buffer.error_occurred = false;
-  jump_buffer.segment_buffer_size = 0;
+  jump_buffer.segment_buffer_size[0] = 0;
+  jump_buffer.segment_buffer_size[1] = 0;
 }
 
 std::thread JumpBufferTransferMgr::createHostToDeviceProducer(
@@ -221,7 +222,7 @@ std::thread JumpBufferTransferMgr::createHostToDeviceProducer(
       {
         std::lock_guard<std::mutex> lock(jump_buffer.queue_mutex);
         jump_buffer.read_allowed[current_segment] = true;
-        jump_buffer.segment_buffer_size = copy_size;
+        jump_buffer.segment_buffer_size[current_segment] = copy_size;
       }
       jump_buffer.reader_cv.notify_one();
 
@@ -269,7 +270,7 @@ std::thread JumpBufferTransferMgr::createHostToDeviceConsumer(
         }
 
         if (jump_buffer.read_allowed[current_segment]) {
-          copy_size = jump_buffer.segment_buffer_size;
+          copy_size = jump_buffer.segment_buffer_size[current_segment];
           jump_buffer.read_allowed[current_segment] = false;
           continue_reading = true;
         } else {
@@ -413,7 +414,7 @@ std::thread JumpBufferTransferMgr::createDeviceToHostProducer(
           {
             std::lock_guard<std::mutex> lock(jump_buffer.queue_mutex);
             jump_buffer.read_allowed[current_segment] = true;
-            jump_buffer.segment_buffer_size = copy_size;
+            jump_buffer.segment_buffer_size[current_segment] = copy_size;
           }
           jump_buffer.reader_cv.notify_one();
 
@@ -458,7 +459,7 @@ std::thread JumpBufferTransferMgr::createDeviceToHostConsumer(
         }
 
         if (jump_buffer.read_allowed[current_segment]) {
-          copy_size = jump_buffer.segment_buffer_size;
+          copy_size = jump_buffer.segment_buffer_size[current_segment];
           jump_buffer.read_allowed[current_segment] = false;
           continue_reading = true;
         } else {

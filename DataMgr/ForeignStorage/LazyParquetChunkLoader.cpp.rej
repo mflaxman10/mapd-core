@@ -1,0 +1,40 @@
+--- DataMgr/ForeignStorage/LazyParquetChunkLoader.cpp
++++ DataMgr/ForeignStorage/LazyParquetChunkLoader.cpp
+@@ -865,7 +867,36 @@ std::shared_ptr<ParquetEncoder> create_parquet_geospatial_encoder(
+     chunk_metadata_ptr->sqlType = chunks_iter->getColumnDesc()->columnType;
+   }
+   return std::make_shared<ParquetGeospatialEncoder>(
+-      parquet_column, chunks, chunk_metadata, geo_validate_geometry);
++      parquet_column, chunks, chunk_metadata, geo_validate_geometry, geo_encoding);
++}
++
++
++// geo_encoding_for_column — the GeoParquet kv-metadata decision for
++// one column: WKB when declared with that encoding, WKT otherwise
++// (the historical heavydb assumption). Declared-but-native encodings
++// (point/linestring/polygon struct encodings from the 1.1 spec) fail
++// loud — silent misdecode is worse than an honest unsupported error.
++// No geo metadata at all yields WKT, preserving pre-existing behavior
++// for string-column geometries.
++GeoEncoding geo_encoding_for_column(const ReaderPtr& file_reader,
++                                    const std::string& column_name) {
++  const auto kv = file_reader->parquet_reader()
++                      ->metadata()
++                      ->key_value_metadata();
++  const auto geo = parseGeoParquetMetadata(kv);
++  const auto encoding = geo.encodingFor(column_name);
++  if (!encoding.has_value()) {
++    return GeoEncoding::WKT;
++  }
++  if (encoding.value() == "WKB") {
++    return GeoEncoding::WKB;
++  }
++  if (encoding.value() == "WKT") {
++    return GeoEncoding::WKT;
++  }
++  throw std::runtime_error(
++      "GeoParquet encoding '" + encoding.value() + "' for column '" + column_name +
++      "' is not supported — only WKB and WKT encodings are currently readable");
+ }
+ 
+ // forward declare `create_parquet_array_encoder`: `create_parquet_encoder` and

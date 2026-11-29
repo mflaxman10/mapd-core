@@ -1099,6 +1099,25 @@ void collect_used_input_desc(
       if (auto rel_scan = dynamic_cast<const RelScan*>(input_ra)) {
         const auto& catalog = rel_scan->getCatalog();
         col_id = catalog.getColumnIdBySpi(table_key.table_id, col_id + 1);
+        // Spatial-prefilter support: geometry inputs reach this point as
+        // hidden physical columns after Rex input expansion. When either the
+        // logical geometry column or one of its physical columns is scanned
+        // in a table carrying flat bbox columns (mirror-normalized geoparquet),
+        // pull the bbox columns in as well, so that planner-injected bbox quals
+        // resolve and fragment pruning fires.
+        if (const auto cd = catalog.getMetadataForColumn(table_key.table_id, col_id)) {
+          if (cd->columnType.is_geometry() || cd->isGeoPhyCol) {
+            for (const char* bn :
+                 {"bbox_xmin", "bbox_ymin", "bbox_xmax", "bbox_ymax"}) {
+              if (const auto bcd =
+                      catalog.getMetadataForColumn(table_key.table_id, bn)) {
+                input_col_descs_unique.insert(
+                    std::make_shared<const InputColDescriptor>(
+                        bcd->columnId, table_key.table_id, table_key.db_id, nest_level));
+              }
+            }
+          }
+        }
       }
       input_col_descs_unique.insert(std::make_shared<const InputColDescriptor>(
           col_id, table_key.table_id, table_key.db_id, nest_level));

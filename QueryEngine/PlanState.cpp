@@ -77,6 +77,13 @@ int PlanState::getLocalColumnId(const Analyzer::ColumnVar* col_var,
     }
     return *col_id;
   }
+  fprintf(stderr, "BBOXMISS: col=%d table=%d — map contents:",
+          global_col_key.column_id, global_col_key.table_id);
+  for (const auto& kv : global_to_local_col_ids_) {
+    fprintf(stderr, " [%d,%d]", kv.first.getColumnKey().table_id,
+            kv.first.getColumnKey().column_id);
+  }
+  fprintf(stderr, "\n");
   CHECK(false) << "Expected to find " << global_col_key;
   return {};
 }

@@ -62,7 +62,7 @@ class JumpBufferTransferMgr {
                           true};  // true when consumer has finished copying from segment
     bool write_finished{false};   // Signals end of all data writes
     bool error_occurred{false};   // Signals error during data transfer
-    size_t segment_buffer_size{0};  // Actual size of buffer in segment
+    size_t segment_buffer_size[2]{0, 0};  // Actual bytes in each segment
   };
 
   void resetTransferState(QueuedJumpBuffer& jump_buffer);

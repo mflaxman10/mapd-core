@@ -332,3 +332,98 @@ column literal comparison needs relaxed literal SRIDs). Build queue now:
 injection fix + DWithin + SRID relax + CRS stamping + shim removal —
 one rebuild validates all. Compile risks flagged: header decl insertion
 anchor is heuristic; include guard may duplicate in some trees.
+
+
+## 2026-11-29 — build20/21: ST_DWithin POINT injection VALIDATED; host-file incident notes
+
+### Root cause of "DWithin never injects": wkt_extent rejected POINT literals
+`wkt_extent` required `nums.size() >= 4` (two x-y pairs), but POINT WKT has exactly
+one pair — so every `ST_DWithin(geom, ST_GeomFromText('POINT(...)'), d)` silently
+skipped injection regardless of distance literal type. Decimal-literal folding was
+a red herring: int/decimal/double/cast distances all fold to kDOUBLE Constants fine.
+Fix: accept `nums.size() >= 2` (degenerate extent is exact for a point, correct
+under expansion). Committed fcb8fe6b9.
+
+### build20 validation matrix (heavydb-smoke, all PASS)
+- ST_DWithin POINT impossible window on prune_geo_dwithin_bbox (1.5M rows):
+  11-13ms for distance literals `10`, `10.0`, `10e0`, `CAST(10.0 AS DOUBLE)`
+  (vs 615-621ms uninjected full scan on build19 — ~50x).
+- Correctness: landuse_v2 (bbox) == landuse_ll (nobbox) == 163 rows for both
+  decimal and integer distances; reversed argument order identical;
+  zero-distance edge consistent (1 == 1).
+- ST_Intersects regression: still pruned (10ms), unchanged.
+
+### CRS step-2 compile/link fixes committed (were never compile-tested)
+- 8740f387b: unwrap `geo_col->crs` optional before epsg extraction (value_or("")).
+- ac0f698f5: epsg_from_projjson_crs definition was outside foreign_storage
+  namespace — dead global, undefined namespaced symbol at link.
+
+### HOST-FILE INCIDENT + RECONSTRUCTION (read before touching host tree)
+RelAlgTranslatorGeo.cpp on the host was accidentally overwritten wholesale with
+the heavydb-internal version. Recovery: the file was rebuilt as
+`git HEAD + rf-knife-edge-backup-20261129.patch hunks (git apply --include) +
+injection diff (local commits ea985197a..cc2aca26c) + surgical port of the
+helper-refactor/fold fixes + SRID leniency hunk`. KEY LEARNINGS:
+- Host base is the NVIDIA-fork lineage (H3 support: translateGeoH3Function +
+  dispatch in RelAlgTranslator.cpp:2064, strict SRID upstream, extra geo ops
+  ST_IsSimple/ST_IsRing/ST_Touches/ST_Crosses/ST_Overlaps/ST_Covers/ST_CoveredBy,
+  high-precision POINT literal formatting). heavydb-internal is heavyai lineage
+  and LACKS all of these. THE TREES ARE NOT FILE-INTERCHANGEABLE — port hunks,
+  never copy whole files.
+- Post-backup knife-edge mods to the geo file were: injection helper refactor,
+  SRID leniency (CRS step 1), wkt_extent fixes. All re-applied and verified.
+- /tmp/clobbered_geo.cpp on host = the accidental internal-lineage copy (reference).
+
+### Validation status of CRS steps — build23 VALIDATED 2026-11-29
+- CRS step 1 VALIDATED: ST_GeomFromText(wkt, 25832) parses and executes;
+  negative SRIDs still throw correctly. Mixed-SRID comparison (25832 literal
+  vs catalog-SRID-0 column) correctly fails loud with "ST_Intersects cannot
+  accept different SRIDs" — the intended catch-22 behavior. Existing tables
+  keep their creation-time catalog SRIDs; the leniency only unlocks literals.
+- CRS step 2 (detect-path EPSG stamping): compiles into build20+ but end-to-end
+  validation is BLOCKED on schema-inference access: columnless CREATE FOREIGN
+  TABLE is rejected by the parser ("(" expected) — schema inference appears
+  unreachable via raw heavysql DDL in this version; the detect path is exercised
+  through the import/Immerse UI flow instead. Needs a UI-driven or parser-level
+  validation path; deferred.
+- build21 pdal compile errors were FLAKY (environmental — dev.sh itself warns
+  the nvidia container runtime can inject /usr/bin/ccache and break compiles);
+  same objects compiled fine in build20/22. build22 link failure was CORRUPT
+  generated shader objects (killed mid-write by earlier failed builds —
+  "unknown operator 'U' in complex symbol"); fix: move
+  QueryEngine/QueryRenderer ShaderTemplates.dir aside + delete stale
+  libQueryEngineShaderTemplates.a/libQueryRendererShaderTemplates.a, rebuild.
+
+### Remaining
+- gap 4: bbox-covering pruning/pushdown (largest piece, unstarted).
+- maraathi deploy: disk UNBLOCKED 2026-11-29 — pruned install-render-20261128-jpeg,
+  -s3gpu, install-render-20261129 (unreferenced; live = install-render-20261128-geocat
+  for heavydb+calcite, heavyai-install-latest for webserver — do NOT delete those).
+  292G free after prune (du had massively under-reported, permission-limited).
+  Deploy mechanism: run-heavydb.sh reads HEAVYAI_INSTALL env or its hardcoded
+  default; tarball extracts to a versioned dir, flip the default, restart.
+- 2GB foreign-chunk-size limit: keep non-geo junk columns small in test parquet.
+- disk-cache footgun: heavydata-smoke disk_cache grows 512MB slabs during
+  big-scan tests — watch /home/ubuntu/heavydata-smoke size.
+
+
+## 2026-11-29 — DEPLOYED TO PRODUCTION (maraathi) + end-to-end validated
+- Deploy: build23 tarball (heavyai-10.1.0dev-20261129-512ee9f2e5-render.tar.gz,
+  489MB) relayed smoke→local→maraathi, extracted to
+  /data/heavyai/install-render-20261129, run-heavydb.sh default flipped
+  (backup run-heavydb.sh.bak-pre-20261129). Restart: pkill old pid +
+  `cd /data/heavyai && nohup bash run-heavydb.sh >>heavydb.out 2>&1 </dev/null & disown`.
+  NOTE: the first nohup start did not survive ssh hangup despite nohup —
+  always verify with pgrep from a FRESH ssh session afterward.
+- Production validation: foreign table landuse_v2_prodcheck over
+  /tmp/landuse_v2.parquet (bbox-carrying, copied from smoke host) —
+  ST_DWithin(geom, POINT(492300 5766200), 1000.0) = 163 rows, exact match
+  with smoke validation. firescore-api on 6275 up; heavydb pid 531767.
+- Production DDL notes: parquet server is `default_local_parquet` (not
+  local_parquet); foreign tables need DROP FOREIGN TABLE (not DROP TABLE);
+  column count in DDL must exactly match parquet logical columns.
+- IMPORTANT production caveat: the v1 mirror tables (livelink_test_landuse2
+  etc.) type geometry as TEXT — injection needs the v2 mirror tables with
+  typed GEOMETRY columns + flat bbox columns. livelink users should write
+  spatial literals as ST_GeomFromText(wkt, 0) until column SRIDs carry
+  real EPSG codes (see CRS coherence user-facing rule above).

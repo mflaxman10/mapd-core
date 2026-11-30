@@ -1,6 +1,6 @@
 # Metaplan: GROUP BY support for TEXT ENCODING NONE
 
-Status: PHASES 0-2 COMPLETE (CPU) — core injection green, correctness hardened incl multi-fragment + parquet FDW; phase 4 deploy next. GPU parity open.
+Status: PHASES 0-2 COMPLETE + real-world validation green. BLOCKED for production: intermittent instability in union+transient-dict-group shape (isolated; root cause in step-composition machinery suspected). GPU parity open.
 Author: investigation grounded in source 2025 — all claims below verified
 against the tree, not assumed.
 
@@ -432,3 +432,73 @@ describes the now-implemented behavior.
 
 Watchdog-governs-implicit was verified in phase 1 (W2). The remaining
 phase-3 deliverable is the deployment-time limit decision, taken below.
+
+## Phase 4 PARTIAL — real-world validation green; production deploy
+## blocked on one isolated instability (2026-11-30)
+
+### Real-world validation (actual metar parquet, zero-copy FDW) — GREEN
+
+All 17 CA station parquets (~80MB, production artifacts copied from
+maraathi) registered as foreign tables with TEXT ENCODING NONE columns:
+
+- V1 flagship: `SELECT station, count(*) FROM rw_metar_sfo GROUP BY
+  station` — the exact shape impossible pre-patch — correct: SFO 104350
+  rows matching ground truth
+- V2 worst case: GROUP BY the raw metar report string (near-unique) —
+  correct, stable
+- V4 multi-key station × skyc1 — correct
+- V3R full 17-station UNION ALL + GROUP BY over 1.72M rows (watchdog
+  raised to 10M): correct — exactly 17 station groups
+- Union-without-groupby (1,725,190 rows counted) — correct, stable
+
+### The one instability — isolated precisely
+
+INTERMITTENT crash/hang in the COMBINED shape: 17-way UNION ALL of
+foreign tables feeding a transient-dict group-by, on repeated execution.
+Isolation evidence:
+- union alone (no group): stable, correct, server healthy
+- group-by alone (single or native tables, incl. multi-fragment,
+  highcard, all edges): stable across the entire phase-1/2 matrix
+- the combined shape SUCCEEDED once with correct results (17 groups,
+  14.9s) then crashed the server on a subsequent near-identical run;
+  a later harness run hung without CPU load (query not executing —
+  suggests a translation/materialization ordering issue, not a
+  compute blowup)
+
+Suspected locus: StringDictionaryGenerations / QueryRewrite interaction
+when a transient-dict encoding must materialize across multi-step RA
+composition with union subqueries — the machinery that maps transient
+dict ids across query steps. This is the most intricate part of the
+existing infrastructure and exactly where the plan flagged risk.
+
+NOT a correctness concern for single-table/native paths — those are
+proven. IS a blocker for production deployment and upstreaming until
+root-caused. Next debugging step: reproduce with the smallest possible
+union (2 members), with watchdog/g_log enable verbose RA logging, and
+test whether the same shape with EXPLICIT ENCODE_TEXT crashes too —
+critical discriminator: if explicit crashes identically, the bug is
+PRE-EXISTING in upstream machinery (not introduced by the patch); if
+only implicit crashes, the injection interacts with step composition
+in a way explicit usage never exercised.
+
+### Watchdog deployment data (phase 3 input — measured)
+
+17-station union at 1.72M rows: 14.9s wall — much slower than the
+500k-scale linear extrapolation (~1s). The nonlinearity is likely
+union/FDW-scan-dominated rather than translation-dominated (union
+alone scanned 1.72M rows in similar time), but measure before raising
+limits broadly. Recommendation: maraathi production SHOULD keep a
+bounded limit; 10M rows is defensible for obs-validation workloads IF
+the instability is fixed, since group-by-station over unioned obs
+tables is the flagship validation query.
+
+### Production deployment — deliberately NOT done
+
+maraathi runs a RENDER build (Vulkan backend — Immerse charts require
+it) from install-render-curlfix. Deploying requires rebuilding the
+render tree with the patch AND resolving the instability above. The
+render build tree state on the build host is entangled with the
+parallel DGGS/RF session's active work (build-render artifacts are
+not independently configured — CMAKE_CACHEFILE_DIR points at
+/workspace/build). Deployment should be coordinated with that
+workstream rather than unilateral.

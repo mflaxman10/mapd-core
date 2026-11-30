@@ -1,6 +1,6 @@
 # Metaplan: GROUP BY support for TEXT ENCODING NONE
 
-Status: PLANNED (not started)
+Status: PHASE 0 COMPLETE — matrix below; phase 1 scope narrows (bare-column keys only)
 Author: investigation grounded in source 2025 — all claims below verified
 against the tree, not assumed.
 
@@ -220,3 +220,87 @@ the planner and proving correctness.
 - ThriftHandler/CommandLineOptions.h:98 — watchdog default 1M rows
 - Tests/ExecuteTest.cpp:14571 — group-by test w/ pre-written flip;
   :25778 UNION intent comment; :2650/:3617/:3989 ENCODE_TEXT coverage
+
+## Phase 0 behavior matrix — MEASURED 2025-11-29 on maraathi (CPU; GPU
+## unavailable: NVML driver mismatch — GPU parity verification moves to
+## the build host in phase 2)
+
+Test tables: text_group_matrix (8 rows: alpha×3 beta×2 gamma×1 NULL
+empty-string; none/dict/dict16/default encodings) plus scale tables
+nbxg_lowcard_500k, nbxg_highcard_500k (all-unique strings),
+nbxg_lowcard_1500k, nbxg_lowcard_500k_d (dict baseline).
+
+### Functional matrix (small table)
+
+| shape | implicit (bare col) | explicit ENCODE_TEXT |
+|---|---|---|
+| GROUP BY + project key | analyzer throw | WORKS |
+| GROUP BY no project | analyzer throw | WORKS |
+| DISTINCT | analyzer throw | WORKS |
+| ORDER BY + group | — | WORKS |
+| HAVING + group | — | WORKS |
+| plain projection / ORDER BY only (no grouping) | WORKS today — no encoding needed | — |
+| GROUP BY lower(tnone) (expression key) | **WORKS TODAY** — string-op outputs are transient-dict by construction | — |
+| self-join ON tnone=tnone | **WORKS TODAY** (correct count) | — |
+| join ON tnone=tdict (cross-encoding) | **WORKS TODAY** (correct count) | — |
+
+### Correctness cross-checks
+
+- ENCODE_TEXT group-by output IDENTICAL to native dict/dict16/default
+  group-by on same data (same groups, same counts) — translation
+  semantics confirmed correct at small scale AND at 500k rows (W9:
+  encode/dict join on keys+counts matches all 10 groups).
+- Empty string conflates with NULL in grouping under ALL encodings
+  equally (incl. native dict) — pre-existing ingestion/grouping
+  semantics, unaffected by this feature.
+- Calcite blocks the half-encoded hazard shape already:
+  `SELECT tnone ... GROUP BY ENCODE_TEXT(tnone)` → SQL validation error
+  "Expression 'tnone' is not being grouped". The consistency risk from
+  the plan is narrower than feared: projection and group key must be the
+  same expression textually, so one translation path fix covers both.
+- Joins empirically already work on none-encoded strings (both none=none
+  and none=dict) — RE-SCOPING NOTE: join exclusion in this plan was
+  overcautious; the join framework handles raw-string comparison
+  natively. Group-by translation remains the only gap.
+
+### Watchdog verification (exact errors captured)
+
+- 500k rows (under 1M limit): explicit ENCODE_TEXT group-by RUNS.
+- 1.5M rows (over limit): throws watchdog error, NOT analyzer error:
+  "Query requires one or more casts between none-encoded and
+  dictionary-encoded strings, and the estimated table size (1500000
+  rows) exceeds the configured watchdog none-encoded string translation
+  limit of 1000000 rows." — Both guards fire as designed; metar-scale
+  tables (1.62M rows) are over the default limit TODAY.
+
+### Cost measurement (CPU, warm cache; wall time incl. session overhead ~150ms)
+
+| query shape | time |
+|---|---|
+| 500k low-card (10 distinct) ENCODE_TEXT group-by | 211ms warm / 245ms cold |
+| 500k low-card native dict group-by (baseline) | 173ms warm / 296ms cold |
+| 500k HIGH-card (500k unique strings) ENCODE_TEXT group-by | 330ms warm / 380ms cold |
+| 500k high-card count(DISTINCT ENCODE_TEXT) | 337ms |
+
+KEY FINDING: transient encoding overhead over native dict is ~40ms at
+500k rows low-card and only ~120-160ms even at FULL cardinality (every
+string unique). Materialization cost scales gently — the feared memory
+blowup does not materialize at this scale. Linear extrapolation puts
+metar-scale (1.62M rows) at roughly 0.5-1s — well inside interactive
+tolerance. INPUT TO PHASE 3: the 1M-row default watchdog is arguably
+conservative for single-node deployments; raising it (or making it
+configurable per-query) has a measured cost basis.
+
+### Phase 0 conclusions affecting later phases
+
+1. Phase 1 scope NARROWS: the gap is bare-column group keys (and
+   distinct) only. Expression keys, joins, projections, sorts already
+   work — the fix surface is exactly the set_transient_dict injection
+   for plain ColumnVars.
+2. The consistency hazard is partially pre-guarded by Calcite
+   validation, simplifying phase 1's correctness analysis.
+3. GPU parity is UNVERIFIED (hardware unavailable on maraathi) — phase
+   2 must run on the build host with GPU, or accept CPU-only initially.
+4. Watchdog decision now has data: cost at full cardinality is linear
+   and modest; the limit question is memory-headroom policy, not
+   correctness.

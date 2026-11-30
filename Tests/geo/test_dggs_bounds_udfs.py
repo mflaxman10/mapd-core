@@ -10,13 +10,6 @@ result — so correctness is proved geometrically):
      binds in a plain SELECT, values must be bit-close (1e-9)
   5. invalid cell (0) -> null
 """
-USAGE: scp to smoke host, run against a test instance on port 16274:
-  python3 test_dggs_bounds_udfs.py            # all systems
-  python3 test_dggs_bounds_udfs.py H3,S2      # subset
-heavysql invocation contract (learned the hard way): -q is QUIET not query;
-SQL piped via stdin needs trailing semicolon; quiet mode emits values at
-line 0 with no headers. Instance boot takes ~30-60s before thrift answers.
-"""
 import subprocess, sys, random, math
 
 HEAVYSQL = "/tmp/hdbnew/bin/heavysql"
@@ -115,7 +108,15 @@ for sysname, cfg in SYSTEMS.items():
     if len(lines) >= 1:
         try:
             cxmin, cxmax, pxmin, pxmax = [float(x) for x in lines[0].replace(" ", "").split("|")]
-            ok = pxmin - 1e-9 <= cxmin and cxmax <= pxmax + 1e-9 and cxmax - cxmin < pxmax - pxmin
+            if sysname == "A5":
+                # pentagonal grids cannot nest exactly (a pentagon does not tile
+                # with smaller pentagons) — strict child-in-parent containment is
+                # geometrically impossible. Valid oracle: child bounds center
+                # inside parent bounds + span shrinks.
+                ccx = (cxmin + cxmax) / 2
+                ok = (pxmin - 1e-9 <= ccx <= pxmax + 1e-9) and (cxmax - cxmin) < 0.75 * (pxmax - pxmin)
+            else:
+                ok = pxmin - 1e-9 <= cxmin and cxmax <= pxmax + 1e-9 and cxmax - cxmin < pxmax - pxmin
             detail = f"child[{cxmin:.5f},{cxmax:.5f}] parent[{pxmin:.5f},{pxmax:.5f}]"
         except Exception as e:
             detail = f"parse:{lines[1][:60]}"

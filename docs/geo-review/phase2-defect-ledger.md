@@ -491,3 +491,40 @@ honesty, literal/computed/constructor serialization, compression, nulls, `_dyn` 
 GEOS constructors, CPU execution, GPU kernel codegen. Remaining open items are out of
 D14's scope: D2 variable-length intermediates proper, multipart computed null
 representation, ST_Transform SRID coverage beyond 4326, and the production deploy decision.
+
+## D14 PRODUCTION DEPLOY (2026-11-30) — geo-literal stack live on maraathi
+
+Production now runs `/data/heavyai/install-render-20261130-geoliteral` — the deploy
+candidate built from the exact production source tree (smoke host `~/heavydb` = d5d6
+state: cc448b9a7 + uncommitted D5 java + host patches) overlaid with the four
+validated geo-literal files (ExtensionsIR.cpp, Transform.h, H3Runtime.cpp,
+HeavyDBSqlOperatorTable.java; DGGSRuntime.cpp was already identical). Package
+version string `cc448b9a77` confirms the production-lineage base.
+
+Deploy-time validation chain, all green:
+
+- Smoke isolated instance: geo matrix 44/44, fusion 16/17 (baseline), D5 union
+  pruning 5/5 — build completed in ~4 min incremental using the object-cache
+  reuse trick (dev.sh mounts any source at /workspace, so identical-content
+  files keep objects across source dirs; files that DIFFER between trees must
+  be touched or make reuses wrong-version objects — the trap that matters).
+- Maraathi staging (full production-data clone, port 6474): geo matrix 44/44,
+  fusion 16/17, D5 5/5, and `ST_AsText(geom) FROM glendale_bld_h3_dyn WHERE
+  res=9` — the exact shape that crashed production twice — returns correct WKT
+  for all 310 rows.
+- Production post-cutover: count oracle 310 exact, dyn-view serialization
+  correct WKT, fusion value correct, bulk serialization 310/310, webserver
+  HTTP 200. Stale-session errors in the web log are normal restart noise.
+
+Lineage lesson (cost significant archaeology — do not relearn): the repo
+contains TWO UNRELATED HISTORIES (different initial-commit hashes). Production
+binaries are the smoke-host lineage (`~/heavydb` tree, dggs-bounds-layer2
+family); heavydb-internal `feat/geo-catalog-rpc` is a parallel implementation
+lineage sharing NO git ancestor. Never git-merge across them — port hunks.
+The D5 java rule exists only in the host tree (uncommitted!) — the deploy
+source-of-truth for production is the smoke host tree state, not any branch.
+
+Rollback: relaunch with `HEAVYAI_INSTALL=/data/heavyai/install-render-20261130-d5d6
+bash /data/heavyai/run-heavydb.sh` (install preserved on disk). Remember to
+kill BOTH heavydb and the calcite java child by exact pid — pgrep patterns
+matching calcite ports can catch orphans; verify production PIDs before killing.

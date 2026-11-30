@@ -1324,13 +1324,19 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
   // The fused UDFs share bit-exact decode logic with the boundary
   // constructors, so the rewrite is semantics-preserving while avoiding
   // both geometry materialization and the geo-encoding-parts expansion
-  // machinery (which cannot bind computed geo expressions anyway — the
-  // operand otherwise fails with "Unsupported argument" at translation or
-  // "Could not bind ST_XMax_Bounds" at runtime depending on context).
+  // machinery. The constructor operand may arrive directly or — after
+  // QueryPlanDagExtractor decomposition — as an input reference into a
+  // project node computing exactly the constructor call.
   if (func_resolve(
           rex_function->getName(), "ST_XMin"sv, "ST_YMin"sv, "ST_XMax"sv, "ST_YMax"sv)) {
+    const RexScalar* operand = rex_function->getOperand(0);
     const RexFunctionOperator* ctor_rex =
-        dynamic_cast<const RexFunctionOperator*>(rex_function->getOperand(0));
+        dynamic_cast<const RexFunctionOperator*>(operand);
+    VLOG(1) << "DGGS fusion probe: " << rex_function->getName()
+            << " operand is RexFunctionOperator=" << (ctor_rex ? 1 : 0)
+            << " RexInput=" << (dynamic_cast<const RexInput*>(operand) ? 1 : 0)
+            << " RexRef=" << (dynamic_cast<const RexRef*>(operand) ? 1 : 0)
+            << " RexOperator=" << (dynamic_cast<const RexOperator*>(operand) ? 1 : 0);
     if (!ctor_rex) {
       // Decomposition look-through: heavydb splits complex projections into
       // stacked project nodes, so the constructor usually reaches this point
@@ -1338,18 +1344,26 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
       // constructor call. Resolve through the reference — the cell argument
       // still translates correctly because input_to_nest_level_ covers every
       // node of the query tree in this translator instance.
-      const auto input_rex =
-          dynamic_cast<const RexInput*>(rex_function->getOperand(0));
+      const auto input_rex = dynamic_cast<const RexInput*>(operand);
       if (input_rex) {
         const auto project =
             dynamic_cast<const RelProject*>(input_rex->getSourceNode());
+        VLOG(1) << "DGGS fusion probe: RexInput source is RelProject="
+                << (project ? 1 : 0) << " index=" << input_rex->getIndex()
+                << (project ? " project_size=" + std::to_string(project->size()) : "");
         if (project && input_rex->getIndex() < project->size()) {
           ctor_rex = dynamic_cast<const RexFunctionOperator*>(
               project->getProjectAt(input_rex->getIndex()));
+          VLOG(1) << "DGGS fusion probe: project-expr is RexFunctionOperator="
+                  << (ctor_rex ? 1 : 0)
+                  << (ctor_rex ? " name=" + ctor_rex->getName() : "");
         }
       }
+    } else {
+      VLOG(1) << "DGGS fusion probe: direct operand name=" << ctor_rex->getName()
+              << " size=" << ctor_rex->size();
     }
-    if (ctor_rex && ctor_rex->size() == size_t(1)) {
+    if (ctor_rex && ctor_rex->size() >= size_t(1)) {
       static const std::pair<std::string_view, std::string_view> dggs_ctor_systems[] = {
           {"H3_CellToBoundary_POLYGON"sv, "H3"sv},
           {"S2_CellToBoundary_POLYGON"sv, "S2"sv},
@@ -1363,6 +1377,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
             std::string(sys) + "_Cell" + std::string(suffix);
         auto cell_expr = translateScalarRex(ctor_rex->getOperand(0));
         CHECK(cell_expr);
+        VLOG(1) << "DGGS fusion: rewrote " << rex_function->getName() << "("
+                << ctor_rex->getName() << ") -> " << fused_name;
         return makeExpr<Analyzer::FunctionOper>(
             rex_function->getType(),
             fused_name,

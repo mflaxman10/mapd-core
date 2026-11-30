@@ -24,7 +24,7 @@
 #define A5DEV_DATA static constexpr
 #endif
 
-namespace a5dev {
+namespace a5bd {
 
 using u64 = std::uint64_t;
 using i64 = std::int64_t;
@@ -40,7 +40,7 @@ static constexpr u64 A5_WORLD_SLOTS = 60 * A5_QUINTANT_SLOTS;
 static constexpr int A5_RES30_QUINTANTS = 42;
 static constexpr u64 A5_RES30_TAG_BITS = 0x15; // bits 4,2,0
 
-namespace detail {
+namespace bdetail {
 
 struct Vec2 { double x, y; };
 struct Vec3 { double x, y, z; };
@@ -1138,7 +1138,7 @@ A5DEV_HD inline int cell_boundary_impl(u64 cell_bits, double* xy_out, int max_ve
   return nout;
 }
 
-} // namespace detail
+} // namespace bdetail
 
 // Required integration API: geometric corner vertices only, as requested for a
 // fixed-size pentagon boundary (equivalent to the Python reference with options
@@ -1146,26 +1146,26 @@ A5DEV_HD inline int cell_boundary_impl(u64 cell_bits, double* xy_out, int max_ve
 // every valid non-world cell when capacity permits. Negative returns:
 // -1 invalid cell/data, -2 insufficient capacity/null output.
 A5DEV_HD inline int a5_cell_boundary(u64 cell_bits, double* xy_out, int max_vertices) {
-  return detail::cell_boundary_impl(cell_bits, xy_out, max_vertices, 1, true);
+  return bdetail::cell_boundary_impl(cell_bits, xy_out, max_vertices, 1, true);
 }
 
 // Same geometric-corner behavior, under an explicit name.
 A5DEV_HD inline int a5_cell_boundary_corners(u64 cell_bits, double* xy_out, int max_vertices) {
-  return detail::cell_boundary_impl(cell_bits, xy_out, max_vertices, 1, true);
+  return bdetail::cell_boundary_impl(cell_bits, xy_out, max_vertices, 1, true);
 }
 
 // Exact Python-reference default behavior (segments='auto', closed_ring=True).
 // Vertex count is 5*max(1,2^(6-resolution))+1, up to 321 at resolution 0.
 A5DEV_HD inline int a5_cell_boundary_reference(u64 cell_bits, double* xy_out, int max_vertices) {
-  return detail::cell_boundary_impl(cell_bits, xy_out, max_vertices, 0, true);
+  return bdetail::cell_boundary_impl(cell_bits, xy_out, max_vertices, 0, true);
 }
 
 // Explicit control mirroring the Python options. segments==0 means 'auto'.
 A5DEV_HD inline int a5_cell_boundary_options(u64 cell_bits, double* xy_out, int max_vertices,
                                              bool closed_ring, int segments) {
-  return detail::cell_boundary_impl(cell_bits, xy_out, max_vertices, segments, closed_ring);
+  return bdetail::cell_boundary_impl(cell_bits, xy_out, max_vertices, segments, closed_ring);
 }
 
-} // namespace a5dev
+} // namespace a5bd
 
 #endif // A5_BOUNDARY_DEVICE_HPP

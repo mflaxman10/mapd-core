@@ -13,6 +13,7 @@
  */
 
 #include "A5Device.hpp"
+#include "A5BoundaryDevice.hpp"
 
 EXTENSION_NOINLINE int64_t A5_LonLatToCell(double lon, double lat, int32_t resolution) {
   if (lon == inline_null_value<double>() || lat == inline_null_value<double>() ||
@@ -48,4 +49,48 @@ EXTENSION_NOINLINE int32_t A5_CellResolution(int64_t cell_in) {
     return inline_null_value<int32_t>();
   }
   return a5dev::a5_get_resolution(a5dev::a5_i64_as_cell_bits(cell_in));
+}
+
+// A5 cell bounds via the constructor's own boundary routine — bit-exact
+// agreement with the rendered polygon by construction.
+// which: 0=xmin 1=xmax 2=ymin 3=ymax. Naive lon min/max — antimeridian
+// limitation documented on the S2 twins applies here too.
+DEVICE ALWAYS_INLINE double a5_cell_bound_impl(int64_t cell_in, int32_t which) {
+  double xy[12];
+  const int n = a5bd::a5_cell_boundary_options(
+      static_cast<uint64_t>(cell_in), xy, 6, /*closed_ring=*/false, /*segments=*/1);
+  if (n < 3) {
+    return inline_null_value<double>();
+  }
+  double mn_x = xy[0], mx_x = xy[0], mn_y = xy[1], mx_y = xy[1];
+  for (int32_t c = 1; c < n; ++c) {
+    const double lo = xy[c * 2];
+    const double la = xy[c * 2 + 1];
+    if (lo < mn_x) mn_x = lo;
+    if (lo > mx_x) mx_x = lo;
+    if (la < mn_y) mn_y = la;
+    if (la > mx_y) mx_y = la;
+  }
+  switch (which) {
+    case 0: return mn_x;
+    case 1: return mx_x;
+    case 2: return mn_y;
+    default: return mx_y;
+  }
+}
+
+EXTENSION_NOINLINE double A5_CellXMin(int64_t cell) {
+  return a5_cell_bound_impl(cell, 0);
+}
+
+EXTENSION_NOINLINE double A5_CellXMax(int64_t cell) {
+  return a5_cell_bound_impl(cell, 1);
+}
+
+EXTENSION_NOINLINE double A5_CellYMin(int64_t cell) {
+  return a5_cell_bound_impl(cell, 2);
+}
+
+EXTENSION_NOINLINE double A5_CellYMax(int64_t cell) {
+  return a5_cell_bound_impl(cell, 3);
 }

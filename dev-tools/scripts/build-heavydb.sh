@@ -228,6 +228,15 @@ EOF
     extra_mounts+=(-v "${git_common_dir}:${git_common_dir}:ro")
   fi
 
+  # Persist ccache across disposable build containers. This matters most for
+  # worktree/branch iteration, where object timestamps often change even when
+  # source contents are unchanged.
+  local dev_cache_dir ccache_host_dir
+  dev_cache_dir="${HEAVYAI_DEV_CACHE:-$(cd "$REPO_ROOT/.." && pwd)/.heavyai-dev}"
+  ccache_host_dir="${HEAVYAI_CCACHE_DIR:-$dev_cache_dir/ccache}"
+  mkdir -p "$ccache_host_dir"
+  extra_mounts+=(-v "${ccache_host_dir}:/ccache")
+
   # Extract the CUDA version from the deps image name so it can be recorded
   # in CMakeCache.txt via -DHEAVYAI_DEPS_CUDA_VERSION. This lets downstream
   # commands (e.g. 'test <variant>') identify the exact deps image used.
@@ -267,6 +276,9 @@ EOF
       -v "$output_dir:/workspace/build" \
       "${extra_mounts[@]}" \
       -e USER=root \
+      -e CCACHE_DIR=/ccache \
+      -e CCACHE_COMPRESS=1 \
+      -e CCACHE_MAXSIZE="${HEAVYAI_CCACHE_MAXSIZE:-10G}" \
       "$deps_image" \
       bash -c "
         set -euo pipefail

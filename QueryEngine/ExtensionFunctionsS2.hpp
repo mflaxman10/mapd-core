@@ -245,10 +245,13 @@ DEVICE ALWAYS_INLINE void s2_cell_boundary_deg(const uint64_t cell,
   }
 }
 
-// NOTE lon semantics: naive min/max over corner longitudes. Cells spanning
-// the antimeridian produce inverted bounds (xmin ~ +180, xmax ~ -180);
-// correct for production data away from +-180 but documented as a known
-// limitation until antimeridian handling is implemented.
+// NOTE lon semantics: antimeridian-aware min/max over corner longitudes.
+// Corners arrive in boundary order; lon is unwrapped along the walk. If the
+// unwrapped span is materially smaller than the naive span the cell crosses
+// +-180 and no single normalized-lon interval represents it correctly for
+// overlap filtering — fall back to the conservative full width [-180, 180]
+// (never a false negative). Non-crossing cells keep bit-identical naive
+// bounds.
 DEVICE ALWAYS_INLINE double s2_cell_bound_impl(const int64_t cell_in,
                                                const int32_t which) {
   const uint64_t cell = static_cast<uint64_t>(cell_in);
@@ -259,6 +262,7 @@ DEVICE ALWAYS_INLINE double s2_cell_bound_impl(const int64_t cell_in,
   double xy[8];
   s2_cell_boundary_deg(cell, level, xy);
   double mn_x = xy[0], mx_x = xy[0], mn_y = xy[1], mx_y = xy[1];
+  double ulast = xy[0], umin = xy[0], umax = xy[0];
   for (int32_t c = 1; c < 4; ++c) {
     const double lo = xy[c * 2];
     const double la = xy[c * 2 + 1];
@@ -266,6 +270,17 @@ DEVICE ALWAYS_INLINE double s2_cell_bound_impl(const int64_t cell_in,
     if (lo > mx_x) mx_x = lo;
     if (la < mn_y) mn_y = la;
     if (la > mx_y) mx_y = la;
+    double delta = lo - ulast;
+    while (delta >= 180.0) delta -= 360.0;
+    while (delta < -180.0) delta += 360.0;
+    const double ulon = ulast + delta;
+    ulast = ulon;
+    if (ulon < umin) umin = ulon;
+    if (ulon > umax) umax = ulon;
+  }
+  if (umax - umin < (mx_x - mn_x) - 1e-9) {
+    mn_x = -180.0;
+    mx_x = 180.0;
   }
   switch (which) {
     case 0: return mn_x;

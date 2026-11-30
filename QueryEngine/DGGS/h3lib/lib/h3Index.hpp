@@ -1189,18 +1189,39 @@ H3LIB_NOINLINE void _faceIjkPentToVerts(FaceIJK(fijk), int* res, int fijkVerts[]
 }
 
 // Accumulate a lat/lon vertex (radians) into running bounds.
+// am (nullable) carries antimeridian-unwrap state {lastLon, seen, umin, umax}:
+// vertices arrive in boundary order so consecutive lon deltas are small and
+// standard phase-unwrapping applies. Naive bounds are untouched.
 H3LIB_INLINE void _accumVertex(const double* g, double* xmin, double* xmax,
-                               double* ymin, double* ymax) {
+                               double* ymin, double* ymax, double* am) {
   if (g[LON_INDEX] < *xmin) *xmin = g[LON_INDEX];
   if (g[LON_INDEX] > *xmax) *xmax = g[LON_INDEX];
   if (g[LAT_INDEX] < *ymin) *ymin = g[LAT_INDEX];
   if (g[LAT_INDEX] > *ymax) *ymax = g[LAT_INDEX];
+  if (am != nullptr) {
+    const double lon = g[LON_INDEX];
+    if (am[1] == 0.0) {
+      am[0] = lon;
+      am[1] = 1.0;
+      am[2] = lon;
+      am[3] = lon;
+    } else {
+      double delta = lon - am[0];
+      // unwrap into [-pi, pi)
+      while (delta >= M_PI) delta -= 2.0 * M_PI;
+      while (delta < -M_PI) delta += 2.0 * M_PI;
+      const double ulon = am[0] + delta;
+      am[0] = ulon;
+      if (ulon < am[2]) am[2] = ulon;
+      if (ulon > am[3]) am[3] = ulon;
+    }
+  }
 }
 
 // Faithful port of _faceIjkToGeoBoundary with bounds accumulation replacing
 // the GeoBoundary vertex array. start=0, length=NUM_HEX_VERTS (full loop).
 H3LIB_NOINLINE void _faceIjkHexToBounds(const FaceIJK(h), int res, double* xmin,
-                                        double* xmax, double* ymin, double* ymax) {
+                                        double* xmax, double* ymin, double* ymax, double* am) {
   int adjRes = res;
   FaceIJK(centerIJK) = FaceIJK_clone(h);
   int fijkVerts[NUM_HEX_VERTS][4];
@@ -1256,7 +1277,7 @@ H3LIB_NOINLINE void _faceIjkHexToBounds(const FaceIJK(h), int res, double* xmin,
       if (!isIntersectionAtVertex) {
         GeoCoord(g);
         _hex2dToGeo(inter, centerIJK[FACE_INDEX], adjRes, 1, g);
-        _accumVertex(g, xmin, xmax, ymin, ymax);
+        _accumVertex(g, xmin, xmax, ymin, ymax, am);
       }
     }
 
@@ -1266,7 +1287,7 @@ H3LIB_NOINLINE void _faceIjkHexToBounds(const FaceIJK(h), int res, double* xmin,
       _ijkToHex2d(fijk, vec);
       GeoCoord(g);
       _hex2dToGeo(vec, fijk[FACE_INDEX], adjRes, 1, g);
-      _accumVertex(g, xmin, xmax, ymin, ymax);
+      _accumVertex(g, xmin, xmax, ymin, ymax, am);
     }
 
     lastFace = fijk[FACE_INDEX];
@@ -1276,7 +1297,7 @@ H3LIB_NOINLINE void _faceIjkHexToBounds(const FaceIJK(h), int res, double* xmin,
 
 // Faithful port of _faceIjkPentToGeoBoundary with bounds accumulation.
 H3LIB_NOINLINE void _faceIjkPentToBounds(const FaceIJK(h), int res, double* xmin,
-                                         double* xmax, double* ymin, double* ymax) {
+                                         double* xmax, double* ymin, double* ymax, double* am) {
   int adjRes = res;
   FaceIJK(centerIJK) = FaceIJK_clone(h);
   int fijkVerts[NUM_PENT_VERTS][4];
@@ -1340,7 +1361,7 @@ H3LIB_NOINLINE void _faceIjkPentToBounds(const FaceIJK(h), int res, double* xmin
       _v2dIntersectBounds(orig2d0, orig2d1, edge0, edge1, inter);
       GeoCoord(g);
       _hex2dToGeo(inter, tmpFijk[FACE_INDEX], adjRes, 1, g);
-      _accumVertex(g, xmin, xmax, ymin, ymax);
+      _accumVertex(g, xmin, xmax, ymin, ymax, am);
     }
 
     // convert vertex to lat/lon and accumulate
@@ -1349,7 +1370,7 @@ H3LIB_NOINLINE void _faceIjkPentToBounds(const FaceIJK(h), int res, double* xmin
       _ijkToHex2d(fijk, vec);
       GeoCoord(g);
       _hex2dToGeo(vec, fijk[FACE_INDEX], adjRes, 1, g);
-      _accumVertex(g, xmin, xmax, ymin, ymax);
+      _accumVertex(g, xmin, xmax, ymin, ymax, am);
     }
 
     FaceIJK_copy(lastFijk, fijk);
@@ -1372,12 +1393,27 @@ H3LIB_NOINLINE bool h3CellBounds(H3Index h3,
   int res = H3_GET_RESOLUTION(h3);
 
   double xmin = 1e30, xmax = -1e30, ymin = 1e30, ymax = -1e30;
+  double am[4] = {0.0, 0.0, 0.0, 0.0};
 
   bool isPentagon = _isBaseCellPentagon(H3_GET_BASE_CELL(h3)) && !_h3LeadingNonZeroDigit(h3);
   if (isPentagon) {
-    _faceIjkPentToBounds(fijk, res, &xmin, &xmax, &ymin, &ymax);
+    _faceIjkPentToBounds(fijk, res, &xmin, &xmax, &ymin, &ymax, am);
   } else {
-    _faceIjkHexToBounds(fijk, res, &xmin, &xmax, &ymin, &ymax);
+    _faceIjkHexToBounds(fijk, res, &xmin, &xmax, &ymin, &ymax, am);
+  }
+
+  // Antimeridian handling: if the unwrapped lon span is materially smaller
+  // than the naive span, the boundary walks across +-180 and the naive
+  // min/max is inverted-in-effect. No single interval in normalized lon
+  // space can represent such a cell correctly for overlap filtering, so
+  // fall back to the conservative full width: never a false negative.
+  // Non-crossing cells take this branch with span equality and keep
+  // bit-identical naive bounds.
+  const double naiveSpan = xmax - xmin;
+  const double unwrapSpan = am[3] - am[2];
+  if (am[1] != 0.0 && unwrapSpan < naiveSpan - 1e-9) {
+    xmin = -M_PI;
+    xmax = M_PI;
   }
 
   *xminDeg = radsToDegs(xmin);

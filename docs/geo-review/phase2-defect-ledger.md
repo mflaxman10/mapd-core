@@ -408,3 +408,40 @@ Commits in the slice (local hashes on `geo-literal-nesting`):
 - Parameterized install/run scripts on the smoke host:
   `/home/ubuntu/install-geo-literal-package.sh <build-dir> <state-file>` and
   `/home/ubuntu/run-geo-literal-instance.sh <install-root>` — no more hardcoded install paths.
+
+## D14 expansion validation (2026-11-30, second session) — 38/38 green on BOTH cpu and render builds
+
+The matrix was expanded from 25 to 38 probes and now passes in full against both the
+CPU-only package AND the production-shaped render/CUDA-linked package
+(`install-geo-literal-20261130-173249`, commit `3b36a8e82d`). Fusion regression 16/17
+on the render binary — unchanged baseline. Newly validated surface:
+
+- Multi-part literals: MULTIPOINT / MULTILINESTRING / MULTIPOLYGON serialize correctly —
+  the ABI normalization generalizes beyond simple shapes.
+- Measurement consumers over literals: `ST_Area` = 2, `ST_Length` = 5 exact.
+- Predicate consumers over literals: `ST_Contains` interior true. (Note: a point exactly
+  on the hypotenuse correctly returns false — DE-9IM boundary semantics, not a bug.)
+- `ST_AsBinary` over literals: correct WKB.
+- GEOS-backed constructors `ST_Buffer` / `ST_ConvexHull` / `ST_Intersection` over
+  literals: correct results, serialized as MULTIPOLYGON (GEOS constructor output type).
+- `_dyn`-view shapes: `ST_AsText(geom)` over a CREATE VIEW projecting
+  `H3_CellToBoundary_POLYGON(cell)` — the exact original production-crash shape —
+  returns correct polygon WKT, including the UNION ALL variant. `ST_XMax(geom)` over
+  the view fuses correctly to the Layer-2 UDF value.
+
+**Environment gap fixed (not a product defect)**: GEOS constructors initially failed with
+"Failed to load GEOS library" — heavydb dlopens `libgeos_c.so` at runtime and the package
+intentionally does not ship it. Extracted `libgeos_c.so.1.17.1` + `libgeos.so.3.11.1` from
+the deps image into `/home/ubuntu/geos-lib/` on the smoke host and wired
+`LD_LIBRARY_PATH` into `run-geo-literal-instance.sh`. Any deployment wanting GEOS-backed
+constructors needs the same — check maraathi before assuming constructor support there.
+
+**Remaining honest caveats**:
+
+- The smoke host has no GPU. The render build validates the production-shaped binary
+  (QueryRenderer, static linking, calcite/thrift paths) but execution falls back to CPU.
+  CUDA kernel codegen for the normalized geometry ABI is unvalidated and can only be
+  tested on GPU hardware — this is the one remaining pre-production gate.
+- `ST_Transform` supports only SRID 4326 in/out; 3857 fails with a controlled error.
+  Fine for current workloads (everything is 4326) but a documented completeness gap.
+- Multi-part computed geometry NULL representation remains error-or-value only.

@@ -136,3 +136,52 @@ maraathi production endpoint (modes, multi-var, forecast cubes, error paths).
 Validated 9/9 green 2026-11-30. Run on maraathi after any extractor/endpoint
 change. Harness gotchas: heavydb single-column output has NO pipe
 separators; heavysql splits input on newlines not semicolons.
+
+## DGGS bounds UDFs (Layer 0 complete for H3+S2, validated 2026-11-30)
+
+- `H3/S2/A5_CellXMin/XMax/YMin/YMax(cell)` — constructor-fused bounds as scalar
+  bitcode UDFs, output bit-comparable to ST_XMin/... over the constructor polygon
+  without materializing geometry. Validated 8/8 (H3+S2): containment x30 random
+  global points, hierarchy child-in-parent, invalid-cell null. Harness:
+  `Tests/geo/test_dggs_bounds_udfs.py` (scp to smoke host, run against test
+  instance). Lineage: github `mflaxman10/heavydb-internal` branch
+  `dggs-bounds-layer0` (tip cc448b9a7-ish; smoke host tree is the build source).
+- H3 vertex port is verbatim v3.7.1 (faceIjkToVerts/PentToVerts, downAp3/downAp3r,
+  adjacentFaceDir, edge-crossing intersections, pentagon overage chain) with
+  bounds accumulation replacing GeoBoundary arrays. `_downAp3/_downAp3r/
+  adjacentFaceDir/_v2dIntersect/_v2dEquals` were NEVER in the original port —
+  geoToH3/h3ToGeo don't need them; check for commented-out dependencies before
+  assuming the port is complete.
+
+## Extension-function registration rules (learned the hard way)
+
+- Helper functions must be plain `DEVICE ALWAYS_INLINE` detail functions
+  (optionally namespace-wrapped like s2_detail). NEVER mark a helper
+  EXTENSION_NOINLINE — the bitcode registration scan treats every
+  EXTENSION_NOINLINE symbol as a SQL function, and a bad one can break
+  registration of the good ones around it.
+- The bitcode build is ONE concatenated translation unit: two headers defining
+  the same symbol/namespace collide even if each is self-contained. A5Boundary
+  Device.hpp duplicates a5dev::detail + a5dev constants from A5Device.hpp —
+  resolved by renaming its entire outer namespace to a5bd. Self-contained port
+  headers must carry unique outer namespaces by design.
+- Boot-log noise `unknown type_name=uint32_t/uint64_t` during extension
+  registration is pre-existing and benign for int64/double UDFs but indicates
+  the signature parser's type vocabulary is narrow.
+
+## Smoke-host operational traps (each cost a cycle or more)
+
+- **ssh process survival**: `nohup cmd &` inside an ssh one-liner still dies
+  with the session — and `A && B &` backgrounds the WHOLE chain, so a trailing
+  validation step can kill the launch before it detaches. Only reliable form:
+  separate the launch into its own ssh call using
+  `(setsid nohup cmd < /dev/null > log 2>&1 &)`.
+- **heavysql**: `-q` is QUIET not query. Pipe SQL via stdin WITH trailing
+  semicolon ("Missing semicolon" error otherwise). Quiet mode prints no
+  headers — result values are line 0, pipe-separated; single-column output
+  has no pipes. Multi-statement input splits on newlines not semicolons.
+- Build cadence: incremental builds touching only ExtensionFunctions bitcode
+  recompile the cuda_mapd_rt target first — failure shows within ~3min,
+  success completes in ~5-7min. Progress at ~/build-bounds-fix-progress.json.
+- Test-instance boot takes ~30-60s (extension registration scan) before
+  thrift answers — connection-refused in the first 20s is normal, not a crash.

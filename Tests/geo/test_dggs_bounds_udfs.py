@@ -10,6 +10,13 @@ result — so correctness is proved geometrically):
      binds in a plain SELECT, values must be bit-close (1e-9)
   5. invalid cell (0) -> null
 """
+USAGE: scp to smoke host, run against a test instance on port 16274:
+  python3 test_dggs_bounds_udfs.py            # all systems
+  python3 test_dggs_bounds_udfs.py H3,S2      # subset
+heavysql invocation contract (learned the hard way): -q is QUIET not query;
+SQL piped via stdin needs trailing semicolon; quiet mode emits values at
+line 0 with no headers. Instance boot takes ~30-60s before thrift answers.
+"""
 import subprocess, sys, random, math
 
 HEAVYSQL = "/tmp/hdbnew/bin/heavysql"

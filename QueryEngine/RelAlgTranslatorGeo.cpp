@@ -1329,8 +1329,26 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
   // "Could not bind ST_XMax_Bounds" at runtime depending on context).
   if (func_resolve(
           rex_function->getName(), "ST_XMin"sv, "ST_YMin"sv, "ST_XMax"sv, "ST_YMax"sv)) {
-    const auto ctor_rex =
+    const RexFunctionOperator* ctor_rex =
         dynamic_cast<const RexFunctionOperator*>(rex_function->getOperand(0));
+    if (!ctor_rex) {
+      // Decomposition look-through: heavydb splits complex projections into
+      // stacked project nodes, so the constructor usually reaches this point
+      // as a bare input reference whose source project computes exactly the
+      // constructor call. Resolve through the reference — the cell argument
+      // still translates correctly because input_to_nest_level_ covers every
+      // node of the query tree in this translator instance.
+      const auto input_rex =
+          dynamic_cast<const RexInput*>(rex_function->getOperand(0));
+      if (input_rex) {
+        const auto project =
+            dynamic_cast<const RelProject*>(input_rex->getSourceNode());
+        if (project && input_rex->getIndex() < project->size()) {
+          ctor_rex = dynamic_cast<const RexFunctionOperator*>(
+              project->getProjectAt(input_rex->getIndex()));
+        }
+      }
+    }
     if (ctor_rex && ctor_rex->size() == size_t(1)) {
       static const std::pair<std::string_view, std::string_view> dggs_ctor_systems[] = {
           {"H3_CellToBoundary_POLYGON"sv, "H3"sv},

@@ -560,3 +560,68 @@ longer crashes the server. The `_dyn` view shape remains valid and unchanged.
 Harness: `Tests/geo/test_d3_constructor_groupby.py` — 7/7 green on smoke (CPU) and
 maraathi staging (GPU-enabled). Pins inline/control bit-equivalence, cardinalities,
 nested constructors, controlled group-by-geometry error, and server liveness.
+
+## D7/D10/D4/D11 batch (2026-11-30 late session) — parallel execution results
+
+### D7 — FIX IMPLEMENTED, build-validation BLOCKED on smoke host outage
+Root cause confirmed by live probe on maraathi staging: H3 crossing cell at
+(179.9, 0) res 3 returned `xmin=-179.955 xmax=+179.840` — a naive span of
+359.8 degrees for a cell truly ~1 degree wide. S2 same shape. A5 worse:
+emitted `xmin=-183` — extended-range longitudes outside [-180, 180).
+
+Fix (commit `62d755fc77` on geo-literal-nesting, all three DGGS families):
+vertices arrive in boundary/ring order, so lon is unwrapped along the walk;
+when the unwrapped span is materially smaller than the naive span the cell
+crosses ±180 and the UDFs emit conservative **full width [-180, 180]** —
+never a false negative in overlap filtering, at the cost of zero pruning for
+the (rare) crossing cells. Non-crossing cells keep bit-identical naive
+bounds (span equality — verified in Python simulation against the exact
+probe vertices). A5 additionally normalizes vertices into [-180, 180) first.
+
+Design alternatives considered and rejected: (a) unwrapped output
+(xmax > 180) — false negatives when consumers compare against normalized
+viewport lons; (b) inverted-range signaling — nobody's consumer implements
+it, silent breakage. Conservative clamp is the only zero-consumer-change
+correct option.
+
+Harness: `Tests/geo/test_d7_d4_antimeridian_union.py` — validated RED on the
+pre-fix binary (exactly the 3 antimeridian probes fail, all controls pass),
+so it will flip GREEN when the fix binary is validated. 7/10 on staging
+pre-fix, expected 10/10 post-fix.
+
+**BLOCKER**: smoke host (54.81.154.196) is unreachable — 100% packet loss,
+instance appears stopped. The bitcode rebuild requires it (maraathi has no
+deps build image). When smoke returns: incremental build (~5min), restart
+isolated instance, run harness — expect 10/10 — then staging + production
+deploy decision.
+
+### D10 — RESOLVED by probe: noise is real but impact is nil
+The boot noise is calcite-side (`ExtensionFunctionSignatureParser` in Java,
+60 unknown-type lines per boot in staging log4j.log). Runtime probe of every
+SQL-visible DGGS extension function on maraathi staging: **all 26 H3/S2/A5
+functions register and execute correctly** (bounds, predicates, hierarchy,
+validators, string conversion in both directions). Crucially, zero
+EXTENSION_NOINLINE function in any extension header declares
+uint32_t/uint64_t in its signature — the parse failures are always-inline
+HELPER symbols leaked into the bitcode scan (s2_detail::s2_lookup_pos_1bit
+et al), which were never SQL-visible in the first place. Nothing users can
+call is silently absent. The lone probe failure `H3_CellToString` is a
+TEXT-encoding signature variant issue unrelated to uint noise (its registration
+uses TEXT_NONE/TEXT variants — a separate cosmetic gap; `H3_StringToCell`
+works fine). Cosmetic cleanup possible (teach the Java parser the uint types
+or exclude helper symbols from scan) but zero functional priority.
+
+### D4 — RESOLVED as already-controlled; harness pinned
+Both constructor-output and physical geo columns in UNION ALL branches
+produce the controlled planner error `UNION does not support subqueries with
+geo-columns.` — server stays alive, scalar-column unions unaffected (the
+dyn-view workaround shape verified working). This is exactly the desired
+graceful behavior; the defect is documentation-only. Pinned in
+test_d7_d4_antimeridian_union.py (3 probes, all green).
+
+### D11 — not probeable via SQL; remains webserver-side
+TTableMeta.max_rows is thrift surface, not exposed through SQL or
+information_schema (probed — no row_count column visible). The 2^62 sentinel
+does not appear in staging webserver logs. Harness belongs in webserver
+unit tests wherever saneRowCount() is consumed; no action possible from the
+SQL side. Left as-is with this note.

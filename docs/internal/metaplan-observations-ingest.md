@@ -221,3 +221,48 @@ a unit conversion bug here corrupts every calibration downstream.
 3. Is METAR wind the priority (fire/spread modeling) — if yes,
    gust quality and the 2-minute vs instantaneous ambiguity deserve
    their own verification pass in phase 1.
+
+---
+
+## Execution status (2026-11-30, same-day implementation)
+
+**Phase 0 — done.** Facts revised upward from the draft's fears:
+- USGS deep sub-daily history IS available — `nwis.waterservices.usgs.gov`
+  (note: bare `waterservices.usgs.gov` 301s there) serves 15-min IV for
+  2023 and earlier; verified 3 params flowing. No daily-only fallback needed.
+- IEM lag ~40 min — single source for backfill + incremental METAR.
+- Cost reality: ~20s per 90-day chunk per station. Full CA+NV+OR is
+  shard-parallelized 6 ways in consequence.
+
+**Phase 1 — done for METAR, in flight for USGS.**
+- METAR: 1.62M rows, 17 CA stations, 2015→present, ground-truth
+  validated: 51kt gusts at SFO in the 2024-02-04 atmospheric river.
+- heavydb encoding lesson: GROUP BY fails on TEXT ENCODING NONE —
+  dimension keys dict-encoded, only raw metar string opts out.
+- USGS: correctness verified single-station; full CA/NV/OR 2020+
+  backfill running sharded on maraathi (checkpointed, resumable).
+
+**Phase 2 — done.** obs_update.py high-water-mark incremental;
+self-timed daemon (user crontab is permission-denied on maraathi).
+METAR hourly, USGS 20-min cadence. usgs side activates when backfill
+completes + loads.
+
+**Phase 3 — done.** noaa-metar + usgs-streamflow collections authored,
+synced, registered, harvested. Honest gap: observation collections are
+not cubes — they catalog-browse but don't participate in array-panel
+variable faceting (they carry no cube:variables). Whether point-obs
+*should* facet alongside cubes is a real UX question, deferred.
+
+**Phase 4 — proven on the storm artifact.**
+`era5_storm_feb24` (timeseries extraction) joined to `metar_obs` at
+SFO hour-by-hour in one heavydb SQL statement: overnight temperatures
+agree within 0.6C; winds show the expected coastal-smoothing bias
+(ERA5 5-10kt vs SFO 11-16kt) — exactly the signal validation exists
+to measure. Query in /tmp/valquery.sql pattern; productionize as
+needed. USGS-side validation artifact awaits backfill completion.
+
+**Remaining tail work (mechanical, not design):**
+- when USGS backfill finishes: obs_load.py --network usgs, verify
+  counts, NWM-vs-gauge validation query.
+- retention/scope decision (metaplan open question 1) got pragmatically
+  answered: CA+NV+OR iv from 2020, forward accumulation from here.

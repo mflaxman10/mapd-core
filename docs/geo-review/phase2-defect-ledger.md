@@ -445,3 +445,49 @@ constructors needs the same — check maraathi before assuming constructor suppo
 - `ST_Transform` supports only SRID 4326 in/out; 3857 fails with a controlled error.
   Fine for current workloads (everything is 4326) but a documented completeness gap.
 - Multi-part computed geometry NULL representation remains error-or-value only.
+
+## D14 GPU validation (2026-11-30, maraathi controlled probe) — GREEN, production untouched
+
+The one remaining pre-production gate is closed. Method: isolated instance on maraathi
+(separate process, data dir `/tmp/geo-literal-test-data`, ports 1627x) running the validated
+render build `3b36a8e82d` — NOT the production binary, which lacks the fixes and would have
+crashed. Production instances (5 processes, port 6474 + main) verified healthy before,
+during, and after. Instance confirmed GPU-enabled via `CudaMgr.cpp: Using 1 Gpus`.
+
+**Key architectural discovery**: `ST_AsText` and the geo serialization extension functions
+are registered CPU-only (`__cpu_` suffix in EXPLAIN IR) — there is no GPU variant of the
+serializer. The GPU-exercised surface is the bitcode-compiled geo functions (predicates,
+measurements), which DO compile geometry expressions into GPU kernels: EXPLAIN of
+`ST_Distance` over a table scan shows `IR for the GPU`. That is where the normalized
+direct-buffer ABI needed validation.
+
+GPU-kernel correctness probes (all correct, verified against exact values):
+
+- `ST_Distance(pt_physical, literal)` in GPU kernel: sqrt(5) = 2.23606797749979 exact.
+- Constructor × constructor `ST_Distance(ST_Point(1,2), ST_Point(4,6))`: exactly 5.
+- **Computed centroid in GPU kernel**: `ST_Distance(ST_Centroid(polygon-literal), ST_Point(0,0))`
+  = 0.9428090415820634 = sqrt(8/9) exact — constructor-expression lowering is correct in
+  GPU codegen, the core validation target.
+- DGGS fused UDF in GPU kernel: matches Layer-2 oracle bit-for-bit.
+- Compressed physical input in multi-row GPU kernel: correct values with expected
+  compression rounding; NULL row correctly excluded from SUM.
+- GPU filter over compressed input: correct count.
+- NULL propagation through GPU kernel: correct SQL NULL.
+- SRID-mismatch `ST_Contains` errors cleanly (translation-layer, device-independent);
+  matched-SRID form returns correct true.
+
+Environment notes for maraathi:
+
+- NVML is broken box-wide (kmod 595.84 vs userspace 595.99 — driver updated without reboot)
+  but the CUDA driver API works fine for new processes (cuInit rc 0, 1 device).
+- System libgeos exists on maraathi (`/lib/x86_64-linux-gnu/libgeos_c.so.1`) — GEOS
+  constructors need no packaging workaround there, unlike the smoke host.
+- Test install preserved at `/data/heavyai/install-geo-literal-test/` with launcher
+  `/data/heavyai/run-geo-literal-test.sh` (replicates the Vulkan-ICD and NVML workarounds);
+  instance stopped after validation, restartable in one command.
+
+**D14 validation is now complete on every dimension the workload exercises**: Calcite type
+honesty, literal/computed/constructor serialization, compression, nulls, `_dyn` views,
+GEOS constructors, CPU execution, GPU kernel codegen. Remaining open items are out of
+D14's scope: D2 variable-length intermediates proper, multipart computed null
+representation, ST_Transform SRID coverage beyond 4326, and the production deploy decision.

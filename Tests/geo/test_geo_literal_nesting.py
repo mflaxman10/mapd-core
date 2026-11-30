@@ -22,6 +22,14 @@ import subprocess
 import sys
 import time
 
+
+def as_text(value):
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return value
+
 ERROR_RE = re.compile(r"(?i)(exception|error|not supported|failed|invalid)")
 
 
@@ -75,8 +83,8 @@ class Harness:
         except subprocess.TimeoutExpired as exc:
             class TimeoutProc:
                 returncode = 124
-                stdout = exc.stdout or ""
-                stderr = (exc.stderr or "") + "\nHARNESS_TIMEOUT"
+                stdout = as_text(exc.stdout)
+                stderr = as_text(exc.stderr) + "\nHARNESS_TIMEOUT"
             return SqlResult(query, TimeoutProc())
 
     def alive(self):
@@ -88,6 +96,14 @@ class Harness:
         alive = self.alive()
         value = r.first
         is_null_result = value in {"", "NULL", "null"}
+
+        if "HARNESS_TIMEOUT" in r.text:
+            status = "FAIL_HANG"
+            if not alive:
+                status = "FAIL_CRASH"
+            self.results.append((name, status, value, r.text[:240]))
+            print(f"{status:12} {name}: value={value[:80]!r} error={r.text[:100]!r}")
+            return r
 
         if expectation == "result":
             ok = (not r.is_error) and alive and (validator(value) if validator else bool(value))

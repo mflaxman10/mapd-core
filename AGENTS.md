@@ -132,8 +132,10 @@ see git history) is superseded. The fix shipped in three layers:
   matching never fires. 16/17 validated (sole diff 2.6e-14 deg, float
   non-associativity). Branch `dggs-bounds-layer2` on github mirror.
 
-**Production state**: maraathi runs `/data/heavyai/install-render-20261130-fusion`
-(Layer-2 binary, additive over `cc448b9a7`). Hand-written SQL over dyn views
+**Production state**: maraathi runs `/data/heavyai/install-render-20261130-geoliteral`
+(geo-literal stack: Layer-2 fusion + D5 pruning + D6 geodesic + D14 literal/computed
+geometry serialization, validated end-to-end 2026-11-30; see ledger D14 deploy section).
+Older reference: `install-render-20261130-fusion` (Layer-2 binary, additive over `cc448b9a7`). Hand-written SQL over dyn views
 now just works — `SELECT ST_XMax(H3_CellToBoundary_POLYGON(cell_id))` returns
 bit-identical to `H3_CellXMax(cell_id)`. Relaunch with
 `HEAVYAI_INSTALL=/data/heavyai/install-render-20261130-fusion bash /data/heavyai/run-heavydb.sh`.

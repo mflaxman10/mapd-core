@@ -264,3 +264,69 @@ separators; heavysql splits input on newlines not semicolons.
 - Harness: `Tests/geo/test_layer2_fusion.py` (scp to smoke host, run
   against the instance on 16274). Constructor names in calcite carry the
   `_POLYGON` suffix; the operators take exactly one integer operand.
+
+## Geo literal/computed-geometry (D14) — VALIDATED GREEN, pre-production (2026-11-30)
+
+The first safe slice is fully validated. Branch `geo-literal-nesting` on
+`/Users/mflaxman/heavydb-layer2` (tip `97db591501`+harness commits), validated
+package commit `3b36a8e82d`. Full measured outcomes in
+`docs/geo-review/phase2-defect-ledger.md` (D14 resolution + expansion + GPU sections).
+
+- Probe harness: `Tests/geo/test_geo_literal_nesting.py` — 38 probes covering
+  physical compressed/uncompressed, literal constructors all shapes incl.
+  multipart, GEOS constructors, measurements/predicates over computed geometry,
+  compression independence, nulls, `_dyn`-view serialization (the original
+  production-crash shape — now correct). Crash-aware: liveness check after
+  every probe, `--include REGEX` filter, orders safe probes before dangerous ones.
+- Validation matrix: 38/38 green on CPU-only build AND render build (smoke);
+  GPU kernel codegen validated green on maraathi isolated instance.
+- **ST_AsText is a CPU-only extension** (`__cpu_` suffix in EXPLAIN IR) — there
+  is no GPU serializer. The GPU-exercised surface is bitcode geo predicates/
+  measurements (ST_Distance etc.), which DO compile geometry expressions into
+  GPU kernels. GPU validation means verifying those, not ST_AsText.
+- Root causes fixed (all confirmed by measurement): direct constructor pointers
+  misinterpreted as chunk iterators (array_buff/array_size on raw data),
+  noop same-SRID transforms dropping the size half of the pointer+size pair,
+  H3 constructors never validating input cells, Calcite placeholder INTEGER
+  return types blocking valid nesting.
+
+## Smoke-host build/test environment — optimized layout (2026-11-30)
+
+- CPU-only iteration builds for CPU-only geo work: `~/build-geo-literal-cpu.sh`,
+  build dir `~/heavydb/build-cpu-geo` — ~11 min clean, ~2 min incremental.
+  Render builds: `~/build-geo-literal.sh`, build dir `~/heavydb/build-render` —
+  incremental ~4 min when only bitcode/headers change.
+- Persistent ccache + Maven mounts are in `dev-tools/scripts/build-heavydb.sh` —
+  do not remove those flags; they are why rebuilds are fast.
+- Timestamp discipline matters: a fresh git worktree defeats make object reuse
+  because all mtimes change. Backdate unchanged files, touch only intended ones.
+- Install/run tooling on smoke host: `install-geo-literal-package.sh <build-dir>
+  <state-file>` extracts newest package; `run-geo-literal-instance.sh
+  <install-root>` launches on 16274 with correct JSON quoting. Both parameterized,
+  no hardcoded install paths.
+- **GEOS is a runtime dlopen, not shipped in packages**: constructors like
+  ST_Buffer/ST_Intersection fail with "Failed to load GEOS library" unless
+  libgeos_c.so is findable. Smoke host: extracted to `/home/ubuntu/geos-lib/`
+  (from deps image `/usr/local/mapd-deps/lib/`), wired into the run script's
+  LD_LIBRARY_PATH. Maraathi: system libgeos exists, no workaround needed.
+
+## Maraathi GPU facts (2026-11-30)
+
+- NVML is broken box-wide (kmod 595.84 vs userspace 595.99 — driver updated
+  without reboot) but the CUDA driver API works fine for new processes
+  (cuInit rc 0). nvidia-smi failing does NOT mean CUDA is down. Matching
+  userspace libs live in `/data/nvidia-595.84/lib` — production run script
+  already handles this.
+- Isolated test instances are safe on maraathi: CUDA contexts are per-process,
+  small probes don't threaten production. Validated pattern: separate data dir
+  in /tmp, ports 1627x, replicate the Vulkan-ICD pinning + NVML workaround from
+  run-heavydb.sh. Template: `/data/heavyai/run-geo-literal-test.sh` alongside
+  install `/data/heavyai/install-geo-literal-test/` (currently stopped).
+- GPU memory query without NVML: python ctypes cuInit/cuMemGetInfo_v2.
+
+## D6 geodesic SRID fix — VALIDATED (2026-11-30)
+
+Omitted SRID on ST_GeogFromText now normalizes to 4326: bare and explicit-4326
+forms are bit-identical at 111226.2934221906 meters geodesic (was planar
+degrees = 1 before the fix). Probe pair pinned in the geo literal harness era;
+rerun when touching constructor translation.

@@ -230,3 +230,23 @@ disabled or missing; check FilterUnionTranspose / union-pull-up-constants.
 ### D3/D7 — not started
 D3: harness-first — reproduce planner ctor-in-groupby crash, then convert
 to graceful error. D7: xfail harness for antimeridian-inverted bounds.
+
+### D5 — FIX IMPLEMENTED (unvalidated), java build needed
+Root cause: FILTER_SET_OP_TRANSPOSE absent from the HepProgram in
+HeavyDBPlanner.java — zero union-filter rules anywhere in planner config.
+Fix: added FILTER_SET_OP_TRANSPOSE + FILTER_REDUCE_EXPRESSIONS to first opt
+phase (committed in heavydb-internal main tree; java/calcite is shared across
+branches). Mechanism: transpose rewrites res=N into each UNION ALL branch,
+reduce-expressions folds mismatching constant branches (15=9) to empty values,
+so non-matching resolutions never scan. calcite-core 1.25 upstream jar —
+both rules confirmed available. VALIDATION NEXT SESSION:
+1. Build calcite jar on smoke host: cd java && mvn install -DskipTests
+   (needs the same login-env fix as the gmake issue — run interactively)
+2. Rebuild heavydb against new jar, restart smoke instance
+3. EXPLAIN CALCITE SELECT ... FROM glendale_bld_h3_dyn WHERE res = 9 —
+   union branches for res != 9 must show empty/false, branch count collapse
+4. Render dashboard 675 and compare wall time + verify identical output rows
+5. REGRESSION RISK: transpose now fires on ALL unions — test union queries
+   with geo columns (must still throw the documented UNION-geo error, not
+   silently corrupt) and the physical-table dashboard suite (545/639/883).
+   If regression: scope the rule or use a operand-match restriction.

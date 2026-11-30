@@ -1,6 +1,6 @@
 # Metaplan: GROUP BY support for TEXT ENCODING NONE
 
-Status: PHASE 0 COMPLETE — matrix below; phase 1 scope narrows (bare-column keys only)
+Status: PHASE 1 COMPLETE — core injection green; phases 2 (correctness matrix incl GPU), 3 (watchdog UX), 4 (deploy) remain
 Author: investigation grounded in source 2025 — all claims below verified
 against the tree, not assumed.
 
@@ -304,3 +304,61 @@ configurable per-query) has a measured cost basis.
 4. Watchdog decision now has data: cost at full cardinality is linear
    and modest; the limit question is memory-headroom policy, not
    correctness.
+
+## Phase 1 COMPLETE — core injection verified green 2026-11-30
+
+Implementation: `encode_group_key_transient_dict` in RelAlgExecutor.cpp
+(design shape (a) — narrow bypass, exactly as recommended). Emits
+bit-identical expression trees to explicit ENCODE_TEXT, so zero new
+executor paths. Patch archived beside this file as
+nbxg-phase1-injection.patch (29 lines: 1 new function + 2 rewired call
+sites; `set_transient_dict`/`_maybe` deliberately untouched — plain
+projections of large tables cannot regress).
+
+### Green-test results (build host smoke server, CPU)
+
+Pre-patch red baseline: R1-R3/R6/R7 all threw the analyzer error.
+Post-patch — ALL GREEN with correct results:
+
+| test | result |
+|---|---|
+| R1 GROUP BY tnone + project | alpha/3 beta/2 gamma/1 NULL/2 — IDENTICAL to explicit ENCODE_TEXT and native dict baselines |
+| R2 GROUP BY no projection | correct counts |
+| R3 DISTINCT tnone | correct |
+| R6 multi-key (tnone, id) | correct |
+| R7 HAVING count(*)>1 | correct |
+| R8-R10 regression guards (plain projection, expression keys, joins) | UNCHANGED — zero regression |
+
+### Watchdog verification at scale
+
+| test | result |
+|---|---|
+| 500k rows implicit group-by (under 1M limit) | SUCCESS — 10 groups |
+| 1.5M rows implicit (over limit) | watchdog error fires exactly as designed — implicit translation governed identically to explicit |
+| implicit-vs-explicit cross-join on groups+counts at 500k | all 10 groups match — bit-identical semantics |
+| group content spot check | station distribution correct vs generated data |
+
+### Environment notes discovered
+
+- Build host has NO GPU — binaries link against cuda-stubs and fall
+  back to CPU. GPU parity verification (phase 2) needs a GPU-equipped
+  host or maraathi's driver fixed.
+- heavydb COPY requires --allowed-import-paths='["/tmp"]' JSON-list
+  format on the smoke server command line.
+- UNRELATED FIX REQUIRED TO BUILD: the parallel DGGS session's commit
+  cc448b9a7 ("A5 constructor-fused cell bounds UDFs") left its
+  documented namespace rename half-done — DGGSRuntime.cpp called
+  a5dev::a5_cell_boundary_options but the function lives in namespace
+  a5bd (A5BoundaryDevice.hpp). One-token completion of their own rename
+  applied (a5dev:: → a5bd:: at DGGSRuntime.cpp:196). Without this the
+  tree does not compile at all — flag to the DGGS workstream.
+- Host repo was on branch feat/rf-knife-edge-diffraction with unrelated
+  dirty files; the patch lives in the working tree consistent with the
+  host's established parallel-feature pattern. Canonical copy is the
+  .patch file beside this document.
+
+### Scope confirmation from green tests
+
+DISTINCT works (R3) — confirming the distinct-as-aggregate Calcite plan
+shape flows through the same injection. Multi-key grouping works (R6).
+Joins were already working and remain so (R10).

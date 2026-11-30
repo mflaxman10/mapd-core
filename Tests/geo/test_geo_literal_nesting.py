@@ -341,6 +341,50 @@ def main():
                 ) t""",
              is_point_wkt)
 
+    # Multi-part literal shapes: the ABI normalization must generalize
+    # beyond point/linestring/polygon.
+    h.record("literal-astext-multipoint", "result_or_error",
+             "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT(1 2,3 4)'))",
+             lambda v: v.upper().startswith("MULTIPOINT"))
+    h.record("literal-astext-multilinestring", "result_or_error",
+             "SELECT ST_AsText(ST_GeomFromText('MULTILINESTRING((0 0,1 1),(2 2,3 3))'))",
+             lambda v: v.upper().startswith("MULTILINESTRING"))
+    h.record("literal-astext-multipolygon", "result_or_error",
+             "SELECT ST_AsText(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,0 1,0 0)))'))",
+             lambda v: v.upper().startswith("MULTIPOLYGON"))
+
+    # Measurement and predicate consumers over literal geometry.
+    h.record("literal-area", "result_or_error",
+             "SELECT ST_Area(ST_GeomFromText('POLYGON((0 0,2 0,0 2,0 0))'))",
+             lambda v: v == "2")
+    h.record("literal-length", "result_or_error",
+             "SELECT ST_Length(ST_GeomFromText('LINESTRING(0 0,3 4)'))",
+             lambda v: v == "5")
+    h.record("literal-contains-interior", "result_or_error",
+             """SELECT ST_Contains(
+                  ST_GeomFromText('POLYGON((0 0,4 0,0 4,0 0))'),
+                  ST_GeomFromText('POINT(1 1)'))""",
+             is_bool_true)
+    h.record("literal-asbinary", "result_or_error",
+             "SELECT ST_AsBinary(ST_GeomFromText('POINT(1 2)'))",
+             lambda v: v.startswith("0101000000"))
+
+    # GEOS-backed constructors. These require libgeos_c in the server
+    # environment (LD_LIBRARY_PATH); without it the correct behavior is a
+    # controlled library-load error, never a crash.
+    h.record("constructor-geos-buffer", "result_or_error",
+             "SELECT ST_AsText(ST_Buffer(ST_GeomFromText('POINT(0 0)'), 1))",
+             lambda v: v.upper().startswith(("POLYGON", "MULTIPOLYGON")))
+    h.record("constructor-geos-convexhull", "result_or_error",
+             """SELECT ST_AsText(ST_ConvexHull(
+                  ST_GeomFromText('POLYGON((0 0,2 0,0 2,0 0))')))""",
+             lambda v: v.upper().startswith(("POLYGON", "MULTIPOLYGON")))
+    h.record("constructor-geos-intersection", "result_or_error",
+             """SELECT ST_AsText(ST_Intersection(
+                  ST_GeomFromText('POLYGON((0 0,2 0,2 2,0 2,0 0))'),
+                  ST_GeomFromText('POLYGON((1 1,3 1,3 3,1 3,1 1))')))""",
+             lambda v: v.upper().startswith(("POLYGON", "MULTIPOLYGON")))
+
     # True _dyn-view shapes: constructor output crosses a view/project
     # boundary before serialization. These are the original production-crash
     # probes; they must either return correct WKT or fail with the server

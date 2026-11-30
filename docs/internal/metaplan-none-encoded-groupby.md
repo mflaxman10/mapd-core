@@ -1,0 +1,222 @@
+# Metaplan: GROUP BY support for TEXT ENCODING NONE
+
+Status: PLANNED (not started)
+Author: investigation grounded in source 2025 — all claims below verified
+against the tree, not assumed.
+
+## The feature
+
+Today, `SELECT station, count(*) FROM t GROUP BY station` throws when
+`station` is `TEXT ENCODING NONE`:
+
+    Implicit casts of TEXT ENCODING NONE to TEXT ENCODED DICT are not
+    allowed for non-literal arguments. Consider adding an explicit
+    conversion to a dictionary-encoded text type with
+    ENCODE_TEXT(<none-encoded text arg>).
+
+The user must know the encoding hierarchy and wrap every group key in
+`ENCODE_TEXT(...)`. This feature makes the implicit form just work,
+subject to the existing runtime cost watchdog.
+
+## Why this matters for us (not abstract)
+
+Every parquet-sourced ingestion path produces none-encoded text by
+default: the obs tables (metar/usgs), remote-geoparquet FDW tables,
+Overture when it unblocks. "Group by station" is the single most common
+observational query shape. The workaround (pre-encoding dimension keys at
+load time, as `obs_load.py` now does) is fine for tables WE control and
+useless for foreign tables and ad-hoc imports.
+
+## Key discovery: this is a planner-completion feature, not an
+## executor feature
+
+The runtime machinery EXISTS and is tested — explicit `ENCODE_TEXT`
+exercises all of it. Verified facts:
+
+1. `translate_groupby_exprs` (RelAlgExecutor.cpp:1857,1870) ALREADY calls
+   `set_transient_dict` on every group key — the injection point exists.
+   It currently dies inside `Expr::add_cast` (Analyzer.cpp:807), which
+   throws for non-literal none→transient-dict casts. The throw is marked
+   `@TODO(wei) temporary restriction until executor can support this` —
+   upstream always intended to finish this.
+2. Explicit `ENCODE_TEXT` works because RelAlgTranslator.cpp:590
+   hand-builds the cast `UOper` directly, BYPASSING `add_cast`'s guard.
+   Runtime then materializes a transient StringDictionary from the column
+   scan; `StringDictionaryGenerations` tracks it per-query; codegen emits
+   int32-id group keys so ALL existing group-by machinery (perfect hash,
+   baseline hash, GPU) works unchanged.
+3. Cost guard exists: `g_watchdog_none_encoded_string_translation_limit`
+   (default 1,000,000 rows, CommandLineOptions.h:98). Queries needing
+   text translation on larger inputs throw a CLEAR watchdog error
+   (RelAlgExecutor.cpp:478). Note this is exactly why our 1.62M-row metar
+   table threw even though the error text was the analyzer one — both
+   guards fire depending on query shape.
+4. The test suite already encodes the target behavior: ExecuteTest.cpp
+   ~14571 EXPECT_THROWs the implicit form and asserts the ENCODE_TEXT
+   form succeeds. The red/green flip is literally pre-written. UNION
+   tests (~25778) document intent: "The goal is that these should work.
+   (Note they now do with application of explicit ENCODE_TEXT cast)".
+5. Projections go through `set_transient_dict_maybe` which try/catches
+   and SILENTLY falls back to unencoded — inconsistent with the group
+   path and a correctness hazard for mixed queries (see risks).
+
+## Scope
+
+IN SCOPE:
+- GROUP BY keys over none-encoded text columns (bare columns and simple
+  expressions), CPU and GPU paths
+- SELECT DISTINCT over none-encoded text (same machinery)
+- Projections/ORDER BY of the encoded group keys (must be consistent
+  with the group key encoding — no half-encoded query states)
+- The watchdog as the cost governor, with a good user-facing message
+
+OUT OF SCOPE (document, don't attempt):
+- JOIN keys on none-encoded text. The join framework explicitly
+  disregards none-encoding casts (comment at RelAlgExecutor.cpp:437 —
+  analyzer-issued inter-dict casts caused double work). Joins are a
+  separate, much larger project touching the hash join build paths.
+- Distributed/aggregator mode — ENCODE_TEXT itself throws there today
+  (RelAlgTranslator.cpp:614). Keep that error; maraathi is single-node.
+- Changing the watchdog default. 1M rows is a defensible upstream
+  default; we can raise it in our own deployment config if validation
+  shows headroom.
+
+## Phases
+
+### Phase 0 — behavior matrix verification (build host, no code change)
+
+Establish exact current behavior with a controlled table (none/dict/
+fixed-encoded text columns, several fragments incl. empty, nulls, high-
+and low-cardinality):
+
+- explicit ENCODE_TEXT: group by, distinct, order by, having, multi-
+  fragment — record what works on CPU and GPU
+- implicit forms: exact error text and throw point for each shape
+- watchdog boundary: confirm the two different errors (analyzer throw
+  vs watchdog throw) and when each fires
+- memory/time cost of transient materialization at 100k/1M rows,
+  low vs high cardinality — this sizes the watchdog question
+
+Artifact: a behavior matrix table in this file or a linked doc.
+This is the baseline the regression tests must reproduce.
+
+### Phase 1 — core: consistent implicit encoding of group keys
+
+The central design decision: HOW the implicit conversion bypasses the
+add_cast guard. Two candidate shapes, decide in review of phase 0:
+
+  a. `set_transient_dict` constructs the cast UOper directly (same as
+     RelAlgTranslator's ENCODE_TEXT path) instead of routing through
+     `add_cast`. Minimal, matches existing precedent. The guard remains
+     for genuinely-ambiguous implicit casts elsewhere (e.g. comparisons
+     between none-encoded columns and dict-encoded ones).
+  b. Relax `add_cast` itself for the transient target when the operand
+     is none-encoded. Broader — affects every caller, needs audit of
+     what else starts succeeding silently.
+
+Leaning (a): the guard in add_cast is load-bearing for other implicit
+cast shapes; the group-key path is the one place we KNOW translation is
+intended.
+
+Correctness requirement — CONSISTENCY: if the group key is encoded, every
+reference to it (projection, ORDER BY, HAVING) must see the same encoded
+expression. Investigate how target_exprs bind to group keys (Analyzer::Var
+rebinding in the RA layer) and eliminate the silent-fallback divergence in
+`set_transient_dict_maybe` for expressions that are group keys — a query
+must never end up with the key encoded in the group clause but raw in the
+projection. This consistency question is the phase's real risk, not the
+bypass itself.
+
+Red/green: flip ExecuteTest.cpp:14571's EXPECT_THROW to a success assert
+matching the ENCODE_TEXT result, plus the DISTINCT and ORDER BY shapes.
+
+### Phase 2 — correctness hardening matrix
+
+Extend tests across the dimensions most likely to break silently:
+
+- multi-fragment input incl. empty fragments — transient dict ids must be
+  consistent across fragments (verify how the existing ENCODE_TEXT path
+  achieves this; test pins it)
+- nulls, empty strings, high-cardinality columns near the watchdog limit
+- GPU path parity with CPU for every test shape
+- expression keys: GROUP BY lower(col), substr(col,1,3) — does the
+  translation apply to the expression output correctly
+- interaction with baseline vs perfect hash groupby selection (the
+  encoded key is int32 with transient dict cardinality — check the
+  planner's cardinality estimate for transient dicts is sane, else
+  perfect-hash sizing is wrong)
+- parquet FDW tables as the source (our actual use case)
+
+### Phase 3 — watchdog semantics and UX
+
+- Decide: should implicit translation be governed by the same 1M-row
+  watchdog as explicit? (Recommended: yes — same cost, same guard.)
+- Error message quality: when the watchdog fires on an IMPLICIT
+  translation, the message should name the option of pre-encoding the
+  column at DDL time, not just state the limit. Small edit, big
+  diagnostic value.
+- Document the flag in the heavydb config surface; decide maraathi's
+  setting based on phase 0 measurements.
+- Consider (optional, defer-ok): a per-session/per-query override rather
+  than server-global only.
+
+### Phase 4 — deployment validation
+
+- Build on the EC2 build host, run the heavydb test suite subset
+  (ExecuteTest text/group shapes) CPU-only and GPU if available
+- Deploy to maraathi alongside a snapshot rollback binary
+- Real-world proof: `SELECT station, count(*) FROM metar GROUP BY
+  station` with `station` as a NONE-encoded clone column, plus the obs
+  validation query shapes from the observations metaplan — compare
+  results against the dict-encoded originals (must be identical)
+- Measure: transient materialization cost at metar scale (1.6M rows) —
+  decides whether maraathi's watchdog limit stays 1M or moves
+
+### Phase 5 — upstream decision
+
+heavydb is open source (heavyai/heavydb). This is exactly the kind of
+planner-completion PR upstream signaled wanting (the TODO comment).
+Decide: contribute upstream vs carry as internal patch. Upstreaming is
+the right default — carrying a query-compiler patch across upstream
+merges is the most expensive kind of divergence. The test coverage from
+phases 1-2 is the bulk of what a mergeable PR needs anyway.
+
+## Risks (honest)
+
+1. WRONG RESULTS, not crashes, are the failure mode that matters: an
+   inconsistent encode (group key encoded, projection raw) or
+   per-fragment dict-id divergence produces plausible-looking wrong
+   output. This is why phase 2 exists and why consistency analysis in
+   phase 1 comes before any test-flipping.
+2. High-cardinality memory blowup: transient dict of ~unique strings is
+   rows × avg-string-len in memory plus hash overhead. The watchdog
+   bounds rows, not bytes. Metar raw report strings (~1.6M × ~100B ≈
+   160MB) are the bad case — acceptable transiently on maraathi but
+   worth measuring in phase 0/4 rather than assuming.
+3. Silent behavior change for queries that previously errored: anything
+   in production relying on the error (unlikely — it's an error) is
+   obviously fine, but queries that were IMPOSSIBLE before now run and
+   consume memory. The watchdog is the control.
+4. The add_cast guard is load-bearing elsewhere — if phase 1 chooses
+   shape (b), the audit burden is real. Shape (a) is strongly preferred
+   for this reason.
+
+## Effort estimate
+
+Phase 0: half a day. Phase 1: 1-2 days (the consistency analysis is the
+unknown). Phase 2: 1-2 days mostly writing/running tests on the build
+host. Phase 3: half a day. Phase 4: half a day plus deploy. Total
+roughly 4-6 working days — consistent with the original assessment:
+the executor investment was already made upstream, this is finishing
+the planner and proving correctness.
+
+## References (verified line numbers, this tree)
+
+- Analyzer/Analyzer.cpp:807 — the throw; TODO comment above it
+- QueryEngine/RelAlgTranslator.cpp:590 — ENCODE_TEXT direct-UOper path
+- QueryEngine/RelAlgExecutor.cpp:1857,1870 — group-key translation
+  injection point; :1771 set_transient_dict_maybe silent fallback;
+  :453-480 watchdog check; :437 join-qual disregard comment
+- ThriftHandler/CommandLineOptions.h:98 — watchdog default 1M rows
+- Tests/ExecuteTest.cpp:14571 — group-by test w/ pre-written flip;
+  :25778 UNION intent comment; :2650/:3617/:3989 ENCODE_TEXT coverage

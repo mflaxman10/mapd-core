@@ -344,3 +344,67 @@ dashboard-shaped SQL returns rows; direct count remains 310 and warms to
 ~183-208ms; dashboards 675/545/639/883 render with zero page errors and zero
 DOM errors on staging. Production was then cut over to
 `/data/heavyai/install-render-20261130-d5d6` with the corrected calcite jar.
+
+---
+
+## D14 resolution (2026-11-30 validation) — geo literal/computed-geometry slice GREEN
+
+The first safe slice is validated end-to-end on the isolated smoke host. Branch
+`geo-literal-nesting` on `/Users/mflaxman/heavydb-layer2` (base `dea63a84b3`),
+built CPU-only as package `heavyai-10.1.0dev-20261130-3b36a8e82d-ubuntu22.04-x86_64-cpu.tar.gz`
+in `/home/ubuntu/install-geo-literal-20261130-171000` on the smoke host.
+
+**Probe matrix: 25/25 green** (`Tests/geo/test_geo_literal_nesting.py`, run
+against port 16274). Measured outcomes:
+
+- Physical columns, compressed and uncompressed, point and polygon: exact WKT round-trip.
+- Literal constructors `ST_AsText(ST_GeomFromText(...))` for point/linestring/polygon: correct WKT.
+- `ST_X`/`ST_Y`/`ST_SRID` over literals: correct scalar values.
+- Constructor expressions `ST_AsText(ST_Point(1,2))` and nested `ST_Centroid`: correct WKT.
+  This is the query shape that crashed the pre-patch binary — now returns correct results.
+- DGGS constructor serialization `ST_AsText(H3_CellToBoundary_POLYGON(H3_LonLatToCell(...)))`: correct polygon WKT.
+- Compressed-input transform `ST_AsText(ST_Transform(pt_comp, 4326))`: correct result.
+  This was the second production-crash shape (`ExtensionsIR.cpp:302 Check failed`); root cause was
+  noop same-SRID point transform returning only `{args.front()}` instead of the direct pointer+size pair.
+- Compressed-input centroid: correct result.
+- `H3_CellToBoundary_POLYGON(NULL)` now fails as a controlled query error instead of returning
+  a bogus huge polygon (H3 constructors previously never validated input cells).
+- Opaque computed geometry through a subquery (`ST_AsText` over a projected centroid): correct result.
+- Controlled errors confirmed stable: SRID 3857 unsupported, dynamic WKT columns rejected
+  with `ST_GeomFromText expects a string literal`, `ST_GeomFromText(NULL)` rejected,
+  bare-text `ST_AsText` rejected at RA translation. Server alive after every probe.
+
+**Layer-2 fusion regression: 16/17 green** (`Tests/geo/test_layer2_fusion.py`), matching the
+documented baseline exactly — the single FAIL is the known 2.6e-14-degree float
+non-associativity oracle case, unchanged. The geo-literal changes do not regress DGGS fusion.
+
+Commits in the slice (local hashes on `geo-literal-nesting`):
+
+- `ff3aa81cd5` Calcite type honesty for WKT constructors (placeholder INTEGER → GEOMETRY).
+- `947f93f02b` Normalize computed geometry extension argument lowering — the core ABI fix
+  separating direct-pointer+side-size computed arrays from chunk-iterator physical columns.
+- `5da246cf9d` Ring-size/topology components respect direct buffers in structured packing.
+- `50d26ba875` Noop point transforms normalize to direct geometry buffers (compressed-transform crash).
+- `97db591501` H3 constructors reject invalid cells.
+- `20dd26d12b` A5 boundary namespace fix (`a5dev::` → `a5bd::` collision).
+- Plus harness commits `225e5b0075`, `14935bbd2d`, `8113b77542` and build-infra commits
+  `92514b7a48` (persistent ccache), `524e358d68` (persistent Maven cache).
+
+**What is NOT yet covered** (remaining D14/D1/D2 surface):
+
+- GPU execution path — validation was CPU-only; the CPU package cannot exercise CUDA codegen.
+- `ST_AsText(geom)` over a `_dyn` view column end-to-end through the full production render stack.
+- Geometry values flowing through group-by keys, joins, or other variable-length intermediates (D2 proper).
+- Multi-part computed geometry NULL representation — currently error-or-value only.
+- Production deployment — intentionally deferred; smoke validation only.
+
+**Build environment optimizations now in place** (materially changed iteration cost):
+
+- Persistent ccache mount and persistent `/root/.m2` mount in `dev-tools/scripts/build-heavydb.sh`.
+- CPU-only iteration builds for CPU-only geo paths: full clean CPU build is ~11 minutes,
+  incremental bitcode-only rebuilds ~2 minutes, versus much longer CUDA/render static builds.
+- Timestamp-preserving worktree preparation (backdate unchanged files, touch only intended ones)
+  to keep make-level object reuse across git worktree refreshes.
+- Parameterized install/run scripts on the smoke host:
+  `/home/ubuntu/install-geo-literal-package.sh <build-dir> <state-file>` and
+  `/home/ubuntu/run-geo-literal-instance.sh <install-root>` — no more hardcoded install paths.

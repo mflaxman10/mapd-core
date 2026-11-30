@@ -1318,6 +1318,41 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoFunction(
         std::vector<std::shared_ptr<Analyzer::Expr>>{new_geoargs.front()});
   }
 
+  // DGGS constructor fusion (Layer 2): rewrite
+  //   ST_XMax(H3_CellToBoundary_POLYGON(c))  -->  H3_CellXMax(c)
+  // and likewise for XMin/YMin/YMax and the S2_/A5_ constructor families.
+  // The fused UDFs share bit-exact decode logic with the boundary
+  // constructors, so the rewrite is semantics-preserving while avoiding
+  // both geometry materialization and the geo-encoding-parts expansion
+  // machinery (which cannot bind computed geo expressions anyway — the
+  // operand otherwise fails with "Unsupported argument" at translation or
+  // "Could not bind ST_XMax_Bounds" at runtime depending on context).
+  if (func_resolve(
+          rex_function->getName(), "ST_XMin"sv, "ST_YMin"sv, "ST_XMax"sv, "ST_YMax"sv)) {
+    const auto ctor_rex =
+        dynamic_cast<const RexFunctionOperator*>(rex_function->getOperand(0));
+    if (ctor_rex && ctor_rex->size() == size_t(1)) {
+      static const std::pair<std::string_view, std::string_view> dggs_ctor_systems[] = {
+          {"H3_CellToBoundary_POLYGON"sv, "H3"sv},
+          {"S2_CellToBoundary_POLYGON"sv, "S2"sv},
+          {"A5_CellToBoundary_POLYGON"sv, "A5"sv}};
+      for (const auto& [ctor_name, sys] : dggs_ctor_systems) {
+        if (ctor_rex->getName() != ctor_name) {
+          continue;
+        }
+        const auto suffix = rex_function->getName().substr(3);  // XMin/XMax/YMin/YMax
+        const std::string fused_name =
+            std::string(sys) + "_Cell" + std::string(suffix);
+        auto cell_expr = translateScalarRex(ctor_rex->getOperand(0));
+        CHECK(cell_expr);
+        return makeExpr<Analyzer::FunctionOper>(
+            rex_function->getType(),
+            fused_name,
+            std::vector<std::shared_ptr<Analyzer::Expr>>{cell_expr});
+      }
+    }
+  }
+
   // All functions below use geo col as reference and expand it as necessary
   SQLTypeInfo arg_ti;
   bool with_bounds = true;

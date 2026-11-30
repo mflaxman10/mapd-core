@@ -528,3 +528,35 @@ Rollback: relaunch with `HEAVYAI_INSTALL=/data/heavyai/install-render-20261130-d
 bash /data/heavyai/run-heavydb.sh` (install preserved on disk). Remember to
 kill BOTH heavydb and the calcite java child by exact pid — pgrep patterns
 matching calcite ports can catch orphans; verify production PIDs before killing.
+
+## D3 resolution (2026-11-30) — FIXED as a side effect of the D14 ABI work, harness GREEN
+
+Measured on the production deploy candidate — the historical constructor-in-groupby
+crash is gone, and better than the planned graceful error: **the queries now execute
+correctly**.
+
+Behavior matrix (probe-verified, isolated smoke + maraathi staging):
+
+- `SELECT H3_CellToBoundary_POLYGON(H3_LonLatToCell(lon,lat,8)), COUNT(*) ... GROUP BY
+  H3_LonLatToCell(lon,lat,8)` — the exact shape double-nesting exists to avoid — now
+  returns correct geometry and bit-matches the double-nested control.
+- Nested GEOS-over-DGGS constructors in groupby (`ST_AsText(ST_Centroid(H3_CellToBoundary…))`)
+  execute correctly with correct group cardinalities.
+- Grouping BY geometry directly still errors cleanly (`Group by geometry not supported`,
+  server alive) — correct, since geo equality/hash semantics are a separate unbuilt feature.
+- Constructor-in-outer-groupby over subquery: correct.
+
+Mechanism: the D14 direct-buffer ABI normalization made constructor expressions executable
+in projection kernels generally — groupby kernels included. EXPLAIN shows the query
+compiles `query_group_by_template` for CPU even on GPU instances: geometry's variable-length
+output can't ride GPU kernels (D2 stands), so constructor-in-groupby is inherently
+CPU-execution — the planner now routes it there instead of crashing.
+
+Architectural consequence: **the double-nesting idiom is no longer mandatory for
+correctness**. It may still win on performance (constructor evaluates once per group
+rather than per input row — unmeasured), but a hand-written single-level query no
+longer crashes the server. The `_dyn` view shape remains valid and unchanged.
+
+Harness: `Tests/geo/test_d3_constructor_groupby.py` — 7/7 green on smoke (CPU) and
+maraathi staging (GPU-enabled). Pins inline/control bit-equivalence, cardinalities,
+nested constructors, controlled group-by-geometry error, and server liveness.

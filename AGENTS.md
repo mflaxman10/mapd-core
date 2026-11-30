@@ -179,7 +179,7 @@ separators; heavysql splits input on newlines not semicolons.
 - **heavysql**: `-q` is QUIET not query. Pipe SQL via stdin WITH trailing
   semicolon ("Missing semicolon" error otherwise). Quiet mode prints no
   headers — result values are line 0, pipe-separated; single-column output
-  has no pipes. Multi-statement input splits on newlines not semicolons.
+  has no pipes. Multi-line statements ACCUMULATE across newlines until a semicolon — so DROP/CREATE pairs need explicit semicolons or they merge into one broken statement, and flattened single-line DDL over ~4096 chars truncates mid-token (heavysql line buffer). Apply DDL as multi-line input ending in a semicolon. (Corrects the earlier wrong note; disproved live during the v3 view deploy 2026-11-30.)
 - Build cadence: incremental builds touching only ExtensionFunctions bitcode
   recompile the cuda_mapd_rt target first — failure shows within ~3min,
   success completes in ~5-7min. Progress at ~/build-bounds-fix-progress.json.

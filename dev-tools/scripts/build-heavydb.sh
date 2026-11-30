@@ -237,6 +237,13 @@ EOF
   mkdir -p "$ccache_host_dir"
   extra_mounts+=(-v "${ccache_host_dir}:/ccache")
 
+  # Maven otherwise starts with an empty repository in every disposable
+  # container and repeatedly downloads the same Calcite dependency graph.
+  local m2_host_dir
+  m2_host_dir="${HEAVYAI_M2_DIR:-$dev_cache_dir/m2}"
+  mkdir -p "$m2_host_dir"
+  extra_mounts+=(-v "${m2_host_dir}:/root/.m2")
+
   # Extract the CUDA version from the deps image name so it can be recorded
   # in CMakeCache.txt via -DHEAVYAI_DEPS_CUDA_VERSION. This lets downstream
   # commands (e.g. 'test <variant>') identify the exact deps image used.

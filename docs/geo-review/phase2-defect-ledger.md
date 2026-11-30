@@ -180,6 +180,33 @@ exists; RED = needs harness; N/A = architectural fact, not a bug.
 - Severity: low — specialized predicates cover the common cases.
 - Harness: GREEN (probe recorded in D12).
 
+
+### D14. `ST_AsText` nested/computed-geometry serialization is broken or unsafe
+- Probe results 2026-11-30: `ST_AsText(geom)` works correctly on a PHYSICAL
+  geo column (`heavyai_us_states` on the isolated test instance). But
+  `ST_AsText(ST_GeomFromText('POINT(1 2)'))` is rejected by Calcite because
+  the custom `ST_GeomFromText` operator still declares INTEGER rather than
+  GEOMETRY; `ST_AsText('POINT(1 2)')` fails RA translation; and
+  `ST_AsText(geom)` over a computed `_dyn` view geometry crashed production.
+  A nested constructor-serialization probe (`ST_AsText(ST_Centroid(...))`)
+  also crashed the server before a diagnostic error could be returned.
+- Root cause: two separate gaps compound. (1) Geo-producing Calcite operators
+  use placeholder INTEGER return types, so built-in GEO-typed consumers like
+  ST_AsText reject valid compositions before heavydb translation. (2) generic
+  extension-function argument lowering is not a safe general path for computed
+  geo expressions / encoding-parts representations (same D1/D2 wall).
+- Severity: high. The serialization function is the basic debugging/introspection
+  path for geo expressions, and the failure mode is a production crash rather
+  than a query error.
+- Harness: RED — needs isolated-instance repro matrix: physical column,
+  literal, nested constructor, view-computed geo. Production was restored
+  after both crashes; do not probe this path on prod again.
+- Fix shape: cheap first slice is Calcite type honesty for geo-producing
+  operators (ST_GeomFromText/ST_GeogFromText/ST_Transform/ST_SetSRID/
+  ST_Point/ST_Centroid/constructors) so valid nesting reaches the translator.
+  The computed-geometry crash is not cheap; it should fail closed with
+  QueryNotSupported until the intermediate-representation question is solved.
+
 ## Cross-cutting observations
 
 1. **The workaround mass concentrates on D1/D2** — virtually the entire
@@ -250,3 +277,38 @@ both rules confirmed available. VALIDATION NEXT SESSION:
    with geo columns (must still throw the documented UNION-geo error, not
    silently corrupt) and the physical-table dashboard suite (545/639/883).
    If regression: scope the rule or use a operand-match restriction.
+
+## D5/D6 deployment attempt state (2026-11-30 late) — PRODUCTION ROLLED BACK
+
+D6 validated: omitted-SRID and explicit-4326 `ST_GeogFromText` distance forms
+are bit-identical in meters (`111226.2934221906` for the tested 1-degree case),
+and the geo-UNION guard still fails loudly with `UNION does not support
+subqueries with geo-columns.`
+
+D5 partial planner success but NOT shippable yet: adding a trailing rule
+sequence `FILTER_PROJECT_TRANSPOSE -> FILTER_SET_OP_TRANSPOSE ->
+FILTER_PROJECT_TRANSPOSE -> FILTER_REDUCE_EXPRESSIONS` made EXPLAIN CALCITE
+collapse `glendale_bld_h3_dyn WHERE res=9` from 16 scans to 1 scan plus 15
+`LogicalValues` branches. Direct count matched production exactly (310 rows)
+and was faster after warm-up (~225-255ms vs ~325-335ms for the old plan).
+However full dashboard 675 exposed a runtime regression hidden by EXPLAIN:
+`Failed to Redraw Dashboard: Subqueries of a UNION must have the exact same
+data types.` This means the empty-branch rewrite does not preserve exact
+branch row types/nullability in the real dashboard query shape. Do NOT use
+the trailing sequence as-is. The uncommitted local trailing-sequence patch was
+reverted; only the earlier committed first-phase pair remains, and that pair
+alone did not collapse the production-shaped view.
+
+Operational state: production maraathi was cut over briefly to
+`/data/heavyai/install-render-20261130-d5d6`, dashboard regression was caught,
+and production was rolled back to `/data/heavyai/install-render-20261130-fusion`.
+The D5D6 install remains versioned/dormant at
+`/data/heavyai/install-render-20261130-d5d6` plus tarball. Dashboard backup:
+`/data/heavyai/dashboard-backup-pre-d5-manual`. A full production-data clone
+exists at `/data/heavyai/d5-stage/data` with staging heavydb on ports
+6474/6478/6476 and webserver on 7273; useful for further D5 iteration without
+touching production.
+
+Critical smoke-host trap added to AGENTS.md: killing heavydb does not reliably
+kill the calcite Java child; the orphaned calcite process keeps serving the old
+planner jar and invalidates restart-based validation. Kill both and verify.

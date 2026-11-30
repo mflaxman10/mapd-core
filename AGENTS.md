@@ -230,6 +230,13 @@ separators; heavysql splits input on newlines not semicolons.
   never broken, it was simply never the binary answering. Kill by explicit
   pid from `pgrep -f "heavydb --data"` or by port owner instead, and verify
   death before relaunching.
+- **Killing heavydb does NOT kill its calcite Java child reliably.** The
+  orphaned `-jar .../calcite-1.41.0-SNAPSHOT-jar-with-dependencies.jar`
+  process keeps port 6279 and the next heavydb silently reuses it, so planner
+  jar changes can appear totally ineffective even with a brand-new heavydb
+  binary. On every restart, kill the matching java child too (parent pid or
+  jar path), verify both processes died, then relaunch. This cost a full D5
+  validation cycle on 2026-11-30.
 - heavydb verbose logging is `--verbose` (maps VLOG→DEBUG1), NOT glog-style
   `--v=1`. Even then, VLOG probes in the translator did not reach the log in
   practice — behavioral validation (query results) is the only reliable

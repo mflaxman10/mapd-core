@@ -385,6 +385,39 @@ def main():
                   ST_GeomFromText('POLYGON((1 1,3 1,3 3,1 3,1 1))')))""",
              lambda v: v.upper().startswith(("POLYGON", "MULTIPOLYGON")))
 
+    # D6 geodesic regression: geography with omitted SRID must be geodesic
+    # meters, bit-identical to explicit 4326 (was planar degrees before fix).
+    h.record("d6-geodesic-omitted-srid-meters", "result_or_error",
+             """SELECT ST_Distance(ST_GeogFromText('POINT(0 0)'),
+                  ST_GeogFromText('POINT(1 0)'))""",
+             lambda v: is_number(v) and abs(float(v) - 111226.2934221906) < 0.001)
+    h.record("d6-geodesic-explicit-4326-identical", "result_or_error",
+             """SELECT ST_Distance(ST_GeogFromText('POINT(0 0)', 4326),
+                  ST_GeogFromText('POINT(1 0)', 4326))""",
+             lambda v: is_number(v) and abs(float(v) - 111226.2934221906) < 0.001)
+
+    # Kernel-execution paths. These run inside compiled query kernels — on a
+    # GPU-enabled instance they exercise GPU codegen of the normalized
+    # geometry ABI; on CPU-only instances they validate the same logic on CPU.
+    # Table-scan form is deliberate: no-FORM queries may constant-fold and
+    # bypass the kernel path entirely.
+    h.record("kernel-dist-physical-x-literal", "result_or_error",
+             """SELECT ST_Distance(pt_none, ST_GeomFromText('POINT(0 0)'))
+                FROM geo_literal_probe WHERE id = 1""",
+             lambda v: is_number(v) and abs(float(v) - 2.23606797749979) < 1e-6)
+    h.record("kernel-dist-constructor-x-constructor", "result_or_error",
+             """SELECT ST_Distance(ST_Point(1, 2), ST_Point(4, 6))
+                FROM geo_literal_probe WHERE id = 1""",
+             lambda v: v == "5")
+    h.record("kernel-dist-centroid-computed", "result_or_error",
+             """SELECT ST_Distance(ST_Centroid(ST_GeomFromText(
+                  'POLYGON((0 0,2 0,0 2,0 0))')), ST_Point(0, 0))
+                FROM geo_literal_probe WHERE id = 1""",
+             lambda v: is_number(v) and abs(float(v) - 0.9428090415820634) < 1e-6)
+    h.record("kernel-null-row-propagation", "null_or_error",
+             """SELECT ST_Distance(pt_none, ST_GeomFromText('POINT(0 0)'))
+                FROM geo_literal_probe WHERE id = 2""")
+
     # True _dyn-view shapes: constructor output crosses a view/project
     # boundary before serialization. These are the original production-crash
     # probes; they must either return correct WKT or fail with the server

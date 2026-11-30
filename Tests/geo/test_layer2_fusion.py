@@ -7,16 +7,44 @@ constructor-fused bounds UDFs, bit-exactly matching the through-geometry
 oracle path (physical table materialization).
 
 Usage: scp to smoke host, run against a fusion-build instance:
-  python3 test_layer2_fusion.py [port]
+  python3 test_layer2_fusion.py [--port PORT] [--heavysql PATH]
+  (a bare positional argument is still accepted as the port)
 heavysql contract: -q is quiet not query; pipe SQL via stdin with trailing
 semicolons; quiet-mode values are line 0.
 """
+import argparse
 import subprocess
 import sys
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "16274"
-HS = ("/home/ubuntu/install-layer2v3/heavyai-10.1.0dev-20261130-cc448b9a77"
-      "-ubuntu22.04-x86_64-render/bin/heavysql")
+ap = argparse.ArgumentParser()
+ap.add_argument("positional_port", nargs="?", default=None)
+ap.add_argument("--port", default=None)
+ap.add_argument("--heavysql", default=None)
+args = ap.parse_args()
+
+PORT = args.port or args.positional_port or "16274"
+HS = args.heavysql
+if not HS:
+    # Prefer the install recorded by install-geo-literal-package.sh; fall
+    # back to the historical layer2v3 path for backward compatibility.
+    import os
+    for state_file in ("/home/ubuntu/geo-literal-render-install-path",
+                       "/home/ubuntu/geo-literal-cpu-final-install-path"):
+        try:
+            with open(state_file) as f:
+                for line in f:
+                    if line.startswith("heavysql="):
+                        HS = line.strip().split("=", 1)[1]
+                        break
+        except OSError:
+            continue
+        if HS:
+            break
+    if not HS:
+        HS = ("/home/ubuntu/install-layer2v3/heavyai-10.1.0dev-20261130-cc448b9a77"
+              "-ubuntu22.04-x86_64-render/bin/heavysql")
+    if not os.path.exists(HS):
+        sys.exit(f"heavysql not found at {HS}; pass --heavysql explicitly")
 
 def sql(query):
     r = subprocess.run(

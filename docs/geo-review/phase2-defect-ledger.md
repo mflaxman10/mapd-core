@@ -193,3 +193,40 @@ exists; RED = needs harness; N/A = architectural fact, not a bug.
 4. **Silent-wrong-answer defects (D6, D7) deserve harness priority over
    loud defects** — loud defects are self-documenting; silent ones corrupt
    analysis results invisibly.
+
+---
+
+## Work-in-progress state (2026-11-30 evening) — parallel execution started
+
+### D6 — FIX IMPLEMENTED, build in flight
+Root cause pinned: constructor translation leaves output_srid=0 when the
+SRID operand is omitted, but the geodesic dispatch keys on output_srid==4326.
+Fix: normalize omitted SRID to 4326 for ST_GeogFromText in BOTH translation
+paths (PostGIS semantics: geography is geodetic by definition). Commit
+`dea63a84b3` on mirror branch `dggs-bounds-layer2`. Incremental build
+launched on smoke host: `/home/ubuntu/build-d6.log` (in build-render tree,
+source rsynced to /home/ubuntu/heavydb/QueryEngine/RelAlgTranslatorGeo.cpp).
+VALIDATION NEXT SESSION: once build completes, restart smoke instance via
+run-smoke-instance.sh, then compare:
+  ST_Distance(ST_GeogFromText('POINT(0 0)'), ST_GeogFromText('POINT(1 0)'))
+  vs same with explicit 4326 — must be bit-identical and in METERS (~111319).
+Then deploy to maraathi as install-render-*-d6 (same procedure as fusion).
+SIDE EFFECT to verify: literals now compress GEOINT — matches explicit-4326
+behavior, so identical forms become bit-identical throughout (the goal).
+
+### D10 — half-done
+Production fusion install log has ZERO "unknown type_name" lines (noise was
+smoke-host-only or rotation artifact) — impact on production nil. Static
+half: uint32_t/uint64_t appear in ExtensionFunctions*.hpp signatures.
+REMAINING: enumerate which EXTENSION_NOINLINE functions declare uint types
+and probe each for registration (cheap SQL loop next session).
+
+### D5 — investigation only so far
+Known: calcite does not push res=N into UNION ALL branches; all resolutions
+compute then discard (5-8x waste). Fix is planner-rule-level (java/calcite).
+NEXT: examine whether heavydb's calcite fork has union-filter-pushdown rules
+disabled or missing; check FilterUnionTranspose / union-pull-up-constants.
+
+### D3/D7 — not started
+D3: harness-first — reproduce planner ctor-in-groupby crash, then convert
+to graceful error. D7: xfail harness for antimeridian-inverted bounds.

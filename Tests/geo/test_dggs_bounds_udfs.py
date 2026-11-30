@@ -108,10 +108,13 @@ for sysname, cfg in SYSTEMS.items():
     if len(lines) >= 1:
         try:
             cxmin, cxmax, pxmin, pxmax = [float(x) for x in lines[0].replace(" ", "").split("|")]
-            if sysname == "A5":
-                # pentagonal grids cannot nest exactly (a pentagon does not tile
-                # with smaller pentagons) — strict child-in-parent containment is
-                # geometrically impossible. Valid oracle: child bounds center
+            if sysname in ("A5", "H3"):
+                # A5 pentagons cannot nest exactly (a pentagon does not tile
+                # with smaller pentagons). H3 hexagons do not nest either: only
+                # the center child is fully contained, the six vertex-children
+                # straddle parent edges — measured worst bulge 26.6% of parent
+                # span, ~44% of random samples bulge (2026-11-30, res3->res4).
+                # Only S2 nests exactly. Valid oracle: child bounds center
                 # inside parent bounds + span shrinks.
                 ccx = (cxmin + cxmax) / 2
                 ok = (pxmin - 1e-9 <= ccx <= pxmax + 1e-9) and (cxmax - cxmin) < 0.75 * (pxmax - pxmin)

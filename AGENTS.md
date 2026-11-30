@@ -185,3 +185,20 @@ separators; heavysql splits input on newlines not semicolons.
   success completes in ~5-7min. Progress at ~/build-bounds-fix-progress.json.
 - Test-instance boot takes ~30-60s (extension registration scan) before
   thrift answers — connection-refused in the first 20s is normal, not a crash.
+
+## DGGS nesting truth table (measured, not assumed — 2026-11-30)
+
+- **S2 nests exactly** — strict child-in-parent containment holds (quadtree
+  subdivision in parameter space).
+- **H3 does NOT nest**: only the center child is fully contained; vertex
+  children straddle parent edges. Measured res3→res4 over 25 random global
+  samples: only 56% exactly contained, worst bulge 26.6% of parent span.
+- **A5 does NOT nest** (pentagons cannot tile with smaller pentagons).
+- Consequence 1 (testing): strict-containment oracles are wrong for H3/A5 —
+  use center-containment + span-shrink.
+- Consequence 2 (architecture): bbox bounds UDFs are unaffected — each cell's
+  bbox contains ITS OWN geometry (containment x30 passes all systems), so
+  per-cell bbox filtering is exact. But any pruning logic that assumes a
+  parent's bounds contain its descendants is wrong for H3/A5 — e.g. a future
+  hierarchical spatial index must pad parent bounds or accept approximate
+  pruning with a correctness escape hatch.

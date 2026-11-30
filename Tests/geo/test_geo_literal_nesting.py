@@ -229,6 +229,24 @@ def main():
                  'POINT(3 4)'
                )""",
             "INSERT INTO geo_literal_probe (id) VALUES (2)",
+            # _dyn-view shaped fixtures: constructor over a physical cell-id
+            # column, projected through view boundaries. This is the shape
+            # that crashed production; subquery inlining is NOT equivalent
+            # because views force project-boundary materialization.
+            "DROP VIEW IF EXISTS geo_dyn_union_view",
+            "DROP VIEW IF EXISTS geo_dyn_view",
+            "DROP TABLE IF EXISTS geo_dyn_cells",
+            "CREATE TABLE geo_dyn_cells (cell BIGINT)",
+            "INSERT INTO geo_dyn_cells SELECT H3_LonLatToCell(-118.25, 34.15, 5)",
+            """CREATE VIEW geo_dyn_view AS
+                 SELECT H3_CellToBoundary_POLYGON(cell) AS geom
+                 FROM geo_dyn_cells""",
+            """CREATE VIEW geo_dyn_union_view AS
+                 SELECT H3_CellToBoundary_POLYGON(cell) AS geom FROM (
+                   SELECT cell FROM geo_dyn_cells
+                   UNION ALL
+                   SELECT cell FROM geo_dyn_cells
+                 ) t""",
         ])
 
     # Existing physical-column behavior is the oracle and must not regress.
@@ -323,7 +341,25 @@ def main():
                 ) t""",
              is_point_wkt)
 
+    # True _dyn-view shapes: constructor output crosses a view/project
+    # boundary before serialization. These are the original production-crash
+    # probes; they must either return correct WKT or fail with the server
+    # alive. view-dyn-stxmax exercises the D1 consumer shape and should fuse
+    # (Layer 2) or fail cleanly.
+    h.record("view-dyn-astext", "result_or_error",
+             "SELECT ST_AsText(geom) FROM geo_dyn_view",
+             is_polygon_wkt)
+    h.record("view-dyn-union-astext", "result_or_error",
+             "SELECT ST_AsText(geom) FROM geo_dyn_union_view",
+             is_polygon_wkt)
+    h.record("view-dyn-stxmax", "result_or_error",
+             "SELECT ST_XMax(geom) FROM geo_dyn_view",
+             is_number)
+
     if not args.skip_fixtures:
+        h.sql("DROP VIEW IF EXISTS geo_dyn_union_view")
+        h.sql("DROP VIEW IF EXISTS geo_dyn_view")
+        h.sql("DROP TABLE IF EXISTS geo_dyn_cells")
         h.sql("DROP TABLE IF EXISTS geo_literal_probe")
 
     return h.summary()

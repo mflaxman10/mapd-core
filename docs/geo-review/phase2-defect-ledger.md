@@ -312,3 +312,35 @@ touching production.
 Critical smoke-host trap added to AGENTS.md: killing heavydb does not reliably
 kill the calcite Java child; the orphaned calcite process keeps serving the old
 planner jar and invalidates restart-based validation. Kill both and verify.
+
+## D5 resolution (2026-11-30 final validation) — custom type-preserving pruning rule
+
+Regression harness added: `Tests/geo/test_dggs_d5_union_pruning.py`. It
+intentionally executes the dashboard-shaped query rather than trusting EXPLAIN:
+bbox predicates, duplicate `res` equality predicates, geometry output, repeated
+measure projections, aggregate type mix, EXPLAIN scan count, and the geo-UNION
+error guard. Against the broken intermediate planner it reproduced the exact
+failure (`Subqueries of a UNION must have the exact same data types`) while the
+EXPLAIN-only check misleadingly passed.
+
+Root cause of the intermediate failure: `FILTER_REDUCE_EXPRESSIONS` replaced
+nonmatching branch inputs with zero-column `LogicalValues`; EXPLAIN displayed a
+plausibly pruned tree, but the branch row types no longer matched the UNION
+layout. In the failing dashboard case HeavyDB logged index-2 BIGINT vs INTEGER
+and rejected the union before execution.
+
+Final fix: `UnionFilterConstantPruningRule` — a type-preserving Calcite rule
+that recognizes equality constraints on discriminator literals in UNION ALL
+branch projections and removes provably nonmatching branches wholesale. If one
+branch remains, the UNION is eliminated; if none match, `RelBuilder.empty()`
+preserves the original row type. `FILTER_SET_OP_TRANSPOSE` and
+`FILTER_REDUCE_EXPRESSIONS` are no longer used for this path. `FILTER_MERGE`
+must run before the custom rule because the view's `cell_id IS NOT NULL`
+filter otherwise sits between the query filter and the union.
+
+Validation on the full production-data staging clone: harness 5/5;
+production-shaped plan has 1 table scan, 0 `LogicalUnion`, 0 `LogicalValues`;
+dashboard-shaped SQL returns rows; direct count remains 310 and warms to
+~183-208ms; dashboards 675/545/639/883 render with zero page errors and zero
+DOM errors on staging. Production was then cut over to
+`/data/heavyai/install-render-20261130-d5d6` with the corrected calcite jar.

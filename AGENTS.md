@@ -112,3 +112,27 @@ CRS/point-naming coupling end-to-end through COPY.
   ~20x faster than spatial).
 - ERA5 native longitudes are 0..360 — the extractor normalizes bbox in
   and coords out; do not bypass this with raw xarray work.
+
+## DGGS bounds fix — definitive negative result (2026-11-30)
+
+The RelAlgTranslatorGeo bounds-guard commit (`5cb5b843c` on the smoke host
+tree, same diff in this repo) is **neutral but INEFFECTIVE**, proven by the
+red/green matrix in `Tests/geo/dggs_bounds_matrix.py` run against a patched
+binary on the smoke host: the error family changes (coords UDFs instead of
+_Bounds UDFs) but NEITHER path can bind a computed geometry expression.
+heavydb geo scalar functions architecturally require physical column
+encoding parts (TINYINT[] compressed coords + size metadata); constructor
+expressions supply only a bare GEOMETRY value. Do NOT treat the dyn-view
+ST_XMax problem as fixed — the frontend `_dyn` bbox-skip convention remains
+the load-bearing production mechanism. A real fix needs UDFs over
+materialized geometry values or constructor-aware bounds pushdown.
+Neutrality IS verified: physical-column paths (direct, passthrough view,
+WHERE predicate) all unaffected.
+
+## Extraction pipeline regression matrix
+
+`Tests/climate/extraction_matrix.py` — 9-case end-to-end matrix through the
+maraathi production endpoint (modes, multi-var, forecast cubes, error paths).
+Validated 9/9 green 2026-11-30. Run on maraathi after any extractor/endpoint
+change. Harness gotchas: heavydb single-column output has NO pipe
+separators; heavysql splits input on newlines not semicolons.

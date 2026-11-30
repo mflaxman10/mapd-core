@@ -132,7 +132,151 @@ DEVICE ALWAYS_INLINE double s2_normalize_lon(const double lon) {
   return result;
 }
 
+
+// inverse direction: cell id -> boundary corner lon/lats. Ported from
+// DGGSRuntime.cpp (constructor implementation) so scalar bounds UDFs can
+// share the exact decode — bit-exact agreement with the polygon constructor
+// is required, since bbox filters must agree with rendered geometry.
+DEVICE ALWAYS_INLINE uint32_t s2_lookup_ij_1bit_inverse(const uint32_t idx) {
+  switch (idx & 15U) {
+    case 0: return 1;
+    case 1: return 4;
+    case 2: return 12;
+    case 3: return 11;
+    case 4: return 0;
+    case 5: return 9;
+    case 6: return 13;
+    case 7: return 6;
+    case 8: return 15;
+    case 9: return 10;
+    case 10: return 2;
+    case 11: return 5;
+    case 12: return 14;
+    case 13: return 7;
+    case 14: return 3;
+    default: return 8;
+  }
+}
+
+DEVICE ALWAYS_INLINE int32_t s2_cell_level_bits(const uint64_t cell) {
+  const uint64_t lsb = cell & (0ULL - cell);
+  int32_t trailing = 0;
+  uint64_t x = lsb;
+  while ((x & 1ULL) == 0ULL) {
+    ++trailing;
+    x >>= 1;
+  }
+  return 30 - trailing / 2;
+}
+
+DEVICE ALWAYS_INLINE void s2_decode_ij(const uint64_t cell,
+                                       const int32_t level,
+                                       uint32_t& face_out,
+                                       uint32_t& i_out,
+                                       uint32_t& j_out) {
+  const uint32_t face = static_cast<uint32_t>(cell >> 61);
+  uint32_t bits = face & 0x01U;
+  uint32_t i = 0;
+  uint32_t j = 0;
+  for (int32_t l = 1; l <= level; ++l) {
+    const int32_t k = 30 - l;
+    const uint32_t pair = static_cast<uint32_t>((cell >> (k * 2 + 1)) & 3U);
+    const uint32_t entry = s2_lookup_ij_1bit_inverse((bits << 2) + pair);
+    i |= ((entry >> 3) & 1U) << k;
+    j |= ((entry >> 2) & 1U) << k;
+    bits = entry & 3U;
+  }
+  face_out = face;
+  i_out = i;
+  j_out = j;
+}
+
+DEVICE ALWAYS_INLINE double s2_st_to_uv_quadratic(const double s) {
+  if (s >= 0.5) {
+    return (4.0 * s * s - 1.0) / 3.0;
+  }
+  const double t = 1.0 - s;
+  return (1.0 - 4.0 * t * t) / 3.0;
+}
+
+DEVICE ALWAYS_INLINE void s2_face_uv_to_xyz(const uint32_t face,
+                                            const double u,
+                                            const double v,
+                                            double& x,
+                                            double& y,
+                                            double& z) {
+  switch (face) {
+    case 0: x = 1.0; y = u; z = v; break;
+    case 1: x = -u; y = 1.0; z = v; break;
+    case 2: x = -u; y = -v; z = 1.0; break;
+    case 3: x = -1.0; y = -v; z = -u; break;
+    case 4: x = v; y = -1.0; z = -u; break;
+    default: x = v; y = u; z = -1.0; break;
+  }
+}
+
+// writes 4 corners as interleaved lon/lat degrees (8 doubles) — identical
+// math to the constructor's s2rt_cell_boundary.
+DEVICE ALWAYS_INLINE void s2_cell_boundary_deg(const uint64_t cell,
+                                               const int32_t level,
+                                               double* xy8) {
+  uint32_t face = 0;
+  uint32_t i0 = 0;
+  uint32_t j0 = 0;
+  s2_decode_ij(cell, level, face, i0, j0);
+  const uint32_t size = 1U << (30 - level);
+  constexpr double inv_max = 1.0 / static_cast<double>(1U << 30);
+  constexpr double rad_to_deg = 57.2957795130823208767981548141;
+  for (int32_t c = 0; c < 4; ++c) {
+    const uint32_t ii = i0 + ((c == 1 || c == 2) ? size : 0U);
+    const uint32_t jj = j0 + ((c >= 2) ? size : 0U);
+    const double u = s2_st_to_uv_quadratic(static_cast<double>(ii) * inv_max);
+    const double v = s2_st_to_uv_quadratic(static_cast<double>(jj) * inv_max);
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+    s2_face_uv_to_xyz(face, u, v, x, y, z);
+    const double n = sqrt(x * x + y * y + z * z);
+    x /= n;
+    y /= n;
+    z /= n;
+    xy8[c * 2] = atan2(y, x) * rad_to_deg;
+    xy8[c * 2 + 1] = atan2(z, sqrt(x * x + y * y)) * rad_to_deg;
+  }
+}
+
+// NOTE lon semantics: naive min/max over corner longitudes. Cells spanning
+// the antimeridian produce inverted bounds (xmin ~ +180, xmax ~ -180);
+// correct for production data away from +-180 but documented as a known
+// limitation until antimeridian handling is implemented.
+DEVICE ALWAYS_INLINE double s2_cell_bound_impl(const int64_t cell_in,
+                                               const int32_t which) {
+  const uint64_t cell = static_cast<uint64_t>(cell_in);
+  if (!s2_is_valid_bits(cell)) {
+    return inline_null_value<double>();
+  }
+  const int32_t level = s2_cell_level_bits(cell);
+  double xy[8];
+  s2_cell_boundary_deg(cell, level, xy);
+  double mn_x = xy[0], mx_x = xy[0], mn_y = xy[1], mx_y = xy[1];
+  for (int32_t c = 1; c < 4; ++c) {
+    const double lo = xy[c * 2];
+    const double la = xy[c * 2 + 1];
+    if (lo < mn_x) mn_x = lo;
+    if (lo > mx_x) mx_x = lo;
+    if (la < mn_y) mn_y = la;
+    if (la > mx_y) mx_y = la;
+  }
+  switch (which) {
+    case 0: return mn_x;
+    case 1: return mx_x;
+    case 2: return mn_y;
+    default: return mx_y;
+  }
+}
+
 }  // namespace s2_detail
+
 
 EXTENSION_NOINLINE int64_t S2_LonLatToCell(double lon, double lat, int32_t level) {
   if (lon == inline_null_value<double>() || lat == inline_null_value<double>() ||
@@ -199,4 +343,24 @@ EXTENSION_NOINLINE int32_t S2_CellLevel(int64_t cell_in) {
     x >>= 1;
   }
   return 30 - trailing_zeroes / 2;
+}
+
+// S2_CellXMin/XMax/YMin/YMax(BIGINT cell) -> DOUBLE
+// Constructor-fused cell bounds: identical output to ST_XMin/... over the
+// boundary polygon, without materializing geometry. Foundation for both
+// view-level bounds columns and (later) translator fusion.
+EXTENSION_NOINLINE double S2_CellXMin(int64_t cell) {
+  return s2_detail::s2_cell_bound_impl(cell, 0);
+}
+
+EXTENSION_NOINLINE double S2_CellXMax(int64_t cell) {
+  return s2_detail::s2_cell_bound_impl(cell, 1);
+}
+
+EXTENSION_NOINLINE double S2_CellYMin(int64_t cell) {
+  return s2_detail::s2_cell_bound_impl(cell, 2);
+}
+
+EXTENSION_NOINLINE double S2_CellYMax(int64_t cell) {
+  return s2_detail::s2_cell_bound_impl(cell, 3);
 }

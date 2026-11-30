@@ -332,3 +332,26 @@ Omitted SRID on ST_GeogFromText now normalizes to 4326: bare and explicit-4326
 forms are bit-identical at 111226.2934221906 meters geodesic (was planar
 degrees = 1 before the fix). Probe pair pinned in the geo literal harness era;
 rerun when touching constructor translation.
+
+## Production source of truth — CAPTURED in git (2026-11-30)
+
+The production binary source (previously fragile uncommitted state on the smoke
+host tree) is now committed as branch **`production-lineage`** on the mirror
+(mflaxman10/heavydb-internal), commit `5db92ab297` on top of `cc448b9a7`.
+Contents: smoke host `~/heavydb` exact state — D5 union-pruning planner rule,
+Layer-2 fusion translator work, raster/vsicurl patches, DdlUtils fix, D14
+geo-literal overlays — byte-verified 11/11 against the host, plus the three
+validation harnesses under Tests/geo/.
+
+Operational rules going forward:
+
+- Any production deploy must be built from a COMMITTED state of
+  `production-lineage` (or a descendant). No more uncommitted production truth.
+- After any hunk-level patch session on the smoke host tree, replicate the
+  change onto `production-lineage` and push before deploying.
+- The smoke host tree itself remains on `feat/rf-knife-edge-diffraction` with
+  the same content uncommitted — do not "clean" it; the tree state and the
+  branch are now redundant copies of each other.
+- The geo-literal-nesting branch (other lineage in the same object store) is
+  the validation/harness development line; production-lineage is the deploy
+  line. They share content but not ancestry — port hunks, never git-merge.

@@ -62,13 +62,17 @@ class SqlResult:
 
 
 class Harness:
-    def __init__(self, heavysql, port, database, user, password, timeout):
+    def __init__(self, heavysql, port, database, user, password, timeout,
+                 include="", continue_after_crash=False):
         self.cmd = [
             heavysql, "-q", "-u", user, "-p", password,
             "--port", str(port), database,
         ]
         self.timeout = timeout
         self.results = []
+        self.include = re.compile(include) if include else None
+        self.continue_after_crash = continue_after_crash
+        self.stop_requested = False
 
     def sql(self, query, timeout=None):
         try:
@@ -92,6 +96,8 @@ class Harness:
         return (not r.is_error) and r.first in {"1", "1\n"} and r.returncode == 0
 
     def record(self, name, expectation, query, validator=None):
+        if self.stop_requested or (self.include and not self.include.search(name)):
+            return None
         r = self.sql(query)
         alive = self.alive()
         value = r.first
@@ -103,6 +109,8 @@ class Harness:
                 status = "FAIL_CRASH"
             self.results.append((name, status, value, r.text[:240]))
             print(f"{status:12} {name}: value={value[:80]!r} error={r.text[:100]!r}")
+            if status == "FAIL_CRASH" and not self.continue_after_crash:
+                self.stop_requested = True
             return r
 
         if expectation == "result":
@@ -132,6 +140,8 @@ class Harness:
             status = "FAIL_CRASH"
         self.results.append((name, status, value, r.text[:240]))
         print(f"{status:12} {name}: value={value[:80]!r} error={r.text[:100]!r}")
+        if status == "FAIL_CRASH" and not self.continue_after_crash:
+            self.stop_requested = True
         return r
 
     def setup(self, statements):
@@ -185,10 +195,15 @@ def main():
     ap.add_argument("--password", default="HyperInteractive")
     ap.add_argument("--timeout", type=int, default=30)
     ap.add_argument("--skip-fixtures", action="store_true")
+    ap.add_argument("--include", default="",
+                    help="regex filter for probe names")
+    ap.add_argument("--continue-after-crash", action="store_true",
+                    help="continue probes even after the server dies")
     args = ap.parse_args()
 
     h = Harness(args.heavysql, args.port, args.database,
-                args.user, args.password, args.timeout)
+                args.user, args.password, args.timeout,
+                args.include, args.continue_after_crash)
 
     if not h.alive():
         print("FATAL: test instance is not answering SELECT 1")
@@ -226,6 +241,11 @@ def main():
     h.record("physical-astext-polygon-uncompressed", "result",
              "SELECT ST_AsText(poly_none) FROM geo_literal_probe WHERE id = 1",
              is_polygon_wkt)
+    h.record("physical-astext-polygon-compressed", "result",
+             "SELECT ST_AsText(poly_comp) FROM geo_literal_probe WHERE id = 1",
+             is_polygon_wkt)
+    h.record("null-physical-astext", "null_or_error",
+             "SELECT ST_AsText(pt_none) FROM geo_literal_probe WHERE id = 2")
 
     # Literal constructor nesting: the first positive expansion slice.
     h.record("literal-astext-point", "result",
@@ -255,6 +275,19 @@ def main():
                   ST_GeomFromText('POINT(1 1)', 3857))""",
              is_number)
 
+    # Existing implicit-literal predicate behavior must not regress.
+    h.record("bare-wkt-distance-regression", "result",
+             "SELECT ST_Distance('POINT(0 0)', 'POINT(1 1)')", is_number)
+    h.record("bare-wkt-intersects-regression", "result",
+             "SELECT ST_Intersects('POINT(1 1)', 'POINT(1 1)')", is_bool_true)
+
+    # Negative/unsupported forms. These may eventually become positive support,
+    # but today they must at least fail without killing the process.
+    h.record("bare-text-astext-controlled", "error",
+             "SELECT ST_AsText('POINT(1 2)')")
+    h.record("dynamic-wkt-column-controlled", "error",
+             "SELECT ST_GeomFromText(wkt) FROM geo_literal_probe WHERE id = 1")
+
     # Constructor families. Direct constructor expressions are separate from
     # opaque view/projection-boundary geometry.
     h.record("constructor-astext-point", "result_or_error",
@@ -272,34 +305,17 @@ def main():
     h.record("compressed-transform-clean", "result_or_error",
              "SELECT ST_AsText(ST_Transform(pt_comp, 4326)) FROM geo_literal_probe WHERE id = 1",
              is_point_wkt)
-    h.record("physical-astext-polygon-compressed", "result",
-             "SELECT ST_AsText(poly_comp) FROM geo_literal_probe WHERE id = 1",
-             is_polygon_wkt)
     h.record("compressed-centroid-input-clean", "result_or_error",
              "SELECT ST_AsText(ST_Centroid(poly_comp)) FROM geo_literal_probe WHERE id = 1",
              is_point_wkt)
 
     # Null behavior. The contract is either SQL NULL or a controlled query
     # error; never a crash and never a bogus non-null geometry.
-    h.record("null-physical-astext", "null_or_error",
-             "SELECT ST_AsText(pt_none) FROM geo_literal_probe WHERE id = 2")
     h.record("null-constructor-cell", "null_or_error",
              "SELECT ST_AsText(H3_CellToBoundary_POLYGON(NULL))")
     h.record("null-literal-constructor", "null_or_error",
              "SELECT ST_AsText(ST_GeomFromText(NULL))")
 
-    # Existing implicit-literal predicate behavior must not regress.
-    h.record("bare-wkt-distance-regression", "result",
-             "SELECT ST_Distance('POINT(0 0)', 'POINT(1 1)')", is_number)
-    h.record("bare-wkt-intersects-regression", "result",
-             "SELECT ST_Intersects('POINT(1 1)', 'POINT(1 1)')", is_bool_true)
-
-    # Negative/unsupported forms. These may eventually become positive support,
-    # but today they must at least fail without killing the process.
-    h.record("bare-text-astext-controlled", "error",
-             "SELECT ST_AsText('POINT(1 2)')")
-    h.record("dynamic-wkt-column-controlled", "error",
-             "SELECT ST_GeomFromText(wkt) FROM geo_literal_probe WHERE id = 1")
     h.record("opaque-computed-geometry-controlled", "result_or_error",
              """SELECT ST_AsText(geom) FROM (
                   SELECT ST_Centroid(ST_GeomFromText(

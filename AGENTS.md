@@ -202,3 +202,46 @@ separators; heavysql splits input on newlines not semicolons.
   parent's bounds contain its descendants is wrong for H3/A5 — e.g. a future
   hierarchical spatial index must pad parent bounds or accept approximate
   pruning with a correctness escape hatch.
+
+## Smoke-host instance management — traps that cost a full debugging day (2026-11-30)
+
+- **ssh strips the JSON quotes in `--allowed-import-paths=["/tmp"]`** when the
+  command passes through ssh→bash→setsid layers — heavydb then dies instantly
+  at startup with "Configuration value malformed". Every silent instance
+  death in the Layer-2 saga traced to this. NEVER inline the flags in ssh
+  commands — use `/home/ubuntu/run-smoke-instance.sh <install-dir>` on the
+  smoke host (exists now, quotes preserved in the script body).
+- **`pkill -f install-layer2vN` NEVER matches anything** — instances launch
+  with relative `./bin/heavydb` cmdline, so the install path doesn't appear
+  in /proc/pid/cmdline. The result: the ORIGINAL instance survives every
+  "restart", and all probes silently hit the stale binary — the fusion was
+  never broken, it was simply never the binary answering. Kill by explicit
+  pid from `pgrep -f "heavydb --data"` or by port owner instead, and verify
+  death before relaunching.
+- heavydb verbose logging is `--verbose` (maps VLOG→DEBUG1), NOT glog-style
+  `--v=1`. Even then, VLOG probes in the translator did not reach the log in
+  practice — behavioral validation (query results) is the only reliable
+  proof; treat log-based verification as best-effort.
+- Foreground runs diagnose startup failures in seconds (`timeout 12 ./bin/
+  heavydb ... | tail`) — heavydb reports config errors clearly on stdout,
+  which background redirects swallow. First reflex when an instance won't
+  come up.
+
+## DGGS constructor fusion (Layer 2 validated 2026-11-30, 16/17 green)
+
+- `ST_XMin/XMax/YMin/YMax` over `H3/S2/A5_CellToBoundary_POLYGON(x)` now
+  rewrite to the constructor-fused UDFs at translation time
+  (RelAlgTranslatorGeo.cpp, branch dggs-bounds-layer2). The rewrite is
+  transparent — hand-written SQL over dyn views just works now.
+- **QueryPlanDagExtractor decomposes constructor operands** — the operand
+  reaches translation as a bare RexInput into a lower project node, never
+  as a direct constructor call. The fusion's look-through resolves
+  project→expression at the input index; any future constructor-family
+  fusion MUST replicate this or it will silently never fire.
+- Bit-exactness contract honestly stated: 'within float noise' — one oracle
+  cell differed at 2.6e-14 degrees (vertex computation paths are not
+  operation-order-identical). Irrelevant for viewport filtering since bbox
+  predicates are inequalities.
+- Harness: `Tests/geo/test_layer2_fusion.py` (scp to smoke host, run
+  against the instance on 16274). Constructor names in calcite carry the
+  `_POLYGON` suffix; the operators take exactly one integer operand.

@@ -113,21 +113,33 @@ CRS/point-naming coupling end-to-end through COPY.
 - ERA5 native longitudes are 0..360 — the extractor normalizes bbox in
   and coords out; do not bypass this with raw xarray work.
 
-## DGGS bounds fix — definitive negative result (2026-11-30)
+## DGGS computed-geo bounds — SOLVED, in production (2026-11-30)
 
-The RelAlgTranslatorGeo bounds-guard commit (`5cb5b843c` on the smoke host
-tree, same diff in this repo) is **neutral but INEFFECTIVE**, proven by the
-red/green matrix in `Tests/geo/dggs_bounds_matrix.py` run against a patched
-binary on the smoke host: the error family changes (coords UDFs instead of
-_Bounds UDFs) but NEITHER path can bind a computed geometry expression.
-heavydb geo scalar functions architecturally require physical column
-encoding parts (TINYINT[] compressed coords + size metadata); constructor
-expressions supply only a bare GEOMETRY value. Do NOT treat the dyn-view
-ST_XMax problem as fixed — the frontend `_dyn` bbox-skip convention remains
-the load-bearing production mechanism. A real fix needs UDFs over
-materialized geometry values or constructor-aware bounds pushdown.
-Neutrality IS verified: physical-column paths (direct, passthrough view,
-WHERE predicate) all unaffected.
+The earlier negative result (bounds-guard `5cb5b843c` neutral-but-ineffective;
+see git history) is superseded. The fix shipped in three layers:
+
+- **Layer 0**: fused scalar bitcode UDFs `H3/S2/A5_CellXMin/XMax/YMin/YMax(cell)`
+  — bounds straight from the cell id, no geometry materialization.
+- **Layer 1**: v3 `_dyn` views project `xmin/xmax/ymin/ymax` plain-DOUBLE
+  columns computed by those UDFs; frontend emits viewport bbox predicates
+  against them (immerse-rastermap `7173f6d`). Production-proven on dashboard
+  675: "310 of 69,987" viewport-filtered rendering.
+- **Layer 2**: translator fusion in `QueryEngine/RelAlgTranslatorGeo.cpp` —
+  `ST_XMax(H3_CellToBoundary_POLYGON(c))` (and XMin/YMin/YMax × H3/S2/A5)
+  transparently rewrites to the fused UDF at RA translation. Key mechanism:
+  `QueryPlanDagExtractor` decomposes constructor operands into lower project
+  nodes, so fusion MUST look through simple projections — direct-operand
+  matching never fires. 16/17 validated (sole diff 2.6e-14 deg, float
+  non-associativity). Branch `dggs-bounds-layer2` on github mirror.
+
+**Production state**: maraathi runs `/data/heavyai/install-render-20261130-fusion`
+(Layer-2 binary, additive over `cc448b9a7`). Hand-written SQL over dyn views
+now just works — `SELECT ST_XMax(H3_CellToBoundary_POLYGON(cell_id))` returns
+bit-identical to `H3_CellXMax(cell_id)`. Relaunch with
+`HEAVYAI_INSTALL=/data/heavyai/install-render-20261130-fusion bash /data/heavyai/run-heavydb.sh`.
+Do NOT redeploy the older `install-render-20261130-bounds` or `curlfix` installs.
+
+Physical-column paths unaffected throughout — verified at every layer.
 
 ## Extraction pipeline regression matrix
 

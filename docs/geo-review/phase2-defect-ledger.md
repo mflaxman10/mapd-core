@@ -1,0 +1,195 @@
+# Geo Review Phase 2 — Defect Ledger
+
+Status: draft v1, 2026-11-30. Sources: AGENTS.md trap inventories (heavydb-internal,
+immerse-rastermap, webserver), the DGGS bounds saga, production log evidence,
+phase 0-1 census. Each entry: symptom / root cause / evidence / workaround mass /
+severity / harness status. Harness status legend: GREEN = machine-checkable repro
+exists; RED = needs harness; N/A = architectural fact, not a bug.
+
+## Tier 1 — execution-model defects (architectural root causes)
+
+### D1. Computed geo expressions cannot bind to geo scalar functions
+- Symptom: `ST_XMax(geom)` over any view/projecting geo constructed by expression
+  fails — translation-time "Unsupported argument" or runtime "Could not bind
+  ST_XMax_Bounds(GEOMETRY(POLYGON, 4326))" depending on context.
+- Root cause: geo scalar functions architecturally require physical column
+  encoding parts (TINYINT[] compressed coords + size arrays + bounds array);
+  constructor expressions supply only a bare GEOMETRY value. The encoding-parts
+  expansion model has no representation for computed geometry intermediates.
+- Evidence: production heavydb logs 2026-11-29/30; negative result validated
+  9/9 in `Tests/geo/dggs_bounds_matrix.py`; documented in heavydb-internal
+  AGENTS.md as "definitive negative result".
+- Workaround mass: the ENTIRE `_dyn` frontend stack exists because of this —
+  bbox-skip-then-flip, `77=77` no-op fragments, layerFilter drops, v3 views
+  carrying fused-UDF bounds columns. Highest workaround mass in the ledger.
+- Severity: critical — it is the parent of half the ledger.
+- Harness: GREEN (dggs_bounds_matrix.py + dggs-bbox-emission.unit.test.js).
+- Mitigation status: Layer 1 (fused-UDF columns) deployed; Layer 2 (translator
+  fusion) in flight — but note both are constructor-family-specific bypasses,
+  not a general fix. The general fix is D2.
+
+### D2. No variable-length intermediate representation in fused kernels
+- Symptom: geo values cannot flow through query intermediate stages — no
+  groupby key, no join key, no intermediate projection of geo expressions.
+- Root cause: heavydb kernel fusion model passes scalars/fixed-size arrays in
+  registers; variable-length data (geo coord arrays) requires memory
+  materialization points the execution model doesn't have.
+- Evidence: architectural analysis phase 0-1; the crash in D3 is a direct
+  consequence.
+- Workaround mass: the double-nesting idiom (inner groupby subquery, ctor one
+  level up) is mandatory in every DGGS view — boilerplate in all view DDL.
+- Severity: critical — THE strategic question of phase 3.
+- Harness: N/A (architectural). Phase 3 decision document required:
+  materialization-points model ("user-controlled temporaryization") cost/benefit.
+
+### D3. Planner merges constructors into groupby — crash/perf collapse
+- Symptom: placing `*_CellToBoundary_POLYGON` inside the same query level as
+  the aggregation crashes the planner or collapses performance.
+- Root cause: planner merges the constructor expression into the groupby
+  kernel; geo constructors can't execute in-kernel (D2), failure is loud
+  (crash) or silent (degenerate plan).
+- Evidence: immerse-rastermap AGENTS.md validated end-to-end 2026-11-29.
+- Workaround: mandatory double-nesting — pure convention, nothing enforces it;
+  a hand-written query violating it crashes production.
+- Severity: high — a correctness-of-service trap for any SQL user, not just
+  the frontend.
+- Harness: RED — needs a red/green repro (single-level ctor+groupby should
+  fail gracefully with a planner error, not crash).
+
+### D4. UNION ALL forbids geo columns
+- Symptom: multi-resolution union views cannot project geo columns directly.
+- Root cause: union requires type layout compatibility across branches;
+  geo encoding parts can't be reconciled (exact mechanism unverified —
+  phase 2 probe target).
+- Evidence: immerse-rastermap AGENTS.md. Workaround: ctor OUTSIDE the union
+  — the dyn-view shape exists because of this restriction.
+- Severity: medium — the workaround is clean once known, but it's undocumented
+  planner behavior users hit cold.
+- Harness: RED — trivial repro, worth pinning exact error vs crash behavior.
+
+### D5. Calcite does not push filters into union branches
+- Symptom: `WHERE res = N` on a dyn view computes ALL resolutions — the filter
+  evaluates post-union.
+- Root cause: calcite union-filter pushdown not enabled/configured for this
+  pattern (heavydb uses a calcite fork; pushdown rules possibly incomplete).
+- Evidence: immerse AGENTS.md "fine at city scale, wrong architecture for
+  10M+-row tables".
+- Severity: high for scale — this is the performance ceiling of the dynamic
+  DGGS architecture. At 10M+ rows × all resolutions, every query scans
+  everything. Quantification: resolutions per view ~5-8 → 5-8x wasted work
+  even when the bbox filter eliminates geography.
+- Harness: RED — measurable repro exists trivially (EXPLAIN or timing),
+  worth pinning exact numbers per resolution count.
+- Note: this is arguably the highest-value planner fix available — it
+  multiplies the value of everything else built on dyn views.
+
+## Tier 2 — correctness defects (wrong answers)
+
+### D6. Silent planar-degrees distance — VERIFIED, worse than documented
+- Symptom VERIFIED on production 2026-11-30: `ST_Distance` on identical
+  geography literals returns DIFFERENT COMPUTATIONAL MODELS depending on
+  whether the default SRID is explicitly restated:
+    ST_Distance(ST_GeogFromText('POINT(0 0)'), ST_GeogFromText('POINT(1 0)'))
+      -> 1                    (planar DEGREES — srid unset/0 path)
+    ST_Distance(ST_GeogFromText('POINT(0 0)',4326), ST_GeogFromText('POINT(0 1)',4326))
+      -> 111226.298           (geodesic METERS — correct!)
+    ST_Distance(ST_GeogFromText('POINT(0 60)'), ST_GeogFromText('POINT(1 60)'))
+      -> 1                    (planar degrees even at lat 60 — geodesic
+                               truth ~55.8km, error factor ~2x)
+- Root cause: the geodesic path keys off SRID metadata rather than the
+  geography type; unset SRID (the common literal case) silently takes the
+  planar path. Units also flip (degrees vs meters) with the model — a
+  double silent trap.
+- Severity: critical-tier wrong-answer defect. ANY distance analysis over
+  literals or un-srid'd columns is silently meaningless, and adding an
+  explicit `, 4326)` that merely confirms the default CHANGES the answer.
+- Harness: GREEN — the three probes above are the repro, runnable anywhere.
+
+### D7. Antimeridian-spanning cells produce inverted lon bounds
+- Symptom: DGGS cells crossing the antimeridian return inverted longitude
+  bounds from the fused UDFs (documented in the Layer-0 commit).
+- Root cause: min/max accumulation over vertices without antimeridian
+  unwrap logic.
+- Severity: low for current workloads (glendale/CONUS data) but a silent-
+  wrong-answer trap for pacific data. Affects viewport filtering correctness
+  for any cell crossing ±180.
+- Harness: GREEN-able trivially — one antimeridian cell test case. Should be
+  added to test_dggs_bounds_udfs.py as a documented-xfail.
+- Fix cost: small (unwrap before min/max, or document inverted-range
+  semantics and teach the consumer).
+
+### D8. H3/A5 non-nesting vs spatial-index assumptions
+- Symptom: hierarchical pruning assuming parent-bounds-contain-descendants
+  is wrong for H3 (measured: 44% of children bulge, worst 26.6% of parent
+  span) and A5 (pentagons cannot nest).
+- Evidence: measured on live instance 2026-11-30, oracle fixed in
+  test_dggs_bounds_udfs.py commit d64aff58b5.
+- Severity: latent — no current consumer assumes nesting, but any future
+  spatial-index work will hit it. Documented design constraint.
+- Harness: GREEN (harness encodes the correct oracle).
+
+## Tier 3 — robustness defects (crashes, noise)
+
+### D9. Malformed render_vega specs can SIGABRT heavydb
+- Evidence: webserver AGENTS.md. Poly/line marks need pre-projected vertex
+  arrays the SQL path can't emit.
+- Severity: high — a malformed request crashes the production server.
+- Harness: RED — but renderprobe tooling exists (tools/renderprobe).
+
+### D10. `unknown type_name=uint32_t/uint64_t` registration noise
+- Symptom: boot log shows extension signature parse failures for these types.
+- Evidence: observed in instance boot 2026-11-30; some extension functions
+  silently fail to register.
+- Severity: unknown — that's the point. Which functions are affected?
+  If any geo/DGGS-adjacent UDF uses these types it is silently absent.
+- Harness: RED — probe: compare registered function list at runtime vs
+  extension sources. Cheap and high-information.
+
+### D11. TTableMeta.max_rows 2^62 sentinel leak
+- Evidence: webserver AGENTS.md — consumers must gate on saneRowCount().
+- Severity: medium — geo-adjacent (preview/decimation paths).
+- Harness: GREEN-able in webserver tests.
+
+## Tier 4 — completeness gaps with correctness flavor (from phase 1)
+
+### D12. Translator-registered but unimplemented function delta — RESOLVED
+  mostly by probe, 2026-11-30
+- Probe results on production (all literal-input, single-row):
+    EXECUTE CORRECTLY: ST_Within, ST_Equals, ST_IsValid, ST_Disjoint,
+      ST_Touches, ST_Covers, ST_Crosses, ST_Overlaps, ST_DWithin,
+      ST_Buffer (area 3.12 for unit radius — polygonal approx, expected),
+      ST_ConvexHull (area 4 correct), ST_Union (area 7 correct),
+      ST_Intersection (area 1 correct), ST_Difference (area 3 correct)
+    MISSING: ST_Relate — "No match found for function" (the only probe
+      failure; confirms DE-9IM matrix gap, D13)
+- Conclusion: the execution path is the GEOS runtime (CPU) — the bitcode
+  census undercounted the real surface. The 45-vs-22 delta is mostly
+  GEOS-dispatched and functional, NOT broken. Remaining questions shift
+  to performance characteristics (GEOS runtime is row-at-a-time CPU —
+  fine for predicates on small data, wrong for bulk operations) and
+  correctness edge cases, not existence.
+- Harness: GREEN — probe matrix executed, results recorded here. Touches/
+  Crosses/Overlaps/Covers all exist CONTRARY to the phase 0-1 census —
+  the census undercounted because it measured bitcode registration, not
+  the GEOS dispatch tier. Phase 0-1 doc should be corrected.
+
+### D13. DE-9IM incompleteness — REVISED: only ST_Relate missing
+- Probe-verified 2026-11-30: Touches, Crosses, Overlaps, Covers all EXECUTE
+  (phase 0-1 census wrong — they dispatch through GEOS runtime). The sole
+  confirmed absence is the general ST_Relate matrix function.
+- Severity: low — specialized predicates cover the common cases.
+- Harness: GREEN (probe recorded in D12).
+
+## Cross-cutting observations
+
+1. **The workaround mass concentrates on D1/D2** — virtually the entire
+   frontend patch chain exists because computed geo can't bind. This is the
+   strongest possible signal for phase-4 prioritization.
+2. **D5 is the sleeper** — nobody hits it at city scale, but it's the hard
+   ceiling on the dynamic DGGS architecture at scale, and it's a planner
+   rule problem, not an execution problem.
+3. **D10 is the cheapest high-information probe** — one SQL query against
+   the registration table answers it.
+4. **Silent-wrong-answer defects (D6, D7) deserve harness priority over
+   loud defects** — loud defects are self-documenting; silent ones corrupt
+   analysis results invisibly.

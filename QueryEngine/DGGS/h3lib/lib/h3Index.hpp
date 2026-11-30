@@ -1013,3 +1013,376 @@ H3LIB_NOINLINE double H3_EXPORT(h3ToLat)(H3Index h3) {
 //         }
 //     }
 // }
+
+
+// ==== DGGS bounds port: substrate aperture-3 downscaling + face adjacency ====
+// Missing pieces of the v3.7.1 port — never needed by geoToH3/h3ToGeo, only
+// by the vertex-boundary path. Verbatim from coordijk.c/faceijk.c.
+
+H3LIB_NOINLINE void _downAp3(int* ijk) {
+  // res r unit vectors in res r+1
+  CoordIJK(iVec) = {2, 0, 1};
+  CoordIJK(jVec) = {1, 2, 0};
+  CoordIJK(kVec) = {0, 1, 2};
+
+  _ijkScale(iVec, ijk[I_INDEX]);
+  _ijkScale(jVec, ijk[J_INDEX]);
+  _ijkScale(kVec, ijk[K_INDEX]);
+
+  _ijkAdd(iVec, jVec, ijk);
+  _ijkAdd(ijk, kVec, ijk);
+
+  _ijkNormalize(ijk);
+}
+
+H3LIB_NOINLINE void _downAp3r(int* ijk) {
+  // res r unit vectors in res r+1
+  CoordIJK(iVec) = {2, 1, 0};
+  CoordIJK(jVec) = {0, 2, 1};
+  CoordIJK(kVec) = {1, 0, 2};
+
+  _ijkScale(iVec, ijk[I_INDEX]);
+  _ijkScale(jVec, ijk[J_INDEX]);
+  _ijkScale(kVec, ijk[K_INDEX]);
+
+  _ijkAdd(iVec, jVec, ijk);
+  _ijkAdd(ijk, kVec, ijk);
+
+  _ijkNormalize(ijk);
+}
+
+DEVICE static const int adjacentFaceDir[NUM_ICOSA_FACES][NUM_ICOSA_FACES] = {
+    {0,  KI, -1, -1, IJ, JK, -1, -1, -1, -1,
+     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},  // face 0
+    {IJ, 0,  KI, -1, -1, -1, JK, -1, -1, -1,
+     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},  // face 1
+    {-1, IJ, 0,  KI, -1, -1, -1, JK, -1, -1,
+     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},  // face 2
+    {-1, -1, IJ, 0,  KI, -1, -1, -1, JK, -1,
+     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},  // face 3
+    {KI, -1, -1, IJ, 0,  -1, -1, -1, -1, JK,
+     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},  // face 4
+    {JK, -1, -1, -1, -1, 0,  -1, -1, -1, -1,
+     IJ, -1, -1, -1, KI, -1, -1, -1, -1, -1},  // face 5
+    {-1, JK, -1, -1, -1, -1, 0,  -1, -1, -1,
+     KI, IJ, -1, -1, -1, -1, -1, -1, -1, -1},  // face 6
+    {-1, -1, JK, -1, -1, -1, -1, 0,  -1, -1,
+     -1, KI, IJ, -1, -1, -1, -1, -1, -1, -1},  // face 7
+    {-1, -1, -1, JK, -1, -1, -1, -1, 0,  -1,
+     -1, -1, KI, IJ, -1, -1, -1, -1, -1, -1},  // face 8
+    {-1, -1, -1, -1, JK, -1, -1, -1, -1, 0,
+     -1, -1, -1, KI, IJ, -1, -1, -1, -1, -1},  // face 9
+    {-1, -1, -1, -1, -1, IJ, KI, -1, -1, -1,
+     0,  -1, -1, -1, -1, JK, -1, -1, -1, -1},  // face 10
+    {-1, -1, -1, -1, -1, -1, IJ, KI, -1, -1,
+     -1, 0,  -1, -1, -1, -1, JK, -1, -1, -1},  // face 11
+    {-1, -1, -1, -1, -1, -1, -1, IJ, KI, -1,
+     -1, -1, 0,  -1, -1, -1, -1, JK, -1, -1},  // face 12
+    {-1, -1, -1, -1, -1, -1, -1, -1, IJ, KI,
+     -1, -1, -1, 0,  -1, -1, -1, -1, JK, -1},  // face 13
+    {-1, -1, -1, -1, -1, KI, -1, -1, -1, IJ,
+     -1, -1, -1, -1, 0,  -1, -1, -1, -1, JK},  // face 14
+    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+     JK, -1, -1, -1, -1, 0,  IJ, -1, -1, KI},  // face 15
+    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+     -1, JK, -1, -1, -1, KI, 0,  IJ, -1, -1},  // face 16
+    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+     -1, -1, JK, -1, -1, -1, KI, 0,  IJ, -1},  // face 17
+    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+     -1, -1, -1, JK, -1, -1, -1, KI, 0,  IJ},  // face 18
+    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+     -1, -1, -1, -1, JK, IJ, -1, -1, KI, 0}  // face 19
+};
+
+// ==== DGGS bounds port: vertex generation + boundary-bounds accumulation ====
+// Ported verbatim from uber/h3 v3.7.1 faceijk.c/vec2d.c, flattened-array
+// conventions per coordijk.h/faceijk.h/vec2d.h. Tracks running lon/lat
+// min/max instead of materializing GeoBoundary vertex arrays — the scalar
+// bounds UDFs never need the polygon.
+
+H3LIB_NOINLINE void _v2dIntersectBounds(const double* p0, const double* p1,
+                                        const double* p2, const double* p3,
+                                        double* inter) {
+  double s1x = p1[X_INDEX] - p0[X_INDEX];
+  double s1y = p1[Y_INDEX] - p0[Y_INDEX];
+  double s2x = p3[X_INDEX] - p2[X_INDEX];
+  double s2y = p3[Y_INDEX] - p2[Y_INDEX];
+
+  double t = (s2x * (p0[Y_INDEX] - p2[Y_INDEX]) - s2y * (p0[X_INDEX] - p2[X_INDEX])) /
+             (-s2x * s1y + s1x * s2y);
+
+  inter[X_INDEX] = p0[X_INDEX] + (t * s1x);
+  inter[Y_INDEX] = p0[Y_INDEX] + (t * s1y);
+}
+
+H3LIB_NOINLINE bool _v2dEqualsBounds(const double* v1, const double* v2) {
+  return v1[X_INDEX] == v2[X_INDEX] && v1[Y_INDEX] == v2[Y_INDEX];
+}
+
+H3LIB_NOINLINE int _adjustPentVertOverage(FaceIJK(fijk), int res) {
+  int pentLeading4 = 0;
+  int overage;
+  do {
+    overage = _adjustOverageClassII(fijk, res, pentLeading4, 1);
+  } while (overage == NEW_FACE);
+  return overage;
+}
+
+// Get the vertices of a cell as substrate FaceIJK addresses.
+// fijkVerts must be int[6][4].
+H3LIB_NOINLINE void _faceIjkToVerts(FaceIJK(fijk), int* res, int fijkVerts[][4]) {
+  // vertexes of an origin-centered cell in a Class II resolution on a
+  // substrate grid with aperture sequence 33r, ccw from the i-axes
+  CoordIJKArray(vertsCII, NUM_HEX_VERTS) = {
+      {2, 1, 0}, {1, 2, 0}, {0, 2, 1}, {0, 1, 2}, {1, 0, 2}, {2, 0, 1}};
+
+  // vertexes of an origin-centered cell in a Class III resolution on a
+  // substrate grid with aperture sequence 33r7r, ccw from the i-axes
+  CoordIJKArray(vertsCIII, NUM_HEX_VERTS) = {
+      {5, 4, 0}, {1, 5, 0}, {0, 5, 4}, {0, 1, 5}, {4, 0, 5}, {5, 0, 1}};
+
+  int (*verts)[3] = isResClassIII(*res) ? vertsCIII : vertsCII;
+
+  // adjust the center point to be in an aperture 33r substrate grid
+  _downAp3(fijk);
+  _downAp3r(fijk);
+
+  // if res is Class III we need to add a cw aperture 7 to get to
+  // icosahedral Class II
+  if (isResClassIII(*res)) {
+    _downAp7r(fijk);
+    *res += 1;
+  }
+
+  // translate the vertices to this cell
+  for (int v = 0; v < NUM_HEX_VERTS; v++) {
+    fijkVerts[v][FACE_INDEX] = fijk[FACE_INDEX];
+    _ijkAdd(fijk, verts[v], fijkVerts[v]);
+    _ijkNormalize(fijkVerts[v]);
+  }
+}
+
+// Get the vertices of a pentagon cell as substrate FaceIJK addresses.
+// fijkVerts must be int[5][4].
+H3LIB_NOINLINE void _faceIjkPentToVerts(FaceIJK(fijk), int* res, int fijkVerts[][4]) {
+  CoordIJKArray(vertsCII, NUM_PENT_VERTS) = {
+      {2, 1, 0}, {1, 2, 0}, {0, 2, 1}, {0, 1, 2}, {1, 0, 2}};
+
+  CoordIJKArray(vertsCIII, NUM_PENT_VERTS) = {
+      {5, 4, 0}, {1, 5, 0}, {0, 5, 4}, {0, 1, 5}, {4, 0, 5}};
+
+  int (*verts)[3] = isResClassIII(*res) ? vertsCIII : vertsCII;
+
+  _downAp3(fijk);
+  _downAp3r(fijk);
+
+  if (isResClassIII(*res)) {
+    _downAp7r(fijk);
+    *res += 1;
+  }
+
+  for (int v = 0; v < NUM_PENT_VERTS; v++) {
+    fijkVerts[v][FACE_INDEX] = fijk[FACE_INDEX];
+    _ijkAdd(fijk, verts[v], fijkVerts[v]);
+    _ijkNormalize(fijkVerts[v]);
+  }
+}
+
+// Accumulate a lat/lon vertex (radians) into running bounds.
+H3LIB_INLINE void _accumVertex(const double* g, double* xmin, double* xmax,
+                               double* ymin, double* ymax) {
+  if (g[LON_INDEX] < *xmin) *xmin = g[LON_INDEX];
+  if (g[LON_INDEX] > *xmax) *xmax = g[LON_INDEX];
+  if (g[LAT_INDEX] < *ymin) *ymin = g[LAT_INDEX];
+  if (g[LAT_INDEX] > *ymax) *ymax = g[LAT_INDEX];
+}
+
+// Faithful port of _faceIjkToGeoBoundary with bounds accumulation replacing
+// the GeoBoundary vertex array. start=0, length=NUM_HEX_VERTS (full loop).
+H3LIB_NOINLINE void _faceIjkHexToBounds(const FaceIJK(h), int res, double* xmin,
+                                        double* xmax, double* ymin, double* ymax) {
+  int adjRes = res;
+  FaceIJK(centerIJK) = FaceIJK_clone(h);
+  int fijkVerts[NUM_HEX_VERTS][4];
+  _faceIjkToVerts(centerIJK, &adjRes, fijkVerts);
+
+  int lastFace = -1;
+  int lastOverage = NO_OVERAGE;
+  for (int vert = 0; vert < NUM_HEX_VERTS + 1; vert++) {
+    int v = vert % NUM_HEX_VERTS;
+
+    FaceIJK(fijk) = FaceIJK_clone(fijkVerts[v]);
+
+    const int pentLeading4 = 0;
+    int overage = _adjustOverageClassII(fijk, adjRes, pentLeading4, 1);
+
+    // edge-crossing handling for Class III resolutions
+    if (isResClassIII(res) && vert > 0 && fijk[FACE_INDEX] != lastFace &&
+        lastOverage != FACE_EDGE) {
+      int lastV = (v + 5) % NUM_HEX_VERTS;
+      Vec2d(orig2d0);
+      _ijkToHex2d(fijkVerts[lastV], orig2d0);
+
+      Vec2d(orig2d1);
+      _ijkToHex2d(fijkVerts[v], orig2d1);
+
+      int maxDim = maxDimByCIIres[adjRes];
+      Vec2d(v0) = {3.0 * maxDim, 0.0};
+      Vec2d(v1) = {-1.5 * maxDim, 3.0 * M_SQRT3_2 * maxDim};
+      Vec2d(v2) = {-1.5 * maxDim, -3.0 * M_SQRT3_2 * maxDim};
+
+      int face2 = ((lastFace == centerIJK[FACE_INDEX]) ? fijk[FACE_INDEX] : lastFace);
+      double* edge0;
+      double* edge1;
+      switch (adjacentFaceDir[centerIJK[FACE_INDEX]][face2]) {
+        case IJ:
+          edge0 = v0;
+          edge1 = v1;
+          break;
+        case JK:
+          edge0 = v1;
+          edge1 = v2;
+          break;
+        default:  // KI
+          edge0 = v2;
+          edge1 = v0;
+          break;
+      }
+
+      Vec2d(inter);
+      _v2dIntersectBounds(orig2d0, orig2d1, edge0, edge1, inter);
+      bool isIntersectionAtVertex =
+          _v2dEqualsBounds(orig2d0, inter) || _v2dEqualsBounds(orig2d1, inter);
+      if (!isIntersectionAtVertex) {
+        GeoCoord(g);
+        _hex2dToGeo(inter, centerIJK[FACE_INDEX], adjRes, 1, g);
+        _accumVertex(g, xmin, xmax, ymin, ymax);
+      }
+    }
+
+    // convert vertex to lat/lon and accumulate
+    if (vert < NUM_HEX_VERTS) {
+      Vec2d(vec);
+      _ijkToHex2d(fijk, vec);
+      GeoCoord(g);
+      _hex2dToGeo(vec, fijk[FACE_INDEX], adjRes, 1, g);
+      _accumVertex(g, xmin, xmax, ymin, ymax);
+    }
+
+    lastFace = fijk[FACE_INDEX];
+    lastOverage = overage;
+  }
+}
+
+// Faithful port of _faceIjkPentToGeoBoundary with bounds accumulation.
+H3LIB_NOINLINE void _faceIjkPentToBounds(const FaceIJK(h), int res, double* xmin,
+                                         double* xmax, double* ymin, double* ymax) {
+  int adjRes = res;
+  FaceIJK(centerIJK) = FaceIJK_clone(h);
+  int fijkVerts[NUM_PENT_VERTS][4];
+  _faceIjkPentToVerts(centerIJK, &adjRes, fijkVerts);
+
+  FaceIJK(lastFijk) = {0, 0, 0, 0};
+  for (int vert = 0; vert < NUM_PENT_VERTS + 1; vert++) {
+    int v = vert % NUM_PENT_VERTS;
+
+    FaceIJK(fijk) = FaceIJK_clone(fijkVerts[v]);
+
+    _adjustPentVertOverage(fijk, adjRes);
+
+    // all Class III pentagon edges cross icosa edges
+    if (isResClassIII(res) && vert > 0) {
+      FaceIJK(tmpFijk) = FaceIJK_clone(fijk);
+
+      Vec2d(orig2d0);
+      _ijkToHex2d(lastFijk, orig2d0);
+
+      int currentToLastDir = adjacentFaceDir[tmpFijk[FACE_INDEX]][lastFijk[FACE_INDEX]];
+
+      const int* fijkOrient = faceNeighbors[tmpFijk[FACE_INDEX]][currentToLastDir];
+
+      tmpFijk[FACE_INDEX] = fijkOrient[FACE_INDEX];
+
+      // rotate and translate for adjacent face (ijk occupies indices 0-2)
+      for (int i = 0; i < fijkOrient[CCWROT_60_INDEX]; i++) _ijkRotate60ccw(tmpFijk);
+
+      CoordIJK(transVec) = CoordIJK_clone(fijkOrient);
+      _ijkScale(transVec, unitScaleByCIIres[adjRes] * 3);
+      _ijkAdd(tmpFijk, transVec, tmpFijk);
+      _ijkNormalize(tmpFijk);
+
+      Vec2d(orig2d1);
+      _ijkToHex2d(tmpFijk, orig2d1);
+
+      int maxDim = maxDimByCIIres[adjRes];
+      Vec2d(v0) = {3.0 * maxDim, 0.0};
+      Vec2d(v1) = {-1.5 * maxDim, 3.0 * M_SQRT3_2 * maxDim};
+      Vec2d(v2) = {-1.5 * maxDim, -3.0 * M_SQRT3_2 * maxDim};
+
+      double* edge0;
+      double* edge1;
+      switch (adjacentFaceDir[tmpFijk[FACE_INDEX]][fijk[FACE_INDEX]]) {
+        case IJ:
+          edge0 = v0;
+          edge1 = v1;
+          break;
+        case JK:
+          edge0 = v1;
+          edge1 = v2;
+          break;
+        default:  // KI
+          edge0 = v2;
+          edge1 = v0;
+          break;
+      }
+
+      Vec2d(inter);
+      _v2dIntersectBounds(orig2d0, orig2d1, edge0, edge1, inter);
+      GeoCoord(g);
+      _hex2dToGeo(inter, tmpFijk[FACE_INDEX], adjRes, 1, g);
+      _accumVertex(g, xmin, xmax, ymin, ymax);
+    }
+
+    // convert vertex to lat/lon and accumulate
+    if (vert < NUM_PENT_VERTS) {
+      Vec2d(vec);
+      _ijkToHex2d(fijk, vec);
+      GeoCoord(g);
+      _hex2dToGeo(vec, fijk[FACE_INDEX], adjRes, 1, g);
+      _accumVertex(g, xmin, xmax, ymin, ymax);
+    }
+
+    FaceIJK_copy(lastFijk, fijk);
+  }
+}
+
+// Cell-bounds assembly: faithful composition of the v3.7.1 reference path
+// (h3ToGeoBoundary minus array materialization). Output in DEGREES to match
+// constructor SRID-4326 output. Radians accumulate internally, converted once.
+H3LIB_NOINLINE bool h3CellBounds(H3Index h3,
+                                 double* xminDeg,
+                                 double* xmaxDeg,
+                                 double* yminDeg,
+                                 double* ymaxDeg) {
+  if (h3 == 0) {
+    return false;
+  }
+  FaceIJK(fijk);
+  _h3ToFaceIjk(h3, fijk);
+  int res = H3_GET_RESOLUTION(h3);
+
+  double xmin = 1e30, xmax = -1e30, ymin = 1e30, ymax = -1e30;
+
+  bool isPentagon = _isBaseCellPentagon(H3_GET_BASE_CELL(h3)) && !_h3LeadingNonZeroDigit(h3);
+  if (isPentagon) {
+    _faceIjkPentToBounds(fijk, res, &xmin, &xmax, &ymin, &ymax);
+  } else {
+    _faceIjkHexToBounds(fijk, res, &xmin, &xmax, &ymin, &ymax);
+  }
+
+  *xminDeg = radsToDegs(xmin);
+  *xmaxDeg = radsToDegs(xmax);
+  *yminDeg = radsToDegs(ymin);
+  *ymaxDeg = radsToDegs(ymax);
+  return true;
+}

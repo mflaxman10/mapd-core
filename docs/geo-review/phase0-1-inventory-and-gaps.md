@@ -103,3 +103,19 @@ entirely — no relate-matrix support).
 3. **DGGS-as-index fusion completion** — already in flight, highest architectural centrality.
 4. DE-9IM completion (Touches/Crosses/Overlaps/Covers/Relate) — real but user-impact
    unproven; firescore workloads use Contains/Intersects almost exclusively.
+
+## Corrections from Phase-2 probing (2026-11-30)
+
+The census measured bitcode registration only. Production probe results
+supercede two findings:
+
+1. **The 45-vs-22 delta is mostly GEOS-runtime-dispatched, not broken.**
+   Probe-verified executing correctly: ST_Within, ST_Equals, ST_IsValid,
+   ST_Disjoint, ST_Touches, ST_Covers, ST_Crosses, ST_Overlaps, ST_DWithin,
+   ST_Buffer, ST_ConvexHull, ST_Union, ST_Intersection, ST_Difference.
+   Sole confirmed absence: ST_Relate. See phase2-defect-ledger.md D12/D13.
+2. **DE-9IM is less incomplete than the census suggested** — Touches/
+   Crosses/Overlaps/Covers all execute through the GEOS dispatch tier.
+3. **The geodesic finding is confirmed and sharpened** — see ledger D6:
+   the model keys off SRID metadata not type, producing silent planar-
+   degrees answers and a unit flip when the default SRID is restated.

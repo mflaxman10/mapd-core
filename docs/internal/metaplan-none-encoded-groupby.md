@@ -1,6 +1,6 @@
 # Metaplan: GROUP BY support for TEXT ENCODING NONE
 
-Status: PHASE 1 COMPLETE — core injection green; phases 2 (correctness matrix incl GPU), 3 (watchdog UX), 4 (deploy) remain
+Status: PHASES 0-2 COMPLETE (CPU) — core injection green, correctness hardened incl multi-fragment + parquet FDW; phase 4 deploy next. GPU parity open.
 Author: investigation grounded in source 2025 — all claims below verified
 against the tree, not assumed.
 
@@ -362,3 +362,73 @@ Post-patch — ALL GREEN with correct results:
 DISTINCT works (R3) — confirming the distinct-as-aggregate Calcite plan
 shape flows through the same injection. Multi-key grouping works (R6).
 Joins were already working and remain so (R10).
+
+## Phase 2 COMPLETE (CPU scope) — correctness hardening verified 2026-11-30
+
+### Multi-fragment — the critical wrong-results risk — DEAD
+
+nbxg_multifrag: 100k rows / 10 distinct values / fragment_size=1000
+(~100 fragments):
+- exactly 10 groups, exactly 10000 rows each — transient dict ids are
+  consistent across fragments
+- implicit-vs-explicit cross-join: 10/10 match
+- empty-input edge: empty table → 0 groups, no crash; all-null column →
+  single NULL group, correct count
+
+### Parquet — the motivating use case — verified both paths
+
+- COPY-imported parquet (source_type='parquet_file'): 50 station groups
+  correct; highcard column 179296 groups — matches the statistical
+  expectation for the generated data (≈179.3k uniques in 200k draws
+  over a 900k space)
+- Zero-copy FDW foreign table (parquet_file wrapper, base_path +
+  relative file_path): identical results — 50 groups, 179296 highcard.
+  FDW server syntax learned: CREATE SERVER x FOREIGN DATA WRAPPER
+  parquet_file WITH (base_path='/tmp', storage_type='LOCAL_FILE');
+  file_path in CREATE FOREIGN TABLE is RELATIVE to base_path.
+
+### Edge inputs — all correct
+
+mixed bare+expression keys in one query; concat-expression keys;
+DESC ordering; filter+group; transient-dict output joined cross-encoding
+to persistent-dict column (correct semi-join semantics — nulls don't
+match, counts exact).
+
+### Performance — no pathological hash strategy
+
+implicit 314ms vs explicit 320ms at 500k rows (noise-identical);
+highcard 500k-uniques 492ms; FDW parquet 288ms. The planner's handling
+of transient-dict cardinality is sane in practice.
+
+### Known limitations documented (honest scope)
+
+1. COUNT(DISTINCT bare_col) on none-encoded text throws a DIFFERENT
+   error: "Strings must be dictionary-encoded for COUNT(DISTINCT)".
+   The count-distinct aggregate path is a separate implementation that
+   does not flow through group-key translation. Workaround: COUNT over
+   a GROUP BY subquery — which now works implicitly. SELECT DISTINCT
+   (planned as group-by) DOES work. Fixing COUNT(DISTINCT) natively is
+   a follow-up decision — the aggregate-rewrite path is deeper surgery.
+2. Empty-string/NULL conflation in grouping is pre-existing storage
+   semantics identical across all encodings — unchanged by this feature.
+3. GPU parity UNVERIFIED — build host has no GPU (binaries run on
+   cuda-stubs CPU fallback); maraathi's GPU has an NVML driver/library
+   mismatch. All verification is CPU. GPU group-by uses the same int-id
+   machinery, so risk is low, but it must be verified before upstreaming
+   (phase 5) — either fix maraathi's driver or use a GPU CI runner.
+
+### ExecuteTest flip — deferred to phase 5 with specifics
+
+Compiling the test binary is a large build for marginal incremental
+confidence given the SQL-level matrix above. When assembling the
+upstream PR: flip ExecuteTest.cpp:14571 EXPECT_THROW to the success
+assertion (the ENCODE_TEXT result is the reference), add shapes:
+distinct, multi-key, multi-fragment, empty-input, highcard-at-watchdog.
+The upstream-suite watchdog comment ("Will run if
+g_watchdog_none_encoded_string_translation_limit >= num_rows") already
+describes the now-implemented behavior.
+
+## Phase 3 folded into phase 4
+
+Watchdog-governs-implicit was verified in phase 1 (W2). The remaining
+phase-3 deliverable is the deployment-time limit decision, taken below.

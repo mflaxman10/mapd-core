@@ -539,6 +539,60 @@ def main():
              "SELECT ST_AsText(ST_MakeLine('LINESTRING(0 0,1 1)','POINT(1 1)'))",
              lambda v: len(v) > 0)
 
+    # OGC-conformance batch 2: GEOS-backed scalar ops via the GeoUOper/
+    # GeoBinOper codegen path (SymDifference/InteriorRingN/Simplify take the
+    # Geos_Wkb_Wkb / Geos_Wkb_double runtime switch).
+    sq_a = "POLYGON((0 0,2 0,2 2,0 2,0 0))"
+    sq_b = "POLYGON((1 1,3 1,3 3,1 3,1 1))"
+    holed = "POLYGON((0 0,4 0,4 4,0 4,0 0),(1 1,1 2,2 2,2 1,1 1))"
+
+    h.record("symdifference-area", "result",
+             f"""SELECT ST_Area(ST_SymDifference(
+                  ST_GeomFromText('{sq_a}'), ST_GeomFromText('{sq_b}')))""",
+             lambda v: is_number(v) and abs(abs(float(v)) - 6.0) < 1e-5)
+    h.record("boundary-of-polygon", "result",
+             f"SELECT ST_AsText(ST_Boundary(ST_GeomFromText('{sq_a}')))",
+             lambda v: v.startswith("LINESTRING"))
+    h.record("boundary-of-linestring", "result",
+             "SELECT ST_AsText(ST_Boundary(ST_GeomFromText('LINESTRING(0 0,1 1)')))",
+             lambda v: v.startswith("MULTIPOINT"))
+    h.record("pointonsurface-concave", "result",
+             f"""SELECT ST_Intersects(ST_PointOnSurface(ST_GeomFromText('{sq_a}')),
+                  ST_GeomFromText('{sq_a}'))""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("envelope-basic", "result",
+             "SELECT ST_AsText(ST_Envelope(ST_GeomFromText('POINT(1 2)')))",
+             lambda v: v.startswith("POINT (1 2"))
+    h.record("envelope-polygon", "result",
+             f"SELECT ST_Area(ST_Envelope(ST_GeomFromText('{sq_a}')))",
+             lambda v: is_number(v) and abs(abs(float(v)) - 4.0) < 1e-5)
+    h.record("exteriorring-basic", "result",
+             f"SELECT ST_AsText(ST_ExteriorRing(ST_GeomFromText('{holed}')))",
+             lambda v: v.startswith("LINESTRING"))
+    h.record("interiorringn-basic", "result",
+             f"SELECT ST_AsText(ST_InteriorRingN(ST_GeomFromText('{holed}'), 1))",
+             lambda v: v.startswith("LINESTRING"))
+    h.record("simplify-reduces-points", "result",
+             """SELECT ST_NPoints(ST_Simplify(
+                  ST_GeomFromText('LINESTRING(0 0,0.5 0.01,1 0,1.5 0.01,2 0)'), 0.1))""",
+             lambda v: v in ("2", "3"))
+    h.record("simplifypreservetopology-basic", "result",
+             f"""SELECT ST_AsText(ST_SimplifyPreserveTopology(
+                  ST_GeomFromText('{sq_a}'), 0.5))""",
+             lambda v: v.startswith("POLYGON") or v.startswith("MULTIPOLYGON"))
+    h.record("isclosed-true", "result",
+             "SELECT ST_IsClosed(ST_GeomFromText('LINESTRING(0 0,1 0,1 1,0 0)'))",
+             lambda v: v in ("true", "t", "1"))
+    h.record("isclosed-false", "result",
+             "SELECT ST_IsClosed(ST_GeomFromText('LINESTRING(0 0,1 1)'))",
+             lambda v: v in ("false", "f", "0"))
+    h.record("numinteriorrings-basic", "result",
+             f"SELECT ST_NumInteriorRings(ST_GeomFromText('{holed}'))",
+             lambda v: v == "1")
+    h.record("numpoints-linestring", "result",
+             "SELECT ST_NumPoints(ST_GeomFromText('LINESTRING(0 0,1 1,2 2)'))",
+             lambda v: v == "3")
+
     if not args.skip_fixtures:
         h.sql("DROP VIEW IF EXISTS geo_dyn_union_view")
         h.sql("DROP VIEW IF EXISTS geo_dyn_view")

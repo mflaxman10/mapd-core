@@ -5949,4 +5949,81 @@ EXTENSION_NOINLINE int32_t ST_CoordDim__GeoMultiPolygon__cpu_(GeoMultiPolygon&) 
   return 2;
 }
 
+/* OGC IsClosed / NumInteriorRings / NumPoints accessors.
+
+   Closure is checked on RAW stored coords — first==last is exact under
+   geoint compression too (compression is deterministic per coordinate),
+   so no decompression is needed. Element width is 4 bytes under
+   COMPRESSION_GEOINT32, 8 otherwise.
+*/
+
+namespace {
+DEVICE int32_t geo_coord_elem_size(const int32_t compression) {
+  return compression == COMPRESSION_GEOINT32 ? 4 : 8;
+}
+}  // namespace
+
+EXTENSION_NOINLINE bool ST_IsClosed__GeoLineString__cpu_(GeoLineString& l) {
+  const int32_t esz = geo_coord_elem_size(l.getCompression());
+  const int64_t n = l.getSize() / esz;
+  if (n < 4) {  // fewer than two points cannot be closed (open by definition)
+    return false;
+  }
+  if (esz == 4) {
+    const int32_t* c = reinterpret_cast<const int32_t*>(l.ptr);
+    return c[0] == c[n - 2] && c[1] == c[n - 1];
+  }
+  const double* c = reinterpret_cast<const double*>(l.ptr);
+  return c[0] == c[n - 2] && c[1] == c[n - 1];
+}
+
+EXTENSION_NOINLINE bool ST_IsClosed__GeoMultiLineString__cpu_(GeoMultiLineString& ml) {
+  const int32_t esz = geo_coord_elem_size(ml.getCompression());
+  const int32_t* sizes =
+      reinterpret_cast<const int32_t*>(ml.getLineStringSizes());
+  const int32_t nparts = ml.getNumLineStrings();
+  // OGC: every part must be closed
+  int64_t off = 0;
+  for (int32_t i = 0; i < nparts; ++i) {
+    const int64_t n = static_cast<int64_t>(sizes[i]) * 2;  // points -> ordinates
+    if (n < 4) {
+      return false;
+    }
+    if (esz == 4) {
+      const int32_t* c = reinterpret_cast<const int32_t*>(ml.getCoords());
+      if (!(c[off] == c[off + n - 2] && c[off + 1] == c[off + n - 1])) {
+        return false;
+      }
+    } else {
+      const double* c = reinterpret_cast<const double*>(ml.getCoords());
+      if (!(c[off] == c[off + n - 2] && c[off + 1] == c[off + n - 1])) {
+        return false;
+      }
+    }
+    off += n;
+  }
+  return nparts > 0;
+}
+
+EXTENSION_NOINLINE int32_t ST_NumInteriorRings__GeoPolygon__cpu_(GeoPolygon& p) {
+  const int32_t n = p.getNumRings();
+  return n > 0 ? n - 1 : 0;
+}
+
+EXTENSION_NOINLINE int32_t ST_NumInteriorRings__GeoMultiPolygon__cpu_(
+    GeoMultiPolygon& mp) {
+  // interior rings = total rings - one exterior ring per polygon part
+  const int32_t n = mp.getNumRings() - mp.getNumPolygons();
+  return n > 0 ? n : 0;
+}
+
+EXTENSION_NOINLINE int32_t ST_NumPoints__GeoLineString__cpu_(GeoLineString& l) {
+  return l.getSize() / geo_coord_elem_size(l.getCompression()) / 2;
+}
+
+EXTENSION_NOINLINE int32_t ST_NumPoints__GeoMultiLineString__cpu_(
+    GeoMultiLineString& ml) {
+  return ml.getCoordsSize() / geo_coord_elem_size(ml.getCompression()) / 2;
+}
+
 #endif  // #ifndef __CUDACC__

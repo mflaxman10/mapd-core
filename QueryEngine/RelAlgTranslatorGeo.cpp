@@ -321,6 +321,7 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                                         "ST_Intersection"sv,
                                         "ST_Difference"sv,
                                         "ST_Union"sv,
+                                        "ST_SymDifference"sv,
                                         "ST_Buffer"sv,
                                         "ST_ConcaveHull"sv,
                                         "ST_ConvexHull"sv)) {
@@ -1005,7 +1006,12 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
           std::vector<std::shared_ptr<Analyzer::Expr>>{geoargs.front()},
           legacy_transform_srid > 0 ? std::make_optional<int>(legacy_transform_srid)
                                     : std::nullopt)};
-    } else if (func_resolve(rex_function->getName(), "ST_ConvexHull"sv)) {
+    } else if (func_resolve(rex_function->getName(),
+                            "ST_ConvexHull"sv,
+                            "ST_Boundary"sv,
+                            "ST_PointOnSurface"sv,
+                            "ST_Envelope"sv,
+                            "ST_ExteriorRing"sv)) {
       CHECK_EQ(size_t(1), rex_function->size());
       // What geo type will the constructor return? Could be anything.
       return {translateUnaryGeoConstructor(rex_function, arg_ti, with_bounds)};
@@ -1013,8 +1019,12 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                             "ST_Intersection"sv,
                             "ST_Difference"sv,
                             "ST_Union"sv,
+                            "ST_SymDifference"sv,
                             "ST_Buffer"sv,
-                            "ST_ConcaveHull"sv)) {
+                            "ST_ConcaveHull"sv,
+                            "ST_InteriorRingN"sv,
+                            "ST_Simplify"sv,
+                            "ST_SimplifyPreserveTopology"sv)) {
       CHECK_EQ(size_t(2), rex_function->size());
       // What geo type will the constructor return? Could be anything.
       return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
@@ -1138,6 +1148,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoProjection(
                                       "ST_Intersection"sv,
                                       "ST_Difference"sv,
                                       "ST_Union"sv,
+                                      "ST_SymDifference"sv,
                                       "ST_Buffer"sv,
                                       "ST_ConcaveHull"sv,
                                       "ST_ConvexHull"sv)) {
@@ -1206,6 +1217,14 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
     op = Geospatial::GeoBase::GeoOp::kBUFFER;
   } else if (rex_function->getName() == "ST_ConcaveHull"sv) {
     op = Geospatial::GeoBase::GeoOp::kCONCAVEHULL;
+  } else if (rex_function->getName() == "ST_SymDifference"sv) {
+    op = Geospatial::GeoBase::GeoOp::kSYMDIFFERENCE;
+  } else if (rex_function->getName() == "ST_InteriorRingN"sv) {
+    op = Geospatial::GeoBase::GeoOp::kINTERIORRINGN;
+  } else if (rex_function->getName() == "ST_Simplify"sv) {
+    op = Geospatial::GeoBase::GeoOp::kSIMPLIFY;
+  } else if (rex_function->getName() == "ST_SimplifyPreserveTopology"sv) {
+    op = Geospatial::GeoBase::GeoOp::kSIMPLIFYPRESERVETOPOLOGY;
   }
 
   Analyzer::ExpressionPtrVector geoargs0{};
@@ -1216,8 +1235,12 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                    "ST_Intersection"sv,
                    "ST_Difference"sv,
                    "ST_Union"sv,
+                   "ST_SymDifference"sv,
                    "ST_Buffer"sv,
-                   "ST_ConcaveHull"sv)) {
+                   "ST_ConcaveHull"sv,
+                   "ST_InteriorRingN"sv,
+                   "ST_Simplify"sv,
+                   "ST_SimplifyPreserveTopology"sv)) {
     // First arg: geometry
     geoargs0 = translateGeoFunctionArg(rex_function->getOperand(0),
                                        arg0_ti,
@@ -1231,7 +1254,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
   if (func_resolve(rex_function->getName(),
                    "ST_Intersection"sv,
                    "ST_Difference"sv,
-                   "ST_Union"sv)) {
+                   "ST_Union"sv,
+                   "ST_SymDifference"sv)) {
     // Second arg: geometry
     geoargs1 = translateGeoFunctionArg(rex_function->getOperand(1),
                                        arg1_ti,
@@ -1245,7 +1269,12 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
       throw QueryNotSupported(rex_function->getName() +
                               " geo constructor requires arguments with matching srids");
     }
-  } else if (func_resolve(rex_function->getName(), "ST_Buffer"sv, "ST_ConcaveHull"sv)) {
+  } else if (func_resolve(rex_function->getName(),
+                            "ST_Buffer"sv,
+                            "ST_ConcaveHull"sv,
+                            "ST_InteriorRingN"sv,
+                            "ST_Simplify"sv,
+                            "ST_SimplifyPreserveTopology"sv)) {
     // Second arg: double scalar
     auto param_expr = translateScalarRex(rex_function->getOperand(1));
     arg1_ti = SQLTypeInfo(kDOUBLE, false);
@@ -1350,10 +1379,24 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoConstructor(
                           " geo constructor requires enabled GEOS support");
 #endif
   Geospatial::GeoBase::GeoOp op = Geospatial::GeoBase::GeoOp::kCONVEXHULL;
+  if (rex_function->getName() == "ST_Boundary"sv) {
+    op = Geospatial::GeoBase::GeoOp::kBOUNDARY;
+  } else if (rex_function->getName() == "ST_PointOnSurface"sv) {
+    op = Geospatial::GeoBase::GeoOp::kPOINTONSURFACE;
+  } else if (rex_function->getName() == "ST_Envelope"sv) {
+    op = Geospatial::GeoBase::GeoOp::kENVELOPE;
+  } else if (rex_function->getName() == "ST_ExteriorRing"sv) {
+    op = Geospatial::GeoBase::GeoOp::kEXTERIORRING;
+  }
 
   Analyzer::ExpressionPtrVector geoargs0{};
   SQLTypeInfo arg0_ti;
-  if (func_resolve(rex_function->getName(), "ST_ConvexHull"sv)) {
+  if (func_resolve(rex_function->getName(),
+                   "ST_ConvexHull"sv,
+                   "ST_Boundary"sv,
+                   "ST_PointOnSurface"sv,
+                   "ST_Envelope"sv,
+                   "ST_ExteriorRing"sv)) {
     // First arg: geometry
     geoargs0 = translateGeoFunctionArg(rex_function->getOperand(0),
                                        arg0_ti,

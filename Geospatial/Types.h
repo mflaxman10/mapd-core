@@ -72,7 +72,15 @@ class GeoBase {
     kCOVERS = 13,
     kCOVEREDBY = 14,
     kISSIMPLE = 15,
-    kISRING = 16
+    kISRING = 16,
+    kSYMDIFFERENCE = 17,
+    kBOUNDARY = 18,
+    kPOINTONSURFACE = 19,
+    kENVELOPE = 20,
+    kEXTERIORRING = 21,
+    kINTERIORRINGN = 22,
+    kSIMPLIFY = 23,
+    kSIMPLIFYPRESERVETOPOLOGY = 24
   };
   virtual GeoType getType() const = 0;
   const OGRGeometry* getOGRGeometry() const { return geom_; }

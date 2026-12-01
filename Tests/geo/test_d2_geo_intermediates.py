@@ -19,7 +19,10 @@ CONTROLLED ERRORS (must error cleanly, server alive):
   - ORDER BY geo: "cannot be used in an ORDER BY clause"
 
 MISSING FUNCTIONS (gap, not defect):
-  - ST_Union / ST_Collect as aggregates — "No match found"
+  - ST_Union / ST_Collect as grouped aggregates — "No match found".
+    Dissolve semantics are available since 2026-12-01 via the cursor
+    table function tf_geo_union (see test_tf_geo_union.py); the
+    grouped-aggregate syntax itself remains unsupported by design.
 
 Usage: python3 test_d2_geo_intermediates.py --port 16274 --heavysql <path>
 """

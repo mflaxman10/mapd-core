@@ -439,6 +439,15 @@ Mechanics for adding a SQL-visible system TF (worked example:
 - `T=[GeoPolygon, GeoMultiPolygon, ...]` template lists accept geo types;
   `Cursor<Column<T> x>` template cursors are valid. SQL call shape:
   `SELECT * FROM TABLE(tf_x(cursor(SELECT geom FROM t)))`.
+- Generated `gen-cpp/TableFunctionsFactory_init_*.cpp` and `_add_*.cpp`
+  TUs each #include the TF headers — EVERY function defined in a header
+  gets one definition per TU. `EXTENSION_NOINLINE` = `extern "C"` →
+  multiple-definition link failure. **Every header-defined TF must be a
+  template** (`TEMPLATE_NOINLINE`, weak/COMDAT linkage dedupes) — even
+  single-type signatures use `T=[GeoPoint]`. Concrete impls belong in a
+  .cpp compiled into `query_engine_source_files` instead.
+- `Column<GeoPoint>` elements are `Geo::Point2D` with `.x`/`.y` members —
+  no `toCoords()` (only multi-component geo elements have it).
 - Geo output sizing contract: `mgr.set_output_item_values_total_number(
   idx, total_points)` MUST be called BEFORE `mgr.set_output_row_size(n)` —
   it drives the output buffer allocation for variable-length columns.

@@ -261,8 +261,12 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoUOper(
     auto result_srid = cgen_state_->llInt(geo_expr->get_type_info().get_output_srid());
 
     static constexpr bool kNeedsGeos = true;
-    return codegenGeoConstructorCall(
-        func, kMULTIPOLYGON, kNeedsGeos, argument_list, result_srid, co);
+    return codegenGeoConstructorCall(func,
+                                     geo_expr->get_type_info().get_type(),
+                                     kNeedsGeos,
+                                     argument_list,
+                                     result_srid,
+                                     co);
   }
 
   throw std::runtime_error("Unsupported unary geo operation.");
@@ -423,8 +427,12 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoBinOper(
   auto result_srid = cgen_state_->llInt(geo_expr->get_type_info().get_output_srid());
 
   static constexpr bool kNeedsGeos = true;
-  return codegenGeoConstructorCall(
-      func, kMULTIPOLYGON, kNeedsGeos, argument_list, result_srid, co);
+  return codegenGeoConstructorCall(func,
+                                   geo_expr->get_type_info().get_type(),
+                                   kNeedsGeos,
+                                   argument_list,
+                                   result_srid,
+                                   co);
 }
 
 std::vector<llvm::Value*> CodeGenerator::codegenGeoH3Oper(
@@ -594,6 +602,15 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoConstructorCall(
        output_type == kMULTIPOLYGON);
   const bool need_poly_rings = (output_type == kMULTIPOLYGON);
 
+  // ABI vs return-shape decoupling (batch-5 type fidelity): the Geos_*
+  // runtime functions carry a FIXED C ABI with both meta output slots
+  // regardless of the declared output type — the runtime fills them per the
+  // actual WKB result type. Allocation/passing/loading/registration must
+  // therefore always cover all three slots for Geos_ funcs, while the lv
+  // subset returned downstream stays keyed off the declared output type.
+  const bool abi_meta1 = need_ring_sizes || func.rfind("Geos_", 0) == 0;
+  const bool abi_meta2 = need_poly_rings || func.rfind("Geos_", 0) == 0;
+
   // Create output buffer pointers, append pointers to output args to
   auto i8_type = get_int_type(8, cgen_state_->context_);
   auto i32_type = get_int_type(32, cgen_state_->context_);
@@ -612,12 +629,12 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoConstructorCall(
   llvm::AllocaInst* result_ring_sizes_size{};
   llvm::AllocaInst* result_poly_rings{};
   llvm::AllocaInst* result_poly_rings_size{};
-  if (need_ring_sizes) {
+  if (abi_meta1) {
     result_ring_sizes =
         cgen_state_->ir_builder_.CreateAlloca(pi32_type, nullptr, "result_ring_sizes");
     result_ring_sizes_size = cgen_state_->ir_builder_.CreateAlloca(
         i64_type, nullptr, "result_ring_sizes_size");
-    if (need_poly_rings) {
+    if (abi_meta2) {
       result_poly_rings =
           cgen_state_->ir_builder_.CreateAlloca(pi32_type, nullptr, "result_poly_rings");
       result_poly_rings_size = cgen_state_->ir_builder_.CreateAlloca(
@@ -629,10 +646,10 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoConstructorCall(
   argument_list.emplace_back(result_coords);
   argument_list.emplace_back(result_coords_size);
 
-  if (need_ring_sizes) {
+  if (abi_meta1) {
     argument_list.emplace_back(result_ring_sizes);
     argument_list.emplace_back(result_ring_sizes_size);
-    if (need_poly_rings) {
+    if (abi_meta2) {
       argument_list.emplace_back(result_poly_rings);
       argument_list.emplace_back(result_poly_rings_size);
     }
@@ -675,13 +692,13 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoConstructorCall(
   llvm::LoadInst* buf2s{};
   llvm::LoadInst* buf3{};
   llvm::LoadInst* buf3s{};
-  if (need_ring_sizes) {
+  if (abi_meta1) {
     buf2 = cgen_state_->ir_builder_.CreateLoad(
         result_ring_sizes->getType()->getPointerElementType(), result_ring_sizes);
     buf2s = cgen_state_->ir_builder_.CreateLoad(
         result_ring_sizes_size->getType()->getPointerElementType(),
         result_ring_sizes_size);
-    if (need_poly_rings) {
+    if (abi_meta2) {
       buf3 = cgen_state_->ir_builder_.CreateLoad(
           result_poly_rings->getType()->getPointerElementType(), result_poly_rings);
       buf3s = cgen_state_->ir_builder_.CreateLoad(
@@ -697,13 +714,13 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoConstructorCall(
       {cgen_state_->llInt(reinterpret_cast<int64_t>(executor())),
        cgen_state_->ir_builder_.CreatePointerCast(buf1, pi8_type)});
 
-  if (need_ring_sizes) {
+  if (abi_meta1) {
     cgen_state_->emitExternalCall(
         "register_buffer_with_executor_rsm",
         llvm::Type::getVoidTy(cgen_state_->context_),
         {cgen_state_->llInt(reinterpret_cast<int64_t>(executor())),
          cgen_state_->ir_builder_.CreatePointerCast(buf2, pi8_type)});
-    if (need_poly_rings) {
+    if (abi_meta2) {
       cgen_state_->emitExternalCall(
           "register_buffer_with_executor_rsm",
           llvm::Type::getVoidTy(cgen_state_->context_),

@@ -200,6 +200,9 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_Wkb(
         g = GEOSDifference_r(context, g1, g2);
       } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kUNION) {
         g = GEOSUnion_r(context, g1, g2);
+      } else if (static_cast<GeoBase::GeoOp>(op) ==
+                 GeoBase::GeoOp::kSYMDIFFERENCE) {
+        g = GEOSSymDifference_r(context, g1, g2);
       }
       g = postprocess(context, g);
       if (g) {
@@ -405,8 +408,35 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
 #endif
     } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kCONVEXHULL) {
       g = GEOSConvexHull_r(context, g1);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kBOUNDARY) {
+      g = GEOSBoundary_r(context, g1);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kPOINTONSURFACE) {
+      g = GEOSPointOnSurface_r(context, g1);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kENVELOPE) {
+      g = GEOSEnvelope_r(context, g1);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kEXTERIORRING) {
+      // returns a borrowed reference — clone before the owner is destroyed
+      g = GEOSGeom_clone_r(context, GEOSGetExteriorRing_r(context, g1));
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kINTERIORRINGN) {
+      // PostGIS N is 1-indexed, GEOS index is 0-based
+      g = GEOSGeom_clone_r(
+          context, GEOSGetInteriorRingN_r(context, g1, static_cast<int>(arg2) - 1));
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kSIMPLIFY) {
+      g = GEOSSimplify_r(context, g1, arg2);
+    } else if (static_cast<GeoBase::GeoOp>(op) ==
+               GeoBase::GeoOp::kSIMPLIFYPRESERVETOPOLOGY) {
+      g = GEOSTopologyPreserveSimplify_r(context, g1, arg2);
     }
-    g = postprocess(context, g);
+    // postprocess() buffers any non-POINT/POLYGON/MULTIPOLYGON result into a
+    // polygon approximation — correct for constructors declared
+    // polygon-family, wrong for ops whose whole point is a non-polygon result
+    // (Boundary -> linestring/multipoint, rings -> linestring).
+    const auto geoop = static_cast<GeoBase::GeoOp>(op);
+    if (geoop != GeoBase::GeoOp::kBOUNDARY &&
+        geoop != GeoBase::GeoOp::kEXTERIORRING &&
+        geoop != GeoBase::GeoOp::kINTERIORRINGN) {
+      g = postprocess(context, g);
+    }
     if (g) {
       size_t wkb_size = 0ULL;
       WkbUniquePtr wkb_unique_ptr(GEOSGeomToWKB_buf_r(context, g, &wkb_size));

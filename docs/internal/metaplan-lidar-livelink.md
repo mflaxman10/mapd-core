@@ -136,8 +136,12 @@ responses now echo `bbox`.
    at heavydb link). Validated live on smoke :26274 — lerc_zstd COG
    COPY imported 5,444,913 rows with correct range. Package:
    `heavyai-10.1.0dev-20261201-392be69143-lerc-ubuntu22.04-x86_64-
-   render.tar.gz` on smoke ~/heavydb/build-render/. Deploy to
-   maraathi + re-apply OK_CODECS LERC expansion pending.
+   render.tar.gz` on smoke ~/heavydb/build-render/ + s3
+   `system/heavydb-builds/`. DEPLOYED to maraathi
+   `/data/heavyai/install-lerc-20261201/` (run-heavydb.sh default
+   repointed); lerc_zstd COG live-links straight through
+   `raster/ensure` untranscoded (OK_CODECS LERC re-applied);
+   ensure_matrix 12/12 green on the new binary.
 2. ~~**Raster detect `raster_point` option**~~ — SHIPPED 2026-12-01,
    no C++ needed: `raster_point_type=POINT` + `raster_point_transform=
    WORLD` now set in `S3CopyParams` for RASTER_FILE (webserver

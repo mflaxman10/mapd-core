@@ -347,6 +347,44 @@ package commit `3b36a8e82d`. Full measured outcomes in
   (from deps image `/usr/local/mapd-deps/lib/`), wired into the run script's
   LD_LIBRARY_PATH. Maraathi: system libgeos exists, no workaround needed.
 
+## :lerc deps image + LERC-capable libtiff (2026-12-01)
+
+- `heavydb-deps-pdal284-ubuntu22.04:lerc` adds native LERC COG reads:
+  `tiff-4.7.2` rebuilt with `lerc=ON`+`libdeflate=ON` (apt
+  `liblerc-dev`/`libdeflate-dev` inside the container — it HAS net),
+  then `libLERC.a`+`libdeflate.a` objects merged into `libtiff.a` so
+  the static `-ltiff` link resolves Lerc/deflate syms. libgdal.a is
+  the STOCK build-off copy — do NOT build gdal with
+  `GDAL_USE_TIFF_INTERNAL=ON`: internal tiff+geotiff symbols collide
+  with mapd-deps `libgeotiff.a`/`libtiff.a` at heavydb link
+  (multiple-definition `_TIFF*`/`GTIF*`). GDal-side LERC alone can't
+  decode GTiff LERC anyway — the codec lives in libtiff.
+- Build with `IMAGE=heavydb-deps-pdal284-ubuntu22.04:lerc bash
+  ~/build-geo-literal.sh` (IMAGE now env-overridable). Package landed
+  as `heavyai-...-392be69143-lerc-ubuntu22.04-x86_64-render.tar.gz`,
+  uploaded to s3 `system/heavydb-builds/` and deployed at maraathi
+  `/data/heavyai/install-lerc-20261201/` (run-heavydb.sh default).
+- Backup copies inside image: `/tmp/libgdal.a.nolerc`,
+  `/tmp/libtiff.a.orig`, `/tmp/libtiff-lerc.a.keep` (lerc2 container
+  layer — gone after rm; rebuild from build-lerc.sh history if lost).
+- **Test-instance port discipline**: heavydb binds FOUR ports —
+  `--port`, `--http-port`, `--http-binary-port` (6276), `--calcite-port`
+  (6279). The other session's instances hold 6276/6279 defaults, so a
+  test instance needs all four overridden (used :26274/26276/26278/
+  26279). "another HeavyDB server instance is already using data
+  directory" after a crash = stale `heavydb_pid.lck`/`lockfiles/` in
+  the data dir — delete and relaunch. `--allowed-import-paths` must
+  whitelist local COPY sources.
+- **Parallel builds race the same `build-render` dir + shared log** —
+  check `pgrep -af build-geo-literal` before launching; a foreign
+  build's dev.sh rewrites `logs/heavydb.log` mid-link and produces
+  phantom failures.
+- **maraathi `firescore-api/api.py` was clobbered back to
+  pre-hardening once (2026-12-01 ~06:57)** — another process/session
+  rewrote it. Full snapshots exist as `api.py.bak-*`; `bak-pre-lerc`
+  is the last complete state (restore + re-apply leaf-dedup and
+  OK_CODECS-LERC if it recurs).
+
 ## Maraathi GPU facts (2026-11-30)
 
 - NVML is broken box-wide (kmod 595.84 vs userspace 595.99 — driver updated

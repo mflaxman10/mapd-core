@@ -49,6 +49,18 @@ def main():
         if ok:
             green += 1
 
+    # --- Registration smoke: each TF name must RESOLVE before arg checks.
+    # Discriminator (learned 2026-12-01): garbage args on a registered name
+    # yield "Cannot apply ... Supported form(s)"; an unregistered name
+    # yields "No match found for function signature" — e.g. a TF dropped
+    # by whitelisted_table_functions[] in TableFunctionsFactory.cpp.
+    TFS = ["tf_geo_union", "tf_geo_collect", "tf_geo_makeline",
+           "tf_geo_makeline_ordered", "tf_geo_dump", "tf_geo_geometryn"]
+    for fn in TFS:
+        r = run_sql(a.heavysql, a.port,
+                    f"SELECT * FROM TABLE({fn}(1));", a.db)
+        probe(f"registered-{fn}", "No match found" not in r, r[:50])
+
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS u_t;", a.db)
     run_sql(a.heavysql, a.port,
             "CREATE TABLE u_t (geom GEOMETRY(POLYGON,4326), grp INTEGER);", a.db)

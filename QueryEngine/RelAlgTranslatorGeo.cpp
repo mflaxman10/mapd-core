@@ -1337,9 +1337,29 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
 
   // Record the optional transform request that can be sent by an ecompassing TRANSFORM
   auto srid = ti.get_output_srid();
-  // Build the typeinfo of the constructed geometry
+  // Build the typeinfo of the constructed geometry. Output type fidelity
+  // (batch-5): affine/grid/simplify ops preserve the input type exactly;
+  // InteriorRingN yields LINESTRING. Exception: POINT inputs stay
+  // MULTIPOLYGON-declared because fromWkb still polygon-ifies point results
+  // (the static-type system's degenerate-result accommodation). Set ops and
+  // the buffer family keep MULTIPOLYGON — their output type is input-dependent.
   SQLTypeInfo arg_ti = arg0_ti;
   arg_ti.set_type(kMULTIPOLYGON);
+  if (func_resolve(rex_function->getName(),
+                   "ST_Rotate"sv,
+                   "ST_SnapToGrid"sv,
+                   "ST_Expand"sv,
+                   "ST_Translate"sv,
+                   "ST_Scale"sv,
+                   "ST_Affine"sv,
+                   "ST_Simplify"sv,
+                   "ST_SimplifyPreserveTopology"sv)) {
+    if (arg0_ti.get_type() != kPOINT) {
+      arg_ti.set_type(arg0_ti.get_type());
+    }
+  } else if (func_resolve(rex_function->getName(), "ST_InteriorRingN"sv)) {
+    arg_ti.set_type(kLINESTRING);
+  }
   arg_ti.set_subtype(kGEOMETRY);
   arg_ti.set_compression(kENCODING_NONE);  // Constructed geometries are not compressed
   arg_ti.set_comp_param(0);
@@ -1476,9 +1496,15 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoConstructor(
 
   // Record the optional transform request that can be sent by an ecompassing TRANSFORM
   auto srid = ti.get_output_srid();
-  // Build the typeinfo of the constructed geometry
+  // Build the typeinfo of the constructed geometry. Output type fidelity
+  // (batch-5): ExteriorRing yields LINESTRING exactly. Boundary is
+  // input-type-dependent and PointOnSurface/Envelope degenerate per input,
+  // so they keep the MULTIPOLYGON accommodation for now.
   SQLTypeInfo arg_ti = arg0_ti;
   arg_ti.set_type(kMULTIPOLYGON);
+  if (rex_function->getName() == "ST_ExteriorRing"sv) {
+    arg_ti.set_type(kLINESTRING);
+  }
   arg_ti.set_subtype(kGEOMETRY);
   arg_ti.set_compression(kENCODING_NONE);  // Constructed geometries are not compressed
   arg_ti.set_comp_param(0);
@@ -2115,7 +2141,13 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
                              func_resolve(function_name, "ST_cContains"sv);
     bool supported = false;
     if (is_intersects) {
-      supported = true;  // full 6-type matrix implemented
+      // DISABLED 2026-12-01: the batch-4 kernels are logically correct but
+      // crash the server in GPU codegen (ptx_to_cubin CUDA error 300,
+      // invalid source) — root cause not yet isolated. Distance over the
+      // same type pairs GPU-compiles fine, so the defect is specific to the
+      // intersects kernel bitcode. Keeping the controlled error until the
+      // GPU path is fixed; kernels remain in ExtensionFunctionsGeo.hpp.
+      supported = false;
     } else if (is_contains) {
       const bool container_is_poly = arg0_ti.get_type() == kPOLYGON ||
                                      arg0_ti.get_type() == kMULTIPOLYGON;

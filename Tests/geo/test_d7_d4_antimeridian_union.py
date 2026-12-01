@@ -110,6 +110,38 @@ def main():
     except (ValueError, IndexError):
         probe("d7-h3-crossing-lat-tight", False, f"parse: {r[:80]}")
 
+    # equator/poles: lat has no seam — crossing the equator must be a
+    # normal tight bbox; extreme-lat cells may legitimately span wide lon.
+    sql = ("SELECT H3_CellXMin(H3_LonLatToCell(-118.0, 0.0, 5)), "
+           "H3_CellXMax(H3_LonLatToCell(-118.0, 0.0, 5)), "
+           "H3_CellYMin(H3_LonLatToCell(-118.0, 0.0, 5)), "
+           "H3_CellYMax(H3_LonLatToCell(-118.0, 0.0, 5));")
+    r = run_sql(a.heavysql, a.port, sql, a.db)
+    try:
+        p4 = [float(v) for v in r.split("|")]
+        xmin, xmax, ymin, ymax = p4
+        spans_eq = ymin < 0.0 < ymax
+        tight = 0 < (xmax - xmin) < 5.0 and 0 < (ymax - ymin) < 5.0
+        probe("d7-h3-equator-spanning", spans_eq and tight,
+              f"lon=[{xmin:.4f},{xmax:.4f}] lat=[{ymin:.4f},{ymax:.4f}]")
+    except (ValueError, IndexError):
+        probe("d7-h3-equator-spanning", False, f"parse: {r[:80]}")
+
+    # polar cells: whatever they return must satisfy 0 < span <= 360 and
+    # ymin < ymax — no crash, no inversion.
+    sql = ("SELECT H3_CellXMin(H3_LonLatToCell(0.0, 89.0, 3)), "
+           "H3_CellXMax(H3_LonLatToCell(0.0, 89.0, 3)), "
+           "H3_CellYMin(H3_LonLatToCell(0.0, 89.0, 3)), "
+           "H3_CellYMax(H3_LonLatToCell(0.0, 89.0, 3));")
+    r = run_sql(a.heavysql, a.port, sql, a.db)
+    try:
+        p4 = [float(v) for v in r.split("|")]
+        ok = p4[0] <= p4[1] and p4[2] < p4[3] and p4[3] <= 90.0
+        probe("d7-h3-polar-cell-sane", ok,
+              f"lon=[{p4[0]:.3f},{p4[1]:.3f}] lat=[{p4[2]:.3f},{p4[3]:.3f}]")
+    except (ValueError, IndexError):
+        probe("d7-h3-polar-cell-sane", False, f"parse: {r[:80]}")
+
     # ---- D4 probes -----------------------------------------------------
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS d4ha;", a.db)
     run_sql(a.heavysql, a.port, "CREATE TABLE d4ha (lon DOUBLE, lat DOUBLE);", a.db)

@@ -422,3 +422,51 @@ tree, `~/build-geo-literal.sh`, package via
 `install-geo-literal-package.sh`, then the standard maraathi install.
 Smoke host was unreachable 2026-11-30 (ssh timeout at 54.81.154.196) —
 retry when it returns.
+
+## Table-function + GEOS-linkage rules (tf_geo_union, 2026-12-01)
+
+Mechanics for adding a SQL-visible system TF (worked example:
+`QueryEngine/TableFunctions/SystemFunctions/GeoSetOpsTableFunctions.hpp`,
+`tf_geo_union` — aggregate-style ST_Union over geo columns):
+
+- Registration = `UDTF:` annotation comment in a header appended to
+  `TABLE_FUNCTION_HEADERS` in `QueryEngine/CMakeLists.txt` (system TFs
+  gated by `ENABLE_SYSTEM_TFS`; `TestFunctions/` headers are test-only).
+- Name/suffix conventions: `foo__cpu_` = concrete CPU impl
+  (EXTENSION_NOINLINE); `foo__cpu_template` = CPU template
+  (TEMPLATE_NOINLINE); `__generic_cpu_template` = both-ends generic.
+  SQL-visible name is the stem (`tf_geo_union`).
+- `T=[GeoPolygon, GeoMultiPolygon, ...]` template lists accept geo types;
+  `Cursor<Column<T> x>` template cursors are valid. SQL call shape:
+  `SELECT * FROM TABLE(tf_x(cursor(SELECT geom FROM t)))`.
+- Geo output sizing contract: `mgr.set_output_item_values_total_number(
+  idx, total_points)` MUST be called BEFORE `mgr.set_output_row_size(n)` —
+  it drives the output buffer allocation for variable-length columns.
+- Input element access: `col[i]` yields the `Geo::` element
+  (`Geo::Polygon` 2-level toCoords, `Geo::MultiPolygon` 3-level);
+  output `col[i].fromCoords(coords)` returns `FlatBufferManager::Status`
+  — check it (`!= Success` -> `mgr.ERROR_MESSAGE("..." + ::toString(status))`).
+  Null rows: `col.isNull(i)` in, `col.setNull(i)` out.
+- Generated `gen-cpp/TableFunctionsFactory_init_cpu_*.cpp` TUs are
+  compiled+linked into the binary — native C++, NOT JIT bitcode. A TF
+  that calls an unlinked library fails at heavydb/initheavy link time.
+
+GEOS linkage model — do NOT `#include <geos_c.h>` and call directly:
+
+- `libgeos_c` is NEVER linked into the binary and NOT bundled in
+  packages — it's an optional runtime dep, system-installed on target.
+- `GeosRuntime.cpp` compiles to `GeosRuntime.bc` (JIT); the executor
+  resolves GEOS symbols after `getPermanentLibrary()` loads the DSO
+  globally. `Geospatial/GeosValidation.cpp` dlopens it lazily (RTLD_LOCAL)
+  with its own pfn table.
+- Native TF/host code must follow the same contract: `dlsym(RTLD_DEFAULT,
+  sym)` first (works once the JIT has loaded GEOS), else
+  `dlopen(g_libgeos_so_filename->c_str(), RTLD_NOW|RTLD_GLOBAL)` — that
+  extern lives in GeosValidation.cpp. Resolve all needed symbols once
+  under `std::call_once`; return a controlled ERROR_MESSAGE when GEOS
+  is unavailable. Canonical implementation: `geos_api()` in
+  GeoSetOpsTableFunctions.hpp.
+- C API naming trap: it's `GEOSGeom_getCoordSeq_r`, NOT
+  `GEOSGeomGetCoordSeq_r` (the `Get` family is inconsistent).
+- `GEOSUnaryUnion_r(ctx, collection)` does NOT consume its argument —
+  destroy the collection after; the returned geometry is separately owned.

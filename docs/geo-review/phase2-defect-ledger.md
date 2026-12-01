@@ -563,7 +563,7 @@ nested constructors, controlled group-by-geometry error, and server liveness.
 
 ## D7/D10/D4/D11 batch (2026-11-30 late session) — parallel execution results
 
-### D7 — FIX IMPLEMENTED, build-validation BLOCKED on smoke host outage
+### D7 — RESOLVED, deployed to production (2026-12-01)
 Root cause confirmed by live probe on maraathi staging: H3 crossing cell at
 (179.9, 0) res 3 returned `xmin=-179.955 xmax=+179.840` — a naive span of
 359.8 degrees for a cell truly ~1 degree wide. S2 same shape. A5 worse:
@@ -585,15 +585,15 @@ it, silent breakage. Conservative clamp is the only zero-consumer-change
 correct option.
 
 Harness: `Tests/geo/test_d7_d4_antimeridian_union.py` — validated RED on the
-pre-fix binary (exactly the 3 antimeridian probes fail, all controls pass),
-so it will flip GREEN when the fix binary is validated. 7/10 on staging
-pre-fix, expected 10/10 post-fix.
+pre-fix binary (exactly the 3 antimeridian probes fail, all controls pass).
 
-**BLOCKER**: smoke host (54.81.154.196) is unreachable — 100% packet loss,
-instance appears stopped. The bitcode rebuild requires it (maraathi has no
-deps build image). When smoke returns: incremental build (~5min), restart
-isolated instance, run harness — expect 10/10 — then staging + production
-deploy decision.
+**Validation chain (all green)**: correctly-RED 7/10 pre-fix → rebuilt on
+build host `3.93.54.114` (firescore_keypair; `heavydb-geo-literal-src` tree,
+3.5 min incremental) → 12/12 on isolated test instance → deployed to
+maraathi production as `install-geofix-20261201` (commit `392be69143`) →
+**12/12 D7/D4 + 11/11 D2 + 44/44 geo-literal matrix on production**.
+Harness additionally pins equator-spanning and polar cells (no lat seam,
+polar cells legitimately wide in lon).
 
 ### D10 — RESOLVED by probe: noise is real but impact is nil
 The boot noise is calcite-side (`ExtensionFunctionSignatureParser` in Java,

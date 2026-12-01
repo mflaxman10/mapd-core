@@ -362,9 +362,17 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoBinOper(
              geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kINTERIORRINGN ||
              geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kSIMPLIFY ||
              geo_expr->getOp() ==
-                 Geospatial::GeoBase::GeoOp::kSIMPLIFYPRESERVETOPOLOGY) {
+                 Geospatial::GeoBase::GeoOp::kSIMPLIFYPRESERVETOPOLOGY ||
+             geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kROTATE ||
+             geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kSNAPTOGRID ||
+             geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kEXPAND) {
     // Extra argument in this case is double
     func += "_double"s;
+  } else if (geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kTRANSLATE ||
+             geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kSCALE) {
+    // Two double scalar args, packed into args1 by the translator — they
+    // codegen as consecutive doubles matching the runtime ABI.
+    func += "_double_double"s;
   } else if (geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kCONCAVEHULL) {
 #if (GEOS_VERSION_MAJOR > 3) || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 11)
     // Extra argument in this case is double

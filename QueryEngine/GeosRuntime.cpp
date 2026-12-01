@@ -8,6 +8,7 @@
 #ifndef __CUDACC__
 
 #include <cstdarg>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 
@@ -337,6 +338,95 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_Wkb_Predicate(
 #endif
 }
 
+namespace {
+
+// Affine/snap coordinate transforms ride GEOSGeom_transformXY (GEOS 3.11+).
+// The callbacks return 1 on success per the GEOS API contract.
+
+struct AffineParams {
+  double a, b, c, d;
+};
+
+int transform_rotate_cb(double* x, double* y, void* userdata) {
+  const auto* p = static_cast<const AffineParams*>(userdata);
+  const double inx = *x, iny = *y;
+  *x = inx * p->a - iny * p->b;
+  *y = inx * p->b + iny * p->a;
+  return 1;
+}
+
+int transform_translate_scale_cb(double* x, double* y, void* userdata) {
+  const auto* p = static_cast<const AffineParams*>(userdata);
+  *x = *x * p->a + p->c;
+  *y = *y * p->b + p->d;
+  return 1;
+}
+
+int transform_snap_cb(double* x, double* y, void* userdata) {
+  const auto* p = static_cast<const AffineParams*>(userdata);
+  *x = std::round(*x / p->a) * p->a;
+  *y = std::round(*y / p->a) * p->a;
+  return 1;
+}
+
+// ops that preserve the input geometry type (affine transforms, snap) — or
+// yield non-polygon types by design (boundary, rings) — must not pass through
+// postprocess(), which buffers non-polygon results into polygon approximations
+bool op_bypasses_postprocess(const int op) {
+  const auto geoop = static_cast<GeoBase::GeoOp>(op);
+  switch (geoop) {
+    case GeoBase::GeoOp::kBOUNDARY:
+    case GeoBase::GeoOp::kEXTERIORRING:
+    case GeoBase::GeoOp::kINTERIORRINGN:
+    case GeoBase::GeoOp::kROTATE:
+    case GeoBase::GeoOp::kSNAPTOGRID:
+    case GeoBase::GeoOp::kTRANSLATE:
+    case GeoBase::GeoOp::kSCALE:
+      return true;
+    default:
+      return false;
+  }
+}
+
+GEOSGeometry* make_expanded_envelope(GEOSContextHandle_t context,
+                                     const GEOSGeometry* g1,
+                                     const double delta) {
+  double xmin = 0.0, ymin = 0.0, xmax = 0.0, ymax = 0.0;
+  if (!GEOSGeom_getXMin_r(context, g1, &xmin) ||
+      !GEOSGeom_getXMax_r(context, g1, &xmax) ||
+      !GEOSGeom_getYMin_r(context, g1, &ymin) ||
+      !GEOSGeom_getYMax_r(context, g1, &ymax)) {
+    return nullptr;
+  }
+  xmin -= delta;
+  xmax += delta;
+  ymin -= delta;
+  ymax += delta;
+  try {
+    auto* cs = GEOSCoordSeq_create_r(context, 5, 2);
+    if (!cs) {
+      return nullptr;
+    }
+    const double xs[5] = {xmin, xmax, xmax, xmin, xmin};
+    const double ys[5] = {ymin, ymin, ymax, ymax, ymin};
+    for (int i = 0; i < 5; ++i) {
+      GEOSCoordSeq_setX_r(context, cs, i, xs[i]);
+      GEOSCoordSeq_setY_r(context, cs, i, ys[i]);
+    }
+    auto* ring = GEOSGeom_createLinearRing_r(context, cs);
+    if (!ring) {
+      return nullptr;
+    }
+    return GEOSGeom_createPolygon_r(context, ring, nullptr, 0);
+  } catch (...) {
+    // createLinearRing can throw GEOSException for degenerate boxes
+    // (negative deltas past collapse); treat as null result.
+    return nullptr;
+  }
+}
+
+}  // namespace
+
 extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
     int op,
     int arg1_type,
@@ -426,15 +516,26 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
     } else if (static_cast<GeoBase::GeoOp>(op) ==
                GeoBase::GeoOp::kSIMPLIFYPRESERVETOPOLOGY) {
       g = GEOSTopologyPreserveSimplify_r(context, g1, arg2);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kROTATE) {
+      // counterclockwise rotation about the origin, radians (PostGIS-aligned)
+      AffineParams p{std::cos(arg2), std::sin(arg2), 0.0, 0.0};
+      g = GEOSGeom_transformXY_r(context, g1, transform_rotate_cb, &p);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kSNAPTOGRID) {
+      if (arg2 == 0.0) {
+        g = GEOSGeom_clone_r(context, g1);
+      } else {
+        AffineParams p{arg2, 0.0, 0.0, 0.0};
+        g = GEOSGeom_transformXY_r(context, g1, transform_snap_cb, &p);
+      }
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kEXPAND) {
+      g = make_expanded_envelope(context, g1, arg2);
     }
     // postprocess() buffers any non-POINT/POLYGON/MULTIPOLYGON result into a
     // polygon approximation — correct for constructors declared
-    // polygon-family, wrong for ops whose whole point is a non-polygon result
-    // (Boundary -> linestring/multipoint, rings -> linestring).
-    const auto geoop = static_cast<GeoBase::GeoOp>(op);
-    if (geoop != GeoBase::GeoOp::kBOUNDARY &&
-        geoop != GeoBase::GeoOp::kEXTERIORRING &&
-        geoop != GeoBase::GeoOp::kINTERIORRINGN) {
+    // polygon-family, wrong for ops whose whole point is a non-polygon or
+    // type-preserving result (Boundary -> linestring/multipoint, rings ->
+    // linestring, affine transforms preserve the input type).
+    if (!op_bypasses_postprocess(op)) {
       g = postprocess(context, g);
     }
     if (g) {
@@ -454,6 +555,91 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
                          /* result_srid_in = */ arg1_srid_out,
                          result_srid_out,
                          best_planar_srid_ptr);
+      }
+      GEOSGeom_destroy_r(context, g);
+    }
+    GEOSGeom_destroy_r(context, g1);
+  }
+  destroy_context(context);
+  return status;
+#else
+  return false;
+#endif
+}
+
+extern "C" RUNTIME_EXPORT bool Geos_Wkb_double_double(
+    int op,
+    int arg1_type,
+    int8_t* arg1_coords,
+    int64_t arg1_coords_size,
+    int32_t* arg1_meta1,
+    int64_t arg1_meta1_size,
+    int32_t* arg1_meta2,
+    int64_t arg1_meta2_size,
+    int32_t arg1_ic,
+    int32_t arg1_srid_in,
+    int32_t arg1_srid_out,
+    double arg2,
+    double arg3,
+    int* result_type,
+    int8_t** result_coords,
+    int64_t* result_coords_size,
+    int32_t** result_meta1,
+    int64_t* result_meta1_size,
+    int32_t** result_meta2,
+    int64_t* result_meta2_size,
+    int32_t result_srid_out) {
+#ifndef __CUDACC__
+  size_t wkb_size{};
+  WkbUniquePtr wkb_ptr(toWkb(&wkb_size,
+                             arg1_type,
+                             arg1_coords,
+                             arg1_coords_size,
+                             arg1_meta1,
+                             arg1_meta1_size,
+                             arg1_meta2,
+                             arg1_meta2_size,
+                             arg1_ic,
+                             arg1_srid_in,
+                             arg1_srid_out,
+                             nullptr));
+  if (!wkb_ptr) {
+    return false;
+  }
+  auto status = false;
+  auto context = create_context();
+  if (!context) {
+    return status;
+  }
+  auto* g1 = GEOSGeomFromWKB_buf_r(context, wkb_ptr.get(), wkb_size);
+  if (g1) {
+    GEOSGeometry* g = nullptr;
+    if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kTRANSLATE) {
+      AffineParams p{1.0, 1.0, arg2, arg3};
+      g = GEOSGeom_transformXY_r(context, g1, transform_translate_scale_cb, &p);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kSCALE) {
+      AffineParams p{arg2, arg3, 0.0, 0.0};
+      g = GEOSGeom_transformXY_r(context, g1, transform_translate_scale_cb, &p);
+    }
+    if (!op_bypasses_postprocess(op)) {
+      g = postprocess(context, g);
+    }
+    if (g) {
+      size_t wkb_size = 0ULL;
+      WkbUniquePtr wkb_unique_ptr(GEOSGeomToWKB_buf_r(context, g, &wkb_size));
+      if (wkb_unique_ptr.get() && wkb_size) {
+        status = fromWkb(wkb_unique_ptr.get(),
+                         wkb_size,
+                         result_type,
+                         result_coords,
+                         result_coords_size,
+                         result_meta1,
+                         result_meta1_size,
+                         result_meta2,
+                         result_meta2_size,
+                         /* result_srid_in = */ arg1_srid_out,
+                         result_srid_out,
+                         nullptr);
       }
       GEOSGeom_destroy_r(context, g);
     }

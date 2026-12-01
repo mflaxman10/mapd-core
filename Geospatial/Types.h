@@ -80,7 +80,12 @@ class GeoBase {
     kEXTERIORRING = 21,
     kINTERIORRINGN = 22,
     kSIMPLIFY = 23,
-    kSIMPLIFYPRESERVETOPOLOGY = 24
+    kSIMPLIFYPRESERVETOPOLOGY = 24,
+    kROTATE = 25,
+    kSNAPTOGRID = 26,
+    kEXPAND = 27,
+    kTRANSLATE = 28,
+    kSCALE = 29
   };
   virtual GeoType getType() const = 0;
   const OGRGeometry* getOGRGeometry() const { return geom_; }

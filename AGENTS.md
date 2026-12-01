@@ -243,6 +243,17 @@ separators; heavysql splits input on newlines not semicolons.
 
 ## Smoke-host instance management — traps that cost a full debugging day (2026-11-30)
 
+- **Co-tenancy port map (2026-12-01)**: the host runs parallel test instances
+  (geo-literal on `/tmp/hdbtest-data`, splat-fdw on `splat-fdw-data`). Every
+  heavydb binds FOUR listeners — thrift `--port`, `--http-port`,
+  `--http-binary-port` (default 6276), and its spawned calcite child on
+  `--calcite-port` (default 6279). Two instances on default flags collide on
+  BOTH 6276 and 6279; the calcite collision kills the survivor's planner
+  socket → `socket open() error: Connection refused` → SIGABRT (the "silent
+  calcite death" of issue #4). `run-geo-literal-instance.sh` now uses
+  16274/16276/16278/16279; splat-fdw uses defaults + 16474/16478. Residual:
+  their deploy does `pgrep -x heavydb | xargs -r kill` host-wide — kills our
+  instance regardless of ports; needs scoped kills on their side.
 - **ssh strips the JSON quotes in `--allowed-import-paths=["/tmp"]`** when the
   command passes through ssh→bash→setsid layers — heavydb then dies instantly
   at startup with "Configuration value malformed". Every silent instance

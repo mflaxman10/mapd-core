@@ -86,12 +86,15 @@ responses now echo `bbox`.
    parquet with a colliding `.schema.json` sidecar loads 3 recs
    (was "magic bytes not found in footer"). `ensure_matrix.py` case 6
    flipped red→green: **12/12**.
-3. **Checksum-tolerant importer** (optional — Phase 3 material).
-   heavydb's s3 fetch validates checksums; boto3 ≥1.36 stamps CRC32
-   by default. Either accept checksum metadata or skip validation when
-   `x-amz-checksum-*` is present but `when_required` — tracked as an
-   upstream hardening item, the client-side `when_required` workaround
-   is already cheap.
+3. **Checksum-tolerant importer** — **SHIPPED** (`a3e178bb85` on
+   `production-lineage`, deployed as `install-checksum-20261201`).
+   aws-sdk-cpp 1.11.517 exposes `checksumConfig.requestChecksumCalculation`
+   / `responseChecksumValidation` on `ClientConfiguration`; setting both
+   to `WHEN_REQUIRED` in `get_s3_client_config` (S3Utils.cpp) stops the
+   "Response checksums mismatch" rejection of boto3 ≥1.36 CRC32-stamped
+   objects. Verified live: `ChecksumAlgorithm=CRC32` put + webserver
+   import → 2,367,697 rows. The client-side `when_required` workaround
+   stays as belt-and-suspenders.
 
 ## Phase 2 — capability gaps in the lidar gate
 

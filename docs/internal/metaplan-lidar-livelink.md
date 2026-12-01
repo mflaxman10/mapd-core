@@ -112,7 +112,7 @@ responses now echo `bbox`.
 
 ## Phase 3 — upstream / ecosystem
 
-1. **Rebuild heavydb's bundled GDAL with LERC** — CONFIRMED needed
+1. ~~**Rebuild heavydb's bundled GDAL with LERC**~~ — CONFIRMED needed
    2026-12-01 (a valid lerc_zstd COG fails `/vsis3/` open on the
    deployed build while its DEFLATE transcode opens fine). The deps
    image `heavydb-deps-pdal284-ubuntu22.04` ships `build-off` libgdal
@@ -127,6 +127,17 @@ responses now echo `bbox`.
    `:lerc` deps tag, (f) heavydb rebuild via build-geo-literal.sh,
    (g) validate lerc FT on smoke :16274, then drop the transcode hop
    (re-apply the reverted OK_CODECS expansion in api.py).
+   UPDATE 2026-12-01: recipe executed in full — built deps image
+   `heavydb-deps-pdal284-ubuntu22.04:lerc` (libtiff-4.7.2 rebuilt
+   `lerc=ON`+`libdeflate=ON`, libLERC.a/libdeflate.a objects merged
+   into libtiff.a so static `-ltiff` link resolves; libgdal.a left
+   stock — GDAL_USE_TIFF_INTERNAL=ON was tried first and REJECTED:
+   internal tiff/geotiff symbols collided with mapd-deps libgeotiff.a
+   at heavydb link). Validated live on smoke :26274 — lerc_zstd COG
+   COPY imported 5,444,913 rows with correct range. Package:
+   `heavyai-10.1.0dev-20261201-392be69143-lerc-ubuntu22.04-x86_64-
+   render.tar.gz` on smoke ~/heavydb/build-render/. Deploy to
+   maraathi + re-apply OK_CODECS LERC expansion pending.
 2. ~~**Raster detect `raster_point` option**~~ — SHIPPED 2026-12-01,
    no C++ needed: `raster_point_type=POINT` + `raster_point_transform=
    WORLD` now set in `S3CopyParams` for RASTER_FILE (webserver

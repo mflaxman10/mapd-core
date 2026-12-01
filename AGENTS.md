@@ -3,6 +3,30 @@
 Operational knowledge for this fork. Read before touching raster/geo import
 paths or deploying to heavydb-smoke / maraathi.
 
+## Smoke host access — IP MOVES, do not assume the doc's IP
+
+- AWS instance `heavydb-smoke` (`i-0e6b811f6dd4a5b0e`, c7i.4xlarge,
+  us-east-1, acct 474668419463). **Public IP is reassigned on every
+  stop/start — it is NOT an Elastic IP.** It was 54.81.154.196, then a
+  2026-11-26 relaunch moved it to **3.93.54.114** and switched the
+  authorized keypair to `~/.ssh/firescore_keypair.pem` (id_ed25519
+  rejected). A "smoke host down" SSH timeout means **the IP moved** —
+  `aws ec2 describe-instances --region us-east-1 --filters
+  "Name=tag:Name,Values=heavydb-smoke"` for the current PublicIpAddress
+  before anything else. `~/.ssh/config` maps the bare IP → ubuntu +
+  firescore_keypair.pem.
+- The `production-lineage` build tree is
+  `~/heavydb-geo-literal-src` on branch `geo-literal-test` (NOT
+  `~/heavydb` — that's the NVIDIA/H3 lineage tree). Build via
+  `~/build-geo-literal.sh` (docker, deps image
+  heavydb-deps-pdal284-ubuntu22.04) → `~/heavydb/build-render`;
+  incremental ~4min for small C++ changes; `progress.json` +
+  `build-geo-literal.log` report state.
+- Porting a commit from this repo: `git format-patch` + scp + `git am`
+  on the box — the trees' parquet/archive files were byte-identical to
+  production-lineage base `5db92ab297` on 2026-12-01, so patches apply
+  clean. (`be07d9beb0` landed as `392be6914` there.)
+
 ## Fork divergence — critical
 
 - The heavydb-smoke host tree (`~/heavydb`) is the **NVIDIA/H3 lineage**;

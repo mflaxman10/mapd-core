@@ -467,6 +467,25 @@ Mechanics for adding a SQL-visible system TF (worked example:
 `QueryEngine/TableFunctions/SystemFunctions/GeoSetOpsTableFunctions.hpp`,
 `tf_geo_union` — aggregate-style ST_Union over geo columns):
 
+- **THE WHITELIST GATE (cost a full validation cycle 2026-12-01)**:
+  registration is THREE steps, not two. `UDTF:` annotation +
+  `TABLE_FUNCTION_HEADERS` gets the generated add() calls compiled —
+  but `TableFunctionsFactory::add()` then **silently drops any
+  compile-time TF whose stem name is absent from
+  `whitelisted_table_functions[]`** in
+  `QueryEngine/TableFunctions/TableFunctionsFactory.cpp` (~line 353).
+  The list is alphabetical with a compile-time sorted+distinct
+  `static_assert` — insert names in sorted position or the build fails.
+  Symptom of a missing whitelist entry: generated `gen-cpp/add_*.cpp`
+  contains the `add()` call, the binary carries the symbols, the
+  calcite push reports no error — yet the function returns
+  `No match found for function signature` alongside a whitelist member
+  that resolves with `Cannot apply ... Supported form(s)`. `ct_` test
+  TFs are never whitelisted — they only resolve when
+  `g_enable_dev_table_functions` is set (dev/test instances).
+- **TF output column names must not be SQL reserved words** — `ln`
+  (natural log) broke `t(pt,ln,py)` aliases with `Encountered 'ln'`.
+  Use distinctive names (`pts`/`lns`/`polys`).
 - Registration = `UDTF:` annotation comment in a header appended to
   `TABLE_FUNCTION_HEADERS` in `QueryEngine/CMakeLists.txt` (system TFs
   gated by `ENABLE_SYSTEM_TFS`; `TestFunctions/` headers are test-only).

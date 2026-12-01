@@ -329,7 +329,8 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                                         "ST_SnapToGrid"sv,
                                         "ST_Expand"sv,
                                         "ST_Translate"sv,
-                                        "ST_Scale"sv)) {
+                                        "ST_Scale"sv,
+                                        "ST_Affine"sv)) {
         // TODO: the design of geo operators currently doesn't allow input srid overrides.
         // For example, in case of ST_Area(ST_Transform(ST_Buffer(geo_column,0), 900913))
         // we can ask geos runtime to transform ST_Buffer's output from 4326 to 900913,
@@ -1041,6 +1042,9 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                             "ST_Scale"sv)) {
       CHECK_EQ(size_t(3), rex_function->size());
       return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
+    } else if (func_resolve(rex_function->getName(), "ST_Affine"sv)) {
+      CHECK_EQ(size_t(7), rex_function->size());
+      return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
     } else if (func_resolve(rex_function->getName(),
                             "ST_IsEmpty"sv,
                             "ST_IsValid"sv,
@@ -1169,7 +1173,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoProjection(
                                       "ST_SnapToGrid"sv,
                                       "ST_Expand"sv,
                                       "ST_Translate"sv,
-                                      "ST_Scale"sv)) {
+                                      "ST_Scale"sv,
+                                      "ST_Affine"sv)) {
       // Allow projection of gdal-transformed geos outputs
       allow_gdal_transform = true;
     }
@@ -1253,6 +1258,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
     op = Geospatial::GeoBase::GeoOp::kTRANSLATE;
   } else if (rex_function->getName() == "ST_Scale"sv) {
     op = Geospatial::GeoBase::GeoOp::kSCALE;
+  } else if (rex_function->getName() == "ST_Affine"sv) {
+    op = Geospatial::GeoBase::GeoOp::kAFFINE;
   }
 
   Analyzer::ExpressionPtrVector geoargs0{};
@@ -1273,7 +1280,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                    "ST_SnapToGrid"sv,
                    "ST_Expand"sv,
                    "ST_Translate"sv,
-                   "ST_Scale"sv) {
+                   "ST_Scale"sv,
+                   "ST_Affine"sv)) {
     // First arg: geometry
     geoargs0 = translateGeoFunctionArg(rex_function->getOperand(0),
                                        arg0_ti,
@@ -1312,7 +1320,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                             "ST_SnapToGrid"sv,
                             "ST_Expand"sv,
                             "ST_Translate"sv,
-                            "ST_Scale"sv)) {
+                            "ST_Scale"sv,
+                            "ST_Affine"sv)) {
     // Trailing args: double scalars. Most ops take one; ST_Translate/ST_Scale
     // take two (x,y). All are packed into geoargs1 — codegenGeoArgs emits
     // them as consecutive doubles matching the runtime ABI.
@@ -1395,6 +1404,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoPredicate(
     op = Geospatial::GeoBase::GeoOp::kCOVERS;
   } else if (rex_function->getName() == "ST_CoveredBy"sv) {
     op = Geospatial::GeoBase::GeoOp::kCOVEREDBY;
+  } else if (rex_function->getName() == "ST_Relate"sv) {
+    op = Geospatial::GeoBase::GeoOp::kRELATE;
   } else {
     throw QueryNotSupported(rex_function->getName() + " geo predicate is not supported");
   }
@@ -1408,6 +1419,19 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoPredicate(
   SQLTypeInfo arg1_ti;
   auto geoargs1 =
       translateGeoFunctionArg(rex_function->getOperand(1), arg1_ti, false, true, true);
+  if (op == Geospatial::GeoBase::GeoOp::kRELATE) {
+    CHECK_EQ(rex_function->size(), size_t(3));
+    // DE-9IM pattern: must be a string literal — it is embedded into the
+    // generated code as a global string constant at codegen time.
+    auto pattern_expr = translateScalarRex(rex_function->getOperand(2));
+    const auto pattern_const = dynamic_cast<const Analyzer::Constant*>(pattern_expr.get());
+    if (!pattern_const || !pattern_const->get_type_info().is_string() ||
+        !pattern_const->get_constval().stringval) {
+      throw QueryNotSupported(
+          "ST_Relate requires a string-literal DE-9IM pattern (e.g. 'T*F**FFF*')");
+    }
+    geoargs1.push_back(pattern_expr);
+  }
   ti = SQLTypeInfo(kBOOLEAN, false);
   return makeExpr<Analyzer::GeoBinOper>(op, ti, arg0_ti, arg1_ti, geoargs0, geoargs1);
 }
@@ -2076,9 +2100,31 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
       }
     }
   }
-  if (arg0_ti.get_type() == kMULTILINESTRING || arg1_ti.get_type() == kMULTILINESTRING) {
-    throw QueryNotSupported(rex_function->getName() +
-                            " currently doesn't support this argument combination");
+  if (arg0_ti.get_type() == kMULTILINESTRING || arg1_ti.get_type() == kMULTILINESTRING ||
+      arg0_ti.get_type() == kMULTIPOINT || arg1_ti.get_type() == kMULTIPOINT) {
+    // Combo-aware gate for MultiPoint/MultiLineString operands. Intersects is
+    // fully implemented across the 6-type matrix (batch-4 kernels:
+    // tol_zero(distance) reuse + per-part linestring iteration). Contains is
+    // implemented only for polygon-family containers of MultiPoint. All other
+    // combinations error controlled here rather than as missing-function
+    // failures at runtime. Non-predicate functions keep the historical
+    // blanket rejection for MultiLineString.
+    const bool is_intersects = func_resolve(function_name, "ST_Intersects"sv) ||
+                               func_resolve(function_name, "ST_cIntersects"sv);
+    const bool is_contains = func_resolve(function_name, "ST_Contains"sv) ||
+                             func_resolve(function_name, "ST_cContains"sv);
+    bool supported = false;
+    if (is_intersects) {
+      supported = true;  // full 6-type matrix implemented
+    } else if (is_contains) {
+      const bool container_is_poly = arg0_ti.get_type() == kPOLYGON ||
+                                     arg0_ti.get_type() == kMULTIPOLYGON;
+      supported = container_is_poly && arg1_ti.get_type() == kMULTIPOINT;
+    }
+    if (!supported) {
+      throw QueryNotSupported(rex_function->getName() +
+                              " currently doesn't support this argument combination");
+    }
   }
 
   auto can_use_compressed_coords = [](const SQLTypeInfo& i0_ti,

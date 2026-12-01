@@ -2098,6 +2098,11 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateFunction(
     SQLTypeInfo ti;
     return translateBinaryGeoConstructor(rex_function, ti, false);
   }
+  if (func_resolve(rex_function->getName(), "ST_Affine"sv)) {
+    CHECK_EQ(rex_function->size(), size_t(7));
+    SQLTypeInfo ti;
+    return translateBinaryGeoConstructor(rex_function, ti, false);
+  }
   if (func_resolve(rex_function->getName(),
                    "ST_IsEmpty"sv,
                    "ST_IsValid"sv,
@@ -2123,6 +2128,11 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateFunction(
                    "ST_Covers"sv,
                    "ST_CoveredBy"sv)) {
     CHECK_EQ(rex_function->size(), size_t(2));
+    SQLTypeInfo ti;
+    return translateBinaryGeoPredicate(rex_function, ti, false);
+  }
+  if (func_resolve(rex_function->getName(), "ST_Relate"sv)) {
+    CHECK_EQ(rex_function->size(), size_t(3));
     SQLTypeInfo ti;
     return translateBinaryGeoPredicate(rex_function, ti, false);
   }

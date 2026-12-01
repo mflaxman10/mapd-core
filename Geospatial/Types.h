@@ -85,7 +85,9 @@ class GeoBase {
     kSNAPTOGRID = 26,
     kEXPAND = 27,
     kTRANSLATE = 28,
-    kSCALE = 29
+    kSCALE = 29,
+    kAFFINE = 30,
+    kRELATE = 31
   };
   virtual GeoType getType() const = 0;
   const OGRGeometry* getOGRGeometry() const { return geom_; }

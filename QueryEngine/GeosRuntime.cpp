@@ -236,6 +236,92 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_Wkb(
 #endif
 }
 
+extern "C" RUNTIME_EXPORT bool Geos_Wkb_Wkb_RelatePattern(
+    int op,
+    int arg1_type,
+    int8_t* arg1_coords,
+    int64_t arg1_coords_size,
+    int32_t* arg1_meta1,
+    int64_t arg1_meta1_size,
+    int32_t* arg1_meta2,
+    int64_t arg1_meta2_size,
+    int32_t arg1_ic,
+    int32_t arg1_srid_in,
+    int32_t arg1_srid_out,
+    int arg2_type,
+    int8_t* arg2_coords,
+    int64_t arg2_coords_size,
+    int32_t* arg2_meta1,
+    int64_t arg2_meta1_size,
+    int32_t* arg2_meta2,
+    int64_t arg2_meta2_size,
+    int32_t arg2_ic,
+    int32_t arg2_srid_in,
+    int32_t arg2_srid_out,
+    int8_t* pattern,
+    bool* result) {
+#ifndef __CUDACC__
+  size_t wkb1_size{};
+  WkbUniquePtr wkb1_ptr(toWkb(&wkb1_size,
+                              arg1_type,
+                              arg1_coords,
+                              arg1_coords_size,
+                              arg1_meta1,
+                              arg1_meta1_size,
+                              arg1_meta2,
+                              arg1_meta2_size,
+                              arg1_ic,
+                              arg1_srid_in,
+                              arg1_srid_out,
+                              nullptr));
+  if (!wkb1_ptr) {
+    return false;
+  }
+  size_t wkb2_size{};
+  WkbUniquePtr wkb2_ptr(toWkb(&wkb2_size,
+                              arg2_type,
+                              arg2_coords,
+                              arg2_coords_size,
+                              arg2_meta1,
+                              arg2_meta1_size,
+                              arg2_meta2,
+                              arg2_meta2_size,
+                              arg2_ic,
+                              arg2_srid_in,
+                              arg2_srid_out,
+                              nullptr));
+  if (!wkb2_ptr) {
+    return false;
+  }
+  auto status = false;
+  auto context = create_context();
+  if (!context) {
+    return status;
+  }
+  auto* g1 = GEOSGeomFromWKB_buf_r(context, wkb1_ptr.get(), wkb1_size);
+  auto* g2 = GEOSGeomFromWKB_buf_r(context, wkb2_ptr.get(), wkb2_size);
+  if (g1 && g2 && pattern) {
+    const char match =
+        GEOSRelatePattern_r(context, g1, g2, reinterpret_cast<const char*>(pattern));
+    if (match == 0 || match == 1) {
+      *result = (match == 1);
+      status = true;
+    }
+    // match == 2 (exception in GEOS) falls through as status=false
+  }
+  if (g1) {
+    GEOSGeom_destroy_r(context, g1);
+  }
+  if (g2) {
+    GEOSGeom_destroy_r(context, g2);
+  }
+  destroy_context(context);
+  return status;
+#else
+  return false;
+#endif
+}
+
 extern "C" RUNTIME_EXPORT bool Geos_Wkb_Wkb_Predicate(
     int op,
     int arg1_type,
@@ -347,6 +433,22 @@ struct AffineParams {
   double a, b, c, d;
 };
 
+// Full 2D affine (PostGIS ST_Affine): params are (a,b,c,d,e,f) packed as
+// a=x-scale/b=y-shear terms in matrix order:
+//   x' = a*x + b*y + c
+//   y' = d*x + e*y + f
+struct Affine6Params {
+  double a, b, c, d, e, f;
+};
+
+int transform_affine6_cb(double* x, double* y, void* userdata) {
+  const auto* p = static_cast<const Affine6Params*>(userdata);
+  const double inx = *x, iny = *y;
+  *x = p->a * inx + p->b * iny + p->c;
+  *y = p->d * inx + p->e * iny + p->f;
+  return 1;
+}
+
 int transform_rotate_cb(double* x, double* y, void* userdata) {
   const auto* p = static_cast<const AffineParams*>(userdata);
   const double inx = *x, iny = *y;
@@ -376,12 +478,14 @@ bool op_bypasses_postprocess(const int op) {
   const auto geoop = static_cast<GeoBase::GeoOp>(op);
   switch (geoop) {
     case GeoBase::GeoOp::kBOUNDARY:
+    case GeoBase::GeoOp::kENVELOPE:
     case GeoBase::GeoOp::kEXTERIORRING:
     case GeoBase::GeoOp::kINTERIORRINGN:
     case GeoBase::GeoOp::kROTATE:
     case GeoBase::GeoOp::kSNAPTOGRID:
     case GeoBase::GeoOp::kTRANSLATE:
     case GeoBase::GeoOp::kSCALE:
+    case GeoBase::GeoOp::kAFFINE:
       return true;
     default:
       return false;
@@ -621,6 +725,90 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double_double(
       AffineParams p{arg2, arg3, 0.0, 0.0};
       g = GEOSGeom_transformXY_r(context, g1, transform_translate_scale_cb, &p);
     }
+    if (!op_bypasses_postprocess(op)) {
+      g = postprocess(context, g);
+    }
+    if (g) {
+      size_t wkb_size = 0ULL;
+      WkbUniquePtr wkb_unique_ptr(GEOSGeomToWKB_buf_r(context, g, &wkb_size));
+      if (wkb_unique_ptr.get() && wkb_size) {
+        status = fromWkb(wkb_unique_ptr.get(),
+                         wkb_size,
+                         result_type,
+                         result_coords,
+                         result_coords_size,
+                         result_meta1,
+                         result_meta1_size,
+                         result_meta2,
+                         result_meta2_size,
+                         /* result_srid_in = */ arg1_srid_out,
+                         result_srid_out,
+                         nullptr);
+      }
+      GEOSGeom_destroy_r(context, g);
+    }
+    GEOSGeom_destroy_r(context, g1);
+  }
+  destroy_context(context);
+  return status;
+#else
+  return false;
+#endif
+}
+
+extern "C" RUNTIME_EXPORT bool Geos_Wkb_affine(
+    int op,
+    int arg1_type,
+    int8_t* arg1_coords,
+    int64_t arg1_coords_size,
+    int32_t* arg1_meta1,
+    int64_t arg1_meta1_size,
+    int32_t* arg1_meta2,
+    int64_t arg1_meta2_size,
+    int32_t arg1_ic,
+    int32_t arg1_srid_in,
+    int32_t arg1_srid_out,
+    double a,
+    double b,
+    double c,
+    double d,
+    double e,
+    double f,
+    int* result_type,
+    int8_t** result_coords,
+    int64_t* result_coords_size,
+    int32_t** result_meta1,
+    int64_t* result_meta1_size,
+    int32_t** result_meta2,
+    int64_t* result_meta2_size,
+    int32_t result_srid_out) {
+#ifndef __CUDACC__
+  size_t wkb_size{};
+  WkbUniquePtr wkb_ptr(toWkb(&wkb_size,
+                             arg1_type,
+                             arg1_coords,
+                             arg1_coords_size,
+                             arg1_meta1,
+                             arg1_meta1_size,
+                             arg1_meta2,
+                             arg1_meta2_size,
+                             arg1_ic,
+                             arg1_srid_in,
+                             arg1_srid_out,
+                             nullptr));
+  if (!wkb_ptr) {
+    return false;
+  }
+  auto status = false;
+  auto context = create_context();
+  if (!context) {
+    return status;
+  }
+  auto* g1 = GEOSGeomFromWKB_buf_r(context, wkb_ptr.get(), wkb_size);
+  if (g1) {
+    Affine6Params p{a, b, c, d, e, f};
+    GEOSGeometry* g =
+        GEOSGeom_transformXY_r(context, g1, transform_affine6_cb, &p);
     if (!op_bypasses_postprocess(op)) {
       g = postprocess(context, g);
     }

@@ -419,8 +419,11 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                                 ": unexpected input SRID, unable to transform");
       }
       return arg0;
-    } else if (func_resolve(
-                   rex_function->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv)) {
+    } else if (func_resolve(rex_function->getName(),
+                            "ST_GeomFromText"sv,
+                            "ST_GeogFromText"sv,
+                            "ST_GeomFromWKB"sv,
+                            "ST_GeomFromGeoJSON"sv)) {
       CHECK(rex_function->size() == size_t(1) || rex_function->size() == size_t(2));
       if (use_geo_expressions) {
         int32_t srid = 0;
@@ -913,9 +916,12 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoProjection(
     const bool with_bounds) const {
   // note that this is a bit of a misnomer, as ST_SetSRID embedded in a transform will
   // eventually use geo expressions -- just not here
-  const bool use_geo_projections = !(rex_function->getName() == "ST_GeomFromText" ||
-                                     rex_function->getName() == "ST_GeogFromText" ||
-                                     rex_function->getName() == "ST_SetSRID");
+  const bool use_geo_projections =
+      !(rex_function->getName() == "ST_GeomFromText" ||
+        rex_function->getName() == "ST_GeogFromText" ||
+        rex_function->getName() == "ST_GeomFromWKB" ||
+        rex_function->getName() == "ST_GeomFromGeoJSON" ||
+        rex_function->getName() == "ST_SetSRID");
   auto geoargs = translateGeoFunctionArg(rex_function,
                                          ti,
                                          /*with_bounds=*/false,
@@ -1543,7 +1549,11 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::injectFlatBBoxPrefilter(
       const auto lit_rex = dynamic_cast<const RexFunctionOperator*>(
           rex_function->getOperand(lit_op_idx));
       if (!col_rex || !lit_rex ||
-          !func_resolve(lit_rex->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv)) {
+          !func_resolve(lit_rex->getName(),
+                        "ST_GeomFromText"sv,
+                        "ST_GeogFromText"sv,
+                        "ST_GeomFromWKB"sv,
+                        "ST_GeomFromGeoJSON"sv)) {
         continue;
       }
       const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));

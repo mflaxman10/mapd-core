@@ -18,6 +18,7 @@ every potentially dangerous probe.
 """
 import argparse
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -432,6 +433,50 @@ def main():
     h.record("view-dyn-stxmax", "result_or_error",
              "SELECT ST_XMax(geom) FROM geo_dyn_view",
              is_number)
+
+    # Inbound wire-format constructors (2026-12-01): ST_GeomFromWKB and
+    # ST_GeomFromGeoJSON fold literals through the same createOGRGeometry
+    # sniff as GeomFromText (leading '0' -> WKB hex, '{' -> GeoJSON, else
+    # WKT). All formats must round-trip through ST_AsText, carry SRID, and
+    # work inside predicates (exercises the D5 pruning path).
+    wkb_pt = "0101000000" + struct.pack("<dd", 1.0, 2.0).hex()
+    wkb_poly = ("0103000000" + "01000000" + "05000000" +
+                "".join(struct.pack("<dd", *p).hex()
+                        for p in [(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)]))
+    geojson_pt = '{"type":"Point","coordinates":[1,2]}'
+    geojson_poly = ('{"type":"Polygon","coordinates":'
+                    '[[[0,0],[2,0],[2,2],[0,2],[0,0]]]}')
+
+    h.record("wkb-hex-via-geomfromtext", "result",
+             f"SELECT ST_AsText(ST_GeomFromText('{wkb_pt}'))",
+             lambda v: v.startswith("POINT (1 2"))
+    h.record("geomfromwkb-point", "result",
+             f"SELECT ST_AsText(ST_GeomFromWKB('{wkb_pt}'))",
+             lambda v: v.startswith("POINT (1 2"))
+    h.record("geomfromwkb-polygon-area", "result",
+             f"SELECT ST_Area(ST_GeomFromWKB('{wkb_poly}', 4326), false)",
+             lambda v: is_number(v) and abs(float(v) - 4.0) < 1e-9)
+    h.record("geomfromgeojson-point", "result",
+             f"SELECT ST_AsText(ST_GeomFromGeoJSON('{geojson_pt}'))",
+             lambda v: v.startswith("POINT (1 2"))
+    h.record("geomfromgeojson-polygon-area", "result",
+             f"SELECT ST_Area(ST_GeomFromGeoJSON('{geojson_poly}'), false)",
+             lambda v: is_number(v) and abs(float(v) - 4.0) < 1e-9)
+    h.record("geomfromwkb-in-predicate", "result",
+             f"""SELECT ST_Intersects(poly_none, ST_GeomFromWKB('{wkb_pt}'))
+                FROM geo_literal_probe WHERE id = 1""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("geomfromgeojson-in-predicate", "result",
+             f"""SELECT ST_Intersects(poly_none,
+                  ST_GeomFromGeoJSON('{geojson_pt}'))
+                FROM geo_literal_probe WHERE id = 1""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("geomfromwkb-bad-input", "error",
+             "SELECT ST_AsText(ST_GeomFromWKB('deadbeef'))",
+             lambda v: len(v) > 0)
+    h.record("geomfromgeojson-bad-input", "error",
+             "SELECT ST_AsText(ST_GeomFromGeoJSON('{\"type\":\"Bogus\"}'))",
+             lambda v: len(v) > 0)
 
     if not args.skip_fixtures:
         h.sql("DROP VIEW IF EXISTS geo_dyn_union_view")

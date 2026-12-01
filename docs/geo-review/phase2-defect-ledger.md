@@ -625,3 +625,53 @@ information_schema (probed — no row_count column visible). The 2^62 sentinel
 does not appear in staging webserver logs. Harness belongs in webserver
 unit tests wherever saneRowCount() is consumed; no action possible from the
 SQL side. Left as-is with this note.
+
+---
+
+## Antimeridian semantics — system-wide note (2026-12-01, probed)
+
+Prompted by the D7 fix: the antimeridian is not a bounds-UDF defect, it is a
+systemic modeling property. **HeavyDB geo is planar everywhere** — the engine
+has no concept of a longitude seam. Every path interprets a "crossing"
+polygon as the giant wrap-around polygon, and does so *self-consistently*.
+
+### Probed behavior matrix (post-D7 binary)
+
+| Path | Crossing-geometry behavior | Verdict |
+|---|---|---|
+| `compute_bounds_of_coords` (import bounds column, ALL physical geo) | naive min/max — matches planar interpretation | consistent |
+| `ST_XMin/XMax` on literals and physical columns | naive (~360° span): probed `-179.9 \| 179.5` | consistent |
+| `ST_Intersects` on physical crossing polygon | `Point(0,0)` → **true** — planar polygon really does contain it | consistent |
+| Geodesic `ST_Distance` (geog path) | **correct spherical** — 22 245 m for 0.2° true span | correct |
+| Planar `ST_Distance` (geom path) | 359.8° — consistent, geographically meaningless | consistent |
+| `ST_Transform`, render/vega | planar / draws wrap-around stripe | consistent |
+| DGGS fused bounds UDFs | **conservative [-180,180] clamp** (D7 fix `62d755fc77`) | fixed |
+| `ST_ShiftLongitude` | does not exist ("No match found") | gap |
+
+### Structural insight
+
+HeavyDB `GEOMETRY` = PostGIS *geometry* semantics (planar; PostGIS shows the
+same wrap-around predicate behavior). The system is coherent — the anomaly
+is that **DGGS constructors inject true spherical geometry** (real cells
+from H3/S2/A5 libraries) into an engine that reads coordinates as planar.
+The seam is only a defect where a consumer needs spherical truth: viewport
+bounds filtering was that consumer, and D7 closed it.
+
+### Equator and poles (harness-pinned)
+
+- Equator-spanning cells: fine — lat has no seam, tight `ymin<0<ymax` bboxes.
+- Polar cells: legitimately wide lon spans (res-3 @ lat 89 → lon
+  [-89.5, 21.6], tight lat [88.63, 89.72]). No crash, no inversion.
+
+### PostGIS concepts worth borrowing (priority order)
+
+1. **`ST_ShiftLongitude`** — remaps a geometry to 0..360 space so crossing
+   geometries become contiguous. The standard workaround for rendering/bbox
+   on Pacific data. Cheap coord-map UDF if a workload ever needs it.
+2. **Geodetic gbox** (liblwgeom `ptarray_calculate_gbox_geodetic`) — bounds
+   via edge-crossing detection *on the sphere*. The "real" spherical bounds
+   fix; equivalent to a second type family. Not justified by workloads.
+3. **Positioning statement**: planar lon is a legitimate self-consistent
+   model (PostGIS geometry agrees). D7's clamp carries the spherical truth
+   conservatively for filtering; ST_ShiftLongitude is the documented escape
+   hatch; a geography type family remains a strategic project, not a fix.

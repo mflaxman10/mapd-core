@@ -536,3 +536,44 @@ GEOS linkage model — do NOT `#include <geos_c.h>` and call directly:
   `GEOSGeomGetCoordSeq_r` (the `Get` family is inconsistent).
 - `GEOSUnaryUnion_r(ctx, collection)` does NOT consume its argument —
   destroy the collection after; the returned geometry is separately owned.
+
+## TF exception + flatbuffer-output rules (crash-hunted 2026-12-01)
+
+- **NO EXCEPTION MAY ESCAPE A TF BODY.** The generated
+  `call_table_function` dispatch stub has no unwind tables — an
+  exception crossing it terminates the process via `std::terminate`
+  (SIGABRT, "Interrupt signal (6)", no FATAL log, gdb bt shows
+  `__gcc_personality_v0` → abort mid-unwind). This includes C++
+  exceptions thrown by foreign C APIs: `GEOSGeom_createLinearRing_r`
+  CAN throw `geos::util::GEOSException` out of libgeos_c (ring
+  unclosed / <4 points). Wrap every GEOS-call section in try/catch
+  inside the TF; `launchCpuCode`'s catch(std::exception) only sees
+  exceptions that survive the stub — nothing does.
+- heavydb `toCoords()` rings may arrive UNCLOSED — GEOS `LinearRing`
+  requires first==last; close explicitly before constructing.
+- **TF geo output columns are flatbuffer** (`usesFlatBuffer()` on the
+  type — set for all geo-capable TF outputs in RelAlgExecutor ~5467).
+  The three codegen paths that consume geo operands
+  (`codegenFunctionOper` ST_* fns, `codegenGeoOperator` GeoOperators,
+  `codegenGeoArgs` GEOS ops) expect physical-column lvs
+  (`physical_coord_cols` of them); a flatbuffer operand arrives as ONE
+  lv and `array_buff` would reinterpret the flatbuffer header as a
+  ChunkIter (wild pointer → SEGV). All three paths now throw a
+  controlled codegen error on `ti.usesFlatBuffer()`. POINT is the trap
+  case: it has 1 physical col, so a count-check alone can't
+  distinguish flatbuffer from physical — must use `usesFlatBuffer()`.
+- Consequence for usage: `SELECT u` over a TF returns WKT fine; all
+  metric queries must go `CREATE TABLE m AS SELECT u FROM TABLE(tf)`
+  or INSERT SELECT, then `ST_*(m.u)` — physical columns codegen the
+  normal way. Implementing true flatbuffer-geo operands (extern "C"
+  FlatBufferManager item decoders in the runtime + cast-args branch)
+  is future work.
+- CTAS/INSERT over flatbuffer output columns was untested territory —
+  validate the write path before promising the materialization loop.
+- **maraathi gdb**: `ptrace_scope` blocks `gdb -p` attach. Run heavydb
+  UNDER gdb as a child, but ONLY with the launcher env
+  (`VK_ICD_FILENAMES`/`VK_DRIVER_FILES` + `LD_LIBRARY_PATH`) — a bare
+  gdb run lets the Vulkan loader scan system ICDs, pulls in
+  libvulkan_lvp → libLLVM-15, and dies at startup on
+  "CommandLine option registered more than once" — a completely
+  different SIGABRT that cost a debug round.

@@ -284,6 +284,11 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_InteriorRingN());
     addOperator(new ST_Simplify());
     addOperator(new ST_SimplifyPreserveTopology());
+    addOperator(new ST_Rotate());
+    addOperator(new ST_SnapToGrid());
+    addOperator(new ST_Expand());
+    addOperator(new ST_Translate());
+    addOperator(new ST_Scale());
     addOperator(new CastToGeography());
     addOperator(new EncodeText());
     addOperator(new OffsetInFragment());
@@ -3656,6 +3661,138 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       st_simplifypt_sig.add(SqlTypeFamily.ANY);
       st_simplifypt_sig.add(SqlTypeFamily.NUMERIC);
       return st_simplifypt_sig;
+    }
+  }
+
+  static class ST_Rotate extends SqlFunction {
+    ST_Rotate() {
+      super("ST_Rotate",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig =
+              new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      return sig;
+    }
+  }
+
+  static class ST_SnapToGrid extends SqlFunction {
+    ST_SnapToGrid() {
+      super("ST_SnapToGrid",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig =
+              new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      return sig;
+    }
+  }
+
+  static class ST_Expand extends SqlFunction {
+    ST_Expand() {
+      super("ST_Expand",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig =
+              new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      return sig;
+    }
+  }
+
+  static class ST_Translate extends SqlFunction {
+    ST_Translate() {
+      super("ST_Translate",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 3;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig =
+              new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      sig.add(SqlTypeFamily.NUMERIC);
+      return sig;
+    }
+  }
+
+  static class ST_Scale extends SqlFunction {
+    ST_Scale() {
+      super("ST_Scale",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 3;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig =
+              new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      sig.add(SqlTypeFamily.NUMERIC);
+      return sig;
     }
   }
 

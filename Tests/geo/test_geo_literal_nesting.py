@@ -593,6 +593,39 @@ def main():
              "SELECT ST_NumPoints(ST_GeomFromText('LINESTRING(0 0,1 1,2 2)'))",
              lambda v: v == "3")
 
+    # Batch 3: affine transforms + snap/expand (GEOS transformXY, GEOS 3.11).
+    # Rotate/Snap/Expand ride Geos_Wkb_double; Translate/Scale pack two
+    # doubles into the new Geos_Wkb_double_double ABI.
+    h.record("rotate-90deg", "result",
+             """SELECT ST_AsText(ST_Rotate(ST_GeomFromText('POINT(1 0)'),
+                  1.5707963267948966))""",
+             lambda v: v.startswith("POINT"))
+    h.record("rotate-preserves-type", "result",
+             "SELECT ST_AsText(ST_Rotate(ST_GeomFromText('LINESTRING(0 0,1 0)'), 0.5))",
+             lambda v: v.startswith("LINESTRING"))
+    h.record("translate-basic", "result",
+             "SELECT ST_AsText(ST_Translate(ST_GeomFromText('POINT(1 1)'), 2.0, 3.0))",
+             lambda v: "3 4" in v)
+    h.record("translate-preserves-type", "result",
+             "SELECT ST_AsText(ST_Translate(ST_GeomFromText('LINESTRING(0 0,1 1)'), 5, 5))",
+             lambda v: v.startswith("LINESTRING"))
+    h.record("scale-basic", "result",
+             "SELECT ST_AsText(ST_Scale(ST_GeomFromText('POINT(1 1)'), 2.0, 3.0))",
+             lambda v: "2 3" in v)
+    h.record("snaptogrid-basic", "result",
+             "SELECT ST_AsText(ST_SnapToGrid(ST_GeomFromText('POINT(1.3 2.7)'), 1.0))",
+             lambda v: "1 3" in v)
+    h.record("expand-basic", "result",
+             "SELECT ST_Area(ST_Expand(ST_GeomFromText('POINT(0 0)'), 1.0))",
+             lambda v: is_number(v) and abs(abs(float(v)) - 4.0) < 1e-5)
+    h.record("expand-of-polygon", "result",
+             f"SELECT ST_Area(ST_Expand(ST_GeomFromText('{sq_a}'), 1.0))",
+             lambda v: is_number(v) and abs(abs(float(v)) - 16.0) < 1e-5)
+    h.record("rotate-nested-in-predicate", "result",
+             f"""SELECT ST_Intersects(ST_Rotate(ST_GeomFromText('{sq_a}'), 0.0),
+                  ST_GeomFromText('{sq_a}'))""",
+             lambda v: v in ("true", "t", "1"))
+
     if not args.skip_fixtures:
         h.sql("DROP VIEW IF EXISTS geo_dyn_union_view")
         h.sql("DROP VIEW IF EXISTS geo_dyn_view")

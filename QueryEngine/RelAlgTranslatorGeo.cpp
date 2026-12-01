@@ -324,7 +324,12 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                                         "ST_SymDifference"sv,
                                         "ST_Buffer"sv,
                                         "ST_ConcaveHull"sv,
-                                        "ST_ConvexHull"sv)) {
+                                        "ST_ConvexHull"sv,
+                                        "ST_Rotate"sv,
+                                        "ST_SnapToGrid"sv,
+                                        "ST_Expand"sv,
+                                        "ST_Translate"sv,
+                                        "ST_Scale"sv)) {
         // TODO: the design of geo operators currently doesn't allow input srid overrides.
         // For example, in case of ST_Area(ST_Transform(ST_Buffer(geo_column,0), 900913))
         // we can ask geos runtime to transform ST_Buffer's output from 4326 to 900913,
@@ -1024,9 +1029,17 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                             "ST_ConcaveHull"sv,
                             "ST_InteriorRingN"sv,
                             "ST_Simplify"sv,
-                            "ST_SimplifyPreserveTopology"sv)) {
+                            "ST_SimplifyPreserveTopology"sv,
+                            "ST_Rotate"sv,
+                            "ST_SnapToGrid"sv,
+                            "ST_Expand"sv)) {
       CHECK_EQ(size_t(2), rex_function->size());
       // What geo type will the constructor return? Could be anything.
+      return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
+    } else if (func_resolve(rex_function->getName(),
+                            "ST_Translate"sv,
+                            "ST_Scale"sv)) {
+      CHECK_EQ(size_t(3), rex_function->size());
       return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
     } else if (func_resolve(rex_function->getName(),
                             "ST_IsEmpty"sv,
@@ -1151,7 +1164,12 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoProjection(
                                       "ST_SymDifference"sv,
                                       "ST_Buffer"sv,
                                       "ST_ConcaveHull"sv,
-                                      "ST_ConvexHull"sv)) {
+                                      "ST_ConvexHull"sv,
+                                      "ST_Rotate"sv,
+                                      "ST_SnapToGrid"sv,
+                                      "ST_Expand"sv,
+                                      "ST_Translate"sv,
+                                      "ST_Scale"sv)) {
       // Allow projection of gdal-transformed geos outputs
       allow_gdal_transform = true;
     }
@@ -1225,6 +1243,16 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
     op = Geospatial::GeoBase::GeoOp::kSIMPLIFY;
   } else if (rex_function->getName() == "ST_SimplifyPreserveTopology"sv) {
     op = Geospatial::GeoBase::GeoOp::kSIMPLIFYPRESERVETOPOLOGY;
+  } else if (rex_function->getName() == "ST_Rotate"sv) {
+    op = Geospatial::GeoBase::GeoOp::kROTATE;
+  } else if (rex_function->getName() == "ST_SnapToGrid"sv) {
+    op = Geospatial::GeoBase::GeoOp::kSNAPTOGRID;
+  } else if (rex_function->getName() == "ST_Expand"sv) {
+    op = Geospatial::GeoBase::GeoOp::kEXPAND;
+  } else if (rex_function->getName() == "ST_Translate"sv) {
+    op = Geospatial::GeoBase::GeoOp::kTRANSLATE;
+  } else if (rex_function->getName() == "ST_Scale"sv) {
+    op = Geospatial::GeoBase::GeoOp::kSCALE;
   }
 
   Analyzer::ExpressionPtrVector geoargs0{};
@@ -1240,7 +1268,12 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                    "ST_ConcaveHull"sv,
                    "ST_InteriorRingN"sv,
                    "ST_Simplify"sv,
-                   "ST_SimplifyPreserveTopology"sv)) {
+                   "ST_SimplifyPreserveTopology"sv,
+                   "ST_Rotate"sv,
+                   "ST_SnapToGrid"sv,
+                   "ST_Expand"sv,
+                   "ST_Translate"sv,
+                   "ST_Scale"sv) {
     // First arg: geometry
     geoargs0 = translateGeoFunctionArg(rex_function->getOperand(0),
                                        arg0_ti,
@@ -1274,14 +1307,23 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                             "ST_ConcaveHull"sv,
                             "ST_InteriorRingN"sv,
                             "ST_Simplify"sv,
-                            "ST_SimplifyPreserveTopology"sv)) {
-    // Second arg: double scalar
-    auto param_expr = translateScalarRex(rex_function->getOperand(1));
+                            "ST_SimplifyPreserveTopology"sv,
+                            "ST_Rotate"sv,
+                            "ST_SnapToGrid"sv,
+                            "ST_Expand"sv,
+                            "ST_Translate"sv,
+                            "ST_Scale"sv)) {
+    // Trailing args: double scalars. Most ops take one; ST_Translate/ST_Scale
+    // take two (x,y). All are packed into geoargs1 — codegenGeoArgs emits
+    // them as consecutive doubles matching the runtime ABI.
     arg1_ti = SQLTypeInfo(kDOUBLE, false);
-    if (param_expr->get_type_info().get_type() != kDOUBLE) {
-      param_expr = param_expr->add_cast(arg1_ti);
+    for (size_t i = 1; i < rex_function->size(); ++i) {
+      auto param_expr = translateScalarRex(rex_function->getOperand(i));
+      if (param_expr->get_type_info().get_type() != kDOUBLE) {
+        param_expr = param_expr->add_cast(arg1_ti);
+      }
+      geoargs1.push_back(param_expr);
     }
-    geoargs1 = {param_expr};
   }
 
   // Record the optional transform request that can be sent by an ecompassing TRANSFORM

@@ -2085,8 +2085,16 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateFunction(
                    "ST_ConcaveHull"sv,
                    "ST_InteriorRingN"sv,
                    "ST_Simplify"sv,
-                   "ST_SimplifyPreserveTopology"sv)) {
+                   "ST_SimplifyPreserveTopology"sv,
+                   "ST_Rotate"sv,
+                   "ST_SnapToGrid"sv,
+                   "ST_Expand"sv)) {
     CHECK_EQ(rex_function->size(), size_t(2));
+    SQLTypeInfo ti;
+    return translateBinaryGeoConstructor(rex_function, ti, false);
+  }
+  if (func_resolve(rex_function->getName(), "ST_Translate"sv, "ST_Scale"sv)) {
+    CHECK_EQ(rex_function->size(), size_t(3));
     SQLTypeInfo ti;
     return translateBinaryGeoConstructor(rex_function, ti, false);
   }

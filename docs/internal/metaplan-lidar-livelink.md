@@ -20,7 +20,7 @@ exists.
 | firescore-api tokens die on restart (per-process signing key) | `sclAPIGet` retries once on 401 | stable key from file/env — Phase 0 |
 | `run-api.sh --detach` doesn't kill the old listener — stale pid serves old code | manual kill-by-port | `--restart` flag — Phase 0 |
 | heavydb GDAL lacks LERC (3DEP COGs are LERC_ZSTD) | `raster/ensure` transcodes to DEFLATE | rebuild bundled GDAL with LERC — Phase 3 |
-| Raster detect returns `raster_lon`/`raster_lat` pair → no geo detection | webserver rewrites to `raster_point` POINT | upstream detect option or accept rewrite — Phase 3 |
+| Raster detect returns `raster_lon`/`raster_lat` pair → no geo detection | webserver rewrites to `raster_point` POINT | **DONE**: `raster_point_type=POINT` in copy params → native `raster_point` (webserver `011108a`) |
 | Direct `s3://` geoparquet import still SIGABRTs heavydb (no lidar gate → detect runs) | none — the crash is reachable | Phase 0 (webserver footer probe guards it) or Phase 1 (proper fix makes it moot) |
 | Async import job's captured session dies on heavydb restart → "Session not valid" | none — job fails | session re-mint or cleaner failure — Phase 0 |
 | `system/livelink-mirror/` accumulates forever | none | GC policy — Phase 2 |
@@ -112,14 +112,28 @@ responses now echo `bbox`.
 
 ## Phase 3 — upstream / ecosystem
 
-1. **Rebuild heavydb's bundled GDAL with LERC** — removes the
-   `raster/ensure` transcode hop for the entire 3DEP class of COGs
-   (and any other LERC-compressed source). Needs the static-libgdal
-   build to include `lerc`/`zstd` — a build-config change, not code.
-2. **Raster detect `raster_point` option** — upstream a detect flag
-   (or FDW default) producing `raster_point POINT` so the webserver
-   rewrite is unnecessary; alternatively accept the rewrite as the
-   convention.
+1. **Rebuild heavydb's bundled GDAL with LERC** — CONFIRMED needed
+   2026-12-01 (a valid lerc_zstd COG fails `/vsis3/` open on the
+   deployed build while its DEFLATE transcode opens fine). The deps
+   image `heavydb-deps-pdal284-ubuntu22.04` ships `build-off` libgdal
+   + a **stub** libtiff (0 `LercDecode` syms, `"%s compression
+   support is not configured"` string). A `build-on` gdal tree with
+   `GDAL_USE_LERC_INTERNAL=ON` exists in-image but was never finished.
+   Recipe: (a) install a Lerc lib (vendored LercLib or liblerc),
+   (b) rebuild `tiff-4.7.2` with `lerc=ON` — gdal links EXTERNAL
+   mapd-deps libtiff (`GDAL_USE_TIFF_INTERNAL=OFF`), so gdal-side
+   LERC alone does nothing for GTiff, (c) finish gdal `build-on`,
+   (d) install into `/usr/local/mapd-deps`, (e) `docker commit` a
+   `:lerc` deps tag, (f) heavydb rebuild via build-geo-literal.sh,
+   (g) validate lerc FT on smoke :16274, then drop the transcode hop
+   (re-apply the reverted OK_CODECS expansion in api.py).
+2. ~~**Raster detect `raster_point` option**~~ — SHIPPED 2026-12-01,
+   no C++ needed: `raster_point_type=POINT` + `raster_point_transform=
+   WORLD` now set in `S3CopyParams` for RASTER_FILE (webserver
+   `011108a`, deployed) → detect emits `raster_point POINT` natively
+   (verified `raster_native_probe` FT: `raster_point GEOMETRY(POINT)`,
+   7.5M rows). The webserver pair-rewrite stays as a fallback for
+   builds that ignore the params.
 3. **API venv reproducibility** — `laspy[lazrs]`/`pyproj` were pip
    installed live; pin them in `firescore-api/requirements.txt` (or
    wherever the venv is documented) so a rebuild doesn't silently

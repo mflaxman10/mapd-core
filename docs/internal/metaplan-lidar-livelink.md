@@ -181,13 +181,17 @@ responses now echo `bbox`.
    (2026-11-30, rasterio probe): elevation products are **lerc_zstd**;
    `classification` is **lzw**. Verified live 2026-12-01: `dsm`
    (7.5M pts — was transcoded, now passes through natively post-LERC
-   build) and `classification` (LZW passthrough, 7.5M pts). Remaining
-   siblings unverified but covered by the same gates.
-3. **`geom` rename** — the parquet column is `geometry` but heavydb
-   reserves the word; the FT maps positionally so the rename is free.
-   If a downstream consumer ever reads names instead of positions this
-   needs a documented `geometry → geom` contract (already noted in the
-   gate response).
+   build) and `classification` (LZW passthrough, 7.5M pts). Full
+   sibling sweep DONE 2026-12-01 — all live-linked and scanning:
+   `intensity` 7.5M, `returns` 1.35M, `pointsourceid` 211K, `dtm`
+   7.5M, `dtm-native` 7.5M, `seamless` 13M (1-arcsec tile; the
+   1/3-arcsec variant exceeds the 5-min fedmirror budget — known
+   limit), `copc` 1.2M via the lidar gate.
+3. **`geom` rename** — DONE: the parquet column is `geometry` but
+   heavydb reserves the word; the gate declares it `geom` and the FT
+   maps positionally so the rename is free. Contract documented at
+   `lidarColumn` in handlers/s3.go: display surfaces must show `geom`,
+   on-disk name only matters to parquet readers.
 
 ## Ordering rationale
 

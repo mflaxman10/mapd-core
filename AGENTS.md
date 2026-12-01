@@ -380,10 +380,27 @@ package commit `3b36a8e82d`. Full measured outcomes in
   build's dev.sh rewrites `logs/heavydb.log` mid-link and produces
   phantom failures.
 - **maraathi `firescore-api/api.py` was clobbered back to
-  pre-hardening once (2026-12-01 ~06:57)** — another process/session
-  rewrote it. Full snapshots exist as `api.py.bak-*`; `bak-pre-lerc`
-  is the last complete state (restore + re-apply leaf-dedup and
-  OK_CODECS-LERC if it recurs).
+  pre-hardening TWICE (2026-12-01 ~06:57 and ~07:31)** — a concurrent
+  process/session rewrote it (uvicorn restarted on the reverted file
+  both times; ensure endpoints went 404 while rasters still linked
+  fail-open). `api.py` is UNTRACKED in the /data git repo — there is
+  no committed fallback. Full snapshots exist as `api.py.bak-*`;
+  `bak-pre-lerc` is the last complete state (restore + re-apply
+  OK_CODECS-LERC if it recurs — leaf-dedup is already in the backup).
+- **Import-recovery live-fired on production 2026-12-01**: `kill -9`
+  on :6274 at t≈1.5s into a 140MB async import → transport error →
+  `recoverImportSession` rode out the ~45s restart, re-minted,
+  retried, table landed exact-row-count. Session-kill mechanics:
+  `SHOW USER SESSIONS` display ids are NOT the raw TSessionId
+  `thrift disconnect()` wants, and the webserver never exposes the
+  raw sid — a real restart is the only practical live-fire.
+- **`firescore-data` S3 versioning is ENABLED** — mirror-gc deletes
+  are markers only; reclaim needs a noncurrent-version lifecycle
+  rule or versionId-aware deletes.
+- **Raster import requires EPSG:4326 sources** — `import_geo_table`
+  rejects "overridden SRID invalid (must be 4326)" on UTM/compound
+  CRS (e.g. USGS 3DEP NAD83+NAVD88 COGs). The FT/livelink path
+  handles them fine (FDW transforms on scan).
 
 ## Maraathi GPU facts (2026-11-30)
 

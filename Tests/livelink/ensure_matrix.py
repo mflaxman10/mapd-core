@@ -38,11 +38,13 @@ BASE = "http://localhost:6273"
 API = "http://localhost:6275"
 HEAVYSQL = "/data/heavyai/heavyai-install-latest/bin/heavysql"
 VENV_PY = "/data/heavyai/firescore-api/venv/bin/python"
-TEST_COPC = ("s3://firescore-data/system/livelink-mirror/"
-             "16edb3dcae45dbed-USGS_LPC_CA_SoCal_Wildfires_B1_2018_w1995n1439_LAS_2019.copc.laz")
-TEST_GEOPQ = ("s3://firescore-data/system/livelink-mirror/lidar/"
-              "d1b1eda5a0cae01f-USGS_LPC_CA_SoCal_Wildfires_B1_2018_w1999n1440_LAS_2019.parquet")
-IN_TILE_BBOX = "-117.934,33.938,-117.926,33.944"
+# Fixtures live under tests/livelink/ — NEVER under the mirror prefix:
+# mirror-gc reaps unreferenced objects there and killed the laz source
+# mid-suite once (bbox transcode then 502s NoSuchKey).
+TEST_COPC = "s3://firescore-data/tests/livelink/UT_StatewideSouth.copc.laz"
+TEST_GEOPQ = "s3://firescore-data/tests/livelink/geoparquet.parquet"
+TEST_RASTER = "s3://firescore-data/tests/livelink/dsm-2m.tif"
+IN_TILE_BBOX = "-112.504,38.154,-112.498,38.155"
 
 cj = http.cookiejar.MozillaCookieJar()
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
@@ -87,8 +89,7 @@ token = mint_token()
 check("mint s3 session token", token.startswith("v1."), token[:24])
 
 # --- 1. connection-name alias ------------------------------------------------
-r = api_get(f"/api/v1/raster/ensure?uri=s3://firescore-data/system/"
-            f"livelink-mirror/raster/c3178e3b560eae9e-UT_StatewideSouth_2_2020-dsm-2m-0-7.tif"
+r = api_get(f"/api/v1/raster/ensure?uri={TEST_RASTER}"
             f"&connection=default", token)
 check("raster/ensure conn=default (no 404)", "uri" in r or "mirrored" in r,
       str(r)[:120])
@@ -104,8 +105,12 @@ clip_uri = r2.get("uri", "")
 check("lidar/ensure bbox -> distinct .b<hash> key",
       bool(clip_uri) and clip_uri != full_uri and ".b" in clip_uri.rsplit("/", 1)[-1],
       clip_uri.rsplit("/", 1)[-1])
+# gate echoes bbox as a parsed list — normalize either form to the string
+bbox_echo = r2.get("bbox")
+if isinstance(bbox_echo, list):
+    bbox_echo = ",".join(f"{v:g}" for v in bbox_echo)
 check("lidar/ensure bbox echoed (cached too)",
-      r2.get("bbox") == IN_TILE_BBOX, str(r2.get("bbox", ""))[:60])
+      bbox_echo == IN_TILE_BBOX, str(r2.get("bbox", ""))[:60])
 
 # --- 3. schema contract ------------------------------------------------------
 # The clipped mirror is post-union-code; the full mirror may predate it.

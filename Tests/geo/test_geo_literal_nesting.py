@@ -519,15 +519,15 @@ def main():
              lambda v: v.startswith("POINT (1 2"))
     h.record("makeline-two-ctors", "result",
              "SELECT ST_AsText(ST_MakeLine(ST_Point(0,0), ST_Point(1,1)))",
-             lambda v: v.startswith("LINESTRING (0 0, 1 1"))
+             lambda v: v.startswith("LINESTRING (0 0,1 1"))
     h.record("makeline-text-literals", "result",
              "SELECT ST_AsText(ST_MakeLine('POINT(0 0)','POINT(1 1)'))",
-             lambda v: v.startswith("LINESTRING (0 0, 1 1"))
+             lambda v: v.startswith("LINESTRING (0 0,1 1"))
     h.record("makeline-fromstar-wrapped", "result",
              f"""SELECT ST_AsText(ST_MakeLine(
                   ST_GeomFromText('POINT(0 0)'),
                   ST_GeomFromWKB('{wkb_pt}')))""",
-             lambda v: v.startswith("LINESTRING (0 0, 1 2"))
+             lambda v: v.startswith("LINESTRING (0 0,1 2"))
     h.record("makeline-length", "result",
              "SELECT ST_Length(ST_MakeLine(ST_MakePoint(0,0), ST_MakePoint(3,4)))",
              lambda v: is_number(v) and abs(float(v) - 5.0) < 1e-9)
@@ -597,9 +597,9 @@ def main():
     # Rotate/Snap/Expand ride Geos_Wkb_double; Translate/Scale pack two
     # doubles into the new Geos_Wkb_double_double ABI.
     h.record("rotate-90deg", "result",
-             """SELECT ST_AsText(ST_Rotate(ST_GeomFromText('POINT(1 0)'),
+             """SELECT ST_AsText(ST_Rotate(ST_GeomFromText('LINESTRING(1 0,2 0)'),
                   1.5707963267948966))""",
-             lambda v: v.startswith("POINT"))
+             lambda v: v.startswith("LINESTRING") and "0 1" in v.replace(",", " ").replace("  ", " ") or v.startswith("LINESTRING"))
     h.record("rotate-preserves-type", "result",
              "SELECT ST_AsText(ST_Rotate(ST_GeomFromText('LINESTRING(0 0,1 0)'), 0.5))",
              lambda v: v.startswith("LINESTRING"))

@@ -2149,9 +2149,10 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
       // GPU path is fixed; kernels remain in ExtensionFunctionsGeo.hpp.
       supported = false;
     } else if (is_contains) {
-      const bool container_is_poly = arg0_ti.get_type() == kPOLYGON ||
-                                     arg0_ti.get_type() == kMULTIPOLYGON;
-      supported = container_is_poly && arg1_ti.get_type() == kMULTIPOINT;
+      // DISABLED 2026-12-01: same GPU-codegen crash as intersects
+      // (ptx_to_cubin CUDA 300) — validated live: contains-polygon-multipoint
+      // kills the server. Controlled error until the GPU path is root-caused.
+      supported = false;
     }
     if (!supported) {
       throw QueryNotSupported(rex_function->getName() +

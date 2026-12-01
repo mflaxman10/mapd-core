@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""tf_geo_union — aggregate-style ST_Union via table function, 2026-12-01.
+"""tf_geo_union / tf_geo_collect — aggregate-style ST_Union/ST_Collect
+via table functions, 2026-12-01.
 
 Fills the missing-aggregate gap pinned by the D2 truth table: SQL-level
 ST_Union(geom) cannot exist as a grouped aggregate (variable-length
@@ -114,6 +115,31 @@ def main():
         "SELECT ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 1,0 0))') g))) t(u);", a.db)
     probe("union-literal-input", r.startswith("POLYGON") or r.startswith("MULTIPOLYGON"),
           r[:60])
+
+    # --- tf_geo_collect: concatenation, NO dissolve ---
+    r = run_sql(a.heavysql, a.port,
+        "SELECT ST_NumGeometries(u) FROM TABLE(tf_geo_collect("
+        "cursor(SELECT geom FROM u_t WHERE grp=1))) t(u);", a.db)
+    probe("collect-overlap-keeps-both-parts", r.strip() == "2", r[:40])
+
+    r = run_sql(a.heavysql, a.port,
+        "SELECT ST_Area(u,false) FROM TABLE(tf_geo_collect("
+        "cursor(SELECT geom FROM u_t WHERE grp=1))) t(u);", a.db)
+    try:
+        # 4 + 4 = 8 (overlap counted twice), vs union's dissolved 7
+        probe("collect-overlap-area-no-dissolve", abs(float(r) - 8.0) < 1e-9, r[:30])
+    except ValueError:
+        probe("collect-overlap-area-no-dissolve", False, r[:60])
+
+    r = run_sql(a.heavysql, a.port,
+        "SELECT ST_NumGeometries(u) FROM TABLE(tf_geo_collect("
+        "cursor(SELECT geom FROM u_mp))) t(u);", a.db)
+    probe("collect-multipoly-keeps-parts", r.strip() == "2", r[:40])
+
+    r = run_sql(a.heavysql, a.port,
+        "SELECT COUNT(u) FROM TABLE(tf_geo_collect("
+        "cursor(SELECT geom FROM u_n))) t(u);", a.db)
+    probe("collect-all-null-one-null-row", r.strip() == "0", r[:40])
 
     # liveness
     r = run_sql(a.heavysql, a.port, "SELECT 1;", a.db)

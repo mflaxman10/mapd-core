@@ -27,27 +27,33 @@ exists.
 
 ## Phase 0 — cheap hardening (all webserver/api-side, no heavydb)
 
-1. **Geoparquet-detect crash guard.** The crash is reachable from any
-   direct `s3://…parquet` livelink/import — a user can SIGABRT the whole
-   database with one bad URI. `parquetEnsure` already reads the footer:
-   have it report `geo: true` when the `geo` kv-key is present, and the
-   webserver refuses detect/link on geoparquet it didn't produce
-   (message: "GeoParquet links/imports need a declared schema — route
-   through the lidar gate or create the FT manually"). Defense until
-   Phase 1 makes it moot.
-2. **firescore-api stable signing key** — read `API_TOKEN_KEY` env or
-   `/data/heavyai/api.tokenkey` at startup (fall back to random).
-   Tokens survive restarts; `sclAPIGet` retry stays as belt-and-suspenders.
-3. **`run-api.sh --restart`** — kill the pid on :6275 (or pidfile) before
-   nohup, verify death. The footgun already bit twice in one session.
-4. **Import-job session resilience** — on "Session not valid or expired"
-   in `s3ImportExec`, re-mint the session (the job knows which S3
-   connection/identity it ran as) and retry once; else fail with
-   "job aborted by heavydb restart" instead of an opaque session error.
-5. **Lidar keyword tagging** — catalog `tableKeywords`/`geoFamily` tag
-   `lidar`-mirrored tables as `pointcloud`/`lidar` (they currently tag
-   `vector-point` only). Read the table `COMMENT` or a
-   `lidar-schemas` presence check; keyword drives the facet.
+1. **Geoparquet-detect crash guard.** — **SHIPPED** (commit `060a21c`):
+   `util.ProbeGeoParquet` ranged-GETs the footer and walks
+   thrift-compact `key_value_metadata` for `geo`; S3Preview/S3LiveLink/
+   S3Import return 422 instead of crashing heavydb. Lidar descOverride
+   path bypasses the guard. Known edge: probe fails open on stat/read
+   errors → a geoparquet that can't be stat'd still reaches detect.
+   Defense until Phase 1 makes it moot.
+2. **firescore-api stable signing key** — **SHIPPED**: HMAC tokens
+   signed by `/data/heavyai/firescore-api/api.tokenkey` (chmod 600,
+   first-boot generated; `API_TOKEN_KEY` env override). Verified: token
+   survives restart.
+3. **`run-api.sh --restart`** — **SHIPPED**: kills the :6275 pid, polls
+   port-free, escalates -9.
+4. **Import-job session resilience** — **SHIPPED** (commit `060a21c`):
+   session creds cached in-process; the async worker catches "Session
+   not valid or expired", re-mints once, swaps the job session
+   (`SetImportJobSession` keeps the poller on the live id). *Not
+   live-exercised* — needs a mid-import restart on staging.
+5. **Lidar keyword tagging** — **SHIPPED**: double-stamped — table
+   comment via `stampLidarComment` (→ `via:lidar`) + signature heuristic
+   (POINT geom + z + classification → `pointcloud`,`lidar`).
+
+**Also shipped (not in original plan)**: `_s3_client_for` treats
+webserver `default` as the env chain — the two connection registries
+(webserver `default` vs API `firescore`/`imptest`/…) had collided into
+a 404 that silently dropped every gate call. `lidar/ensure` cached
+responses now echo `bbox`.
 
 ## Phase 1 — heavydb correctness (C++, the real fixes)
 
@@ -81,24 +87,26 @@ exists.
 
 ## Phase 2 — capability gaps in the lidar gate
 
-1. **COPC ranged/windowed transcode.** Today the gate downloads the
-   whole COPC and decodes every point — a 4.87M-point tile is fine,
-   a 500M-point LAZ is not. `laspy.CopcReader` can open `s3://` or
-   `https://` URLs and query the octree: add `?bbox=` to `lidar/ensure`
-   → `reader.query(bounds)` → only intersecting nodes decoded. Turns
-   the gate from "transcode tile" into "extract bbox" — which is what
-   a catalog's clipped import actually wants.
+1. **COPC ranged/windowed transcode** — **PARTIALLY SHIPPED**: `?bbox=`
+   on `lidar/ensure` does `CopcReader.query` on the octree + a
+   reprojected-lon/lat mask for exact 4326 semantics; clipped mirrors
+   get `.b<sha1>` keys. Verified: 4.57M→2.18M pts. Still whole-file
+   decode upstream of the query (the octree query only selects nodes
+   to decode, the file is downloaded whole first) — a remote-URL open
+   (`CopcReader` on an fsspec/http handle) would skip the download;
+   that's the remaining piece for >500M-point inputs.
 2. **Transcode progress** — `lidar/ensure` is a blocking HTTP call
    inside `sclAPIGet`'s 300s client timeout. Multi-GB inputs will
    time out. Move to the import-job pattern: kick the transcode, poll
    `/lidar/ensure/{job}` for a `{state, points_done, eta}` status,
    webserver surfaces progress on the import-job card.
-3. **Dimension coverage.** `EXTRA_DIMS` whitelists ~14 fields and
-   silently drops extra-byte VLR dims (custom classifications, COPC
-   info, NIR on non-`nir` names, waveform). Enumerate
-   `las.point_format.dimension_names` directly and carry the union
-   (with the reserved-keyword rename), so exotic point formats keep
-   their fields.
+3. **Dimension coverage** — **SHIPPED**: schema now enumerates
+   `point_format.dimension_names` (old 13-name whitelist leads as the
+   column-order prefix, rest in file order) with real per-dim dtypes —
+   19 cols on the standard tile, recovering synthetic/key_point/
+   withheld/overlap/scanner_channel/scan_direction_flag/
+   edge_of_flight_line/scan_angle. Extra-byte VLR dims ride the union
+   automatically.
 4. **Mirror GC** — `system/livelink-mirror/` is append-only. A TTL
    policy (e.g. `lidar/` + `raster/` mirrors older than N days unused)
    + a "still referenced" check (a live FT `file_path` pointing at the

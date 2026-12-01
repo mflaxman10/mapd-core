@@ -227,6 +227,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_IsValid());
     addOperator(new ST_Contains());
     addOperator(new ST_Equals());
+    addOperator(new ST_Relate());
     addOperator(new ST_Intersects());
     addOperator(new ST_IntersectsBox());
     addOperator(new ST_Approx_Overlaps());
@@ -289,6 +290,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_Expand());
     addOperator(new ST_Translate());
     addOperator(new ST_Scale());
+    addOperator(new ST_Affine());
     addOperator(new CastToGeography());
     addOperator(new EncodeText());
     addOperator(new OffsetInFragment());
@@ -2473,6 +2475,33 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     }
   }
 
+  static class ST_Relate extends SqlFunction {
+    ST_Relate() {
+      super("ST_Relate",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 3;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.BOOLEAN);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig =
+              new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.CHARACTER);
+      return sig;
+    }
+  }
+
   // Generic GEOS-backed binary DE-9IM predicate over two geometry
   // arguments (ST_Touches, ST_Crosses, ST_Overlaps, ST_Covers,
   // ST_CoveredBy). Evaluated through the Geos_Wkb_Wkb_Predicate
@@ -3790,6 +3819,37 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       java.util.List<SqlTypeFamily> sig =
               new java.util.ArrayList<SqlTypeFamily>();
       sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      sig.add(SqlTypeFamily.NUMERIC);
+      return sig;
+    }
+  }
+
+  static class ST_Affine extends SqlFunction {
+    ST_Affine() {
+      super("ST_Affine",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 7;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig =
+              new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      sig.add(SqlTypeFamily.NUMERIC);
+      sig.add(SqlTypeFamily.NUMERIC);
+      sig.add(SqlTypeFamily.NUMERIC);
       sig.add(SqlTypeFamily.NUMERIC);
       sig.add(SqlTypeFamily.NUMERIC);
       return sig;

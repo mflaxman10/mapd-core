@@ -621,6 +621,76 @@ def main():
     h.record("expand-of-polygon", "result",
              f"SELECT ST_Area(ST_Expand(ST_GeomFromText('{sq_a}'), 1.0))",
              lambda v: is_number(v) and abs(abs(float(v)) - 16.0) < 1e-5)
+    # ST_Affine proper: 2D matrix x'=ax+by+c, y'=dx+ey+f.
+    # Affine(swap+shift) of POINT(1 2): a=0,b=1,c=10, d=1,e=0,f=20 ->
+    # x' = 0*1+1*2+10 = 12, y' = 1*1+0*2+20 = 21
+    # ST_Relate: DE-9IM pattern predicate. Pattern rides as an embedded
+    # global string constant into Geos_Wkb_Wkb_RelatePattern; non-literal
+    # patterns are rejected at translation (honest scoping — virtually all
+    # real-world usage is literal).
+    # MultiPoint/MultiLineString predicate type-pairs (batch 4):
+    # tol_zero(distance) reuse + per-part linestring iteration kernels.
+    mp_in = "MULTIPOINT(0.5 0.5,1.5 1.5)"   # both inside sq_a
+    mp_mix = "MULTIPOINT(0.5 0.5,5 5)"      # one in, one out
+    mp_out = "MULTIPOINT(5 5,6 6)"
+    mls_cross = "MULTILINESTRING((-1 1,3 1))"   # crosses sq_a
+    mls_out = "MULTILINESTRING((5 5,6 6))"
+    h.record("intersects-multipoint-polygon", "result",
+             f"""SELECT ST_Intersects(ST_GeomFromText('{mp_in}'),
+                  ST_GeomFromText('{sq_a}'))""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("intersects-multipoint-polygon-miss", "result",
+             f"""SELECT ST_Intersects(ST_GeomFromText('{mp_out}'),
+                  ST_GeomFromText('{sq_a}'))""",
+             lambda v: v in ("false", "f", "0"))
+    h.record("intersects-polygon-multipoint-reversed", "result",
+             f"""SELECT ST_Intersects(ST_GeomFromText('{sq_a}'),
+                  ST_GeomFromText('{mp_mix}'))""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("contains-polygon-multipoint", "result",
+             f"""SELECT ST_Contains(ST_GeomFromText('{sq_a}'),
+                  ST_GeomFromText('{mp_in}'))""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("contains-polygon-multipoint-partial", "result",
+             f"""SELECT ST_Contains(ST_GeomFromText('{sq_a}'),
+                  ST_GeomFromText('{mp_mix}'))""",
+             lambda v: v in ("false", "f", "0"))
+    h.record("intersects-mls-polygon-cross", "result",
+             f"""SELECT ST_Intersects(ST_GeomFromText('{mls_cross}'),
+                  ST_GeomFromText('{sq_a}'))""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("intersects-mls-polygon-miss", "result",
+             f"""SELECT ST_Intersects(ST_GeomFromText('{mls_out}'),
+                  ST_GeomFromText('{sq_a}'))""",
+             lambda v: v in ("false", "f", "0"))
+    h.record("intersects-polygon-mls-reversed", "result",
+             f"""SELECT ST_Intersects(ST_GeomFromText('{sq_a}'),
+                  ST_GeomFromText('{mls_cross}'))""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("relate-intersects-pattern", "result",
+             f"""SELECT ST_Relate(ST_GeomFromText('{sq_a}'),
+                  ST_GeomFromText('{sq_b}'), 'T********')""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("relate-disjoint-pattern", "result",
+             f"""SELECT ST_Relate(ST_GeomFromText('{sq_a}'),
+                  ST_GeomFromText('POLYGON((10 10,11 10,11 11,10 11,10 10))'), 'FF*FF****')""",
+             lambda v: v in ("true", "t", "1"))
+    h.record("relate-false-case", "result",
+             f"""SELECT ST_Relate(ST_GeomFromText('{sq_a}'),
+                  ST_GeomFromText('{sq_b}'), 'FF*FF****')""",
+             lambda v: v in ("false", "f", "0"))
+    h.record("affine-swap-shift", "result",
+             """SELECT ST_AsText(ST_Affine(ST_GeomFromText('POINT(1 2)'),
+                  0,1,10, 1,0,20))""",
+             lambda v: "12 21" in v)
+    h.record("affine-preserves-type", "result",
+             """SELECT ST_AsText(ST_Affine(ST_GeomFromText('LINESTRING(0 0,1 1)'),
+                  1,0,0, 0,1,0))""",
+             lambda v: v.startswith("LINESTRING"))
+    h.record("affine-identity-equals-input", "result",
+             f"""SELECT ST_Equals(ST_Affine(ST_GeomFromText('{sq_a}'), 1,0,0, 0,1,0),
+                  ST_GeomFromText('{sq_a}'))""",
+             lambda v: v in ("true", "t", "1"))
     h.record("rotate-nested-in-predicate", "result",
              f"""SELECT ST_Intersects(ST_Rotate(ST_GeomFromText('{sq_a}'), 0.0),
                   ST_GeomFromText('{sq_a}'))""",

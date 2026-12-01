@@ -57,27 +57,25 @@ responses now echo `bbox`.
 
 ## Phase 1 — heavydb correctness (C++, the real fixes)
 
-1. **GeoParquet detect crash — the headline fix.** In the detect/preview
-   path (`LazyParquetChunkLoader.cpp` ~`PreviewContext` column loop),
-   a geometry-typed `ColumnDescriptor` gets exactly one `Chunk` pushed
-   into `chunks_for_import`, but `GeospatialEncoder` expects
-   `get_physical_cols()+1`. Mirror the scan path (`:1838`): when
-   `cd.columnType.is_geometry()`, append the physical sub-chunks
-   (`column_id+i+1`) to the preview chunk list — or construct preview
-   chunks for physical columns up front. Affected code:
-   `DataMgr/ForeignStorage/LazyParquetChunkLoader.cpp` (preview build)
-   vs the correct expansion at ~line 1838. Validation: `detect_column_types`
-   over the test geoparquet returns `geom GEOMETRY(POINT,4326)` +
-   dims, no crash; webserver `descOverride` then becomes optional
-   (keep it — fewer round-trips, but the crash surface disappears).
-   **This is the only change that removes the crash entirely** —
-   every other guard just routes around it.
-2. **Exact-key import listing.** `S3Archive::get_objkeys` prefix-lists
-   the import path; a single-file `s3://bucket/key` should enumerate
-   exactly `key` (or keys matching a real directory). Match on the
-   full object key or trailing `/` boundary for single-file imports.
-   Side effect: `*.schema.json`-style sidecars stop being importable
-   by accident.
+1. **GeoParquet detect crash — SHIPPED 2026-12-01.** Rather than
+   expanding physical sub-chunks in the preview path (the original
+   sketch), `fix/geoparquet-detect-crash` (`be07d9beb0`, merged onto
+   `production-lineage`) added `ParquetDetectGeoEncoder` — a
+   detect-path encoder emitting one printable value per row (WKT
+   passthrough; WKB hex since `sample_rows` leak to thrift `str_val`
+   and raw WKB is invalid UTF-8). `create_parquet_geospatial_encoder`
+   gained an `is_for_detect` branch. Validated live: `detect_column_types`
+   on the 19-col test geoparquet returns `geometry_` POINT@4326 + dims,
+   no crash (was SIGABRT `1==2`). Built on smoke host as
+   `install-geofix-20261201` (pkg `heavyai-10.1.0dev-20261201-392be69143`),
+   deployed to maraathi :6274. The webserver `descOverride` path stays
+   (fewer round-trips); the 422 guard remains for belt-and-suspenders.
+2. **Exact-key import listing — SHIPPED 2026-12-01 (same commit).**
+   `S3Archive.cpp` now keeps only the exact key or `key/…` descendants
+   for non-`/` URIs (skipped keys warn-logged). Validated: `COPY` on a
+   parquet with a colliding `.schema.json` sidecar loads 3 recs
+   (was "magic bytes not found in footer"). `ensure_matrix.py` case 6
+   flipped red→green: **12/12**.
 3. **Checksum-tolerant importer** (optional — Phase 3 material).
    heavydb's s3 fetch validates checksums; boto3 ≥1.36 stamps CRC32
    by default. Either accept checksum metadata or skip validation when

@@ -245,6 +245,8 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_MaxDistance());
     addOperator(new ST_GeogFromText());
     addOperator(new ST_GeomFromText());
+    addOperator(new ST_GeomFromWKB());
+    addOperator(new ST_GeomFromGeoJSON());
     addOperator(new ST_Transform());
     addOperator(new ST_X());
     addOperator(new ST_Y());
@@ -264,6 +266,9 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_SRID());
     addOperator(new ST_SetSRID());
     addOperator(new ST_Point());
+    addOperator(new ST_MakePoint());
+    addOperator(new ST_MakeLine());
+    addOperator(new ST_MakeEnvelope());
     addOperator(new ST_Centroid());
     addOperator(new ST_Buffer());
     addOperator(new ST_ConcaveHull());
@@ -2811,6 +2816,42 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     }
   }
 
+  static class ST_GeomFromWKB extends SqlFunction {
+    ST_GeomFromWKB() {
+      super("ST_GeomFromWKB",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.or(OperandTypes.family(SqlTypeFamily.ANY),
+                      OperandTypes.family(SqlTypeFamily.ANY, SqlTypeFamily.INTEGER)),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() >= 1 && opBinding.getOperandCount() <= 2;
+      return geometryReturnType(opBinding);
+    }
+  }
+
+  static class ST_GeomFromGeoJSON extends SqlFunction {
+    ST_GeomFromGeoJSON() {
+      super("ST_GeomFromGeoJSON",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.or(OperandTypes.family(SqlTypeFamily.ANY),
+                      OperandTypes.family(SqlTypeFamily.ANY, SqlTypeFamily.INTEGER)),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() >= 1 && opBinding.getOperandCount() <= 2;
+      return geometryReturnType(opBinding);
+    }
+  }
+
   static class ST_Transform extends SqlFunction {
     ST_Transform() {
       super("ST_Transform",
@@ -3184,6 +3225,69 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     @Override
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+  }
+
+  static class ST_MakePoint extends SqlFunction {
+    ST_MakePoint() {
+      super("ST_MakePoint",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(SqlTypeFamily.NUMERIC, SqlTypeFamily.NUMERIC),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+  }
+
+  static class ST_MakeLine extends SqlFunction {
+    ST_MakeLine() {
+      super("ST_MakeLine",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(SqlTypeFamily.ANY, SqlTypeFamily.ANY),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+  }
+
+  static class ST_MakeEnvelope extends SqlFunction {
+    ST_MakeEnvelope() {
+      super("ST_MakeEnvelope",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.or(
+                  OperandTypes.family(SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC),
+                  OperandTypes.family(SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.INTEGER)),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 4 || opBinding.getOperandCount() == 5;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }

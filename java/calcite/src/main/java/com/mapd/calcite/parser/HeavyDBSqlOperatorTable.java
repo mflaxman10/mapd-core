@@ -266,6 +266,7 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_SRID());
     addOperator(new ST_SetSRID());
     addOperator(new ST_Point());
+    addOperator(new ST_MakeEnvelope());
     addOperator(new ST_Centroid());
     addOperator(new ST_Buffer());
     addOperator(new ST_ConcaveHull());
@@ -3222,6 +3223,33 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     @Override
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
       assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+  }
+
+  static class ST_MakeEnvelope extends SqlFunction {
+    ST_MakeEnvelope() {
+      super("ST_MakeEnvelope",
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.or(
+                  OperandTypes.family(SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC),
+                  OperandTypes.family(SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.NUMERIC,
+                                      SqlTypeFamily.INTEGER)),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 4 || opBinding.getOperandCount() == 5;
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
     }

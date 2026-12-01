@@ -10,6 +10,13 @@ fragility** (restart/token/upload interactions), **capability gaps**
 Current workarounds are marked; the plan phases them out where a real fix
 exists.
 
+> **Status 2026-12-01**: Phases 0–3 fully shipped and in production
+> (heavydb `install-lerc-20261201`, webserver `feat/stac-catalog`,
+> ensure_matrix 12/12 green). Phase 4 remaining: unverified 3DEP
+> siblings (covered by gates), `geom` rename contract, optional
+> checksum-tolerant importer. Ops: rerun mirror-gc after grace;
+> session-restart retry still awaits a live-fire test.
+
 ## Worked-around state today
 
 | Limitation | Workaround in place | Proper fix |
@@ -17,13 +24,13 @@ exists.
 | `detect_column_types` SIGABRTs on WKB GeoParquet (`GeospatialEncoder` CHECK `chunks.size()==expected_size (1==2)` — preview path never expands geo physical sub-cols) | `lidar/ensure` returns `columns`; webserver builds `DescOverride`, never detects (link + sync/async import) | heavydb C++ fix, Phase 1 |
 | Importer lists s3 objects by **prefix** — `file.parquet.schema.json` fetched as a second parquet ("magic bytes") | schema sidecars under sibling `lidar-schemas/` prefix | heavydb exact-key semantics, Phase 1 |
 | boto3 ≥1.36 CRC32 uploads rejected ("Response checksums mismatch") | `_s3_client_for` sets `request_checksum_calculation="when_required"` | heavydb importer tolerates checksum metadata, or accept constraint — Phase 3 |
-| firescore-api tokens die on restart (per-process signing key) | `sclAPIGet` retries once on 401 | stable key from file/env — Phase 0 |
-| `run-api.sh --detach` doesn't kill the old listener — stale pid serves old code | manual kill-by-port | `--restart` flag — Phase 0 |
-| heavydb GDAL lacks LERC (3DEP COGs are LERC_ZSTD) | `raster/ensure` transcodes to DEFLATE | rebuild bundled GDAL with LERC — Phase 3 |
+| firescore-api tokens die on restart (per-process signing key) | `sclAPIGet` retries once on 401 | **DONE**: persisted `api.tokenkey` (600) — Phase 0 |
+| `run-api.sh --detach` doesn't kill the old listener — stale pid serves old code | manual kill-by-port | **DONE**: `--restart` — Phase 0 |
+| heavydb GDAL lacks LERC (3DEP COGs are LERC_ZSTD) | `raster/ensure` transcodes to DEFLATE | **DONE**: lerc-capable libtiff deployed — Phase 3 (transcode hop kept as fallback for truly-unreadable codecs) |
 | Raster detect returns `raster_lon`/`raster_lat` pair → no geo detection | webserver rewrites to `raster_point` POINT | **DONE**: `raster_point_type=POINT` in copy params → native `raster_point` (webserver `011108a`) |
-| Direct `s3://` geoparquet import still SIGABRTs heavydb (no lidar gate → detect runs) | none — the crash is reachable | Phase 0 (webserver footer probe guards it) or Phase 1 (proper fix makes it moot) |
-| Async import job's captured session dies on heavydb restart → "Session not valid" | none — job fails | session re-mint or cleaner failure — Phase 0 |
-| `system/livelink-mirror/` accumulates forever | none | GC policy — Phase 2 |
+| Direct `s3://` geoparquet import still SIGABRTs heavydb (no lidar gate → detect runs) | none — the crash is reachable | **DONE**: C++ fix shipped (`be07d9beb0`); 422 guard remains as defense-in-depth |
+| Async import job's captured session dies on heavydb restart → "Session not valid" | none — job fails | **DONE**: re-mint on session-invalid + transport errors, 3min backoff (`1e16f4e`) |
+| `system/livelink-mirror/` accumulates forever | none | **DONE**: `POST /api/v1/s3/mirror-gc` shipped + first real run 2026-12-01 (180MB) |
 
 ## Phase 0 — cheap hardening (all webserver/api-side, no heavydb)
 
@@ -40,11 +47,14 @@ exists.
    survives restart.
 3. **`run-api.sh --restart`** — **SHIPPED**: kills the :6275 pid, polls
    port-free, escalates -9.
-4. **Import-job session resilience** — **SHIPPED** (commit `060a21c`):
-   session creds cached in-process; the async worker catches "Session
-   not valid or expired", re-mints once, swaps the job session
-   (`SetImportJobSession` keeps the poller on the live id). *Not
-   live-exercised* — needs a mid-import restart on staging.
+4. **Import-job session resilience** — **SHIPPED** (commits `060a21c`,
+   `1e16f4e`): session creds cached in-process; the async worker
+   catches "Session not valid or expired" **and transport errors**
+   (`IsTransportErr` — TTransportException/net.Error + string forms),
+   rides out the restart (3min budget, 5s cadence), re-mints, swaps
+   the job session (`SetImportJobSession` keeps the poller on the
+   live id), retries once. *Not live-exercised* — a real fire needs
+   an import that outlives ~60s or a synthetic session kill.
 5. **Lidar keyword tagging** — **SHIPPED**: double-stamped — table
    comment via `stampLidarComment` (→ `via:lidar`) + signature heuristic
    (POINT geom + z + classification → `pointcloud`,`lidar`).
@@ -85,19 +95,19 @@ responses now echo `bbox`.
 
 ## Phase 2 — capability gaps in the lidar gate
 
-1. **COPC ranged/windowed transcode** — **PARTIALLY SHIPPED**: `?bbox=`
-   on `lidar/ensure` does `CopcReader.query` on the octree + a
+1. **COPC ranged/windowed transcode** — **SHIPPED**: `?bbox=` on
+   `lidar/ensure` does `CopcReader.query` on the octree + a
    reprojected-lon/lat mask for exact 4326 semantics; clipped mirrors
-   get `.b<sha1>` keys. Verified: 4.57M→2.18M pts. Still whole-file
-   decode upstream of the query (the octree query only selects nodes
-   to decode, the file is downloaded whole first) — a remote-URL open
-   (`CopcReader` on an fsspec/http handle) would skip the download;
-   that's the remaining piece for >500M-point inputs.
-2. **Transcode progress** — `lidar/ensure` is a blocking HTTP call
-   inside `sclAPIGet`'s 300s client timeout. Multi-GB inputs will
-   time out. Move to the import-job pattern: kick the transcode, poll
-   `/lidar/ensure/{job}` for a `{state, points_done, eta}` status,
-   webserver surfaces progress on the import-job card.
+   get `.b<sha1>` keys (4.57M→2.18M pts). **Remote-URL open also
+   shipped**: the gate presigns the s3 key and `CopcReader.open(url)`
+   reads ranged via laspy `HttpRangeStream` (0.18s open, octree query
+   fetches only intersecting nodes); non-COPC falls back to download.
+2. **Transcode progress** — **SHIPPED**: `GET /api/v1/lidar/ensure-async`
+   returns a job id (semaphore-bounded 2 concurrent); `ensure-status`
+   reports `{state, rows_done}` ticking per chunk; webserver
+   `lidarEnsure` polls on a ctx detached from the request (30min cap)
+   so a client disconnect can't orphan the transcode. Verified
+   end-to-end (`lidar_async_test` FT, 4.87M pts).
 3. **Dimension coverage** — **SHIPPED**: schema now enumerates
    `point_format.dimension_names` (old 13-name whitelist leads as the
    column-order prefix, rest in file order) with real per-dim dtypes —
@@ -105,10 +115,12 @@ responses now echo `bbox`.
    withheld/overlap/scanner_channel/scan_direction_flag/
    edge_of_flight_line/scan_angle. Extra-byte VLR dims ride the union
    automatically.
-4. **Mirror GC** — `system/livelink-mirror/` is append-only. A TTL
-   policy (e.g. `lidar/` + `raster/` mirrors older than N days unused)
-   + a "still referenced" check (a live FT `file_path` pointing at the
-   key) before deletion.
+4. **Mirror GC** — **SHIPPED** (`e43cae4`): `POST /api/v1/s3/mirror-gc`
+   enumerates live FT `FILE_PATH`s (`information_schema.tables` +
+   `SHOW CREATE TABLE`) as the reference set, lists mirror objects,
+   deletes unreferenced ones past `grace_hours` (default 24);
+   `?dry_run` defaults true. First real run 2026-12-01: 7 objects /
+   180MB deleted, ~400MB more inside grace window — rerun periodically.
 
 ## Phase 3 — upstream / ecosystem
 
@@ -149,29 +161,28 @@ responses now echo `bbox`.
    (verified `raster_native_probe` FT: `raster_point GEOMETRY(POINT)`,
    7.5M rows). The webserver pair-rewrite stays as a fallback for
    builds that ignore the params.
-3. **API venv reproducibility** — `laspy[lazrs]`/`pyproj` were pip
-   installed live; pin them in `firescore-api/requirements.txt` (or
-   wherever the venv is documented) so a rebuild doesn't silently
-   lose the gate.
-4. **`check_catalog` / validator coverage** — extend
-   `firescore-portolan`'s validator to cover the new asset classes
-   (lidar mirror objects, `lidar-schemas/` sidecars, raster mirrors).
+3. ~~**API venv reproducibility**~~ — **SHIPPED**: deps pinned in
+   `firescore-api/requirements.txt` (laspy[lazrs] ≥2.7 for remote
+   CopcReader, pyproj, rasterio, pyarrow, boto3).
+4. ~~**`check_catalog` / validator coverage**~~ — **SHIPPED**
+   (`9fe3be3e`): absolute `assets.thumbnail` hrefs enforced (FAIL) +
+   collection-level thumbs required on `rel=items` directory-index
+   collections (WARN).
 
 ## Phase 4 — surface completeness
 
-1. **Lidar preview/render** — a point-cloud table's GPU preview is a
-   `render_vega` point scatter colored by `z`/`classification` — same
-   family as the raster_point previews, needs a `classification`-aware
-   color ramp template (`previewSpecV` bump).
+1. ~~**Lidar preview/render**~~ — **SHIPPED** (`060a21c`): viridis
+   z-ramp point-scatter preview spec for lidar tables, verified
+   end-to-end.
 2. **3DEP sibling collections** — `3dep-lidar-classification`,
    `-intensity`, `-returns`, `-pointsourceid`, `-dsm`, `-dtm`,
    `-dtm-native`, `-seamless`, `-copc` all ride the same gates (raster
    tifs → raster/ensure; copc laz → lidar/ensure). Codec survey
-   (2026-11-30, rasterio probe): elevation products (`dsm`, `hag`,
-   likely `dtm`/`intensity`/`returns`) are **lerc_zstd** → transcode
-   gate required; `classification` is **lzw** → libtiff-builtin, likely
-   readable directly. Verify each on a probe item; document any that
-   break (non-COG tifs, non-4326-native outputs).
+   (2026-11-30, rasterio probe): elevation products are **lerc_zstd**;
+   `classification` is **lzw**. Verified live 2026-12-01: `dsm`
+   (7.5M pts — was transcoded, now passes through natively post-LERC
+   build) and `classification` (LZW passthrough, 7.5M pts). Remaining
+   siblings unverified but covered by the same gates.
 3. **`geom` rename** — the parquet column is `geometry` but heavydb
    reserves the word; the FT maps positionally so the rename is free.
    If a downstream consumer ever reads names instead of positions this

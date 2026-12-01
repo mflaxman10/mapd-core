@@ -355,3 +355,35 @@ Operational rules going forward:
 - The geo-literal-nesting branch (other lineage in the same object store) is
   the validation/harness development line; production-lineage is the deploy
   line. They share content but not ancestry — port hunks, never git-merge.
+
+## GeoParquet detect + s3 listing fixes — COMMITTED, BUILD BLOCKED (2026-12-01)
+
+Two heavydb correctness fixes committed on `fix/geoparquet-detect-crash`
+(`be07d9beb0`, worktree at `~/heavydb-geofix`, branched off
+`production-lineage` — merge/port hunks onto production-lineage before
+deploying, per the rule above):
+
+1. **`detect_column_types` SIGABRT on WKB GeoParquet** —
+   `LazyParquetChunkLoader.cpp` preview path types geo columns from the
+   footer kv-metadata but builds only the logical chunk; the scan geo
+   encoder CHECK-fails `chunks.size() == physical_cols+1` (1 == 2).
+   Fix: new `ParquetDetectGeoEncoder.h` — detect emits one string per
+   row into the TypedParquetDetectBuffer (WKT passthrough, WKB hex so
+   sample rows stay valid UTF-8; sample rows DO reach the thrift
+   response). Client-side guard also shipped in the webserver
+   (footer probe → 422), so the crash vector is closed either way —
+   the C++ fix removes the guard's fail-open edge (probe stat/read
+   failures) and makes `descOverride` optional rather than required.
+2. **`S3Archive::init_for_read` prefix listing** — a single-file url
+   `s3://b/key` swept up `key.schema.json` sidecars (arrow-opened as
+   parquet → "magic bytes"). Fix: non-directory urls keep only the
+   exact key or `key/…` descendants; skipped keys LOG(WARNING).
+
+Regression: `Tests/livelink/ensure_matrix.py` (deployed
+`/data/heavyai/tests-livelink/` on maraathi, run on-box) — 11/12 green
+on current production; the exact-key case is red until this build
+lands. Build flow: sync the branch to the smoke host `~/heavydb`
+tree, `~/build-geo-literal.sh`, package via
+`install-geo-literal-package.sh`, then the standard maraathi install.
+Smoke host was unreachable 2026-11-30 (ssh timeout at 54.81.154.196) —
+retry when it returns.

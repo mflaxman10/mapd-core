@@ -35,6 +35,7 @@
 #include <h3/h3api.h>
 #undef GeoPolygon
 #undef GeoMultiPolygon
+#include <algorithm>
 #include <vector>
 
 // clang-format off
@@ -116,91 +117,147 @@ static __attribute__((unused)) TEMPLATE_NOINLINE int32_t tf_h3_cell_to_children_
 // clang-format off
 /*
   UDTF: tf_h3_polygon_to_cells__cpu_template(TableFunctionManager,
-  Cursor<Column<GeoPolygon> polys>, int32_t res) -> Column<int64_t> cell
+  Cursor<Column<int64_t> rowids, Column<GeoPolygon> polys>, int32_t res, int32_t expand_k) ->
+  Column<int64_t> out_rowid, Column<int64_t> cell
 
-  polygonToCells (center containment): cover of the first non-null polygon row
-  at resolution res. Coords consumed as lon/lat degrees (heavydb planar
-  convention), converted to radians for the SDK. First ring is the exterior
-  loop, remaining rings are holes. No antimeridian handling.
+  polygonToCells (center containment) covers of EVERY non-null polygon row at
+  resolution res, echoing the input rowid per emitted cell for provenance
+  joins. Coords consumed as lon/lat degrees (heavydb planar convention),
+  converted to radians for the SDK. First ring of each polygon is the exterior
+  loop, remaining rings are holes. No antimeridian handling. Null polygons are
+  skipped. expand_k > 0 unions the k-ring neighborhood of every cover cell
+  into the output (boundary-margin superset for filter-and-refine exact
+  containment; k=1 covers cells overlapping the polygon whose centers fall
+  outside it). Example:
+    SELECT c.fips, cc.cell FROM counties c JOIN
+      TABLE(tf_h3_polygon_to_cells(cursor(SELECT rowid, geom FROM counties), 9, 0)) cc
+      ON cc.out_rowid = c.rowid;
 */
 // clang-format on
 static __attribute__((unused)) TEMPLATE_NOINLINE int32_t tf_h3_polygon_to_cells__cpu_template(
     TableFunctionManager& mgr,
+    const Column<int64_t>& rowids,
     const Column<GeoPolygon>& polys,
     int32_t res,
+    int32_t expand_k,
+    Column<int64_t>& out_rowid,
     Column<int64_t>& cell) {
   if (res < 0 || res > 15) {
     return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: res out of range");
   }
-  int64_t row = -1;
-  for (int64_t i = 0; i < polys.size(); ++i) {
-    if (!polys.isNull(i)) {
-      row = i;
-      break;
-    }
+  if (expand_k < 0 || expand_k > 10) {
+    return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: expand_k out of range");
   }
-  if (row < 0) {
-    return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: no non-null polygon input");
-  }
-  // Geo::Polygon::toCoords() -> one flat [x0,y0,x1,y1,...] array per ring.
-  std::vector<std::vector<double>> rings;
-  try {
-    rings = polys[row].toCoords();
-  } catch (const std::exception& e) {
-    return mgr.ERROR_MESSAGE(std::string("tf_h3_polygon_to_cells: toCoords failed: ") +
-                             e.what());
-  }
-  if (rings.empty() || rings[0].size() < 6) {
-    return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: empty or degenerate polygon");
-  }
-  // Ring coordinate storage must outlive the polygonToCells call.
-  std::vector<std::vector<LatLng>> loops;
-  std::vector<GeoLoop> geo_loops;
-  loops.reserve(rings.size());
-  geo_loops.reserve(rings.size());
-  for (const auto& ring : rings) {
-    std::vector<LatLng> loop;
-    const auto ncoords = ring.size() - (ring.size() % 2);
-    loop.reserve(ncoords / 2);
-    for (size_t j = 0; j + 1 < ring.size(); j += 2) {
-      LatLng ll;
-      ll.lat = degsToRads(ring[j + 1]);
-      ll.lng = degsToRads(ring[j]);
-      loop.push_back(ll);
-    }
-    loops.push_back(std::move(loop));
-  }
-  for (auto& loop : loops) {
-    GeoLoop gl;
-    gl.numVerts = static_cast<int>(loop.size());
-    gl.verts = loop.data();
-    geo_loops.push_back(gl);
-  }
-  H3GeoPolygon gp;
-  gp.geoloop = geo_loops[0];
-  gp.numHoles = static_cast<int>(geo_loops.size()) - 1;
-  gp.holes = geo_loops.size() > 1 ? geo_loops.data() + 1 : nullptr;
 
-  int64_t sz = 0;
-  if (maxPolygonToCellsSize(&gp, res, 0, &sz) != E_SUCCESS) {
-    return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: maxPolygonToCellsSize failed");
-  }
-  if (sz > 50000000) {
-    return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: cover too large");
-  }
-  std::vector<H3Index> idx(sz, 0);
-  if (polygonToCells(&gp, res, 0, idx.data()) != E_SUCCESS) {
-    return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: polygonToCells failed");
-  }
-  int64_t n = 0;
-  for (int64_t i = 0; i < sz; ++i) {
-    if (idx[i] != 0) {
-      idx[n++] = idx[i];
+  std::vector<int64_t> acc_rowids;
+  std::vector<H3Index> acc_cells;
+  acc_rowids.reserve(1024);
+  acc_cells.reserve(1024);
+
+  for (int64_t r = 0; r < polys.size(); ++r) {
+    if (polys.isNull(r)) {
+      continue;
+    }
+    // Geo::Polygon::toCoords() -> one flat [x0,y0,x1,y1,...] array per ring.
+    std::vector<std::vector<double>> rings;
+    try {
+      rings = polys[r].toCoords();
+    } catch (const std::exception& e) {
+      return mgr.ERROR_MESSAGE(
+          std::string("tf_h3_polygon_to_cells: toCoords failed: ") + e.what());
+    }
+    if (rings.empty() || rings[0].size() < 6) {
+      continue;  // degenerate polygon row: skip rather than abort the batch
+    }
+    // Ring coordinate storage must outlive the polygonToCells call.
+    std::vector<std::vector<LatLng>> loops;
+    std::vector<GeoLoop> geo_loops;
+    loops.reserve(rings.size());
+    geo_loops.reserve(rings.size());
+    for (const auto& ring : rings) {
+      std::vector<LatLng> loop;
+      loop.reserve(ring.size() / 2);
+      for (size_t j = 0; j + 1 < ring.size(); j += 2) {
+        LatLng ll;
+        ll.lat = degsToRads(ring[j + 1]);
+        ll.lng = degsToRads(ring[j]);
+        loop.push_back(ll);
+      }
+      loops.push_back(std::move(loop));
+    }
+    for (auto& loop : loops) {
+      GeoLoop gl;
+      gl.numVerts = static_cast<int>(loop.size());
+      gl.verts = loop.data();
+      geo_loops.push_back(gl);
+    }
+    H3GeoPolygon gp;
+    gp.geoloop = geo_loops[0];
+    gp.numHoles = static_cast<int>(geo_loops.size()) - 1;
+    gp.holes = geo_loops.size() > 1 ? geo_loops.data() + 1 : nullptr;
+
+    int64_t sz = 0;
+    if (maxPolygonToCellsSize(&gp, res, 0, &sz) != E_SUCCESS) {
+      return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: maxPolygonToCellsSize failed");
+    }
+    if (sz > 50000000 || acc_cells.size() + sz > 100000000) {
+      return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: cover too large");
+    }
+    std::vector<H3Index> idx(sz, 0);
+    if (polygonToCells(&gp, res, 0, idx.data()) != E_SUCCESS) {
+      return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: polygonToCells failed");
+    }
+    const int64_t rid = rowids[r];
+    for (int64_t i = 0; i < sz; ++i) {
+      if (idx[i] != 0) {
+        acc_rowids.push_back(rid);
+        acc_cells.push_back(idx[i]);
+      }
     }
   }
+
+  if (expand_k > 0 && !acc_cells.empty()) {
+    // Union the k-ring neighborhood of every cover cell, preserving row
+    // provenance per ring member. Dedup (rowid, cell) pairs by sort+unique.
+    int64_t ring_sz = 0;
+    if (maxGridDiskSize(expand_k, &ring_sz) != E_SUCCESS) {
+      return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: maxGridDiskSize failed");
+    }
+    std::vector<std::pair<int64_t, H3Index>> expanded;
+    expanded.reserve(acc_cells.size() * static_cast<size_t>(ring_sz));
+    std::vector<H3Index> ring(ring_sz, 0);
+    std::vector<int> ring_dist(ring_sz, 0);
+    for (size_t i = 0; i < acc_cells.size(); ++i) {
+      if (gridDiskDistances(acc_cells[i], expand_k, ring.data(), ring_dist.data()) !=
+          E_SUCCESS) {
+        return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: gridDiskDistances failed");
+      }
+      for (int64_t j = 0; j < ring_sz; ++j) {
+        if (ring[j] != 0) {
+          expanded.emplace_back(acc_rowids[i], ring[j]);
+        }
+      }
+      if (expanded.size() > 100000000) {
+        return mgr.ERROR_MESSAGE("tf_h3_polygon_to_cells: cover too large");
+      }
+    }
+    std::sort(expanded.begin(), expanded.end());
+    expanded.erase(std::unique(expanded.begin(), expanded.end()), expanded.end());
+    acc_rowids.clear();
+    acc_cells.clear();
+    acc_rowids.reserve(expanded.size());
+    acc_cells.reserve(expanded.size());
+    for (const auto& pr : expanded) {
+      acc_rowids.push_back(pr.first);
+      acc_cells.push_back(pr.second);
+    }
+  }
+
+  const int64_t n = static_cast<int64_t>(acc_cells.size());
   mgr.set_output_row_size(n);
   for (int64_t i = 0; i < n; ++i) {
-    cell[i] = static_cast<int64_t>(idx[i]);
+    out_rowid[i] = acc_rowids[i];
+    cell[i] = static_cast<int64_t>(acc_cells[i]);
   }
   return n;
 }

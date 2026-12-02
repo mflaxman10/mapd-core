@@ -113,4 +113,119 @@ EXTENSION_NOINLINE TextEncodingDict H3_CellToBoundary_WKT__cpu_(RowFunctionManag
 // These are implemented in H3Runtime.cpp
 //
 
+//
+// H3_IsPentagon(BIGINT cell) -> BOOL
+//
+
+EXTENSION_NOINLINE bool H3_IsPentagon__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_IsPentagon(cell);
+}
+
+//
+// H3_IsResClassIII(BIGINT cell) -> BOOL
+//
+
+EXTENSION_NOINLINE bool H3_IsResClassIII__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_IsResClassIII(cell);
+}
+
+//
+// H3_GetResolution(BIGINT cell) -> INT
+//
+
+EXTENSION_NOINLINE int32_t H3_GetResolution__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_GetResolution(cell);
+}
+
+//
+// H3_GetBaseCell(BIGINT cell) -> INT
+//
+
+EXTENSION_NOINLINE int32_t H3_GetBaseCell__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_GetBaseCell(cell);
+}
+
+//
+// H3_Distance(BIGINT cellA, BIGINT cellB) -> INT
+// Returns -1 when the distance cannot be computed (invalid cells or
+// pentagonal distortion between the cells).
+//
+
+EXTENSION_NOINLINE int32_t H3_Distance__cpu_(RowFunctionManager& mgr,
+                                             int64_t cell_a,
+                                             int64_t cell_b) {
+  return Geospatial::H3_Distance(cell_a, cell_b);
+}
+
+//
+// H3_IndexesAreNeighbors(BIGINT cellA, BIGINT cellB) -> BOOL
+//
+
+EXTENSION_NOINLINE bool H3_IndexesAreNeighbors__cpu_(RowFunctionManager& mgr,
+                                                     int64_t cell_a,
+                                                     int64_t cell_b) {
+  return Geospatial::H3_IndexesAreNeighbors(cell_a, cell_b);
+}
+
+//
+// H3_CellAreaM2/H3_CellAreaKm2(BIGINT cell) -> DOUBLE
+// Exact area of the cell.
+//
+
+EXTENSION_NOINLINE double H3_CellAreaM2__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_CellAreaM2(cell);
+}
+
+EXTENSION_NOINLINE double H3_CellAreaKm2__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_CellAreaKm2(cell);
+}
+
+//
+// H3_EdgeLengthM/H3_EdgeLengthKm(BIGINT cell) -> DOUBLE
+// Average edge length for the cell's resolution.
+//
+
+EXTENSION_NOINLINE double H3_EdgeLengthM__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_EdgeLengthM(cell);
+}
+
+EXTENSION_NOINLINE double H3_EdgeLengthKm__cpu_(RowFunctionManager& mgr, int64_t cell) {
+  return Geospatial::H3_EdgeLengthKm(cell);
+}
+
+//
+// H3_PointDistM/H3_PointDistKm(DOUBLE lat1, DOUBLE lon1, DOUBLE lat2, DOUBLE lon2)
+//   -> DOUBLE
+// Inputs are in degrees.
+//
+
+EXTENSION_NOINLINE double H3_PointDistM__cpu_(RowFunctionManager& mgr,
+                                              double lat1,
+                                              double lon1,
+                                              double lat2,
+                                              double lon2) {
+  return Geospatial::H3_PointDistM(lat1, lon1, lat2, lon2);
+}
+
+EXTENSION_NOINLINE double H3_PointDistKm__cpu_(RowFunctionManager& mgr,
+                                               double lat1,
+                                               double lon1,
+                                               double lat2,
+                                               double lon2) {
+  return Geospatial::H3_PointDistKm(lat1, lon1, lat2, lon2);
+}
+
+//
+// H3_HexAreaM2/H3_HexAreaKm2(INT res) -> DOUBLE
+// Average hexagon area at the given resolution (excludes pentagons).
+//
+
+EXTENSION_NOINLINE double H3_HexAreaM2__cpu_(RowFunctionManager& mgr, int32_t resolution) {
+  return Geospatial::H3_HexAreaM2(resolution);
+}
+
+EXTENSION_NOINLINE double H3_HexAreaKm2__cpu_(RowFunctionManager& mgr, int32_t resolution) {
+  return Geospatial::H3_HexAreaKm2(resolution);
+}
+
 #endif  // __CUDACC__

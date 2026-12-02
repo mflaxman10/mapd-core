@@ -27,4 +27,38 @@ std::vector<double> H3_CellToBoundary_POLYGON(const int64_t cell);
 
 std::string H3_CellToBoundary_WKT(const int64_t cell);
 
+bool H3_IsPentagon(const int64_t cell);
+
+bool H3_IsResClassIII(const int64_t cell);
+
+int32_t H3_GetResolution(const int64_t cell);
+
+int32_t H3_GetBaseCell(const int64_t cell);
+
+int32_t H3_Distance(const int64_t cell_a, const int64_t cell_b);
+
+bool H3_IndexesAreNeighbors(const int64_t cell_a, const int64_t cell_b);
+
+double H3_CellAreaM2(const int64_t cell);
+
+double H3_CellAreaKm2(const int64_t cell);
+
+double H3_EdgeLengthM(const int64_t cell);
+
+double H3_EdgeLengthKm(const int64_t cell);
+
+double H3_PointDistM(const double lat1,
+                     const double lon1,
+                     const double lat2,
+                     const double lon2);
+
+double H3_PointDistKm(const double lat1,
+                      const double lon1,
+                      const double lat2,
+                      const double lon2);
+
+double H3_HexAreaM2(const int32_t resolution);
+
+double H3_HexAreaKm2(const int32_t resolution);
+
 }  // namespace Geospatial

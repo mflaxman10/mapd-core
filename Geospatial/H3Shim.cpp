@@ -105,6 +105,169 @@ std::vector<double> H3_CellToBoundary_POLYGON(const int64_t cell_in) {
   return coords;
 }
 
+bool H3_IsPentagon(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return false;
+  }
+  return (isPentagon(cell) == 1);
+}
+
+bool H3_IsResClassIII(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return false;
+  }
+  return (isResClassIII(cell) == 1);
+}
+
+int32_t H3_GetResolution(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return -1;
+  }
+  return getResolution(cell);
+}
+
+int32_t H3_GetBaseCell(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return -1;
+  }
+  return getBaseCellNumber(cell);
+}
+
+// Returns -1 when the grid distance cannot be computed (e.g. either input is
+// not a valid cell, or the cells are separated by pentagonal distortion).
+int32_t H3_Distance(const int64_t cell_a_in, const int64_t cell_b_in) {
+  auto const cell_a = shared::reinterpret_bits<H3Index>(cell_a_in);
+  auto const cell_b = shared::reinterpret_bits<H3Index>(cell_b_in);
+  if (cell_a == H3_NULL || cell_b == H3_NULL) {
+    return -1;
+  }
+  int64_t distance{};
+  if (gridDistance(cell_a, cell_b, &distance) != E_SUCCESS) {
+    return -1;
+  }
+  return static_cast<int32_t>(distance);
+}
+
+bool H3_IndexesAreNeighbors(const int64_t cell_a_in, const int64_t cell_b_in) {
+  auto const cell_a = shared::reinterpret_bits<H3Index>(cell_a_in);
+  auto const cell_b = shared::reinterpret_bits<H3Index>(cell_b_in);
+  if (cell_a == H3_NULL || cell_b == H3_NULL) {
+    return false;
+  }
+  int are_neighbors{};
+  if (areNeighborCells(cell_a, cell_b, &are_neighbors) != E_SUCCESS) {
+    return false;
+  }
+  return (are_neighbors != 0);
+}
+
+double H3_CellAreaM2(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return NULL_DOUBLE;
+  }
+  double area{};
+  if (cellAreaM2(cell, &area) != E_SUCCESS) {
+    return NULL_DOUBLE;
+  }
+  return area;
+}
+
+double H3_CellAreaKm2(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return NULL_DOUBLE;
+  }
+  double area{};
+  if (cellAreaKm2(cell, &area) != E_SUCCESS) {
+    return NULL_DOUBLE;
+  }
+  return area;
+}
+
+// h3lib v4 edgeLengthM/edgeLengthKm operate on directed edge indexes, not
+// cells, so the cell variants here return the average edge length for the
+// cell's resolution (the v3 edgeLengthM/edgeLengthKm semantics).
+double H3_EdgeLengthM(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return NULL_DOUBLE;
+  }
+  double length{};
+  if (getHexagonEdgeLengthAvgM(getResolution(cell), &length) != E_SUCCESS) {
+    return NULL_DOUBLE;
+  }
+  return length;
+}
+
+double H3_EdgeLengthKm(const int64_t cell_in) {
+  auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
+  if (cell == H3_NULL) {
+    return NULL_DOUBLE;
+  }
+  double length{};
+  if (getHexagonEdgeLengthAvgKm(getResolution(cell), &length) != E_SUCCESS) {
+    return NULL_DOUBLE;
+  }
+  return length;
+}
+
+// Inputs are in degrees; h3lib expects radians.
+double H3_PointDistM(const double lat1,
+                     const double lon1,
+                     const double lat2,
+                     const double lon2) {
+  if (lat1 == NULL_DOUBLE || lon1 == NULL_DOUBLE || lat2 == NULL_DOUBLE ||
+      lon2 == NULL_DOUBLE) {
+    return NULL_DOUBLE;
+  }
+  LatLng a{degsToRads(lat1), degsToRads(lon1)};
+  LatLng b{degsToRads(lat2), degsToRads(lon2)};
+  return greatCircleDistanceM(&a, &b);
+}
+
+double H3_PointDistKm(const double lat1,
+                      const double lon1,
+                      const double lat2,
+                      const double lon2) {
+  if (lat1 == NULL_DOUBLE || lon1 == NULL_DOUBLE || lat2 == NULL_DOUBLE ||
+      lon2 == NULL_DOUBLE) {
+    return NULL_DOUBLE;
+  }
+  LatLng a{degsToRads(lat1), degsToRads(lon1)};
+  LatLng b{degsToRads(lat2), degsToRads(lon2)};
+  return greatCircleDistanceKm(&a, &b);
+}
+
+// Average hexagon area at the given resolution (excludes pentagons).
+double H3_HexAreaM2(const int32_t resolution) {
+  if (resolution < MIN_RESOLUTION || resolution > MAX_RESOLUTION) {
+    throw std::runtime_error("H3_HexAreaM2: invalid resolution (" +
+                             std::to_string(resolution) + ")");
+  }
+  double area{};
+  if (getHexagonAreaAvgM2(resolution, &area) != E_SUCCESS) {
+    return NULL_DOUBLE;
+  }
+  return area;
+}
+
+double H3_HexAreaKm2(const int32_t resolution) {
+  if (resolution < MIN_RESOLUTION || resolution > MAX_RESOLUTION) {
+    throw std::runtime_error("H3_HexAreaKm2: invalid resolution (" +
+                             std::to_string(resolution) + ")");
+  }
+  double area{};
+  if (getHexagonAreaAvgKm2(resolution, &area) != E_SUCCESS) {
+    return NULL_DOUBLE;
+  }
+  return area;
+}
+
 std::string H3_CellToBoundary_WKT(const int64_t cell_in) {
   auto const cell = shared::reinterpret_bits<H3Index>(cell_in);
   if (cell == H3_NULL) {

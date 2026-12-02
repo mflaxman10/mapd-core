@@ -1,0 +1,31 @@
+key,status,value,restarts_before
+wkt.garbage,controlled-error,GeoGeoFactory Error: corrupt input data,0
+wkt.empty_string,controlled-error,GeoGeoFactory Error: not enough input data,0
+wkt.not_wkt,controlled-error,GeoGeoFactory Error: unsupported geometry type,0
+wkt.unclosed_ring,ok,100,0
+wkt.three_point_ring,controlled-error,unknown,0
+wkt.two_point_ring,controlled-error,unknown,0
+wkt.nan_coord,ok,nan,0
+wkt.inf_coord,controlled-error,unknown,0
+wkt.huge_coord,ok,1e+308,0
+wkt.tiny_coord,ok,0,0
+wkt.empty_point,controlled-error,unknown,0
+wkt.empty_poly_area,controlled-error,unknown,0
+wkt.empty_contains,controlled-error,unknown,0
+deg.selfintersect_contains,ok,false,0
+deg.repeated_points_area,ok,0,0
+deg.collinear_area,ok,0,0
+deg.collinear_contains,ok,false,0
+deg.dup_vertex_area,ok,100,0
+deg.hole_outside_shell,ok,0,0
+deg.ring_crossing_hole,ok,false,0
+geos.buffer_point,ok,3.121445152258052,0
+geos.buffer_empty,controlled-error,unknown,0
+geos.buffer_zero,ok,4.999999999999999e-15,0
+geos.buffer_negative,ok,64,0
+geos.buffer_huge,ok,3121445152258.052,0
+geos.intersection_disjoint,ok,7.619951250000001e-15,0
+geos.intersection_invalid,controlled-error,GEOS_OR_H3: GEOS or H3 error,0
+ext.distance_antipodal,ok,359.998,0
+ext.distance_identical,ok,0,0
+ext.nan_in_distance,ok,nan,0

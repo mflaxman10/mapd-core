@@ -1,0 +1,52 @@
+{"id": "pip.inside", "family": "point-in-poly", "note": "strictly interior point", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(5 5)"}
+{"id": "pip.outside", "family": "point-in-poly", "note": "strictly exterior point", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(15 5)"}
+{"id": "pip.on_edge", "family": "point-in-poly", "note": "point exactly on edge midpoint", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(5 0)"}
+{"id": "pip.on_vertex", "family": "point-in-poly", "note": "point exactly on vertex", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(0 0)"}
+{"id": "pip.on_edge_top", "family": "point-in-poly", "note": "point on top edge", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(5 10)"}
+{"id": "pip.eps_in", "family": "point-in-poly", "note": "point 1e-9 inside bottom edge", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(5 1e-9)"}
+{"id": "pip.eps_out", "family": "point-in-poly", "note": "point 1e-9 outside bottom edge", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(5 -1e-9)"}
+{"id": "pip.eps_in_big", "family": "point-in-poly", "note": "point 1e-6 inside", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(5 1e-6)"}
+{"id": "pip.collinear_beyond", "family": "point-in-poly", "note": "collinear with bottom edge, beyond vertex", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(12 0)"}
+{"id": "pip.near_vertex_in", "family": "point-in-poly", "note": "epsilon inside at vertex diagonal", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(1e-9 1e-9)"}
+{"id": "hole.in_hole", "family": "point-in-poly", "note": "point inside hole -> not contained", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,6 4,6 6,4 6,4 4))", "b_wkt": "POINT(5 5)"}
+{"id": "hole.in_shell", "family": "point-in-poly", "note": "point in shell outside hole -> contained", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,6 4,6 6,4 6,4 4))", "b_wkt": "POINT(1 1)"}
+{"id": "hole.on_hole_edge", "family": "point-in-poly", "note": "point exactly on hole edge", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,6 4,6 6,4 6,4 4))", "b_wkt": "POINT(4 5)"}
+{"id": "hole.on_hole_vertex", "family": "point-in-poly", "note": "point exactly on hole vertex", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,6 4,6 6,4 6,4 4))", "b_wkt": "POINT(4 4)"}
+{"id": "tri.on_slant", "family": "point-in-poly", "note": "point exactly on slanted edge", "a_wkt": "POLYGON((0 0,10 0,5 10,0 0))", "b_wkt": "POINT(5 0)"}
+{"id": "tri.on_hyp", "family": "point-in-poly", "note": "point exactly on hypotenuse (2.5 5)", "a_wkt": "POLYGON((0 0,10 0,5 10,0 0))", "b_wkt": "POINT(2.5 5)"}
+{"id": "tri.hyp_eps_in", "family": "point-in-poly", "note": "epsilon inside hypotenuse", "a_wkt": "POLYGON((0 0,10 0,5 10,0 0))", "b_wkt": "POINT(2.5 4.999999999)"}
+{"id": "tri.hyp_eps_out", "family": "point-in-poly", "note": "epsilon outside hypotenuse", "a_wkt": "POLYGON((0 0,10 0,5 10,0 0))", "b_wkt": "POINT(2.5 5.000000001)"}
+{"id": "pp.corner_touch", "family": "poly-poly", "note": "touch at exactly one corner point", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((10 10,20 10,20 20,10 20,10 10))"}
+{"id": "pp.edge_share", "family": "poly-poly", "note": "share a full edge", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((10 0,20 0,20 10,10 10,10 0))"}
+{"id": "pp.overlap", "family": "poly-poly", "note": "genuine overlap", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((5 5,15 5,15 15,5 15,5 5))"}
+{"id": "pp.identical", "family": "poly-poly", "note": "identical duplicates", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))"}
+{"id": "pp.reversed_ring", "family": "poly-poly", "note": "same polygon, reversed ring order", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((0 0,0 10,10 10,10 0,0 0))"}
+{"id": "pp.disjoint", "family": "poly-poly", "note": "strictly disjoint", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((20 20,30 20,30 30,20 30,20 20))"}
+{"id": "pp.contained", "family": "poly-poly", "note": "b strictly inside a", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((2 2,4 2,4 4,2 4,2 2))"}
+{"id": "pp.touch_vertex_edge", "family": "poly-poly", "note": "b vertex touches a edge midpoint", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((5 0,7 -2,3 -2,5 0))"}
+{"id": "deg.zero_width", "family": "degenerate", "note": "zero-width collapsed box", "a_wkt": "POLYGON((0 0,0 10,0 10,0 0))", "b_wkt": "POINT(0 5)"}
+{"id": "deg.zero_area_tri", "family": "degenerate", "note": "collinear triangle, zero area", "a_wkt": "POLYGON((0 0,5 0,10 0,0 0))", "b_wkt": "POINT(5 0)"}
+{"id": "deg.point_ring", "family": "degenerate", "note": "ring of repeated single point", "a_wkt": "POLYGON((5 5,5 5,5 5,5 5))", "b_wkt": "POINT(5 5)"}
+{"id": "deg.selftouch", "family": "degenerate", "note": "figure-eight self-touching ring (invalid)", "a_wkt": "POLYGON((0 0,10 10,10 0,0 10,0 0))", "b_wkt": "POINT(5 5)"}
+{"id": "ls.line_on_edge", "family": "mixed", "note": "linestring exactly along polygon edge", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "LINESTRING(0 0,10 0)"}
+{"id": "ls.line_crosses", "family": "mixed", "note": "linestring crossing polygon", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "LINESTRING(-5 5,15 5)"}
+{"id": "ls.line_touch_vertex", "family": "mixed", "note": "linestring endpoint touches vertex", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "LINESTRING(0 0,-5 -5)"}
+{"id": "ls.line_inside", "family": "mixed", "note": "linestring fully interior", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "LINESTRING(2 2,8 8)"}
+{"id": "dist.touching", "family": "distance", "note": "corner-touching squares -> distance 0", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POLYGON((10 10,20 10,20 20,10 20,10 10))"}
+{"id": "dist.point_edge", "family": "distance", "note": "point to edge exact 3.0", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(5 -3)"}
+{"id": "dist.point_vertex", "family": "distance", "note": "point to vertex exact 5.0 (3-4-5)", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(-3 -4)"}
+{"id": "dist.point_slant", "family": "distance", "note": "point to slanted line exact sqrt(2)/2*5", "a_wkt": "LINESTRING(0 0,10 10)", "b_wkt": "POINT(5 0)"}
+{"id": "dist.dwithin_boundary", "family": "distance", "note": "dwithin radius exactly equal to distance", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT(13 4)"}
+{"id": "mp.multi", "family": "mixed", "note": "multipolygon containing two disjoint squares", "a_wkt": "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((20 20,30 20,30 30,20 30,20 20)))", "b_wkt": "POINT(25 25)"}
+{"id": "mp.multi_boundary", "family": "mixed", "note": "point on boundary of second member", "a_wkt": "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((20 20,30 20,30 30,20 30,20 20)))", "b_wkt": "POINT(20 25)"}
+{"id": "mag.large_coords", "family": "magnitude", "note": "degree-scale coords (lon/lat-like)", "a_wkt": "POLYGON((-122.5 37.5,-122.4 37.5,-122.4 37.6,-122.5 37.6,-122.5 37.5))", "b_wkt": "POINT(-122.45 37.55)"}
+{"id": "mag.large_on_edge", "family": "magnitude", "note": "on-edge at degree scale", "a_wkt": "POLYGON((-122.5 37.5,-122.4 37.5,-122.4 37.6,-122.5 37.6,-122.5 37.5))", "b_wkt": "POINT(-122.45 37.5)"}
+{"id": "mag.tiny_coords", "family": "magnitude", "note": "millimeter-scale coords", "a_wkt": "POLYGON((0 0,0.001 0,0.001 0.001,0 0.001,0 0))", "b_wkt": "POINT(0.0005 0)"}
+{"id": "unary.sq_area", "family": "unary", "note": "unit square x10 area 100 perimeter 40", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": null}
+{"id": "unary.hole_area", "family": "unary", "note": "square with hole area 96", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,6 4,6 6,4 6,4 4))", "b_wkt": null}
+{"id": "unary.tri_area", "family": "unary", "note": "triangle area 50", "a_wkt": "POLYGON((0 0,10 0,5 10,0 0))", "b_wkt": null}
+{"id": "unary.deg_area", "family": "unary", "note": "collapsed ring area 0", "a_wkt": "POLYGON((0 0,0 10,0 10,0 0))", "b_wkt": null}
+{"id": "unary.line_len", "family": "unary", "note": "linestring length 10", "a_wkt": "LINESTRING(0 0,10 0)", "b_wkt": null}
+{"id": "unary.diag_len", "family": "unary", "note": "diagonal length sqrt(200)", "a_wkt": "LINESTRING(0 0,10 10)", "b_wkt": null}
+{"id": "null.empty_point", "family": "null-empty", "note": "empty point geometry vs square", "a_wkt": "POLYGON((0 0,10 0,10 10,0 10,0 0))", "b_wkt": "POINT EMPTY"}
+{"id": "null.empty_poly", "family": "null-empty", "note": "empty polygon vs square", "a_wkt": "POLYGON EMPTY", "b_wkt": "POINT(5 5)"}

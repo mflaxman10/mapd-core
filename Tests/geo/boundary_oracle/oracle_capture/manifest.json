@@ -1,0 +1,13 @@
+{
+  "files": {
+    "answers_postgres.csv": "57365c63098e48397084cdce8b658e09e5980230225d71eb36684dcfb84f6468",
+    "cases.jsonl": "04285b427c7cb737e54e8e34e896ea10fcbc368aa9a56cae2a52079aa0bc9416",
+    "postgis_version.txt": "3766cee4adce808af0aaff959ebf6b019da6855eddbd631832c3a02d620ec634",
+    "probes.sql": "560abcff74d6967a5d15fd67c5fa79c181c33fac3230346a281cf479c2a7ed50",
+    "server_version.txt": "a3064269a52201bfa185c4713dd550d404c6d9eb82e097fda5aae5e8d770b85f"
+  },
+  "reference": {
+    "postgis": "3.5 USE_GEOS=1 USE_PROJ=1 USE_STATS=1",
+    "server": "PostgreSQL 17.5 (Debian 17.5-1.pgdg110+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 10.2.1-6) 10.2.1 20210110, 64-bit"
+  }
+}

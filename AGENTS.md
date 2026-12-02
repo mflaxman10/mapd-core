@@ -51,6 +51,14 @@ End-to-end validation details live in `GEOZARR_RASTER_HANDOFF.md`. Core facts:
   but errors are informative — iterate.
 - heavydb enumerates zarr subdatasets as bands; 1D coordinate arrays (x/y)
   are correctly excluded.
+- **Never write a lone data array at the zarr root** — GDAL's zarr driver
+  opens it directly as the main dataset and exposes NO subdatasets, so
+  heavydb parses no band names and every raster_import_bands reference
+  fails ("Specified import band name ... not found"). Band arrays must be
+  nested in a subgroup (`bands/band1` → import as `_bands_band1`) or share
+  the root with a sibling band. Single-array-at-root is the ONLY failing
+  shape: v2/v3, zstd/blosc/none, any scale/chunking all import correctly
+  otherwise (validated to 4.19M rows, 2026-12-02).
 - COPY syntax: `COPY t FROM '/path/store.zarr' WITH (source_type='raster_file');`
   Paths must be under `--allowed-import-paths` — checked per chunk file.
 
@@ -136,6 +144,43 @@ CRS/point-naming coupling end-to-end through COPY.
   ~20x faster than spatial).
 - ERA5 native longitudes are 0..360 — the extractor normalizes bbox in
   and coords out; do not bypass this with raw xarray work.
+
+## Geo comparison contract — adopted doctrine (2026-12-02)
+
+Adopted from cuGeo's testing doctrine. Every geosql conformance test in
+this repo compares by these rules, and every fast path is reviewed
+against them:
+
+- **Exact where the contract is exact**: copied input coordinates,
+  integers, text, counts, NULL and EMPTY behavior, types — and
+  **boolean predicate verdicts** (ST_Contains/Intersects/Within/...).
+  A predicate answer is the exact answer for the input coordinates,
+  not inherited floating-point rounding.
+- **Stated tolerance for constructed coordinates** — intersections,
+  buffers, unions, crossings: compare within a declared small
+  tolerance, never bit-for-bit, and never shape a kernel or plan to
+  reproduce a reference's rounding. A difference within tolerance is
+  not a defect. (Precedent: the DGGS 16/17 validation — the sole diff
+  was 2.6e-14 deg of float non-associativity, not a defect.)
+- **One quantity, one engine**: a computed quantity must not depend on
+  which plan or path evaluates it (the D6 geodesic planar/geographic
+  bug was exactly this failure).
+- **Oracle independence**: expected values come from stored reference
+  outputs (PostGIS capture, sealed manifest) or an independent exact
+  model — never from the code under test, never hand-edited. See
+  `Tests/geo/boundary_oracle/`.
+- **Reference divergence is data, not noise**: where heavydb's answer
+  differs from the reference within exact semantics, record it as a
+  cataloged divergence with its exact-truth answer — do not silently
+  rebaseline, do not assume the reference is correct (references crash,
+  read out of bounds, and return definition-violating results).
+- **Shortcut by proof, verified by differential**: a fast path is
+  admitted by a proof over prepared facts (boxes, fragment metadata),
+  never by a tolerance; every fast path ships with a force-off mode
+  and a differential test asserting identical results both ways.
+- **Rows before aggregates**: join/predicate tests compare full result
+  rows including duplicates and NULLs before any count — counts hide
+  multiplicity bugs.
 
 ## DGGS computed-geo bounds — SOLVED, in production (2026-11-30)
 
@@ -594,3 +639,13 @@ GEOS linkage model — do NOT `#include <geos_c.h>` and call directly:
   libvulkan_lvp → libLLVM-15, and dies at startup on
   "CommandLine option registered more than once" — a completely
   different SIGABRT that cost a debug round.
+
+## d5-stage is ON-DEMAND only (2026-12-02)
+
+d5-stage (port 6474) stays DOWN between test sessions — it holds ~4.5GB of the
+4090's 24GB, and that headroom is what lets cuGeo SF10-scale probes run beside
+production. Start it only when needed:
+`tmux new-session -d -s d5stage "bash /data/heavyai/d5-stage/run-d5-stage-d9union.sh > /tmp/d5stage.log 2>&1"`
+Stop it when done: `kill $(pgrep -f d5-stage/data | head -1)`.
+GPU tenant map + free memory: NVML via `LD_LIBRARY_PATH=/data/nvidia-595.84/lib`
+python ctypes (host nvidia-smi is driver-mismatched and broken).

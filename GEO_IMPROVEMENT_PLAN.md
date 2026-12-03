@@ -245,15 +245,19 @@ Key architectural facts established:
   remains a documented limitation (would need import-time global sort).
 
 This is a second upstreamable P0 instance of the columnarize race class
-(bug exists in upstream master, same file lineage).
+(bug exists in upstream master, same file lineage). Upstream PR filed:
+https://github.com/heavyai/heavydb/pull/955 (region byte-identical in
+upstream master, patch applied cleanly). CTAS-with-ORDER-BY separately
+validated on the fixed binary: 0 key-order violations at 100k rows
+(same code path, CTAS-ORDER-PRESERVED).
 
 ## Where we are — priority order (2026-12-03)
 
-1. **Upstream PR-953 (ORDER BY columnarize race)** — in review flight.
-   Fix + bitmap optimization + gtest regression test pushed; body rewritten
-   for skimmability. Follow-on upstream triage in progress: UPDATE/DELETE
-   geo-literal crash (fork fix 26dcc0a4d1 exists, port depends on how much
-   of upstream ConstantIR matches) and any other P0s.
+1. **Upstream PRs in review flight**: PR-953 (ORDER BY columnarize race,
+   fix + bitmap optimization + gtest regression test) and PR-955 (CTAS/ITAS
+   conversion race, same defect class second instance). Follow-on triage in
+   progress: UPDATE/DELETE geo-literal crash (fork fix 26dcc0a4d1 exists,
+   port depends on how much of upstream ConstantIR matches) and other P0s.
 2. **Phase 4.2 clustering — CORE UNLOCKED 2026-12-03.** ITAS write-ordering
    race fixed; SQL-native reclustering validated end-to-end with full
    pruning payoff. SORT_COLUMN machinery already existed upstream.

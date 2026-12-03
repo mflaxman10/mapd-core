@@ -350,3 +350,29 @@ dirs; docker deps images ~30GB each are the hog (future cleanup, verify
 dev.sh requirements first). Active instance port 16274 = binary
 29c516a625 with verbose pruning logs; tables s2pts_raw/clustered3 and
 istest_src/dst loaded in /tmp/hdbtest-data.
+
+## Phase 2.1 empirical verdict (2026-12-03, measured on smoke host)
+
+A parallel session implemented Phase 2.1/2.3/3.1/3.2/1.4 in-branch (through
+"NullCheckCodegen" commits) before the qual-plumbing decision was even made —
+it chose the sidecar-channel design. Measured verification results:
+
+- CORRECTNESS: harness 29/29 green incl. compression-boundary trap, NOT/OR/
+  disjoint negative controls, null rows. Zero collection failures.
+- MECHANISM FIRES EXACTLY: empty-window probes skip 18/20 fragments per
+  execution (6 execs x 18 = 108 log hits, exactly theory); hit window skips
+  the same 18, count results correct.
+- PAYOFF: NONE MEASURABLE at 1M in-memory uncompressed points. Full scan of
+  1M rows = ~10ms; empty-window query with ALL fragments skipped = same
+  10-12ms. Fixed query overhead (JIT/executor setup) dominates; scan cost is
+  memory-bandwidth-cheap. Pruning pays only when scans are I/O-bound, rows
+  are expensive (large polygons), or data vastly exceeds memory.
+- The 10ms fixed-overhead floor for trivial queries is itself a finding —
+  it bounds what ANY scan-level optimization can win at moderate scale.
+- FRANKENBUILD lesson: the deployed render binary had skip logic compiled in
+  but NOT the force-off flag — mtime backdating (our own documented practice)
+  produced inconsistent objects. Build hygiene rule: after any sync that
+  touches CommandLineOptions or ABI-affecting files, verify a feature string
+  in the binary or clean-build. `--v=1` is ambiguous; use `--verbose=1`.
+  SRID-4326 ingest validates lon/lat ranges (x beyond ±180 silently rejects
+  on COPY). pkill -f must use the bracket trick or it kills the launcher.

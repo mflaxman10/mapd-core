@@ -121,12 +121,14 @@ order; acceptable since prefilter quals precede it.
 
 ## Phase 3 — composition repair
 - 3.1 flatbuffer geo operands (extern "C" FlatBufferManager decoders).
-- 3.2 NULL/EMPTY conformance matrix — NULL-propagation half DONE
-  (validated 2026-12-03, 38/38 + d15 12/12; details at end of doc).
-  Fixes the null-input-garbage divergence found in Phase 1 (null
-  polygon -> buffer yields ~7.6e-15-area geometry instead of NULL).
-  REMAINING: EMPTY/hole-contradiction/contains-incoherence semantics
-  decisions from the Phase 0 catalog.
+- 3.2 NULL/EMPTY conformance matrix — DONE (validated 2026-12-03).
+  NULL-propagation: 38/38 + d15 12/12; fixes the null-input-garbage
+  divergence from Phase 1. Boundary-semantics rulings: all 5 Phase-0
+  findings ruled + implemented; corpus divergence 32 -> 9 (of 289),
+  harness now 75/75. Deferred: epsilon-snapping family -> 4.1,
+  degenerate-ring intersects + EMPTY literal parse -> capability gaps.
+  Details at end of doc + boundary_oracle/DIVERGENCE_CATALOG.md
+  (Phase 3.2 rulings section).
 
 ## Phase 4 — exactness and indexing (strategic; scope depends on 0-2)
 - 4.1 exact predicate escalation for boundary-uncertain rows.
@@ -457,3 +459,44 @@ the parallel session's uncommitted parquet WIP which does not compile):
 - the parallel session works uncommitted in heavydb-geo-literal-src; build
   only from an isolated git worktree of a committed state (hdb-geo-clean),
   never the dirty tree.
+
+## Phase 3.2 boundary semantics — ruled + implemented (2026-12-03, b36e86955+boundary-WIP)
+
+Phase-0 catalog findings all ruled in
+`Tests/geo/boundary_oracle/DIVERGENCE_CATALOG.md` (Phase 3.2 rulings
+section). Implementation in `QueryEngine/ExtensionFunctionsGeo.hpp`
+(layer2 tree -> smoke heavydb-mflaxman-src, uncommitted on top of
+b36e86955):
+
+- `point_in_polygon_winding_number`: unconditional on-segment early-out
+  in BOTH edge modes with EXACT `cross == 0` (the only case it uniquely
+  covers is edges horizontal at py, where on-boundary makes cross
+  identically zero). First draft reused the `0.003*|e|^2` relative
+  epsilon and snapped strictly-interior eps points to the boundary —
+  corpus recapture caught it (4 keys flipped match->divergence); exact
+  test restored them AND flipped `eps_out.intersects/disjoint` to match.
+- `point_in_polygon_impl` extracted: bounds + exterior + per-hole
+  dual-mode winding gives the 3-way interior/boundary/hole distinction.
+  Hole edge: contains F, intersects T, disjoint F, within F (PostGIS
+  parity; was the self-contradictory T/F/T).
+- `ST_Contains_Polygon_Polygon` rewritten on
+  `polygon_covers_linestring` + `line_properly_crosses_line` (each
+  segment endpoint AND midpoint in closure + interior hit + poly2 holes
+  covered); holed poly1 supported (old `num_rings>1 -> false` bail
+  removed). `pp.identical`/`reversed_ring` now TRUE.
+- `ST_Contains_Polygon_LineString` requires an interior crossing —
+  boundary-hugging lines are covers, not contains.
+- `ST_Perimeter_*` sums all rings (`unary.hole_area` 40 -> 48);
+  fixed latent `int8_t*` read of `poly_ring_sizes` (>127-vertex rings
+  read garbage).
+- `Contains_Polygon_Point_Impl` delegates to `point_in_polygon_impl`;
+  multipolygon within/disjoint/intersects inherit via the same path.
+
+Validation (install-p32-boundary, isolated instance :26274):
+- conformance harness 75/75 (38 NULL/EMPTY + 37 new boundary/hole/eps)
+- d15 regression 12/12
+- corpus recapture vs sealed PostGIS oracle: **32 -> 9 divergences**
+  (289 probes, 265 match / 3 numeric-close / 9 divergence / 12
+  capability-gap, 0 server-down). All 9 remaining are deferred families:
+  7 epsilon snapping (Finding 3 -> 4.1 exact predicates), 1 degenerate
+  ring (Finding 5), 12 EMPTY-literal gaps unchanged.

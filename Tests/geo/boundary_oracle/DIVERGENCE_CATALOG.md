@@ -100,6 +100,93 @@ predicates live, as cuGeo's doctrine predicts.
 
 ---
 
+# Phase 3.2 rulings — 2026-12-03 (recapture on build b36e86955+boundary)
+
+Each Phase-0 finding ruled: fixed in code, or documented-deferred with
+mechanism. Code changes in `QueryEngine/ExtensionFunctionsGeo.hpp`
+(mflaxman-layer2 tree → smoke `heavydb-mflaxman-src`); probes added to
+`test_null_empty_conformance.py` (3.2b block). Recapture against the
+sealed oracle: `compare.py answers_postgres.csv hdb_capture_p32/`.
+
+## Finding 1 — RESOLVED
+
+Boundary semantics are now DE-9IM-consistent in both directions:
+
+- Point/polygon: on-boundary ⇒ contains FALSE, intersects TRUE
+  (`pip.on_edge`, `tri.on_slant`, `mag.*` all match oracle). The winding
+  function's on-segment early-out previously ran only under
+  `kIncludePointOnEdge` and only inside the crossing branches, so a point
+  on an edge horizontal at py fell through to the winding count and was
+  scored as inside. The on-segment test now runs unconditionally per edge
+  in both modes — with an EXACT `cross == 0` test, not the relative
+  epsilon: an exact test suffices because the only case that reaches it
+  without engaging a crossing branch is the horizontal edge (py == e0y),
+  where on-boundary makes the cross product identically zero.
+- Polygon/polygon: `ST_Contains_Polygon_Polygon` rewritten —
+  `polygon_covers_linestring` + `line_properly_crosses_line` require
+  every segment endpoint AND midpoint of poly2's exterior in poly1's
+  closure, plus all poly2 holes covered, plus one interior-hit crossing.
+  Identical and reversed-ring polygons now contain (TRUE); the old
+  `poly_num_rings > 1 → bail false` is gone, so holed poly1 works.
+- LineString: contains requires interior intersection (boundary-hugging
+  and boundary-crossing lines are covers-not-contains); `ST_Within`
+  inherits via the translator rewrite.
+
+## Finding 2 — RESOLVED
+
+`point_in_polygon_impl` (extracted helper, single entry for
+contains/intersects/within/disjoint + multipolygon) walks the exterior
+ring and each hole ring with the same winding function. On a hole edge
+the include-mode pass reports "in ring" while the exclude-mode pass
+reports "strictly inside" — the 3-way distinction resolves to
+edge-behavior: contains FALSE, intersects TRUE, disjoint FALSE, within
+FALSE. Measured: `hole.on_hole_edge` + `hole.on_hole_vertex` now match
+the oracle on all four predicates (was contains=TRUE ∧ intersects=FALSE
+∧ disjoint=TRUE).
+
+## Finding 3 — PARTIAL; remainder deferred to Phase 4.1 (exact predicates)
+
+What changed: the unconditional on-segment check no longer applies the
+`0.003 * edge_vec_magnitude` relative epsilon to exclude-mode results —
+`pip.eps_in` / `pip.eps_in_big` interior points are interior again.
+
+What remains (measured, documented, deferred):
+- Crossing branches still snap via `tol_zero(is_left, 0.003*|e|²)` —
+  `tri.hyp_eps_in/out` on the slanted edge still invert.
+- `distance_point_line`/`distance_point_polygon` snap distances <1e-9 to
+  exactly 0 (`TOLERANCE_DEFAULT`) — `pip.eps_out.distance`,
+  `tri.hyp_eps_out.distance` still report 0 vs oracle 1e-9/4.5e-10.
+- `pip.near_vertex_in` vertex-region loss unchanged.
+
+Ruling: tolerance-snapping is heavydb's established predicate doctrine
+(`TOLERANCE_DEFAULT=1e-9`, `TOLERANCE_GEOINT32=1e-7` in
+`Geospatial/CompressionRuntime.h`). Making boundary classification exact
+is Phase 4.1 scope (exact predicates per cuGeo doctrine); the fix here
+was scoped to not make snapping WORSE.
+
+## Finding 4 — RESOLVED
+
+`ST_Perimeter_Polygon`, `ST_Perimeter_Polygon_Geodesic`, and
+`perimeter_multipolygon` now sum all rings (PostGIS parity):
+`unary.hole_area` 40 → 48. Also fixed a latent bug: the old code read
+`poly_ring_sizes[0]` through an `int8_t*` — rings with >127 vertices read
+garbage; now reinterpreted as `int32_t*`.
+
+## Finding 5 — OPEN (documented, deferred)
+
+`deg.point_ring.intersects` still TRUE vs oracle FALSE — a repeated-
+single-point ring vs its own point is classified as intersecting.
+Degenerate-input handling is a separate workstream; not a regression
+(identical answer on the b36e86955 baseline).
+
+## Capability gap — OPEN (deferred)
+
+EMPTY literal parsing still unsupported (`POINT EMPTY`/`POLYGON EMPTY` →
+parse error, 12 probes). Oracle answers already sealed in the capture for
+when EMPTY support lands.
+
+---
+
 # Availability matrix results — 2026-12-02 (Phase 0.2)
 
 31 malformed-input probes against the SQL-literal entry path on the same

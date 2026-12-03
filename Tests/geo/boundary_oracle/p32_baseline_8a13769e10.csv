@@ -1,0 +1,81 @@
+key,status,value
+colnull.accessor.x_pt,ok,NULL
+colnull.accessor.y_pt,ok,NULL
+colnull.accessor.area,ok,NULL
+colnull.accessor.perimeter,ok,NULL
+colnull.accessor.npoints,ok,NULL
+colnull.accessor.nrings,ok,NULL
+colnull.accessor.numgeoms,ok,NULL
+colnull.accessor.xmin,ok,4.450147717014403e-308
+colnull.accessor.ymax,ok,NULL
+colnull.accessor.centroid,ok,NULL
+colnull.accessor.startpoint,error,"ST_StartPoint expected LINESTRING argument. Received (type=POLYGON, dimension=4326, scale=4326, null=nullable, compression_name=COMPRESSED, comp_param=32, subtype=GEOMETRY, size=-1, element_size=4, di"
+colnull.accessor.pointn1,error,ST_PointN expects LINESTRING as first argument
+colnull.pred.contains,ok,NULL
+colnull.pred.intersects,ok,NULL
+colnull.pred.within,ok,NULL
+colnull.pred.disjoint,error,WGS84 latitude 99.000000 is out of bounds
+colnull.pred.equals,ok,false
+colnull.pred.distance,ok,NULL
+colnull.pred.dwithin,ok,NULL
+colnull.pred.contains_rhs,ok,NULL
+aggnull.area_in_group,ok,15.9999996162951
+aggnull.count_rows,ok,3
+colnull.is_null_flag,ok,true
+colval.is_null_flag,ok,false
+aggnull.contains_group,ok,true
+litnull.astext_direct,error,    ST_AsText(MULTIPOLYGON) -> TEXT ENCODING NONE
+litnull.cast_astext,error,    ST_AsText(MULTIPOLYGON) -> TEXT ENCODING NONE
+litnull.geomfromtext_null,error,Geo literals must be strings
+litnull.area_cast,error,Geospatial function requires geo literal.
+litnull.contains_cast,error,Geo literals must be strings
+empty.parse.point_empty,error,ST_Area expects a POLYGON or MULTIPOLYGON
+empty.parse.polygon_empty,error,Failed to create geometry from WKT string: POLYGON EMPTY
+empty.parse.linestring_empty,error,ST_Area expects a POLYGON or MULTIPOLYGON
+empty.parse.multipolygon_empty,error,Failed to create geometry from WKT string: MULTIPOLYGON EMPTY
+empty.wkt_roundtrip,error,Could not read geometry from text
+degen.buffer_null_col,ok,7.619951250000001e-15
+degen.buffer_zero_area,ok,4.940492459581947e-15
+degen.intersection_disjoint,ok,7.619951250000001e-15
+degen.nan_coord_dist,ok,nan
+degen.unclosed_ring_area,ok,100
+ctornull.transform,ok,NULL
+ctornull.setsrid,ok,NULL
+ctornull.buffer,ok,"MULTIPOLYGON (((0 0,0.00000012345 0.0,0.0 0.00000012345,0 0)))"
+ctornull.intersection,error,ST_Intersection geo constructor requires arguments with matching srids
+inv.pip.on_edge.contains,ok,true
+inv.pip.on_edge.intersects,ok,true
+inv.pip.on_edge.disjoint,ok,false
+inv.pip.on_edge.within_ba,ok,true
+inv.pip.on_edge.equals_ab,ok,false
+inv.pip.on_edge.equals_ba,ok,false
+inv.pip.on_edge.contains_ba,ok,false
+inv.hole.on_hole_edge.contains,ok,true
+inv.hole.on_hole_edge.intersects,ok,false
+inv.hole.on_hole_edge.disjoint,ok,true
+inv.hole.on_hole_edge.within_ba,ok,true
+inv.hole.on_hole_edge.equals_ab,ok,false
+inv.hole.on_hole_edge.equals_ba,ok,false
+inv.hole.on_hole_edge.contains_ba,ok,false
+inv.hole.on_hole_vertex.contains,ok,true
+inv.hole.on_hole_vertex.intersects,ok,false
+inv.hole.on_hole_vertex.disjoint,ok,true
+inv.hole.on_hole_vertex.within_ba,ok,true
+inv.hole.on_hole_vertex.equals_ab,ok,false
+inv.hole.on_hole_vertex.equals_ba,ok,false
+inv.hole.on_hole_vertex.contains_ba,ok,false
+inv.pp.identical.contains,ok,false
+inv.pp.identical.intersects,ok,true
+inv.pp.identical.disjoint,ok,false
+inv.pp.identical.within_ba,ok,false
+inv.pp.identical.equals_ab,ok,true
+inv.pp.identical.equals_ba,ok,true
+inv.pp.identical.contains_ba,ok,false
+inv.deg.point_ring.contains,ok,false
+inv.deg.point_ring.intersects,ok,false
+inv.deg.point_ring.disjoint,ok,true
+inv.deg.point_ring.within_ba,ok,false
+inv.deg.point_ring.equals_ab,ok,false
+inv.deg.point_ring.equals_ba,ok,false
+inv.deg.point_ring.contains_ba,ok,true
+empty.parse.geometrycollection_empty_FATAL,error,Retrying connection

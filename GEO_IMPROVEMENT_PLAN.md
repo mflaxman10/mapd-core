@@ -159,12 +159,21 @@ established along the way:
   incoherence that triggered the investigation was entirely the ORDER BY bug
   below.
 
-### NEW BUG filed: ORDER BY without LIMIT silently scrambles at scale (correctness)
+### ORDER BY hidden-key scrambling — FIXED 2026-12-03 (layer2 8c2f9a3b0f)
 
-`SELECT ... ORDER BY <expr>` with NO LIMIT on 100k rows returns ~49%
-pairwise inversions — essentially unsorted. Same query with any LIMIT
-(tested 20k-100k) is perfectly ordered. Root cause presumably: no-LIMIT sort
-runs parallel per-leaf with no final merge. This is a plain-SQL correctness
-bug independent of geo. Repro: `SELECT lon,lat FROM t ORDER BY
-S2_LonLatToCell(lon,lat,30)` on any large table, check pairwise key ordering.
-Workaround for export pipelines: append `LIMIT <rowcount-or-larger>`.
+`SELECT a,b FROM t ORDER BY c` (key not in select list) returned essentially
+random order at scale. Root cause was NOT in the sort itself: calcite pushes
+hidden keys into the inner projection and strips them via an outer project,
+which re-scans the sorted temp table. That scan columnarizes the sorted
+ResultSet through `materializeAllColumnsThroughIteration`, whose parallel
+path read rows in correct logical order but assigned output positions by
+racy atomic fetch_add — thread scheduling destroyed the order once
+`use_parallel_algorithms` engaged (entryCount >= ~20000, exact match with
+bisected 18k/20k boundary). Visible keys never take this path (no strip
+project); LIMIT queries were unaffected because top-N results are physically
+compacted. Fix: deterministic output positions via per-interval non-empty
+counts prefix-summed into base offsets before the parallel write phase —
+the same bitmap/offset discipline the group-by direct-columnar path already
+used. Validated: 8/8 regression checks (Tests/test_orderby_hidden_key.py)
+including cross-run determinism; original S2 export repro now 0 violations
+at 100k rows without LIMIT.

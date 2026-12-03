@@ -131,7 +131,10 @@ order; acceptable since prefilter quals precede it.
   (Phase 3.2 rulings section).
 
 ## Phase 4 — exactness and indexing (strategic; scope depends on 0-2)
-- 4.1 exact predicate escalation for boundary-uncertain rows.
+- 4.1 exact predicate escalation for boundary-uncertain rows. DONE
+  2026-12-03 (build a161292949): expansion-arithmetic exact-sign helpers;
+  corpus 9 -> 1 divergence (the 1 accepted as principled — PostGIS's own
+  answer is incoherent there). Record at end of doc.
 - 4.2 spatial indexing beyond fragment pruning. RESEARCH COMPLETE 2026-12-03
   (SFC/DGGS state-of-the-art survey). Production-validated consensus across
   BigQuery/Snowflake/ClickHouse/Delta/PostGIS-BRIN/GeoParquet: spatially
@@ -500,3 +503,38 @@ Validation (install-p32-boundary, isolated instance :26274):
   capability-gap, 0 server-down). All 9 remaining are deferred families:
   7 epsilon snapping (Finding 3 -> 4.1 exact predicates), 1 degenerate
   ring (Finding 5), 12 EMPTY-literal gaps unchanged.
+
+## Phase 4.1 exact predicate escalation — DONE (2026-12-03, build a161292949)
+
+Mechanism: error-free transformations (TwoProdFMA + TwoSum expansion
+arithmetic, plain double, DEVICE-safe — no long double, nvcc collapses it).
+Helpers `exact_sign_ad_minus_cd` / `point_on_segment_exact` recover the
+exact sign of `a*d - c*b` inside the epsilon band; tolerances stay as
+fast-path filters but no longer snap band hits to zero. Every prior bug
+site carries a comment explaining the failure mechanism.
+
+Sites escalated (all in ExtensionFunctionsGeo.hpp):
+- Winding crossing branches: `tol_zero(is_left, 0.003*|e|^2)` snap ->
+  exact sign on band hit. Fixes tri.hyp_eps_in/out + near_vertex_in.
+- `polygon_contains_point` xray: on-edge + vertex-touch checks now exact
+  (`tol_zero(distance_point_line)` was a ~1e-9-absolute snap eating
+  strictly-exterior points -> eps_out.distance reported 0 vs oracle 1e-9).
+- `orientation()`: required because the xray yray redundancy check is a
+  VETO (`!yray_intersects -> return false`); its colinear-snap
+  unregistered the real crossing for near_vertex_in.distance.
+- `distance_point_point_squared`: d2 < 1e-18 no longer snaps to 0 —
+  tri.hyp_eps_out.distance now reports the true 4.47e-10.
+- Degenerate rings: all-degenerate ring classifies empty (all predicates
+  FALSE); repeated vertex on a real ring resolves by edge behavior.
+
+Validation (install-p32-boundary, :26274):
+- conformance harness 81/81 (added eps/tri/degenerate probes)
+- d15 regression 12/12
+- corpus recapture vs sealed PostGIS oracle: **9 -> 1 divergence**
+  (289 probes: 272 match / 4 numeric-close / 1 divergence / 12
+  capability-gap). The 1 = deg.point_ring.disjoint TRUE vs oracle FALSE —
+  ACCEPTED as principled: PostGIS's FALSE/FALSE pair violates
+  disjoint == NOT intersects; matching it would mean plumbing degeneracy
+  through the negated path purely to reproduce an invalid-geometry quirk.
+  Details: boundary_oracle/DIVERGENCE_CATALOG.md Phase 4.1 section,
+  capture in boundary_oracle/hdb_capture_p41/.

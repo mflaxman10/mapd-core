@@ -187,6 +187,65 @@ when EMPTY support lands.
 
 ---
 
+# Phase 4.1 — exact predicate escalation — 2026-12-03 (build a161292949)
+
+Finding 3 closed out. The remaining epsilon divergences all traced to
+`tolerance(value)` being used as a *snap* (treat near-zero as exactly
+zero) in three places; the fix keeps tolerances as fast-path filters
+but escalates to an exact sign computation when a value lands inside
+the epsilon band.
+
+Implementation: error-free transformations (Shewchuk-style expansion
+arithmetic — `TwoProdFMA` + `TwoSum`), plain `double`, DEVICE-safe, no
+long double (nvcc collapses it anyway). Helpers
+`exact_sign_ad_minus_cd` / `point_on_segment_exact` sit above
+`orientation()` in `ExtensionFunctionsGeo.hpp`; each prior bug site
+carries a comment explaining the failure mechanism.
+
+Sites escalated:
+- Winding-number crossing branches (`is_left` tol_zero sites): epsilon
+  stays as the cheap filter; on a band hit the sign is recovered exactly.
+  Fixes `tri.hyp_eps_in/out`, `tri.hyp_eps_out.intersects/disjoint`,
+  `pip.near_vertex_in.contains`.
+- `polygon_contains_point` xray path: on-edge check and vertex-touch
+  check now exact (`point_on_segment_exact`), fixing
+  `pip.eps_out.distance` (was snapped to 0 by
+  `tol_zero(distance_point_line)`, ~1e-9 absolute).
+- `orientation()` itself: the yray redundancy check in the xray path is
+  a *veto* (`!yray_intersects → return false`) and its colinear-snap was
+  unregistering the real crossing for `pip.near_vertex_in.distance`.
+- `distance_point_point_squared` no longer snaps d²<1e-18 to 0 —
+  `tri.hyp_eps_out.distance` now reports the true 4.47e-10.
+
+Degenerate-ring resolution (Finding 5): a ring whose every edge is a
+zero-length repeat now classifies as empty — all predicates FALSE
+(`deg-ring-intersects`/`deg-ring-contains` probes). A point coinciding
+with a repeated vertex on an otherwise-real ring resolves by edge
+behavior, not vertex-touch.
+
+## Recapture vs sealed oracle (hdb_capture_p41/)
+
+**divergence 1, numeric-close 4, capability-gap 12, match 272 of 289**
+(from 32 divergences at Phase 0; 9 after Phase 3.2).
+
+The one remaining divergence is `deg.point_ring.disjoint` — heavydb
+TRUE vs oracle FALSE. **Ruling: accepted as principled.** PostGIS's
+answer for this invalid input is internally incoherent (intersects
+FALSE ∧ disjoint FALSE violates disjoint ≡ ¬intersects); heavydb now
+returns the coherent FALSE/TRUE pair. Matching the oracle would require
+plumbing a degeneracy signal through the negated disjoint path solely
+to reproduce an invalid-geometry quirk.
+
+numeric-close (all ≤ ~1e-16 relative, ordinary ulp noise except as
+noted): `tri.hyp_eps_out.distance` (now the true 4.47e-10 vs oracle's
+4.47e-10 — was snapped to 0), `pp.disjoint.distance`,
+`dist.point_slant.distance`, `unary.diag_len.length`.
+
+Capability gap unchanged: 12 EMPTY-literal probes (parse support
+deferred; oracle answers sealed).
+
+---
+
 # Availability matrix results — 2026-12-02 (Phase 0.2)
 
 31 malformed-input probes against the SQL-literal entry path on the same

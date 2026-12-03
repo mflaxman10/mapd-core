@@ -128,3 +128,43 @@ matrices must probe physical-column scan paths, not just literals.
 - Row-level bbox short-circuit already exists: Contains/Intersects kernels
   receive per-row bounds (with_bounds=true, line 2052). Fragment-level
   skipping is the only missing layer.
+
+## Phase 4.2 proof-of-value COMPLETE (2026-12-03, smoke host, 100k uniform random points)
+
+End-to-end validation of the clustering thesis using only existing machinery:
+export `ORDER BY S2_LonLatToCell(lon,lat,30)` -> geoparquet (WKB + geo metadata)
+-> COPY back into a FRAGMENT_SIZE=4000 table. Measured against the unclustered
+raw table with the Phase 2.1 pruning binary, identical row counts everywhere:
+
+| query window | raw frags skipped | S2-clustered frags skipped |
+|---|---|---|
+| 2x2 deg      | 0/25 | 23/25 |
+| 10x10 deg    | 0/25 | 19/25 |
+| 30x30 deg    | 0/25 | 13/25 |
+
+Raw tables get ZERO skips at every window size because every fragment spans
+the whole domain — clustering is the multiplier exactly as predicted; scan
+reduction up to ~12x at selective windows even with only 100k rows. Facts
+established along the way:
+- COPY (CSV and parquet) preserves file row order exactly into fragments —
+  sorted-file COPY is a viable clustering path TODAY with zero engine changes.
+- `INSERT INTO ... SELECT ... ORDER BY` does NOT preserve order at scale
+  (parallel execution scrambles); small single-threaded data only appears
+  ordered. Not a clustering path.
+- GeoParquet/WKB round-trip through parquet COPY is exact (ST_X/ST_Y match
+  source doubles bit-for-bit); `source_type='parquet_file'` required — plain
+  COPY misdetects as CSV, and `geo_file` GDAL path cannot open parquet on the
+  smoke build (missing libduckdb dep).
+- The `S2_LonLatToCell` UDF is bit-exact with reference s2sphere — the apparent
+  incoherence that triggered the investigation was entirely the ORDER BY bug
+  below.
+
+### NEW BUG filed: ORDER BY without LIMIT silently scrambles at scale (correctness)
+
+`SELECT ... ORDER BY <expr>` with NO LIMIT on 100k rows returns ~49%
+pairwise inversions — essentially unsorted. Same query with any LIMIT
+(tested 20k-100k) is perfectly ordered. Root cause presumably: no-LIMIT sort
+runs parallel per-leaf with no final merge. This is a plain-SQL correctness
+bug independent of geo. Repro: `SELECT lon,lat FROM t ORDER BY
+S2_LonLatToCell(lon,lat,30)` on any large table, check pairwise key ordering.
+Workaround for export pipelines: append `LIMIT <rowcount-or-larger>`.

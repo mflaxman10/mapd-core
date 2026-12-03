@@ -106,6 +106,34 @@ def main():
                 "SELECT ST_Area(ST_Buffer(poly, 1.0)) FROM d15t WHERE id = 1;", a.db)
     probe("d15-buffer-area-regression", r.strip().startswith("143.12"), r[:30])
 
+
+    # --- degenerate physical geometries must scan clean through every
+    # constructor/predicate path (bowtie, unclosed, spike, collapsed ring,
+    # holes) — crash-probed 2026-12-02, all rows returned controlled answers
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS d15degen;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE d15degen (id INT, poly GEOMETRY(POLYGON), pt GEOMETRY(POINT));", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO d15degen VALUES "
+            "(1, 'POLYGON((0 0,10 0,10 10,0 10,0 0))', 'POINT(5 5)'),"
+            "(2, 'POLYGON((0 0,10 10,10 0,0 10,0 0))', 'POINT(5 5)'),"
+            "(3, 'POLYGON((0 0,10 0,10 10,0 10))', 'POINT(5 5)'),"
+            "(4, 'POLYGON((0 0,5 0,10 0,0 0))', 'POINT(5 0)'),"
+            "(5, 'POLYGON((5 5,5 5,5 5,5 5))', 'POINT(5 5)'),"
+            "(6, 'POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,6 4,6 6,4 6,4 4))', 'POINT(4 5)');", a.db)
+    probe_alive("d15-degen-contains-scan",
+                "SELECT COUNT(*) FROM d15degen WHERE ST_Contains(poly, pt) IS NOT NULL;",
+                "6")
+    probe_alive("d15-degen-buffer-scan",
+                "SELECT COUNT(*) FROM d15degen WHERE ST_Area(ST_Buffer(poly, 1.0)) >= 0;",
+                "6")
+    probe_alive("d15-degen-convexhull-scan",
+                "SELECT COUNT(*) FROM d15degen WHERE ST_ConvexHull(poly) IS NOT NULL;",
+                "6")
+    probe_alive("d15-degen-centroid-scan",
+                "SELECT COUNT(*) FROM d15degen WHERE ST_Centroid(poly) IS NOT NULL;",
+                "6")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS d15degen;", a.db)
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS d15t;", a.db)
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)

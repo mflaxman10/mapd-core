@@ -771,3 +771,23 @@ INSERT INTO clustered SELECT id, lon, lat, pt, S2_LonLatToCell(lon,lat,30)
   for global clustering. Use the ITAS path.
 - Positional geo stats (2.1 pruning) only exist for chunks written by the
   new binary — reclustered tables written post-2.1 get them automatically.
+
+## Row-level geo bbox prefilter (Phase 2.3) — operational semantics (2026-12-03)
+
+- `--enable-geo-row-prefilter` (default on): translator injects 4 cheap
+  scalar conjuncts per extracted geo window (same guards as 2.1 pruning):
+  ST_X/ST_Y GeoOperator range quals for POINT cols, bounds-overlap
+  array_at quals on the DOUBLE[4] bounds physical col for non-points.
+- Geo expr classes that matter for quals: predicates lower to
+  `Analyzer::GeoBinOper` (NOT FunctionOper); distance/comparison forms to
+  ST_* FunctionOper; ST_X/ST_Y accessors to `GeoOperator` over
+  `GeoColumnVar`. `should_defer_eval` (LogicalIR) now defers GeoBinOper +
+  ST_* FunctionOper quals (incl. DWithin `distance<=d` and Disjoint
+  `NOT(...)` wrappers) so injected quals run first.
+- POINT coords physical col is a raw kTINYINT byte blob — array_at CANNOT
+  decode it; use ST_X/ST_Y GeoOperators for per-row coord access.
+- Non-point bounds col layout DOUBLE[4] = [xmin,ymin,xmax,ymax], 1-based
+  array indexing.
+- /tmp/validate_row_prefilter.py on smoke = off/on differential harness
+  (digests + timing); instance restart: restart-geo-instance.sh <inner>
+  --verbose [--enable-geo-row-prefilter=false].

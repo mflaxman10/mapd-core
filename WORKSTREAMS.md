@@ -199,3 +199,65 @@ Done locally in the heavydb-layer2 worktree:
   nothing merges back except upstream-shaped fixes
 - firescore line has no heavydb-fork presence; it lives in webserver +
   sandtech repos
+
+## Appendix: feat/geo-catalog-rpc triage (2026-12-03)
+
+CRITICAL STRUCTURAL FINDING: zero shared commits with the contributions line
+(0 of 135). The two branches are fully parallel universes since a 2024
+merge-base — the fork has TWO monoliths, not one:
+
+- contributions/geo-literal-nesting: positional-stats pruning, DGGS fusion,
+  OGC conformance, exact predicates, null propagation
+- feat/geo-catalog-rpc: injection-based bbox prefilter, GeoParquet
+  import/export, WKB scan decoder, CRS handling, catalog thrift RPC,
+  pyheavydb modernization, climate extraction, PLUS the project knowledge
+  base (~90 docs commits: AGENTS.md, metaplan, ledger, this file)
+
+The two pruning architectures are COMPLEMENTARY per the Phase 2.1 recon
+(injection serves flat mirror-column tables; positional stats serve native
+geo tables) but they have never coexisted in one tree. The first merge of
+contributions into sand is where they meet — expect semantic reconciliation
+work even if textual merges are clean.
+
+### disposition of the code-bearing commits
+
+sand (majority — FSI types + catalog + data platform):
+- f5b05d11a0 get_geo_catalog thrift RPC — THE catalog payload
+- 9e01ddffce GeoParquet export QueryExporterParquet
+- 05f027053b GeoParquet import autodetect (+detect-crash fix riding along)
+- 5e9dbe8bb7 wire GeoParquet metadata into detect+scan paths
+- 2e213bb832 scan-path fixes (parquet-side)
+- da803a56b6 exempt opaque binary parquet columns from stats validation
+- 37f97dbbd3, 8740f387b4, ac0f698f5d CRS step 2: stamp parquet EPSG as SRID
+- 85952218a7 pyheavydb modernization — judgment call: upstreamable client
+  improvement, but not engine core; parked in sand unless upstreaming pursued
+- climate extraction family (ea86f9287c, f0e242cc1b, 152f4925b6, 2ada7fa76f,
+  1abb89f6db, c46b9dc661, 54ef605abd, a5157ebdd3, 17a6efaa74, 95fbd28687)
+  — data-platform tooling
+- 509492fac8 observation ingest harness — sensing
+
+contributions (engine work that accumulated here):
+- bbox injection cascade: e649ac336f, 6755a13a68, 0365adfe0e, 5924cd7b09,
+  cc2aca26c7, fcb8fe6b95, 949f55f06b — ST_Intersects/Contains rewrite into
+  bbox range quals on sibling columns
+- 32c205a88a native single-pass WKB decoder (scan hot loop)
+- 7f5e9a6cd8 CRS step 1: non-negative SRIDs in geo literals
+- 217ed3a52d, 49ac59abcc D5 UNION-branch filter pushdown
+- test infra: 245ad25f72 boundary oracle corpus + divergence catalog
+
+line-neutral: ~90 docs/process commits (AGENTS.md, metaplan, ledger,
+WORKSTREAMS.md) — the project knowledge base lives on this branch de facto.
+
+### execution recommendation
+
+Do NOT cherry-pick this apart either. Instead:
+1. feat/geo-catalog-rpc IS the sand line's heavydb presence — rename or
+   fast-forward the `sand` branch to it. Its content majority is exactly the
+   sand charter (catalog + FSI types + data tooling) plus the knowledge base.
+2. Its contributions-flavored engine commits ride along in sand and reach
+   contributions through the normal upstream-PR path (pr/* pattern) when
+   upstreamed — no history surgery.
+3. The empty `sand` branch created at 2d036f3a7c is superseded by this.
+4. First real merge-contract test: merge contributions INTO this branch.
+   That is the moment the two pruning architectures meet; do it deliberately,
+   with the pruning harness (29-probe differential) as the gate.

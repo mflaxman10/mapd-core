@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -1879,6 +1880,12 @@ bool rex_literal_int64(const RexScalar* scalar, int64_t& value) {
     case kBIGINT:
       value = literal->getVal<int64_t>();
       return true;
+    case kDECIMAL:
+      if (literal->getScale() == 0) {
+        value = literal->getVal<int64_t>();
+        return true;
+      }
+      return false;
     default:
       return false;
   }
@@ -1891,6 +1898,19 @@ bool rex_literal_double(const RexScalar* scalar, double& value) {
   }
   if (literal->getType() == kDOUBLE || literal->getType() == kFLOAT) {
     value = literal->getVal<double>();
+    return true;
+  }
+  if (literal->getType() == kDECIMAL) {
+    const auto scale = literal->getScale();
+    if (scale > 15) {
+      return false;
+    }
+    double scale_factor{1.0};
+    for (unsigned i = 0; i < scale; ++i) {
+      scale_factor *= 10.0;
+    }
+    value = static_cast<double>(literal->getVal<int64_t>()) /
+            static_cast<double>(scale_factor);
     return true;
   }
   int64_t int_value{0};
@@ -1962,6 +1982,7 @@ std::vector<GeoBBoxWindow> RelAlgTranslator::extractGeoBBoxWindows(
           !std::isfinite(expansion) || expansion < 0.0) {
         return;
       }
+      expansion = std::nextafter(expansion, std::numeric_limits<double>::infinity());
     }
 
     for (size_t col_op_idx = 0; col_op_idx < 2; ++col_op_idx) {
@@ -2017,6 +2038,15 @@ std::vector<GeoBBoxWindow> RelAlgTranslator::extractGeoBBoxWindows(
       if (!exact_literal_extent(wkt_lit->getVal<std::string>(), ext)) {
         continue;
       }
+      if (literal_srid == 4326) {
+        constexpr double longitude_quantum = 180.0 / 2147483647.0;
+        constexpr double latitude_quantum = 90.0 / 2147483647.0;
+        constexpr double quantization_safety_factor = 1.0 + 1e-6;
+        ext[0] -= longitude_quantum * quantization_safety_factor;
+        ext[2] += longitude_quantum * quantization_safety_factor;
+        ext[1] -= latitude_quantum * quantization_safety_factor;
+        ext[3] += latitude_quantum * quantization_safety_factor;
+      }
       ext[0] -= expansion;
       ext[1] -= expansion;
       ext[2] += expansion;
@@ -2032,12 +2062,16 @@ std::vector<GeoBBoxWindow> RelAlgTranslator::extractGeoBBoxWindows(
                            it_rte->second,
                            is_point ? GeoBBoxStatsKind::kPointCoords
                                     : GeoBBoxStatsKind::kBounds,
-                           is_point && col_ti.get_compression() == kENCODING_GEOINT &&
+                           col_ti.get_compression() == kENCODING_GEOINT &&
                                col_ti.get_comp_param() == 32,
                            ext[0],
                            ext[1],
                            ext[2],
                            ext[3]};
+      VLOG(1) << "Geo bbox pruning extracted window for table id: " << table_id
+              << ", column id: " << cd->columnId
+              << ", stats column id: " << stats_column_id << ", extent: [" << ext[0]
+              << ", " << ext[1] << ", " << ext[2] << ", " << ext[3] << "]";
       windows.push_back(window);
       break;
     }

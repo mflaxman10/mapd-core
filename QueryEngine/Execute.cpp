@@ -4790,7 +4790,13 @@ bool can_skip_fragment_for_geo_bbox_window(
   }
   const auto& positional_min = chunk_meta_it->second->positionalMin;
   const auto& positional_max = chunk_meta_it->second->positionalMax;
-  if (positional_min.size() != positional_max.size()) {
+  if (!chunk_meta_it->second->positionalStatsValid ||
+      positional_min.size() != positional_max.size()) {
+    VLOG(1) << "Geo bbox pruning positional stats invalid or inconsistent for column id: "
+            << window.stats_column_key.column_id
+            << ", valid: " << chunk_meta_it->second->positionalStatsValid
+            << ", min positions: " << positional_min.size()
+            << ", max positions: " << positional_max.size();
     return false;
   }
 
@@ -4800,14 +4806,29 @@ bool can_skip_fragment_for_geo_bbox_window(
   double fragment_max_y{0.0};
   if (window.stats_kind == GeoBBoxStatsKind::kBounds) {
     if (positional_min.size() < size_t(4)) {
+      VLOG(1) << "Geo bbox pruning bounds stats missing for column id: "
+              << window.stats_column_key.column_id
+              << ", positions: " << positional_min.size();
       return false;
     }
     fragment_min_x = positional_min[0];
     fragment_min_y = positional_min[1];
     fragment_max_x = positional_max[2];
     fragment_max_y = positional_max[3];
+    if (window.compressed_coords) {
+      constexpr double longitude_quantum = 180.0 / 2147483647.0;
+      constexpr double latitude_quantum = 90.0 / 2147483647.0;
+      constexpr double quantization_safety_factor = 1.0 + 1e-6;
+      fragment_min_x -= longitude_quantum * quantization_safety_factor;
+      fragment_max_x += longitude_quantum * quantization_safety_factor;
+      fragment_min_y -= latitude_quantum * quantization_safety_factor;
+      fragment_max_y += latitude_quantum * quantization_safety_factor;
+    }
   } else {
     if (positional_min.size() < size_t(2)) {
+      VLOG(1) << "Geo bbox pruning point stats missing for column id: "
+              << window.stats_column_key.column_id
+              << ", positions: " << positional_min.size();
       return false;
     }
     if (window.compressed_coords) {
@@ -4823,7 +4844,7 @@ bool can_skip_fragment_for_geo_bbox_window(
       }
       constexpr double longitude_quantum = 180.0 / 2147483647.0;
       constexpr double latitude_quantum = 90.0 / 2147483647.0;
-      constexpr double quantization_safety_factor = 1.0 + 1e-12;
+      constexpr double quantization_safety_factor = 1.0 + 1e-6;
       fragment_min_x = Geospatial::decompress_longitude_coord_geoint32(min_x_encoded) -
                        longitude_quantum * quantization_safety_factor;
       fragment_max_x = Geospatial::decompress_longitude_coord_geoint32(max_x_encoded) +
@@ -4865,7 +4886,7 @@ std::pair<bool, int64_t> Executor::skipFragment(
           window.column_key.db_id == table_key.db_id &&
           window.column_key.table_id == table_key.table_id &&
           can_skip_fragment_for_geo_bbox_window(window, fragment)) {
-        VLOG(2) << "Geo bbox pruning skipping fragment with table id: "
+        VLOG(1) << "Geo bbox pruning skipping fragment with table id: "
                 << fragment.physicalTableId << ", fragment id: " << frag_idx;
         return {true, -1};
       }

@@ -174,6 +174,7 @@ project); LIMIT queries were unaffected because top-N results are physically
 compacted. Fix: deterministic output positions via per-interval non-empty
 counts prefix-summed into base offsets before the parallel write phase —
 the same bitmap/offset discipline the group-by direct-columnar path already
-used. Validated: 8/8 regression checks (Tests/test_orderby_hidden_key.py)
+used. Upstream PR: https://github.com/heavyai/heavydb/pull/953
+(bug confirmed present in upstream master, file byte-identical). Validated: 8/8 regression checks (Tests/test_orderby_hidden_key.py)
 including cross-run determinism; original S2 export repro now 0 violations
 at 100k rows without LIMIT.

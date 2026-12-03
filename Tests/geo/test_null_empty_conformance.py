@@ -104,6 +104,13 @@ def main():
         # ---- filter semantics: NULL predicate filters the row (no crash) ----
         probe(f"{enc}-pred-null-filter",
               f"SELECT COUNT(*) FROM {t} WHERE ST_Intersects(geom, {lit});", "1")
+        # ---- NULL geo through a native scalar op chained on a constructor ----
+        probe(f"{enc}-chain-area-of-buffer-null",
+              f"SELECT ST_Area(ST_Buffer(geom, 0.1)) IS NULL FROM {t} WHERE id = 2;",
+              "true")
+        # ---- direct projection of a null computed geometry ----
+        probe(f"{enc}-project-null-buffer",
+              f"SELECT ST_Buffer(geom, 0.1) FROM {t} WHERE id = 2;", "NULL")
         run_sql(a.heavysql, a.port, f"DROP TABLE IF EXISTS {t};", a.db)
 
     # ---- NULL POINT column (sentinel encoding, not null pointer) ----

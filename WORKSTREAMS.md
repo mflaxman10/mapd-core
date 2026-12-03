@@ -171,3 +171,31 @@ Cheaper honest path: make geo-literal-nesting itself the seed of the
 contributions line (renamed appropriately), cherry-pick the ~5 sand commits
 into a sand branch, and delete the .orig debris. The one genuine rehoming
 question is the geo catalog API surface in 1012b6d52d.
+
+## Execution record (2026-12-03)
+
+Done locally in the heavydb-layer2 worktree:
+
+- `contributions` branch created at 2d036f3a7c — seed of the contributions line
+- `sand` branch created at the same commit — engine-side sand work (FSI types,
+  catalog, splats) lands here going forward
+- geo-literal-nesting remains the working branch name until the parallel
+  session's in-flight work lands; then it freezes and contributions/sand diverge
+- Merge debris `GeospatialEncoder.h.orig` deleted (2d036f3a7c)
+- No cherry-picking needed: sand content already in the shared history is
+  inherited by the sand line through the merge contract (sand merges from
+  contributions)
+
+### Coordination contract for parallel sessions
+
+- Engine work (bug fixes, geo core, DGGS, raster rendering, test infra):
+  commit to `contributions`
+- Data-platform work (parquet/import refactor, zarr, COG, FSI types, catalog
+  RPC, splats, build infra): commit to `sand`
+- The smoke-host parquet/import WIP (LazyParquetChunkLoader refactor,
+  uncommitted as of 2026-12-03) is sand-domain — when it is completed it
+  should land on `sand`, NOT on geo-literal-nesting/contributions
+- Merging: sand and firescore merge FROM contributions continuously;
+  nothing merges back except upstream-shaped fixes
+- firescore line has no heavydb-fork presence; it lives in webserver +
+  sandtech repos

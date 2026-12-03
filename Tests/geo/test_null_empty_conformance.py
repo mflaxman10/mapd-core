@@ -150,6 +150,125 @@ def main():
           "SELECT ST_Intersection(g1, g2) IS NULL FROM p32_empty;", "false")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_empty;", a.db)
 
+    # ---- Phase 3.2b: boundary / hole / contains-coherence matrix ----
+    # OGC/DE-9IM rulings (PostGIS oracle): boundary is not contained, but
+    # intersects. contains ⟹ intersects in every semantics.
+    HOLED = "'POLYGON((0 0,10 0,10 10,0 10,0 0),(4 4,6 4,6 6,4 6,4 4))'"
+    SQ = "'POLYGON((0 0,10 0,10 10,0 10,0 0))'"
+    # point on hole edge -> on boundary: contains F, intersects T, disjoint F
+    for name, sql, expect in (
+        ("hole-edge-contains",
+         f"SELECT ST_Contains({HOLED},'POINT(4 5)');", "false"),
+        ("hole-edge-intersects",
+         f"SELECT ST_Intersects({HOLED},'POINT(4 5)');", "true"),
+        ("hole-edge-disjoint",
+         f"SELECT ST_Disjoint({HOLED},'POINT(4 5)');", "false"),
+        ("hole-edge-within",
+         f"SELECT ST_Within('POINT(4 5)',{HOLED});", "false"),
+        ("hole-vertex-contains",
+         f"SELECT ST_Contains({HOLED},'POINT(4 4)');", "false"),
+        ("hole-vertex-intersects",
+         f"SELECT ST_Intersects({HOLED},'POINT(4 4)');", "true"),
+        ("shell-edge-contains",
+         f"SELECT ST_Contains({SQ},'POINT(5 0)');", "false"),
+        ("shell-edge-intersects",
+         f"SELECT ST_Intersects({SQ},'POINT(5 0)');", "true"),
+        ("shell-edge-disjoint",
+         f"SELECT ST_Disjoint({SQ},'POINT(5 0)');", "false"),
+        ("hole-interior-contains",
+         f"SELECT ST_Contains({HOLED},'POINT(5 5)');", "false"),
+        ("hole-interior-intersects",
+         f"SELECT ST_Intersects({HOLED},'POINT(5 5)');", "false"),
+        ("hole-interior-disjoint",
+         f"SELECT ST_Disjoint({HOLED},'POINT(5 5)');", "true"),
+        ("shell-ring-region-contains",
+         f"SELECT ST_Contains({HOLED},'POINT(1 1)');", "true"),
+        # identical / boundary-sharing polygons are contained (OGC)
+        ("identical-poly-contains",
+         f"SELECT ST_Contains({SQ},{SQ});", "true"),
+        ("reversed-ring-contains",
+         f"SELECT ST_Contains({SQ},"
+         "'POLYGON((0 0,0 10,10 10,10 0,0 0))');", "true"),
+        ("edge-sharing-inner-contains",
+         f"SELECT ST_Contains({SQ},"
+         "'POLYGON((0 0,10 0,10 5,0 5,0 0))');", "true"),
+        ("strict-inner-contains",
+         f"SELECT ST_Contains({SQ},"
+         "'POLYGON((2 2,8 2,8 8,2 8,2 2))');", "true"),
+        ("partial-outside-contains",
+         f"SELECT ST_Contains({SQ},"
+         "'POLYGON((5 5,15 5,15 15,5 15,5 5))');", "false"),
+        ("outside-poly-contains",
+         f"SELECT ST_Contains({SQ},"
+         "'POLYGON((20 20,30 20,30 30,20 30,20 20))');", "false"),
+        # holed container vs polygon B (hole-aware contains)
+        ("holed-contains-inner-poly",
+         f"SELECT ST_Contains({HOLED},"
+         "'POLYGON((0 0,2 0,2 2,0 2,0 0))');", "true"),
+        ("holed-contains-poly-in-hole",
+         f"SELECT ST_Contains({HOLED},"
+         "'POLYGON((4.5 4.5,5.5 4.5,5.5 5.5,4.5 5.5,4.5 4.5))');", "false"),
+        ("holed-contains-poly-covering-hole",
+         f"SELECT ST_Contains({HOLED},"
+         "'POLYGON((3 3,7 3,7 7,3 7,3 3))');", "false"),
+        # linestrings: interior-hit required for contains
+        ("boundary-linestring-contains",
+         f"SELECT ST_Contains({SQ},'LINESTRING(0 0,10 0)');", "false"),
+        ("interior-linestring-contains",
+         f"SELECT ST_Contains({SQ},'LINESTRING(0 0,5 5)');", "true"),
+        ("chord-linestring-contains",
+         f"SELECT ST_Contains({SQ},'LINESTRING(0 0,0 10)');", "false"),
+        ("escaping-linestring-contains",
+         f"SELECT ST_Contains({SQ},'LINESTRING(5 5,15 5)');", "false"),
+        ("within-linestring",
+         f"SELECT ST_Within('LINESTRING(0 0,5 5)',{SQ});", "true"),
+        # perimeter counts all rings (PostGIS convention)
+        ("perimeter-with-hole",
+         f"SELECT ST_Perimeter({HOLED});", "48"),
+        ("perimeter-no-hole",
+         f"SELECT ST_Perimeter({SQ});", "40"),
+        # distance to hole-edge point is 0 (on boundary)
+        ("distance-hole-edge",
+         f"SELECT ST_Distance({HOLED},'POINT(4 5)');", "0"),
+    ):
+        probe(name, sql, expect)
+
+    # ---- documented tolerance: sub-epsilon distances snap to 0 ----
+    # TOLERANCE_DEFAULT = 1e-9 (uncompressed), 1e-7 (GEOINT32), plus a
+    # 0.003*edge_len^2 relative epsilon in the winding predicate. Ruled a
+    # known gap; exact-predicate escalation is Phase 4.1 work.
+    probe("epsilon-distance-snapped",
+          "SELECT ST_Distance('POINT(0 0)','POINT(0 0.000000001)');",
+          "0", contains=False)
+
+    # ---- Phase 3.2c: near-boundary interior/exterior (post-epsilon-fix) ----
+    # The unconditional on-segment check uses an EXACT cross==0 test, so
+    # strictly-interior points near a horizontal edge are NOT snapped to
+    # the boundary (a 3%-of-edge relative epsilon would swallow them).
+    for name, sql, expect in (
+        ("eps-in-contains",
+         "SELECT ST_Contains('POLYGON((0 0,10 0,10 10,0 10,0 0))',"
+         "'POINT(5 1e-9)');", "true"),
+        ("eps-in-big-contains",
+         "SELECT ST_Contains('POLYGON((0 0,10 0,10 10,0 10,0 0))',"
+         "'POINT(5 1e-6)');", "true"),
+        # a point 1e-9 outside a horizontal edge is exterior, not snapped
+        ("eps-out-intersects",
+         "SELECT ST_Intersects('POLYGON((0 0,10 0,10 10,0 10,0 0))',"
+         "'POINT(5 -1e-9)');", "false"),
+        ("eps-out-disjoint",
+         "SELECT ST_Disjoint('POLYGON((0 0,10 0,10 10,0 10,0 0))',"
+         "'POINT(5 -1e-9)');", "true"),
+        # exactly-on-edge still detected (regression guard)
+        ("on-edge-contains-exact",
+         "SELECT ST_Contains('POLYGON((0 0,10 0,10 10,0 10,0 0))',"
+         "'POINT(5 0)');", "false"),
+        ("on-edge-intersects-exact",
+         "SELECT ST_Intersects('POLYGON((0 0,10 0,10 10,0 10,0 0))',"
+         "'POINT(5 0)');", "true"),
+    ):
+        probe(name, sql, expect)
+
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)
 

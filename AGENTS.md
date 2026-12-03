@@ -692,3 +692,54 @@ python ctypes (host nvidia-smi is driver-mismatched and broken).
   reinterpret their argument as ChunkIter* — valid only for column-backed
   operands, never computed expressions. Any runtime helper taking chunk
   iterators must be audited for what expression kinds can reach it.
+
+## Geo bbox fragment pruning (Phase 2.1) — operational semantics (2026-12-03)
+
+Implementation lives in heavydb-layer2 (16 files) + smoke host branch
+geo-literal-test commits 439a1789a/2aa57c530. Flag
+`--enable-geo-bbox-fragment-pruning` (default ON); force-off for differential
+testing. Harness: `Tests/geo/test_geo_bbox_fragment_pruning.py` (scp to smoke
+host, runs against port 16274 instance).
+
+Hard-won correctness facts — do not re-derive:
+
+- **Positional stats only exist for chunks written by the new binary.** Encoder
+  metadata is versioned (kGeoPositional); older chunks have no positional stats
+  and fail closed (never pruned). Tables must be recreated after upgrading the
+  binary for pruning to fire — harness setup drops/creates each run for this
+  reason.
+- **GEOINT compression quantization must be padded on BOTH sides of the
+  comparison.** Compressed `_bounds` arrays are written from PRE-compression
+  coordinates, so fragment bounds expand outward by one quantum
+  (lon 180/2^31, lat 90/2^31) before comparison. Geo literals at SRID 4326 are
+  ALWAYS compressed by translateGeoLiteral regardless of column encoding, so
+  the extracted window extent also expands by one quantum. Compression is
+  static-cast truncation toward zero — a coordinate can shift by up to one full
+  quantum in EITHER direction depending on sign, so symmetric padding is
+  required, not half. Safety factor 1+1e-6 covers float scaling rounding.
+- **`setChunkStats` invalidates positional stats unconditionally.** Scalar
+  min/max equality does NOT imply positional stats are still a superset
+  (x/y positions share one flattened elementwise min/max; a within-bounds
+  rearrangement can move a coordinate outside its positional bbox while scalar
+  stats stay unchanged). Normal ingest never calls setChunkStats — confirmed by
+  pruning firing in practice — so the unconditional invalidation is free
+  insurance; foreign-table/import paths that rewrite stats fail closed.
+- **Prune evidence requires `--verbose`.** The "Geo bbox pruning skipping
+  fragment with table id: N, fragment id: M" line is VLOG(1). Extraction
+  evidence is the VLOG(1) "Geo bbox pruning extracted window ... extent: [...]"
+  line. A silent log means either no extraction (planner rejected the
+  predicate shape) or no disjoint fragments — the two messages distinguish.
+- **Differential validation is the admission contract** (per the geo
+  comparison doctrine): same binary, `--enable-geo-bbox-fragment-pruning=false`
+  vs default, byte-identical rows across all probes PLUS positive skip evidence
+  in the on-run log. `--compare off.json on.json` in the harness.
+- Validation result (2026-12-03, binary 2aa57c5307): 29 probes x off/on
+  byte-identical, 266 skip hits on vs 0 off, exactly 21 window extractions —
+  one per positive probe, zero for NOT/OR/disjoint controls. Validation
+  driver: smoke:/home/ubuntu/validate-geo-bbox-pruning.sh.
+- Engine truth at quantization boundaries: literals compressed to int32 lose
+  up to ~4.8e-8 degrees per coordinate. ST_Intersects has NO tolerance (unlike
+  ST_Equals' TOLERANCE_GEOINT32 1e-7), so near-boundary exact-truth results can
+  differ from mathematical truth for BOTH compressed and uncompressed columns —
+  this is pre-existing engine semantics, not a pruning defect, and is identical
+  on/off by construction of the differential test.

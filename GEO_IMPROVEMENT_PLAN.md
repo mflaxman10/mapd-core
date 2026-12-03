@@ -14,6 +14,16 @@ matrices must probe physical-column scan paths, not just literals.
   excludes hole rings; EMPTY unparseable (12 capability gaps, one cause).
 
 ## Phase 1 — availability containment [CORE COMPLETE 2026-12-02]
+- 1.4 OPEN (found during 2.1 validation, 2026-12-03): UPDATE/DELETE with
+  geo-literal predicates (e.g. `UPDATE t SET ... WHERE ST_Intersects(col,
+  ST_GeomFromText(...))`) is SERVER-FATAL: CHECK(false) at ConstantIR.cpp:75
+  in codegen of the geo constant inside codegenFunctionOper, via
+  Executor::executeUpdate. Reproduced live on e13cd932eb with pruning OFF —
+  pre-existing, unrelated to the 2.1 diff (ExecuteUpdate change is pass-through).
+  SELECT with the identical predicate works fine. Fix requires either routing
+  update/delete quals through the same geo-operand codegen path as scan quals
+  or rejecting geo predicates in UPDATE/DELETE at the analyzer with a clean
+  error instead of a CHECK.
 - 1.1 DONE: codegenIsNull chunk-iterator type-confusion SEGV fixed
   (layer2 dbd0c55d4c, d15 suite 8/8). Constructor call sites already
   exception-contained; degenerate physical geometries scan clean.
@@ -26,10 +36,22 @@ matrices must probe physical-column scan paths, not just literals.
   ingest auto-closes.
 
 ## Phase 2 — filter-then-refine performance [KICKED OFF 2026-12-02]
-- 2.1 per-fragment bbox metadata pruning: compute geo min/max bbox per
-  fragment at ingestion for physical geo columns; optimizer prunes fragments
-  for bbox-shaped predicates. Conservative — exact correctness preserved.
-  Differential test mandatory: pruning forced off vs on, identical results.
+- 2.1 DONE (validated 2026-12-03): per-fragment bbox metadata pruning.
+  layer2 commit a747fd0463; smoke host geo-literal-test commits
+  439a1789a+bc3d54fd2 (binary heavyai-...-20261203-2aa57c5307-cpu).
+  Positional array stats (versioned kGeoPositional metadata) on point-coords
+  and _bounds physical columns; translator extracts bbox windows from
+  Intersects/Within/Contains/DWithin over scan col vs geo literal (top-level
+  AND conjuncts only); Executor::skipFragment skips disjoint fragments;
+  GEOINT quantization padded symmetrically on both window and fragment sides;
+  force-off flag --enable-geo-bbox-fragment-pruning=false.
+  Differential validation: 29 probes x off/on byte-identical, 0 collection
+  failures, 266 skip hits on vs 0 off, exactly 21 extractions (one per
+  positive probe, zero for NOT/OR/disjoint controls). Harness:
+  Tests/geo/test_geo_bbox_fragment_pruning.py. Operational semantics in
+  AGENTS.md ("Geo bbox fragment pruning"). NOTE: positional stats exist only
+  for chunks written by the new binary — pre-existing tables never prune
+  until rewritten.
 - 2.2 fast-path differential harness institutionalized (DGGS layer-2 pattern
   generalized; shortcut admission by proof over facts, never tolerance).
 - 2.3 viewport/predicate decomposition in translator (bbox prefilter conjunct

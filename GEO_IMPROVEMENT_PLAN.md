@@ -54,8 +54,60 @@ matrices must probe physical-column scan paths, not just literals.
   until rewritten.
 - 2.2 fast-path differential harness institutionalized (DGGS layer-2 pattern
   generalized; shortcut admission by proof over facts, never tolerance).
-- 2.3 viewport/predicate decomposition in translator (bbox prefilter conjunct
-  + exact refinement as cascade; verify conjunct evaluation order in JIT).
+- 2.3 viewport/predicate decomposition — DONE 2026-12-03 (row-level bbox
+  prefilter cascade; details below).
+
+## Phase 2.3 — row-level bbox prefilter cascade (DONE 2026-12-03)
+
+Ships the second half of filter-then-refine: 2.1 prunes whole fragments;
+2.3 rejects rows inside surviving fragments before the exact predicate
+kernel runs.
+
+Mechanism (layer2 `2f3a9c1`+`d4c62ffa2e`, smoke `8a13769e1`, binary
+`8a13769e10`):
+
+- `extractGeoBBoxWindows` (the 2.1 extraction site — same literal-extent +
+  DWithin-expansion math, same guards: top-level AND conjuncts, geo
+  predicate vs ST_GeomFrom*/WKB/GeoJSON literal, matching SRIDs, GEOMETRY
+  not GEOGRAPHY) gained an optional `prefilter_quals` output: for each
+  extracted window it additionally emits 4 cheap scalar conjuncts.
+- Per geometry class:
+  - POINT column: `ST_X(pt) >= lit_xmin AND ST_X(pt) <= lit_xmax AND
+    ST_Y(pt) >= lit_ymin AND ST_Y(pt) <= lit_ymax`. Necessary condition:
+    intersects/contains/within/dwithin all imply the point lies inside the
+    literal's (already padded + expanded) bbox. Point coords are a raw
+    TINYINT byte blob physical column — scalar decode goes through the
+    ST_X/ST_Y GeoOperators, which handle compressed/uncompressed
+    uniformly.
+  - Non-point (POLYGON/LINESTRING/...): bounds-overlap array_at quals on
+    the DOUBLE[4] bounds physical column (`bounds[1]<=xmax`,
+    `bounds[3]>=xmin`, `bounds[2]<=ymax`, `bounds[4]>=ymin`, 1-based).
+- Injection sites: RelCompound conjunctive-form merge and RelFilter qual
+  append — pure AND semantics in both.
+- Cascade ordering: `should_defer_eval` (LogicalIR) extended to defer
+  quals containing `GeoBinOper` subtrees or `ST_*` FunctionOpers — this
+  covers bare predicates AND wrapped forms (DWithin's
+  `ST_Distance(...) <= d`, Disjoint's `NOT`). GeoOperator accessors are
+  deliberately NOT deferred — they are the prefilter. Effect: primary
+  quals (cheap scalar conjuncts incl. injected ones) evaluate first; the
+  heavy geo kernel runs only on survivors.
+- Flag: `g_enable_geo_row_prefilter` / `--enable-geo-row-prefilter`
+  (default on).
+
+Validated on binary `8a13769e10`, s2pts_raw (100k unclustered points,
+FRAGMENT_SIZE=4000): 7/7 queries byte-identical off vs on (digests +
+full-row sets incl. ORDER BY id), injection VLOG fires on both geometry
+classes, ~15-25% lower kernel execution_time_ms at steady state
+(~13-16ms on vs ~18-21ms off) — modest at this scale because the window
+queries return up to 7.6% of the table; gain scales with predicate
+selectivity × kernel cost, and is additive to 2.1 fragment pruning on
+clustered tables. Polygon bounds path verified live on poly_test.
+
+Known limitation: prefilter injects only for column-vs-literal patterns
+(same extraction guards as 2.1); column-vs-column predicates still pay
+full kernel cost per row. Deferred quals also lose intra-AND ordering —
+a multi-cond qual evaluated as one deferred tree pays its own conjunct
+order; acceptable since prefilter quals precede it.
 
 ## Phase 3 — composition repair
 - 3.1 flatbuffer geo operands (extern "C" FlatBufferManager decoders).
@@ -268,9 +320,8 @@ validated on the fixed binary: 0 key-order violations at 100k rows
    deferred). Open followups: upstream PR for the ITAS race instance;
    COPY direct-clustering of unsorted input (import-time global sort) —
    low priority given ITAS path.
-3. **Phase 2.3 viewport predicate decomposition** — bbox prefilter
-   conjunct + exact refinement cascade in translator; verify JIT conjunct
-   evaluation order. Next performance item after clustering.
+3. **Phase 2.3 viewport predicate decomposition — DONE.** Row-level
+   bbox prefilter cascade shipped and validated (details above).
 4. **Phase 1.2 row-status error semantics — decision-blocked, not
    coding-blocked.** Needs a ruling on query-fatal vs per-row-null
    consistency with heavydb arithmetic error semantics.

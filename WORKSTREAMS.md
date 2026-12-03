@@ -261,3 +261,78 @@ Do NOT cherry-pick this apart either. Instead:
 4. First real merge-contract test: merge contributions INTO this branch.
    That is the moment the two pruning architectures meet; do it deliberately,
    with the pruning harness (29-probe differential) as the gate.
+
+## Appendix: convergence-merge session playbook (2026-12-03)
+
+Purpose: the deliberate, gated merge of `contributions` into the sand heavydb
+branch (`feat/geo-catalog-rpc`). This is where the two pruning architectures
+first coexist. Do NOT run this unattended or interleaved with other work.
+
+### pre-flight checklist (all must be yes)
+
+1. Parallel session state: no uncommitted WIP on either branch that you do
+   not own. Check `git status` in both worktrees AND on smoke host
+   (`ssh heavydb-smoke 'cd /home/ubuntu/heavydb-geo-literal-src && git status --short'`).
+   The parquet/import refactor is the known wildcard — it must either be
+   committed to sand or stashed aside first.
+2. Freeze point announced: the parallel session knows a merge is happening
+   (update smoke-host AGENTS.md before starting).
+3. Backup refs: `git branch backup/glr-premerge-<date> contributions` and
+   same for feat/geo-catalog-rpc.
+4. Smoke host disk: 12G was tight — clean stale install dirs first.
+5. Both branches build independently BEFORE merging. A merge of two
+   broken-branch states is undebuggable.
+
+### execution order
+
+1. Merge direction per contract: contributions INTO sand
+   (`feat/geo-catalog-rpc`), never the reverse. Work in a scratch worktree,
+   not either live checkout: `git worktree add /Users/mflaxman/heavydb-merge-test feat/geo-catalog-rpc`.
+2. Textual conflicts first. Expected hotspots: RelAlgTranslatorGeo.cpp /
+   RelAlgTranslator.cpp (both branches touch geo translation), LogicalIR.cpp,
+   chunk metadata headers. Triage conflict-by-conflict; do not take
+   "theirs" wholesale anywhere.
+3. Semantic reconciliation — the core risk. Both pruning paths are
+   conservative-hint mechanisms, so composition is correctness-safe IN
+   PRINCIPLE (a fragment is prunable only if BOTH agree it cannot match —
+   actually either one pruning suffices since each is independently exact).
+   What must be verified empirically:
+   a. injection rewrite (flat mirror columns) and positional-stats pruning
+      (native geo) must not both fire on the same qual in a way that double-
+      transforms the predicate — check the rewritten plan, not just results
+   b. GEOINT compression padding must be consistent between the two paths
+      (the 1e-8 quantum trap — corpus probe covers it)
+   c. skip-log hit counts should be EXACTLY additive or exactly non-
+      overlapping — any other pattern means double-counting or interference
+4. Build on smoke host using the isolated-worktree pattern
+   (`hdb-geo-clean` precedent): rsync -rc WITHOUT -t, never backdate,
+   separate build dir. Gate with verify-heavydb-build.sh before installing.
+5. Restart instance with restart-geo-instance.sh — the only correct path.
+
+### acceptance gates (ALL green, in order)
+
+| gate | harness | where |
+| --- | --- | --- |
+| 1. pruning correctness | heavydb-layer2/Tests/geo/test_geo_bbox_fragment_pruning.py — 29 probes, 0 mismatches, on/off byte-identical, skip hits exact | smoke :16274 |
+| 2. availability | Tests/geo/test_d15_isnull_constructor.py — 12/12 | smoke :16274 |
+| 3. constructor composition | test_d2_geo_intermediates.py, test_geo_literal_nesting.py | smoke :16274 |
+| 4. boundary semantics | heavydb-internal/Tests/geo/boundary_oracle/compare.py — divergence count must not INCREASE vs pre-merge baseline | local+oracle |
+| 5. null conformance | test_null_empty_conformance.py | smoke :16274 |
+| 6. injection path | mirror-column windowed query skips fragments (the ORIGINAL flat-column evidence channel — VLOG skip logs) | smoke :16274 |
+
+Gate 6 is the one nobody has ever run on a merged tree — it proves the
+injection prefilter survived the positional-stats merge.
+
+### rollback
+
+If any gate fails and is not diagnosed within the session: the merge commit
+is on a scratch branch, so rollback is deleting the scratch worktree. Do not
+push the merge until all gates pass. Backup refs make worst-case recovery
+trivial.
+
+### success criteria beyond gates
+
+Document in the merge commit message: which pruning path fires for which
+table shape (native geo vs mirror-column), measured skip counts for each,
+and any interference found. That documentation is the merge contract's
+first real test artifact.

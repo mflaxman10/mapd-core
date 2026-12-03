@@ -2007,12 +2007,23 @@ QualsConjunctiveForm translate_quals(const RelCompound* compound,
                                      const RelAlgTranslator& translator,
                                      std::vector<GeoBBoxWindow>& geo_bbox_windows) {
   const auto filter_rex = compound->getFilterExpr();
+  std::vector<std::shared_ptr<Analyzer::Expr>> prefilter_quals;
   if (filter_rex) {
-    geo_bbox_windows = translator.extractGeoBBoxWindows(filter_rex);
+    geo_bbox_windows =
+        translator.extractGeoBBoxWindows(filter_rex, &prefilter_quals);
   }
   const auto filter_expr = filter_rex ? translator.translate(filter_rex) : nullptr;
-  return filter_expr ? qual_to_conjunctive_form(fold_expr(filter_expr.get()))
-                     : QualsConjunctiveForm{};
+  const auto quals_cf = filter_expr
+                            ? qual_to_conjunctive_form(fold_expr(filter_expr.get()))
+                            : QualsConjunctiveForm{};
+  // Injected row-level bbox prefilter quals are scalar range comparisons over
+  // physical geo columns — place them in quals (not simple_quals) so they are
+  // evaluated as cheap primary quals ahead of deferred geo predicate kernels
+  // without perturbing the simple-qual normalization contract.
+  auto merged_quals = quals_cf.quals;
+  merged_quals.insert(merged_quals.end(), prefilter_quals.begin(),
+                      prefilter_quals.end());
+  return {quals_cf.simple_quals, merged_quals};
 }
 
 std::vector<Analyzer::Expr*> translate_targets(
@@ -5594,7 +5605,9 @@ RelAlgExecutor::WorkUnit RelAlgExecutor::createFilterWorkUnit(const RelFilter* f
       query_state_, executor_, input_to_nest_level, {join_type}, now_, just_explain);
   std::tie(in_metainfo, target_exprs_owned) =
       get_inputs_meta(filter, translator, used_inputs_owned, input_to_nest_level);
-  auto geo_bbox_windows = translator.extractGeoBBoxWindows(filter->getCondition());
+  std::vector<std::shared_ptr<Analyzer::Expr>> prefilter_quals;
+  auto geo_bbox_windows =
+      translator.extractGeoBBoxWindows(filter->getCondition(), &prefilter_quals);
   const auto filter_expr = translator.translate(filter->getCondition());
   const auto query_infos = get_table_infos(input_descs, executor_);
 
@@ -5614,10 +5627,17 @@ RelAlgExecutor::WorkUnit RelAlgExecutor::createFilterWorkUnit(const RelFilter* f
   }
   auto join_info = QueryPlanDagExtractor::extractJoinInfo(
       filter, std::nullopt, getLeftDeepJoinTreesInfo(), executor_);
+  std::list<std::shared_ptr<Analyzer::Expr>> filter_quals{rewritten_qual
+                                                            ? rewritten_qual
+                                                            : qual};
+  // Same cascade as the compound path: injected bbox range quals are cheap
+  // scalar comparisons evaluated ahead of the deferred geo predicate kernel.
+  filter_quals.insert(filter_quals.end(), prefilter_quals.begin(),
+                      prefilter_quals.end());
   RelAlgExecutionUnit filter_exe_unit{input_descs,
                                       input_col_descs,
                                       {},
-                                      {rewritten_qual ? rewritten_qual : qual},
+                                      filter_quals,
                                       {},
                                       {nullptr},
                                       target_exprs,

@@ -121,10 +121,12 @@ order; acceptable since prefilter quals precede it.
 
 ## Phase 3 — composition repair
 - 3.1 flatbuffer geo operands (extern "C" FlatBufferManager decoders).
-- 3.2 NULL/EMPTY conformance matrix — INCLUDES the null-input-garbage
-  divergence found in Phase 1 (null polygon -> buffer yields ~7.6e-15-area
-  geometry instead of NULL) and hole-contradiction/contains-incoherence
-  semantics decisions from the Phase 0 catalog.
+- 3.2 NULL/EMPTY conformance matrix — NULL-propagation half DONE
+  (validated 2026-12-03, 38/38 + d15 12/12; details at end of doc).
+  Fixes the null-input-garbage divergence found in Phase 1 (null
+  polygon -> buffer yields ~7.6e-15-area geometry instead of NULL).
+  REMAINING: EMPTY/hole-contradiction/contains-incoherence semantics
+  decisions from the Phase 0 catalog.
 
 ## Phase 4 — exactness and indexing (strategic; scope depends on 0-2)
 - 4.1 exact predicate escalation for boundary-uncertain rows.
@@ -339,17 +341,22 @@ validated on the fixed binary: 0 key-order violations at 100k rows
    for real errors (status aggregation), NULL in -> NULL out as plain
    bug fix, lenient mode deferred behind a future flag. Unblocks 3.2's
    conformance-matrix framing.
-5. **Phase 3 composition repair — untouched.** 3.1 flatbuffer geo
-   operands; 3.2 NULL/EMPTY conformance matrix (folds in the
-   null-input-garbage divergence and Phase-0 hole-contradiction catalog).
+5. **Phase 3 composition repair.** 3.1 flatbuffer geo operands —
+   committed (2a0765fb7) + WIP in mflaxman-src tree. 3.2
+   NULL-propagation DONE and validated (b36e86955, 38/38 conformance
+   + 12/12 d15); EMPTY-semantics catalog decisions remain.
 6. **Phase 4.1 exact predicate escalation / 4.3 GPU offload** — strategic,
    unstarted.
 
 Housekeeping: smoke disk 4.6GB free after deleting 6 superseded install
 dirs; docker deps images ~30GB each are the hog (future cleanup, verify
-dev.sh requirements first). Active instance port 16274 = binary
-29c516a625 with verbose pruning logs; tables s2pts_raw/clustered3 and
-istest_src/dst loaded in /tmp/hdbtest-data.
+dev.sh requirements first). Instance layout per BUILD_COORDINATION.md:
+the shared hdbtest-data/16274 slot belongs to another session — MY test
+instance is port 26274, data /tmp/p32-data, install
+install-p32-b36e86955 (= b36e86955 + uncommitted 3.1 WIP files).
+NOTE: heavydb-geo-literal-src + build-cpu-geo are the OTHER session's
+slot; mflaxman work builds from heavydb-mflaxman-src (mflaxman-layer2)
+into build-render via build-layer2-mflaxman.sh.
 
 ## Phase 2.1 empirical verdict (2026-12-03, measured on smoke host)
 
@@ -376,3 +383,77 @@ it chose the sidecar-channel design. Measured verification results:
   in the binary or clean-build. `--v=1` is ambiguous; use `--verbose=1`.
   SRID-4326 ingest validates lon/lat ranges (x beyond ±180 silently rejects
   on COPY). pkill -f must use the bracket trick or it kills the launcher.
+
+## Phase 3.2 NULL-propagation — validated semantics (2026-12-03, b36e86955)
+
+Implements the 1.2 ruling at the CPU runtime layer. Four commits on
+mflaxman-layer2 / geo-literal-test: 12ce339ef (toWkb null early-return),
+b6f180638 (is_null_geo_input + null markers in all Geos_Wkb* entries),
+ee915b70a (operand-derived ti nullability for scalar geo ops),
+b36e86955 (NullCheckCodegen narrows probed lv to sentinel width).
+
+Observed semantics, all measured on the b36e86955 binary:
+
+- NULL geo input -> NULL out for EVERY Geos_Wkb* op: constructors
+  (Buffer/ConvexHull/Centroid/Intersection), native scalar ops chained
+  on constructors (Area/Perimeter/Distance/NPoints/X/Y), predicates
+  (Intersects/Contains/Within emit NULL_BOOLEAN -> true 3VL NULL),
+  accessors. Applies to both compressed (sentinel point) and
+  uncompressed (nullptr buffer) storage, and to flatbuffer geo
+  operands (nullptr path).
+- `IS NULL` over a computed geo value now evaluates the runtime marker
+  (ICmpEQ on the leading buffer lv) instead of constant-folding to
+  false — ST_Buffer(NULL) IS NULL = true, matching PostGIS. The
+  d15-buffer-isnull-filter expectation changed 0 -> 1 for exactly this
+  reason: the old 0 encoded the garbage-materialization bug.
+- Chained-op null check: GeoOperator ti nullability is derived from the
+  heavydb operand ti (Calcite marks constructor outputs NOT NULL, so
+  without the override scalar ops over computed geo skipped their
+  nullcheck and read garbage -> ST_Area returned 0).
+- NullCheckCodegen: the constructor's result_coords_size lv is i64 but
+  the NULL_INT sentinel constant was i32 — icmp width mismatch was
+  invalid IR and aborted the server (verifier). Fix narrows the probed
+  lv to the sentinel's width; column operands (i32 size lv) unaffected.
+- Serialization contract: nullptr coords datum -> setNull at
+  write-back, so projected constructor NULLs serialize as SQL NULL.
+- Errors still query-fatal per 1.2 (invalid input, kernel failure ->
+  false return -> GEOS_OR_H3); only genuine NULL input maps to NULL.
+
+Validation: test_null_empty_conformance.py 38/38 green (compressed +
+uncompressed + null-point + EMPTY-intersection families);
+test_d15_isnull_constructor.py 12/12 (one expectation updated to the
+new semantics). Conformance posture: NULL/EMPTY surface now matches
+PostGIS row-for-row on every probed case.
+
+Build-slot lesson (BUILD_COORDINATION.md): heavydb-geo-literal-src +
+build-cpu-geo are the other session's slot — building there inherits
+their dirty foreign-lineage files (LazyParquetChunkLoader.cpp,
+QueryExporter.h/.cpp heavyai copies that don't compile in this tree;
+applied minimal compat fixes restoring formatTemporal + the
+AggregatedResult include while preserving their kParquet work).
+mflaxman builds belong in heavydb-mflaxman-src -> build-render.
+
+## Phase 2.1 differential gate — PASSED on verified-consistent binary (2026-12-03)
+
+Clean cpu build from isolated worktree (committed HEAD b36e86955, away from
+the parallel session's uncommitted parquet WIP which does not compile):
+- 29 probes, ZERO mismatches pruning-on vs pruning-off (byte-identical rows)
+- evidence exactly as designed: off_hits=0, on_hits=266
+- timing-advisory confirms the small-scale verdict: on slightly slower than
+  off on tiny tables (window-extraction cost exceeds scan savings)
+
+## Verification-tooling lessons (same day, cost a wrong accusation)
+
+- pipefail + grep -q is a false-negative trap: grep -q exits on first match,
+  strings dies SIGPIPE 141, pipeline reports failure even when the string is
+  present — verdict depends on WHERE the string sits in the binary. Use
+  grep -c (reads all input) or snapshot output first.
+- verify-the-verifier BOTH ways: the gate must fail on a known-bad binary
+  AND pass on a known-good one before its verdicts mean anything. The
+  render build's genuine inconsistency was corroborated independently
+  (unrecognised-option behavior), not by the buggy gate.
+- never run the gate against a partially-extracted install (tarball was
+  still unpacking — first false verdict).
+- the parallel session works uncommitted in heavydb-geo-literal-src; build
+  only from an isolated git worktree of a committed state (hdb-geo-clean),
+  never the dirty tree.

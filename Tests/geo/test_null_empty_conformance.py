@@ -9,10 +9,12 @@ Contract (Phase 1.2 ruling, 2026-12-03):
   - Genuine errors (invalid input, kernel failure) remain query-fatal —
     statuses aggregate to a query error (coverage in
     test_d15_isnull_constructor.py degenerate scans; not re-asserted here).
-  - EMPTY is not conflated with NULL: heavydb cannot parse EMPTY literals
-    (Phase-0 capability gap), so the matrix documents the EMPTY cases that
-    ARE constructible (e.g. ST_Intersection of disjoint polygons ->
-    GEOMETRYCOLLECTION EMPTY sentinel encoding handled in toWkb).
+  - EMPTY is not conflated with NULL: EMPTY literals have no physical-column
+    encoding, so the translator folds them to their PostGIS-fixed results
+    at plan time (RelAlgTranslatorGeo.cpp is_empty_geo_literal — Phase 4.4):
+    predicates FALSE except disjoint TRUE, distance NULL, ST_IsEmpty TRUE.
+    EMPTY geometries produced at RUNTIME (e.g. ST_Intersection of disjoint
+    polygons) use the GEOMETRYCOLLECTION EMPTY sentinel handled in toWkb.
 
 Probe matrix: {null-input, valid-input} x {unary ctor, binary ctor, accessor,
 scalar measure, predicate, distance} on both GEOMETRY(POLYGON) compressed
@@ -286,6 +288,61 @@ def main():
         ("deg-ring-contains",
          "SELECT ST_Contains('POLYGON((0 0,0 0,0 0,0 0))','POINT(0 0)');",
          "false"),
+    ):
+        probe(name, sql, expect)
+
+    # ---- Phase 4.4: EMPTY literals fold to PostGIS-fixed results ----
+    # EMPTY has no physical-column encoding; the translator folds it to
+    # constants at plan time (RelAlgTranslatorGeo.cpp is_empty_geo_literal):
+    # contains/intersects/within/equals = FALSE, disjoint = TRUE,
+    # distance = NULL, isempty = TRUE, dwithin = FALSE.
+    EP = "ST_GeomFromText('POINT EMPTY')"
+    EPOLY = "ST_GeomFromText('POLYGON EMPTY')"
+    PT = "ST_GeomFromText('POINT(5 5)')"
+    for name, sql, expect in (
+        ("empty-pt-contains",
+         f"SELECT ST_Contains({SQ}, {EP});", "false"),
+        ("empty-pt-within",
+         f"SELECT ST_Within({EP}, {SQ});", "false"),
+        ("empty-pt-intersects",
+         f"SELECT ST_Intersects({SQ}, {EP});", "false"),
+        ("empty-pt-disjoint",
+         f"SELECT ST_Disjoint({SQ}, {EP});", "true"),
+        ("empty-pt-equals",
+         f"SELECT ST_Equals({SQ}, {EP});", "false"),
+        ("empty-pt-distance-null",
+         f"SELECT ST_Distance({SQ}, {EP}) IS NULL;", "true"),
+        ("empty-poly-contains",
+         f"SELECT ST_Contains({EPOLY}, {PT});", "false"),
+        ("empty-poly-within",
+         f"SELECT ST_Within({PT}, {EPOLY});", "false"),
+        ("empty-poly-intersects",
+         f"SELECT ST_Intersects({EPOLY}, {PT});", "false"),
+        ("empty-poly-disjoint",
+         f"SELECT ST_Disjoint({EPOLY}, {PT});", "true"),
+        ("empty-poly-equals",
+         f"SELECT ST_Equals({EPOLY}, {PT});", "false"),
+        ("empty-poly-distance-null",
+         f"SELECT ST_Distance({EPOLY}, {PT}) IS NULL;", "true"),
+        # unary + ternary folds
+        ("empty-isempty-true",
+         f"SELECT ST_IsEmpty({EP});", "true"),
+        ("nonempty-isempty-false",
+         f"SELECT ST_IsEmpty({PT});", "false"),
+        ("empty-dwithin-false",
+         f"SELECT ST_DWithin({SQ}, {EP}, 100.0);", "false"),
+        ("empty-dfullywithin-false",
+         f"SELECT ST_DFullyWithin({SQ}, {EP}, 100.0);", "false"),
+        # GEOS predicate fold (touches/crosses/overlaps/covers/coveredby)
+        ("empty-touches-false",
+         f"SELECT ST_Touches({SQ}, {EP});", "false"),
+        ("empty-covers-false",
+         f"SELECT ST_Covers({SQ}, {EP});", "false"),
+        ("empty-coveredby-false",
+         f"SELECT ST_CoveredBy({EP}, {SQ});", "false"),
+        # EMPTY in unhandled contexts keeps the controlled parse error
+        ("empty-bare-literal-error",
+         f"SELECT {EP};", "Could not read geometry"),
     ):
         probe(name, sql, expect)
 

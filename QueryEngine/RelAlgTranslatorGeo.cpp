@@ -262,6 +262,64 @@ SQLTypes get_ti_from_geo(const Geospatial::GeoBase* geo) {
   }
 }
 
+// Returns true if `rex` is an EMPTY geometry literal operand, e.g.
+// ST_GeomFromText('POINT EMPTY') or ST_SetSRID(ST_GeomFromText('POINT EMPTY'),0).
+// EMPTY literals have no physical-column representation — getGeoColumns throws
+// on them — but PostGIS/OGC fix their predicate semantics independent of the
+// other operand (intersects/contains/within/equals FALSE, disjoint TRUE,
+// distances NULL), so callers fold them to constants at plan time instead of
+// leaking an unrepresentable value into codegen.
+bool is_empty_geo_literal(const RexScalar* rex) {
+  bool from_text = false;
+  const RexLiteral* lit = dynamic_cast<const RexLiteral*>(rex);
+  if (!lit) {
+    const auto fn = dynamic_cast<const RexFunctionOperator*>(rex);
+    if (!fn) {
+      return false;
+    }
+    if (func_resolve(fn->getName(), "ST_SetSRID"sv, "ST_Transform"sv) &&
+        fn->size() >= size_t(1)) {
+      return is_empty_geo_literal(fn->getOperand(0));
+    }
+    from_text =
+        func_resolve(fn->getName(), "ST_GeomFromText"sv, "ST_GeogFromText"sv);
+    const bool from_wkb =
+        func_resolve(fn->getName(), "ST_GeomFromWKB"sv, "ST_GeomFromEWKB"sv);
+    if ((!from_text && !from_wkb) || fn->size() < size_t(1)) {
+      return false;
+    }
+    lit = dynamic_cast<const RexLiteral*>(fn->getOperand(0));
+  }
+  if (!lit || lit->getType() != kTEXT) {
+    return false;
+  }
+  const std::string wkt = lit->getVal<std::string>();
+  if (from_text || dynamic_cast<const RexLiteral*>(rex)) {
+    // Fast reject for the common case: EMPTY carries a case-insensitive
+    // "EMPTY" body marker. (WKB hex can't contain it, so FromWKB skips this.)
+    size_t end = wkt.size();
+    while (end > 0 && (wkt[end - 1] == ' ' || wkt[end - 1] == '\t')) {
+      --end;
+    }
+    if (end < size_t(5)) {
+      return false;
+    }
+    for (size_t k = 0; k < 5; ++k) {
+      if ((wkt[end - 5 + k] | 0x20) != "empty"[k]) {
+        return false;
+      }
+    }
+  }
+  try {
+    return Geospatial::GeoTypesFactory::createGeoType(
+               wkt, /*validate_with_geos_if_available=*/false)
+        ->isEmpty();
+  } catch (const std::exception&) {
+    // Unparseable literal — not empty; the normal path reports the error.
+    return false;
+  }
+}
+
 }  // namespace
 
 std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunctionArg(
@@ -1393,6 +1451,16 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoPredicate(
     const RexFunctionOperator* rex_function,
     SQLTypeInfo& ti,
     const bool with_bounds) const {
+  // EMPTY-literal fold (see is_empty_geo_literal): ST_IsEmpty on an EMPTY
+  // literal is TRUE by definition — no GEOS or physical columns needed.
+  // The other unary predicates keep the controlled literal-parse error.
+  if (rex_function->getName() == "ST_IsEmpty"sv &&
+      is_empty_geo_literal(rex_function->getOperand(0))) {
+    ti = SQLTypeInfo(kBOOLEAN, false);
+    Datum d;
+    d.boolval = true;
+    return makeExpr<Analyzer::Constant>(ti, /*is_null=*/false, d);
+  }
 #ifndef ENABLE_GEOS
   throw QueryNotSupported(rex_function->getName() +
                           " geo predicate requires enabled GEOS support");
@@ -1435,6 +1503,18 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoPredicate(
     op = Geospatial::GeoBase::GeoOp::kRELATE;
   } else {
     throw QueryNotSupported(rex_function->getName() + " geo predicate is not supported");
+  }
+  // EMPTY-literal fold (see is_empty_geo_literal): every GEOS binary
+  // predicate here is FALSE against an EMPTY operand per PostGIS. ST_Relate
+  // is excluded — its DE-9IM against EMPTY is pattern-dependent, so it keeps
+  // the controlled literal-parse error below.
+  if (op != Geospatial::GeoBase::GeoOp::kRELATE &&
+      (is_empty_geo_literal(rex_function->getOperand(0)) ||
+       is_empty_geo_literal(rex_function->getOperand(1)))) {
+    ti = SQLTypeInfo(kBOOLEAN, false);
+    Datum d;
+    d.boolval = false;
+    return makeExpr<Analyzer::Constant>(ti, /*is_null=*/false, d);
   }
 #ifndef ENABLE_GEOS
   throw QueryNotSupported(rex_function->getName() +
@@ -2251,6 +2331,26 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
   auto function_name = rex_function->getName();
   auto return_type = rex_function->getType();
 
+  // EMPTY-literal fold (see is_empty_geo_literal): with an EMPTY operand,
+  // OGC/PostGIS fix the result regardless of the other argument — all
+  // positive predicates (contains/intersects/within/equals/dwithin/
+  // dfullwithin/approx_overlaps/touches-adjacent ops) are FALSE, disjoint
+  // is TRUE, and distances are NULL. Folding to a constant also covers the
+  // ST_Within→Contains, ST_Disjoint→!Intersects, and ST_Equals→Distance
+  // rewrites below, which preserve those outcomes.
+  if (rex_function->size() >= 2 &&
+      (is_empty_geo_literal(rex_function->getOperand(0)) ||
+       is_empty_geo_literal(rex_function->getOperand(1)))) {
+    if (function_name == "ST_Distance"sv || function_name == "ST_MaxDistance"sv) {
+      return makeExpr<Analyzer::Constant>(kDOUBLE, /*is_null=*/true);
+    }
+    Datum d;
+    d.boolval = (function_name == "ST_Disjoint"sv);
+    return makeExpr<Analyzer::Constant>(SQLTypeInfo(kBOOLEAN, /*not_null=*/false),
+                                        /*is_null=*/false,
+                                        d);
+  }
+
   if (function_name == "ST_IntersectsBox"sv) {
     // Bounding box intersection is the only implementation supported for now, only
     // translate bounds
@@ -2611,6 +2711,20 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoFunction(
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateTernaryGeoFunction(
     const RexFunctionOperator* rex_function) const {
   CHECK_EQ(size_t(3), rex_function->size());
+
+  // EMPTY-literal fold (see is_empty_geo_literal): ST_DWithin/ST_DFullyWithin
+  // against an EMPTY geometry are FALSE per PostGIS. Folded here — not in
+  // translateBinaryGeoFunction — because this caller wraps the distance in a
+  // numeric comparison and a folded bool would type-mismatch it.
+  if (func_resolve(rex_function->getName(), "ST_DWithin"sv, "ST_DFullyWithin"sv) &&
+      (is_empty_geo_literal(rex_function->getOperand(0)) ||
+       is_empty_geo_literal(rex_function->getOperand(1)))) {
+    Datum d;
+    d.boolval = false;
+    return makeExpr<Analyzer::Constant>(SQLTypeInfo(kBOOLEAN, /*not_null=*/false),
+                                        /*is_null=*/false,
+                                        d);
+  }
 
   auto distance_expr = translateScalarRex(rex_function->getOperand(2));
   const auto& distance_ti = SQLTypeInfo(kDOUBLE, false);

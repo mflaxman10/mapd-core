@@ -27,11 +27,21 @@ matrices must probe physical-column scan paths, not just literals.
 - 1.1 DONE: codegenIsNull chunk-iterator type-confusion SEGV fixed
   (layer2 dbd0c55d4c, d15 suite 8/8). Constructor call sites already
   exception-contained; degenerate physical geometries scan clean.
-- 1.2 OPEN (design decision): row-status error semantics. Measured facts:
+- 1.2 RULED 2026-12-03 (two-layer resolution): adopt cuGeo's per-row
+  status model at the KERNEL layer — a validity/status word per row is
+  forced by GPU execution (kernels can't unwind per-row) and becomes the
+  single error channel. But keep QUERY-FATAL surface semantics for
+  genuine errors (invalid input, kernel failure): statuses aggregate to
+  a query error, preserving today's observable behavior, heavydb
+  arithmetic-error consistency, and PostGIS conformance diffs (a case
+  PostGIS errors on has no NULL to compare). NULL in -> NULL out is NOT
+  part of the error-model ruling — it is plain SQL correctness and fixes
+  the null-input-garbage bug (folded into 3.2 as a plain bug). Design
+  the status word so a lenient status->NULL mode is a cheap flag later;
+  do NOT build leniency speculatively (flag-gated error semantics double
+  the conformance test burden). Measured facts that motivated this:
   GEOS_OR_H3 is query-fatal not row-level; null constructor inputs
   materialize as garbage empty-ish geometry instead of propagating.
-  Implementing cuGeo-style per-row status is a design change requiring a
-  decision on consistency with heavydb arithmetic error semantics.
 - 1.3 RESIDUAL (low): toWkb-path ring-closure audit. tf_geo_union normalizes;
   ingest auto-closes.
 
@@ -324,9 +334,11 @@ validated on the fixed binary: 0 key-order violations at 100k rows
    low priority given ITAS path.
 3. **Phase 2.3 viewport predicate decomposition — DONE.** Row-level
    bbox prefilter cascade shipped and validated (details above).
-4. **Phase 1.2 row-status error semantics — decision-blocked, not
-   coding-blocked.** Needs a ruling on query-fatal vs per-row-null
-   consistency with heavydb arithmetic error semantics.
+4. **Phase 1.2 row-status error semantics — RULED 2026-12-03.**
+   Per-row status at kernel layer (forced by GPU), query-fatal surface
+   for real errors (status aggregation), NULL in -> NULL out as plain
+   bug fix, lenient mode deferred behind a future flag. Unblocks 3.2's
+   conformance-matrix framing.
 5. **Phase 3 composition repair — untouched.** 3.1 flatbuffer geo
    operands; 3.2 NULL/EMPTY conformance matrix (folds in the
    null-input-garbage divergence and Phase-0 hole-contradiction catalog).

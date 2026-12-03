@@ -672,6 +672,41 @@ python ctypes (host nvidia-smi is driver-mismatched and broken).
   version string of local-edit builds carries the branch head commit, not the
   uncommitted edit.
 
+## Smoke-host operational tooling — trap fixes deployed (2026-12-03)
+
+- **`restart-geo-instance.sh` on the smoke host is THE way to restart the
+  16274 test instance.** Bare invocation resolves the newest install dir
+  (never dies on missing argument), kills the old server by exact cmdline
+  match from inside a file-based script (pkill self-match is impossible —
+  the pattern text is not in the script's own cmdline, unlike inline ssh
+  one-liners), and gates on a real SQL liveness probe, exiting nonzero if
+  the server never answers. Extra flags after `--`:
+  `restart-geo-instance.sh -- --verbose` or a force-off flag. A probe loop
+  can never again be poisoned by a silently-dead instance.
+- `run-geo-literal-instance.sh` itself now also resolves the newest install
+  when invoked bare, but prefer the restart wrapper.
+- **`verify-heavydb-build.sh <install-dir>` is the frankenbuild gate**:
+  strings-probes the binary for the feature strings its source claims
+  (geo bbox pruning, both enable flags). The 20261203-093003 render build
+  FAILED this gate — objects of mixed ages despite the version string
+  claiming a single commit. Run it after every install; a failure means
+  clean-build, do not trust measurements from the binary.
+- **Sync/mtime discipline corrected**: NEVER backdate files to preserve
+  object reuse — that is what produced the frankenbuild (changed files kept
+  old mtimes, make skipped them). Correct semantics come free with
+  `rsync -rc` (checksum, no -t): unchanged files are skipped keeping their
+  mtimes, changed files get fresh mtimes and rebuild. When in doubt,
+  `touch` the implicated sources — an unnecessary rebuild costs minutes,
+  a frankenbuild costs a day of false measurements.
+- **Verbosity is a bool, not a level**: there is no `--v=N`; `--v` is a
+  boost prefix-match accident that errors ambiguously. Use bare `--verbose`
+  (or `--verbose=1`) to enable the DEBUG/VLOG severities — required to see
+  geo bbox pruning skip evidence.
+- **COPY into SRID-4326 columns enforces lon/lat ranges**: out-of-range
+  rows are silently rejected as "Invalid geometry" with only a count in
+  the COPY result. Pre-validate CSVs (lon within ±180, lat within ±90 for
+  4326 test data) — the reject count is the only feedback you get.
+
 ## Availability-probe rules (learned from the IS NULL SEGV hunt, 2026-12-02)
 
 - Literal-only probes are insufficient: the Phase 0 matrix showed zero crashes
@@ -791,3 +826,113 @@ INSERT INTO clustered SELECT id, lon, lat, pt, S2_LonLatToCell(lon,lat,30)
 - /tmp/validate_row_prefilter.py on smoke = off/on differential harness
   (digests + timing); instance restart: restart-geo-instance.sh <inner>
   --verbose [--enable-geo-row-prefilter=false].
+
+## Smoke-host multi-session + disk traps (learned 2026-12-03, marshaling-fix session)
+
+- **Cross-session instance contention is real**: another agent session keeps a
+  fleet of heavydb instances alive on smoke via restart automation that broad-
+  pkills `bin/heavydb` — it killed unrecognized instances within ~1min of start.
+  Isolation recipe that survives it: dedicated port + a COPIED data dir
+  (`rsync -a --exclude="lockfiles/*" /tmp/torchtf-data/ /tmp/torchtf-data2/`,
+  works live for read-only benchmarking) + **rename the binary** (`cp bin/heavydb
+  bin/tfserver`) — pkill patterns matching `heavydb` miss it. tfserver on :47274
+  survived while every heavydb-named sibling got bounced.
+- **Orphaned calcite serves STALE function signatures**: killing heavydb does
+  not reliably kill its java child (port 4x279). An orphaned calcite from an OLD
+  install then answers signature checks with the old module's function list —
+  symptom: "Cannot apply UDTF 'gpu_tile_chain' ... Supported form(s):
+  CURSOR[BIGINT,ARRAY,ARRAY]" (3-col) on a tree whose module declares the 5-col
+  `(tile_id,tile_row,tile_col,tiles,tiles2)` signature. Check `ps` for the java
+  child's `-jar <which-install>` path before believing a signature error.
+- **install-torch-tf vs install-torch-clean are DIFFERENT module generations**:
+  torch-tf = pre-signature-change (3-col cursor), torch-clean = 5-col. Both get
+  launched on port 46274 by different scripts; a signature mismatch error can
+  mean the WRONG INSTALL answered, not a code bug.
+- **ENOSPC cascades look like crashes**: root fs hit 97%+ and (a) killed the
+  deps-container make mid-compile, (b) SIGSEGV'd heavydb instances during
+  queries (4GB BufferMgr slab allocs). `df -h /` FIRST on any unexplained
+  smoke-host death. docker rmi frees little (deps images are layer-shared);
+  `/tmp` data dirs and stale `install-*` dirs are the real consumers;
+  unreferenced docker volumes (`docker volume ls` vs container mounts) freed
+  5.6G.
+- **heavysql rejects input files that START with `--` comments**
+  ("SQL statements starting with comments are currently not allowed") —
+  strip comment lines from .sql files before piping.
+- **Working deps-container build recipe** (CPU host): `docker run --rm
+  -v <src>:/workspace -v <builddir>:/workspace/build -v ~/.heavyai-dev/ccache:/ccache
+  -e CCACHE_DIR=/ccache -e CCACHE_COMPRESS=1 heavydb-deps-pdal284-ubuntu22.04
+  bash -c 'source /usr/local/mapd-deps/mapd-deps.sh && cd /workspace/build &&
+  make -j12 heavydb TorchTableFunctions'`. Module .so lands at
+  `build-render/QueryEngine/TableFunctions/SystemFunctions/Torch/` and must be
+  hand-copied into the install dir's `os/Torch/` alongside bin/heavydb
+  (install-torch-clean has the module at
+  `QueryEngine/TableFunctions/SystemFunctions/os/Torch/libTorchTableFunctions.so`).
+- **c7i.4xlarge has 30GB RAM, not 60** — a -j12 build + a TF query (4GB slab)
+  + 5 heavydb instances will OOM; serialize or prune instances first.
+
+## Smoke-host multi-session build coordination (2026-12-03)
+
+Multiple agent sessions build on heavydb-smoke — shared-worktree checkouts mid-build caused frankenbuilds (stale Encoder.cpp.o → SIGSEGV on every INSERT, 2026-12-03). Protocol in `/home/ubuntu/BUILD_COORDINATION.md`:
+- **mflaxman session**: source `git worktree` `/home/ubuntu/heavydb-mflaxman-src` (branch `mflaxman-layer2` = geo-literal-test + flatbuffer-operand patches); build via `/home/ubuntu/build-layer2-mflaxman.sh` → `build-render`; progress `build-layer2-mflaxman-progress.json`.
+- Other session: `heavydb-geo-literal-src` + `build-cpu-geo` (`build-geo-literal-cpu.sh`, -j12).
+- Lock protocol: `mkdir /home/ubuntu/heavydb/<outputdir>.lock` before building; never two `dev.sh build` runs into one output dir.
+- ccache IS warm (`/home/ubuntu/.heavyai-dev/ccache`, 10G) — a fresh build dir rebuilds fast despite `CCACHE_EXE=NOTFOUND` in cmake (ccache drives the compiler wrapper, not cmake's flag).
+- Local worktree `/Users/mflaxman/heavydb-layer2` branch `geo-literal-nesting`; port changes via `git diff > /tmp/x.patch && scp` + `git apply` on smoke (uncommitted-diff port — commits on the remote branch get co-committed by other sessions, keep them local or on mflaxman-layer2).
+
+## Upstream PR test builds on smoke (2026-12-03)
+
+- `~/heavydb` has 8 `pr/*` branches off `upstream/master`, each one commit =
+  fix + gtest. All verified green (8/8) via a dedicated test worktree:
+  `~/heavydb-pr-tests` (git worktree, cycle branches inside it) +
+  `~/build-pr-tests` (ENABLE_TESTS=ON, CUDA/RENDERING off, Release).
+- Build helper: `~/build-pr-test.sh <worktree> <build_dir> <make_target>`;
+  runner: `~/run-pr-test.sh <build_dir> <worktree> <binary> [gtest_filter]`
+  (deps container; test binaries land in `build/Tests/`, not `bin/`).
+- **upstream/master does NOT compile against the pdal284 deps image** (GDAL
+  3.x): needs an UNCOMMITTED overlay in the worktree — `CSLConstList`/`const
+  char* const*` signatures in `Geospatial/GDAL.{cpp,h}`, `CHECK_EQ` wrapping
+  in `GDALTableFunctions.hpp` (warn_unused_result), plus `jpeg`+`gomp` on
+  `GDAL_LIBRARIES` (libtiff.a needs jpeg; initheavy is a test-only link that
+  ENABLE_TESTS=OFF builds never exercise). Overlay survives branch hops
+  (pr branches don't touch those files); never commit it into pr branches —
+  upstream CI builds fine on its own deps image.
+- First `make <TestTarget>` in a fresh dir is a full build (~45min at -j10);
+  later branch hops rebuild only the delta (2-5min). ExecuteTest TU alone
+  ~4min.
+- Test-authoring findings: `FilePathWhitelist::initialize` CHECKs the
+  whitelist is empty — the DBHandler env already initializes it; call
+  `FilePathWhitelist::clear()` first. `COUNT(geo_expr)` degenerates to
+  `COUNT(*)` and literal args constant-fold — feed invalid values through a
+  column to reach geo codegen. `bool=false` from a geo RUNTIME function is
+  `ErrorCode::GEOS_OR_H3` (a query error, NOT null) — ST_ functions can't
+  return NULL upstream. `plan_result` JSON has spaces; normalize via
+  `normalize_plan_result` before substring assertions.
+
+## Upstream PR body standard (adopted 2026-12-04)
+
+Every PR opened back to heavyai/heavydb gets a **self-contained review doc**
+in the body — a reviewer must be able to understand and verify the change
+without reading our internal ledger or asking for context:
+
+- **Problem/summary** — what breaks and why, stated plainly.
+- **Runnable before/after reproduction** — copy-paste SQL or commands a
+  reviewer can run against an unpatched vs patched build. For SQL bugs:
+  full DDL + INSERT + failing query, with `-- BEFORE:` / `-- AFTER:`
+  comments showing the crash/wrong result vs the fix. For build fixes:
+  the compile command plus the exact error text. For thrift/API changes:
+  the call shape plus the response fields that change. Feature PRs count
+  too — "before: function rejected at parse time" is the before.
+- **Exact gtest command to reproduce locally** — every body names the
+  binary + filter verbatim: `Tests/X --gtest_filter='Suite.Test'`.
+  If the PR adds a regression test, its filter is the repro. If the
+  defect class has no automated coverage (e.g. thrift-boundary leaks),
+  say so explicitly and name the closest suite that stays green.
+- **Root cause + fix mechanics** — the convention/assumption that broke,
+  which sites changed, what semantics are preserved.
+- **Scope notes** — what's deliberately out of scope and why; edge cases
+  a reviewer should probe.
+
+Docs live in the PR body — do not add docs files to the diff. Keep PRs
+single-purpose (one defect/fix per PR, own branch off upstream/master).
+Verified convention: PRs 958/967 (2026-12-04) follow this format; the
+953–966 batch was retrofitted to it.

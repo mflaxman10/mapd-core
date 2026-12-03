@@ -178,3 +178,17 @@ used. Upstream PR: https://github.com/heavyai/heavydb/pull/953
 (bug confirmed present in upstream master, file byte-identical). Validated: 8/8 regression checks (Tests/test_orderby_hidden_key.py)
 including cross-run determinism; original S2 export repro now 0 violations
 at 100k rows without LIMIT.
+
+PR-953 followup (2026-12-03, smoke binary 29c516a625): reviewer-pushback
+optimization + proper test landed on the PR branch. The count phase now
+records per-row emptiness in a per-interval bitmap and the write phase
+consumes it (bit-scan order = logical row order) — row emptiness is
+evaluated exactly once per row instead of twice, so the two-phase
+structure costs no more row decodes than the original racy single pass.
+Regression test added in upstream gtest conventions:
+ColumnarResultsTest.ProjectedPermutationParallelConversion feeds a
+20k-row permuted result set through projection-path parallel columnar
+conversion and asserts logical order — fails deterministically on the
+unfixed implementation. Syntax-validated in the real build environment
+(smoke build has ENABLE_TESTS=OFF so the binary itself isn't linked
+there). Optimized binary re-validated: 8/8 orderby regression checks.

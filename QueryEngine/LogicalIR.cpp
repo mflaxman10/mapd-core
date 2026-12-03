@@ -51,6 +51,20 @@ bool should_defer_eval(const std::shared_ptr<Analyzer::Expr> expr) {
   if (std::dynamic_pointer_cast<Analyzer::FunctionOper>(expr)) {
     return true;
   }
+  // Geo predicate kernels (ST_*) are the heaviest row-level evaluation in the
+  // system. Defer them even when wrapped in a comparison or NOT — e.g.
+  // ST_DWithin lowers to ST_Distance(...) <= d and ST_Disjoint to
+  // NOT ST_Intersects(...) — so cheap injected bbox prefilter quals evaluate
+  // before the exact kernel runs.
+  auto is_geo_func = [](const Analyzer::Expr* e) -> bool {
+    const auto fop = dynamic_cast<const Analyzer::FunctionOper*>(e);
+    return fop && fop->getName().rfind("ST_", 0) == 0;
+  };
+  std::list<const Analyzer::Expr*> geo_list;
+  expr->find_expr(is_geo_func, geo_list);
+  if (!geo_list.empty()) {
+    return true;
+  }
   if (!std::dynamic_pointer_cast<Analyzer::BinOper>(expr)) {
     return false;
   }
@@ -388,7 +402,20 @@ llvm::Value* CodeGenerator::codegenIsNull(const Analyzer::UOper* uoper,
   if (ti.get_type() == kPOINT && dynamic_cast<Analyzer::GeoOperator const*>(operand)) {
     char const* const fname = spatial_type::Codegen::pointIsNullFunctionName(ti);
     return cgen_state_->emitCall(fname, {operand_lv});
-  } else if (ti.is_array() || ti.is_geometry()) {
+  }
+  // Computed geometry (constructor/operator output) is never null in this
+  // engine: op failure raises GEOS_OR_H3 for the whole query, and null inputs
+  // materialize as empty-ish geometry rather than propagating. Its leading
+  // llvm value is a malloc'd coords buffer pointer, not a chunk iterator, so
+  // the array_is_null path below would reinterpret coordinate bytes as a
+  // ChunkIter and dereference wild pointers (SIGSEGV).
+  if (ti.is_geometry() &&
+      (dynamic_cast<const Analyzer::GeoOperator*>(operand) ||
+       dynamic_cast<const Analyzer::GeoUOper*>(operand) ||
+       dynamic_cast<const Analyzer::GeoBinOper*>(operand))) {
+    return llvm::ConstantInt::get(get_int_type(1, cgen_state_->context_), 0);
+  }
+  if (ti.is_array() || ti.is_geometry()) {
     // POINT [un]compressed coord check requires custom checker and chunk iterator
     // Non-POINT NULL geographies will have a normally encoded null coord array
     auto fname =

@@ -671,3 +671,24 @@ python ctypes (host nvidia-smi is driver-mismatched and broken).
   (`build-geo-literal-cpu.sh`, ~2 min incremental) for codegen-only changes;
   version string of local-edit builds carries the branch head commit, not the
   uncommitted edit.
+
+## Availability-probe rules (learned from the IS NULL SEGV hunt, 2026-12-02)
+
+- Literal-only probes are insufficient: the Phase 0 matrix showed zero crashes
+  on literals while `IS NULL` over constructor output on PHYSICAL columns
+  killed the server. Every availability matrix must cover: physical-column
+  scan paths, single-row AND multi-row scans, projection AND filter position,
+  and composition with operators the values flow into (IS NULL, IS NOT NULL,
+  nesting constructor-in-constructor).
+- When a bespoke special case exists for one type (POINT constructor nullness
+  had a sentinel check), assume sibling types share the defect until proven
+  otherwise — the half-fix is a defect signpost, not a fix.
+- Crash bisects require liveness verification before EVERY probe; a restart
+  script that silently fails (missing required argument) turns every
+  subsequent probe into a false positive. The probe harness pattern: run
+  query, then SELECT 1 liveness check, then verdict.
+- Type-confusion in extern "C" runtime helpers is the recurring availability
+  killer class in geo codegen: array_is_null/point_coord_array_is_null
+  reinterpret their argument as ChunkIter* — valid only for column-backed
+  operands, never computed expressions. Any runtime helper taking chunk
+  iterators must be audited for what expression kinds can reach it.

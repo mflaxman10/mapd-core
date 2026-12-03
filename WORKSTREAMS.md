@@ -107,3 +107,67 @@ split deepens — the boundary is module-granular, never file-internal.
    project; splat viewers → sand; bisect/test dashboards → disposable or
    sand devtools, decide once.
 4. Point every repo's AGENTS.md at this document.
+
+## Appendix: geo-literal-nesting triage (2026-12-03, ~78 fork commits since 2026-11-15)
+
+The branch is overwhelmingly contributions-domain. Sand content is a small
+minority; firescore content is absent (firescore lives in other repos).
+Commits are grouped by theme rather than listed individually; hashes are the
+first commit of each theme where useful.
+
+### to contributions — the large majority
+
+- DGGS engine: GPU-resident S2/H3/A5 constructors (291af140fc), bitcode
+  runtime (80fcb4f09f), constructor routing (c7f32820e5), bounds UDFs
+  (45f4f3ec1b, 8fc6f9dc68, cc448b9a77), constructor fusion v1-v3
+  (9fbf6b32f3..95d9540c4c), D6 geodesic fix (dea63a84b3), D7 antimeridian
+  (62d755fc77), H3 invalid-cell guards (97db591501), A5 boundary namespace
+  (20dd26d12b)
+- Geo literals/nesting (D14): probe harness (225e5b0075), return-type
+  declarations (ff3aa81cd5), extension-arg lowering (947f93f02b), noop
+  transform normalization (50d26ba875), structured packing (5da246cf9d),
+  GeoConstant folding (fc396912b6, e4d6436140), projection routing
+  (719f40f620)
+- OGC conformance: batch 2 scalar ops (2fcb1d9c0f), batch 3 affine
+  (45876cb03d), batch 4 ST_Relate + MP/MLS predicates (ad27233718), batch 5
+  constructor type fidelity (fa8c8018e0), MP gate revert (27e5f411fa)
+- Table functions: tf_geo_union (0ef71ddce2) + lazy GEOS resolve + ring
+  closure + exception containment (7385ef6ddf, ef909efc96), tf_geo_collect,
+  tf_geo_dump/geometryn, tf_geo_makeline, ST_MakePoint/Envelope/GeomFromWKB/
+  GeoJSON constructors
+- Phase work: 1.4 UPDATE/DELETE fix (26dcc0a4d1), 2.1 bbox fragment pruning
+  (a747fd0463), 2.3 row prefilter (fb35a7c1fb, d4c62ffa2e), 3.1 flatbuffer
+  operands (52dd33b00f, 1550594ef3), 3.2 NULL propagation + conformance
+  (c3a70c48f6..7e71d16e02), 3.2 boundary semantics DE-9IM + all-ring
+  perimeter (df3f44f638), 4.1 exact predicates (3c4fe75395, aeb5f7b6a2)
+- Bug fixes: IS NULL SEGV (dbd0c55d4c), OFFSET+LIMIT row loss (7e0464043d),
+  ORDER BY scrambling x2 (8c2f9a3b0f, 95d6acbabe, c9951c4e8c), CTAS row
+  order (16d4c475c2), D9 vega CHECK aborts (9b3ec3a513)
+- All test harnesses: D2/D3/D7/D15, tf probes, null conformance matrix,
+  geo literal nesting probes, fusion validation
+
+### to sand — the minority
+
+| commit | what | note |
+| --- | --- | --- |
+| 30269fbfe0 | GeoParquet/S3 raster I/O, bbox prefilter, RF propagation | MIXED — dominantly ForeignStorage/FSI files; prefilter here is import-level not executor-level. Keep whole in sand; file overlap makes surgery negative-value. RF propagation is sensing-domain engine support — judgment call, revisit if upstream expresses interest |
+| f3485ad6dd | GDAL 3.13.3 bump + pinning | deps infra serving FSI import — judgment call: a GDAL bump is also a legitimate upstream contribution; keep in sand unless upstreaming is actually pursued |
+| 512ee9f2e5 | libjpeg static deps | same as above |
+| 524e358d68, 92514b7a48 | Maven/ccache build persistence | cross-cutting build infra -> sand per infra decision |
+| 1012b6d52d | GEOS predicates + ST_AsGeoJSON + geo catalog API | MIXED — dominantly QueryEngine/predicate content: assign to contributions, but note the catalog-API slice is sand content riding along; when the catalog RPC lands properly this commit's API surface may need rehoming |
+
+### hygiene flags found during triage
+
+- 30269fbfe0 committed `GeospatialEncoder.h.orig` (448 lines of merge
+  debris) — delete regardless of line assignment
+- upstream commits interleave the fork work (the branch tracks master) —
+  any split must rebase-filter on author/subject, not assume contiguous ranges
+
+### execution recommendation
+
+Do not split history commit-by-commit — the branch is 95% contributions
+content and the sand minority is entangled at file level in shared commits.
+Cheaper honest path: make geo-literal-nesting itself the seed of the
+contributions line (renamed appropriately), cherry-pick the ~5 sand commits
+into a sand branch, and delete the .orig debris. The one genuine rehoming
+question is the geo catalog API surface in 1012b6d52d.

@@ -14,16 +14,16 @@ matrices must probe physical-column scan paths, not just literals.
   excludes hole rings; EMPTY unparseable (12 capability gaps, one cause).
 
 ## Phase 1 — availability containment [CORE COMPLETE 2026-12-02]
-- 1.4 OPEN (found during 2.1 validation, 2026-12-03): UPDATE/DELETE with
-  geo-literal predicates (e.g. `UPDATE t SET ... WHERE ST_Intersects(col,
-  ST_GeomFromText(...))`) is SERVER-FATAL: CHECK(false) at ConstantIR.cpp:75
-  in codegen of the geo constant inside codegenFunctionOper, via
-  Executor::executeUpdate. Reproduced live on e13cd932eb with pruning OFF —
-  pre-existing, unrelated to the 2.1 diff (ExecuteUpdate change is pass-through).
-  SELECT with the identical predicate works fine. Fix requires either routing
-  update/delete quals through the same geo-operand codegen path as scan quals
-  or rejecting geo predicates in UPDATE/DELETE at the analyzer with a clean
-  error instead of a CHECK.
+- 1.4 DONE (fixed 2026-12-03, layer2 26dcc0a4d1): UPDATE/DELETE with
+  geo-literal predicates was SERVER-FATAL: CHECK(false) at ConstantIR.cpp:75.
+  Root cause: update compilation sets hoist_literals=false (dict-string update
+  interference), and geo/array constants had no non-hoisted codegen path.
+  Fix: GeoConstant dispatch hoisted above the hoist_literals branch + new
+  non-hoisted kARRAY codegen serializing element values into module-global
+  byte arrays matching the hoisted {i8*,i32} representation. Validated 10/10
+  on smoke host (UPDATE/DELETE x uncompressed/compressed x Intersects/DWithin,
+  rows match SELECT semantics exactly; dict-string SET regression clean);
+  scan codegen unchanged (pruning harness 29 probes 0 failures, same 266 hits).
 - 1.1 DONE: codegenIsNull chunk-iterator type-confusion SEGV fixed
   (layer2 dbd0c55d4c, d15 suite 8/8). Constructor call sites already
   exception-contained; degenerate physical geometries scan clean.
@@ -66,7 +66,29 @@ matrices must probe physical-column scan paths, not just literals.
 
 ## Phase 4 — exactness and indexing (strategic; scope depends on 0-2)
 - 4.1 exact predicate escalation for boundary-uncertain rows.
-- 4.2 spatial indexing beyond fragment pruning (evaluate need after 2.1).
+- 4.2 spatial indexing beyond fragment pruning. RESEARCH COMPLETE 2026-12-03
+  (SFC/DGGS state-of-the-art survey). Production-validated consensus across
+  BigQuery/Snowflake/ClickHouse/Delta/PostGIS-BRIN/GeoParquet: spatially
+  correlated physical layout + compact per-block summaries + cheap integer/bbox
+  prefilter + vectorized exact refinement. NOT persistent R-trees for scan-heavy
+  analytics. Measured anchors: BigQuery clustered geo reads ~0.2% of unclustered
+  bytes on selective viewport queries; Spatial Parquet 2 orders of magnitude
+  read reduction; ClickHouse Hilbert ~2x over Morton on small 2D ranges,
+  Iceberg Hilbert 31% fewer files scanned than Z-order; BRIN within 1.1-1.6x of
+  GiST at 1/10000 the size when physically sorted. Key substrate verdict: S2 is
+  the best indexing substrate (Hilbert-ordered, exact hierarchy, contiguous
+  leaf ranges); H3 is a relational/aggregation key, NOT a clean global sort
+  order (resolution in high bits, inexact nesting); A5 claims SFC-range
+  properties but immature. Investment sequence for heavydb: (1) physical
+  clustering by S2 leaf id or canonical Hilbert/Morton key at write/compaction
+  — highest value multiplier since zone maps are only selective when fragments
+  are spatially compact; (2) fragment metadata extended with SFC key min/max
+  alongside bbox; (3) sparse intra-fragment granule stats only if profiling
+  shows surviving fragments dominate; (4) hierarchical cell coverings/chips
+  (Mosaic/SQL Server tessellation pattern: outside/maybe/inside three-way
+  classification) for exact polygon and distance workloads. Anti-priorities:
+  learned indexes (Flood/LISA/Tsunami conditional gains, research-only),
+  persistent R-tree as core analytical index, raw H3 integer as sort key.
 - 4.3 GPU offload evaluation at the filter/refine seam.
 
 ## Deferred: PostGIS rounding bug-compatibility; run-to-run determinism

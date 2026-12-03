@@ -6867,10 +6867,12 @@ void ExportQueryStmt::parseOptions(
           file_type = import_export::QueryExporter::FileType::kShapefile;
         } else if (file_type_str == "flatgeobuf") {
           file_type = import_export::QueryExporter::FileType::kFlatGeobuf;
+        } else if (file_type_str == "parquet" || file_type_str == "geoparquet") {
+          file_type = import_export::QueryExporter::FileType::kParquet;
         } else {
           throw std::runtime_error(
               "File Type option must be 'CSV', 'GeoJSON', 'GeoJSONL', "
-              "'Shapefile', or 'FlatGeobuf'");
+              "'Shapefile', 'FlatGeobuf', or 'Parquet'");
         }
       } else if (boost::iequals(*p->get_name(), "layer_name")) {
         const StringLiteral* str_literal =

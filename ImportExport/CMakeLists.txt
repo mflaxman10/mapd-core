@@ -23,6 +23,10 @@ set(EXPORT_SOURCES
   QueryExporterCSV.cpp
   QueryExporterGDAL.cpp)
 
+if(ENABLE_IMPORT_PARQUET)
+  list(APPEND EXPORT_SOURCES QueryExporterParquet.cpp)
+endif()
+
 add_library(ImportExport ${IMPORT_SOURCES} ${EXPORT_SOURCES} ${S3Archive})
 
 find_package(XercesC REQUIRED)

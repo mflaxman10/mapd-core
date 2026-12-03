@@ -22,6 +22,10 @@
 #include <ImportExport/QueryExporterCSV.h>
 #include <ImportExport/QueryExporterGDAL.h>
 
+#ifdef ENABLE_IMPORT_PARQUET
+#include <ImportExport/QueryExporterParquet.h>
+#endif
+
 namespace import_export {
 
 QueryExporter::QueryExporter(const FileType file_type) : file_type_{file_type} {}
@@ -35,6 +39,12 @@ std::unique_ptr<QueryExporter> QueryExporter::create(FileType file_type) {
     case FileType::kShapefile:
     case FileType::kFlatGeobuf:
       return std::make_unique<QueryExporterGDAL>(file_type);
+    case FileType::kParquet:
+#ifdef ENABLE_IMPORT_PARQUET
+      return std::make_unique<QueryExporterParquet>();
+#else
+      throw std::runtime_error("Parquet export not supported in this build");
+#endif
   }
   UNREACHABLE();
   return nullptr;

@@ -84,6 +84,8 @@ oracle intersects FALSE, heavydb TRUE.
 - `POINT EMPTY` / `POLYGON EMPTY` unparseable — "Could not read geometry
   from text" / "Failed to create geometry from WKT". All 12 gaps are this
   one cause. EMPTY geometry is unsupported input, full stop.
+  **RESOLVED Phase 4.4 (2026-12-03):** EMPTY literals now fold to their
+  PostGIS-fixed results at plan time — see the Phase 4.4 section.
 - PostgreSQL answers NULL for most EMPTY probes; several boolean ops answer
   FALSE. When EMPTY support lands, oracle behavior is already captured here.
 
@@ -179,11 +181,11 @@ single-point ring vs its own point is classified as intersecting.
 Degenerate-input handling is a separate workstream; not a regression
 (identical answer on the b36e86955 baseline).
 
-## Capability gap — OPEN (deferred)
+## Capability gap — RESOLVED (Phase 4.4, 2026-12-03)
 
-EMPTY literal parsing still unsupported (`POINT EMPTY`/`POLYGON EMPTY` →
-parse error, 12 probes). Oracle answers already sealed in the capture for
-when EMPTY support lands.
+EMPTY literal parsing landed as plan-time folding (`POINT EMPTY`/
+`POLYGON EMPTY` → folded to PostGIS-fixed constants, 12 probes). See
+the Phase 4.4 section below.
 
 ---
 
@@ -242,7 +244,56 @@ noted): `tri.hyp_eps_out.distance` (now the true 4.47e-10 vs oracle's
 `dist.point_slant.distance`, `unary.diag_len.length`.
 
 Capability gap unchanged: 12 EMPTY-literal probes (parse support
-deferred; oracle answers sealed).
+deferred; oracle answers sealed). **→ RESOLVED in Phase 4.4 (next
+section): all 12 now fold to their sealed oracle answers.**
+
+---
+
+# Phase 4.4 — EMPTY literal plan-time folding — 2026-12-03
+
+The Phase-0 capability gap closed. EMPTY literals (`POINT EMPTY`,
+`POLYGON EMPTY`, etc.) have no physical-column representation —
+`GeoTypesFactory::getGeoColumns` still throws on them — but the
+PostGIS/OGC result of an EMPTY operand is fixed regardless of the other
+argument, so the RelAlg translator detects the literal and folds the
+whole expression to a constant before arg translation/codegen.
+
+Mechanism (`QueryEngine/RelAlgTranslatorGeo.cpp`):
+- `is_empty_geo_literal(rex)` — recognizes bare `'… EMPTY'` string
+  literals and `ST_GeomFromText`/`ST_GeogFromText`/`ST_GeomFromWKB`/
+  `ST_GeomFromEWKB` wrappers (unwrapping `ST_SetSRID`/`ST_Transform`),
+  with a case-insensitive "EMPTY"-suffix fast reject; emptiness itself
+  confirmed via `GeoTypesFactory::createGeoType(...)->isEmpty()`.
+- `translateBinaryGeoFunction` — folds all routed ops: contains,
+  intersects, within, equals, approx_overlaps → FALSE; disjoint → TRUE;
+  distance/maxdistance → NULL constant. Also covers the internal
+  rewrites (Within→Contains, Disjoint→!Intersects, Equals→Distance≤0),
+  which preserve the folded outcomes.
+- `translateTernaryGeoFunction` — DWithin/DFullyWithin → FALSE. Folded
+  here rather than in the binary path because the caller wraps the
+  distance in a numeric comparison and a folded bool would type-mismatch.
+- `translateUnaryGeoPredicate` — ST_IsEmpty → TRUE.
+- `translateBinaryGeoPredicate` — GEOS ops (touches, crosses, overlaps,
+  covers, coveredby, equals-fallback) → FALSE. ST_Relate is excluded:
+  the DE-9IM of EMPTY is pattern-dependent ('FF0FFFF2'-class strings can
+  match some patterns), so it keeps the controlled literal-parse error.
+
+Still deferred (no regression — same controlled parse error as before):
+bare `SELECT ST_GeomFromText('POINT EMPTY')` projection; EMPTY inside
+constructors (ST_Buffer, ST_Intersection args) and accessors (ST_X,
+ST_Area — PostGIS returns 0/NULL there); ST_IsValid/ST_IsSimple/ST_IsRing
+on EMPTY; ST_Relate on EMPTY. Runtime EMPTY (e.g. intersection of
+disjoint polygons) is unaffected — still the WKB.cpp
+GEOMETRYCOLLECTION-EMPTY sentinel path.
+
+Validated corpus effect (hdb_capture_p44/, 2026-12-03): `null.empty_*`
+12 capability-gap → 0; total posture **284 match / 4 numeric-close / 1
+divergence of 289** — the 1 is the ruled-principled
+`deg.point_ring.disjoint`. One comparator fix rode along: heavysql
+renders SQL NULL as the token "NULL" vs psql's empty field, so
+`compare.py`'s `norm_by_op` now equates them (the two
+`null.empty_*.distance` probes were the first corpus keys to answer
+NULL at all).
 
 ---
 

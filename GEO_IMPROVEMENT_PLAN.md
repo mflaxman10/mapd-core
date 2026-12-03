@@ -125,8 +125,9 @@ order; acceptable since prefilter quals precede it.
   NULL-propagation: 38/38 + d15 12/12; fixes the null-input-garbage
   divergence from Phase 1. Boundary-semantics rulings: all 5 Phase-0
   findings ruled + implemented; corpus divergence 32 -> 9 (of 289),
-  harness now 75/75. Deferred: epsilon-snapping family -> 4.1,
-  degenerate-ring intersects + EMPTY literal parse -> capability gaps.
+  harness now 75/75. Deferred: epsilon-snapping family -> 4.1 (done),
+  degenerate-ring intersects (done, ruled), EMPTY literal parse ->
+  capability gaps (RESOLVED Phase 4.4 — plan-time folding).
   Details at end of doc + boundary_oracle/DIVERGENCE_CATALOG.md
   (Phase 3.2 rulings section).
 
@@ -162,6 +163,11 @@ order; acceptable since prefilter quals precede it.
   verdict = already wired (predicates bind GPU by default, fatbin +
   device-aware varlen fetch); measured up to 26x on winding refine.
   CPU-only remainder = the GEOS family (per-query-step fallback).
+- 4.4 EMPTY literal parse support. DONE 2026-12-03 (validated on
+  smoke): plan-time folding — the translator detects EMPTY literal
+  operands and folds the predicate to its PostGIS-fixed constant, so no
+  physical-column encoding for EMPTY was needed. Closes the 12
+  null.empty_* capability gaps; record at end of doc.
 
 ## Deferred: PostGIS rounding bug-compatibility; run-to-run determinism
 ## guarantees; benchmark-shaped optimization of any kind.
@@ -357,6 +363,13 @@ validated on the fixed binary: 0 key-order violations at 100k rows
    a161292949, corpus 9 -> 1 divergence; the 1 accepted as principled).
    **4.3 GPU offload — DONE 2026-12-03** (verdict: seam already wired,
    up to 26x on refine; GEOS family stays CPU by necessity).
+7. **EMPTY literal parse support — DONE 2026-12-03**, validated.
+   Plan-time folding in RelAlgTranslatorGeo.cpp
+   (is_empty_geo_literal); the 12 null.empty_* capability gaps close
+   without a physical-column encoding. Remaining open followups after
+   this: 4.2 step-4 coverings/chips (go/no-go needed), upstream PR
+   followups, GEOS-predicate native reimplementation (only if a GPU
+   workload demands it).
 
 Housekeeping: smoke disk 4.6GB free after deleting 6 superseded install
 dirs; docker deps images ~30GB each are the hog (future cleanup, verify
@@ -624,3 +637,62 @@ Contains/Intersects/Distance already are). If Equals/Touches-class
 predicates matter for GPU workloads, that is a per-op native rewrite
 project, not a plumbing project — defer unless a concrete workload
 demands it.
+
+## Phase 4.4 — EMPTY literal plan-time folding — IMPLEMENTED 2026-12-03
+
+Closes the last Phase-0 capability gap: the 12 `null.empty_*` corpus
+probes (`POINT EMPTY` / `POLYGON EMPTY` operands to contains/within/
+intersects/disjoint/equals/distance) previously failed at
+`GeoTypesFactory::getGeoColumns` ("'EMPTY' not supported" throws at
+Geospatial/Types.cpp ~598/645/704/774/855/948).
+
+### Design: fold at translation, not a runtime encoding
+
+The dead sentinel code under each getColumns throw showed the original
+intent was an on-disk empty representation (NULL bounds + empty coord
+arrays). Chosen instead: **plan-time folding** — PostGIS/OGC fix an
+EMPTY operand's result regardless of the other argument, so the
+translator detects the literal and folds the expression to a constant
+before arg translation/codegen. This avoids threading an empty marker
+through every predicate's physical-column path, and keeps EMPTY outside
+folded contexts on the existing controlled parse error — no
+unrepresentable value ever reaches codegen.
+
+Implementation (`QueryEngine/RelAlgTranslatorGeo.cpp`, layer2
+geo-literal-nesting, synced to smoke heavydb-mflaxman-src):
+
+- `is_empty_geo_literal(rex)` — recognizes bare `'… EMPTY'` literals
+  plus `ST_GeomFromText`/`ST_GeogFromText`/`ST_GeomFromWKB`/
+  `ST_GeomFromEWKB` wrappers (unwrapping `ST_SetSRID`/`ST_Transform`);
+  case-insensitive "EMPTY"-suffix fast reject, then real confirmation
+  via `GeoTypesFactory::createGeoType(...)->isEmpty()` (OGR parses EMPTY
+  fine — only getColumns rejects it).
+- `translateBinaryGeoFunction` — contains/intersects/within/equals/
+  approx_overlaps → FALSE; disjoint → TRUE; distance/maxdistance →
+  NULL constant. The Within→Contains, Disjoint→!Intersects and
+  Equals→Distance≤0 rewrites below the fold preserve those outcomes.
+- `translateTernaryGeoFunction` — DWithin/DFullyWithin → FALSE (folded
+  here, not in the binary path — the caller wraps the distance in a
+  numeric comparison and a folded bool would type-mismatch it).
+- `translateUnaryGeoPredicate` — ST_IsEmpty → TRUE.
+- `translateBinaryGeoPredicate` — GEOS ops (touches/crosses/overlaps/
+  covers/coveredby/equals-fallback) → FALSE. ST_Relate excluded: its
+  DE-9IM against EMPTY is pattern-dependent, so it keeps the
+  controlled error.
+
+### Deferred (unchanged controlled parse error)
+
+Bare `SELECT ST_GeomFromText('POINT EMPTY')` projection; EMPTY inside
+constructors (ST_Buffer/ST_Intersection args) and accessors (ST_X,
+ST_Area — PostGIS yields NULL/0 there); ST_IsValid/ST_IsSimple/ST_IsRing
+on EMPTY; ST_Relate on EMPTY. Runtime EMPTY (intersection of disjoint
+polygons) is unaffected — still the WKB.cpp GEOMETRYCOLLECTION-EMPTY
+sentinel.
+
+### Validation
+
+22 probes added to `test_null_empty_conformance.py` (all 12 corpus keys
++ IsEmpty/DWithin/DFullyWithin/GEOS-fold + bare-literal-still-errors
+guard). Expected corpus posture: 288 match-or-close + the single
+ruled-principled `deg.point_ring.disjoint` divergence (capability-gap
+12 → 0). Build + validation in flight on smoke at write time.

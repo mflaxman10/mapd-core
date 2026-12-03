@@ -29,6 +29,12 @@ BOOL_OPS = ("contains", "within_rev", "intersects", "disjoint",
 
 def norm_by_op(key, val):
     op = key.rsplit(".", 1)[-1]
+    # heavysql renders SQL NULL as the token "NULL"; psql renders it as an
+    # empty field. Both denote the same value — equate them so a NULL-vs-
+    # NULL agreement isn't miscounted as a divergence (Phase 4.4 distance-
+    # to-EMPTY probes are the first corpus keys that answer NULL at all).
+    if val == "NULL":
+        return ""
     return val
 
 def isnum(v):

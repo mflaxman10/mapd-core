@@ -308,8 +308,10 @@ validated on the fixed binary: 0 key-order violations at 100k rows
 1. **Upstream PRs in review flight**: PR-953 (ORDER BY columnarize race,
    fix + bitmap optimization + gtest regression test) and PR-955 (CTAS/ITAS
    conversion race, same defect class second instance). Follow-on triage in
-   progress: UPDATE/DELETE geo-literal crash (fork fix 26dcc0a4d1 exists,
-   port depends on how much of upstream ConstantIR matches) and other P0s.
+   progress: UPDATE/DELETE geo-literal crash — UPSTREAM PR FILED
+   2026-12-03: https://github.com/heavyai/heavydb/pull/957 (upstream
+   ConstantIR.cpp byte-identical to pre-fix; patch applied clean; gtest
+   Itas.UpdateDeleteGeoLiteralPredicate added in upstream conventions).
 2. **Phase 4.2 clustering — CORE UNLOCKED 2026-12-03.** ITAS write-ordering
    race fixed; SQL-native reclustering validated end-to-end with full
    pruning payoff. SORT_COLUMN machinery already existed upstream.

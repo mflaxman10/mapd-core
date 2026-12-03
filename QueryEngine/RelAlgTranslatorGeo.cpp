@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <cmath>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -1862,6 +1864,187 @@ bool wkt_extent(const std::string& wkt, double* ext) {
 }
 
 }  // namespace
+
+namespace {
+
+bool rex_literal_int64(const RexScalar* scalar, int64_t& value) {
+  const auto literal = dynamic_cast<const RexLiteral*>(scalar);
+  if (!literal) {
+    return false;
+  }
+  switch (literal->getType()) {
+    case kTINYINT:
+    case kSMALLINT:
+    case kINT:
+    case kBIGINT:
+      value = literal->getVal<int64_t>();
+      return true;
+    default:
+      return false;
+  }
+}
+
+bool rex_literal_double(const RexScalar* scalar, double& value) {
+  const auto literal = dynamic_cast<const RexLiteral*>(scalar);
+  if (!literal) {
+    return false;
+  }
+  if (literal->getType() == kDOUBLE || literal->getType() == kFLOAT) {
+    value = literal->getVal<double>();
+    return true;
+  }
+  int64_t int_value{0};
+  if (rex_literal_int64(scalar, int_value)) {
+    value = static_cast<double>(int_value);
+    return true;
+  }
+  return false;
+}
+
+bool exact_literal_extent(const std::string& wkt_or_wkb_hex, double ext[4]) {
+  SQLTypeInfo geo_ti;
+  std::vector<double> coords;
+  std::vector<double> bounds;
+  std::vector<int> ring_sizes;
+  std::vector<int> poly_rings;
+  if (!Geospatial::GeoTypesFactory::getGeoColumns(wkt_or_wkb_hex,
+                                                  geo_ti,
+                                                  coords,
+                                                  bounds,
+                                                  ring_sizes,
+                                                  poly_rings,
+                                                  false) ||
+      bounds.size() != size_t(4)) {
+    return false;
+  }
+  ext[0] = bounds[0];
+  ext[1] = bounds[1];
+  ext[2] = bounds[2];
+  ext[3] = bounds[3];
+  return std::isfinite(ext[0]) && std::isfinite(ext[1]) && std::isfinite(ext[2]) &&
+         std::isfinite(ext[3]) && ext[0] <= ext[2] && ext[1] <= ext[3];
+}
+
+}  // namespace
+
+std::vector<GeoBBoxWindow> RelAlgTranslator::extractGeoBBoxWindows(
+    const RexScalar* rex) const {
+  std::vector<GeoBBoxWindow> windows;
+  std::function<void(const RexScalar*)> collect = [&](const RexScalar* node) {
+    if (!node) {
+      return;
+    }
+    if (const auto rex_operator = dynamic_cast<const RexOperator*>(node)) {
+      if (rex_operator->getOperator() == kAND) {
+        for (size_t i = 0; i < rex_operator->size(); ++i) {
+          collect(rex_operator->getOperand(i));
+        }
+      }
+      if (!dynamic_cast<const RexFunctionOperator*>(node)) {
+        return;
+      }
+    }
+    const auto rex_function = dynamic_cast<const RexFunctionOperator*>(node);
+    if (!rex_function || rex_function->size() < size_t(2) ||
+        !func_resolve(rex_function->getName(),
+                      "ST_Intersects"sv,
+                      "ST_Contains"sv,
+                      "ST_Within"sv,
+                      "ST_Approx_Overlaps"sv,
+                      "ST_DWithin"sv)) {
+      return;
+    }
+
+    double expansion{0.0};
+    if (rex_function->getName() == "ST_DWithin"sv) {
+      if (rex_function->size() != size_t(3) ||
+          !rex_literal_double(rex_function->getOperand(2), expansion) ||
+          !std::isfinite(expansion) || expansion < 0.0) {
+        return;
+      }
+    }
+
+    for (size_t col_op_idx = 0; col_op_idx < 2; ++col_op_idx) {
+      const size_t lit_op_idx = 1 - col_op_idx;
+      const auto col_rex =
+          dynamic_cast<const RexInput*>(rex_function->getOperand(col_op_idx));
+      const auto lit_rex = dynamic_cast<const RexFunctionOperator*>(
+          rex_function->getOperand(lit_op_idx));
+      if (!col_rex || !lit_rex ||
+          !func_resolve(lit_rex->getName(),
+                        "ST_GeomFromText"sv,
+                        "ST_GeogFromText"sv,
+                        "ST_GeomFromWKB"sv,
+                        "ST_GeomFromGeoJSON"sv) ||
+          lit_rex->size() < size_t(1)) {
+        continue;
+      }
+      const auto scan_source = dynamic_cast<const RelScan*>(col_rex->getSourceNode());
+      const auto wkt_lit = dynamic_cast<const RexLiteral*>(lit_rex->getOperand(0));
+      if (!scan_source || !wkt_lit || wkt_lit->getType() != kTEXT) {
+        continue;
+      }
+      const auto& catalog = scan_source->getCatalog();
+      const int32_t table_id = scan_source->getTableDescriptor()->tableId;
+      const auto cd = catalog.getMetadataForColumnBySpi(table_id,
+                                                        col_rex->getIndex() + 1);
+      if (!cd || !cd->columnType.is_geometry()) {
+        continue;
+      }
+      const auto& col_ti = cd->columnType;
+      if (col_ti.get_input_srid() != col_ti.get_output_srid()) {
+        continue;
+      }
+      if (col_ti.get_subtype() == kGEOGRAPHY) {
+        continue;
+      }
+      int64_t literal_srid{0};
+      if (lit_rex->size() > size_t(1)) {
+        if (!rex_literal_int64(lit_rex->getOperand(1), literal_srid)) {
+          continue;
+        }
+      } else if (lit_rex->getName() == "ST_GeogFromText"sv) {
+        literal_srid = 4326;
+      }
+      if (literal_srid != col_ti.get_output_srid()) {
+        continue;
+      }
+      const auto it_rte = input_to_nest_level_.find(col_rex->getSourceNode());
+      if (it_rte == input_to_nest_level_.end()) {
+        continue;
+      }
+      double ext[4];
+      if (!exact_literal_extent(wkt_lit->getVal<std::string>(), ext)) {
+        continue;
+      }
+      ext[0] -= expansion;
+      ext[1] -= expansion;
+      ext[2] += expansion;
+      ext[3] += expansion;
+      const bool is_point = col_ti.get_type() == kPOINT;
+      const size_t stats_physical_input =
+          is_point ? size_t(1) : static_cast<size_t>(col_ti.get_physical_cols());
+      const auto stats_column_id = catalog.getColumnIdBySpi(
+          table_id,
+          SPIMAP_GEO_PHYSICAL_INPUT(col_rex->getIndex(), stats_physical_input));
+      GeoBBoxWindow window{{catalog.getDatabaseId(), table_id, cd->columnId},
+                           {catalog.getDatabaseId(), table_id, stats_column_id},
+                           it_rte->second,
+                           is_point ? GeoBBoxStatsKind::kPointCoords
+                                    : GeoBBoxStatsKind::kBounds,
+                           is_point && col_ti.get_compression() == kENCODING_GEOINT &&
+                               col_ti.get_comp_param() == 32,
+                           ext[0],
+                           ext[1],
+                           ext[2],
+                           ext[3]};
+      windows.push_back(window);
+      break;
+    }
+  };
+  collect(rex);
+  return windows;
+}
 
 std::shared_ptr<Analyzer::Expr> RelAlgTranslator::injectFlatBBoxPrefilter(
     const RexFunctionOperator* rex_function,

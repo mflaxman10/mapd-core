@@ -191,4 +191,48 @@ ColumnarResultsTest.ProjectedPermutationParallelConversion feeds a
 conversion and asserts logical order — fails deterministically on the
 unfixed implementation. Syntax-validated in the real build environment
 (smoke build has ENABLE_TESTS=OFF so the binary itself isn't linked
-there). Optimized binary re-validated: 8/8 orderby regression checks.
+there). Optimized binary re-validated: 8/8 orderby regression checks +
+full pruning differential VALIDATION-PASS (29 probes byte-identical,
+266/0 skip hits, 21 extractions).
+
+INSERT-SELECT ordering retested on the fixed binary (2026-12-03, 100k
+rows, fragment_size 4000): STILL SCRAMBLED — 49.8% pairwise violations in
+physical scan order, fragment spans 75k-93k of the key domain vs ~4k
+ideal. The ORDER BY fix did NOT rescue it: insert-write parallelism is an
+independent ordering hole (the writer assigns rows to fragments
+concurrently regardless of scan order). Consequence: sorted-export +
+ordered COPY (geoparquet) remains the ONLY working clustering path;
+in-SQL reclustering requires either an insert-select write-ordering fix
+or DDL-level clustered ingest (see investment sequence in 4.2).
+
+## Where we are — priority order (2026-12-03)
+
+1. **Upstream PR-953 (ORDER BY columnarize race)** — in review flight.
+   Fix + bitmap optimization + gtest regression test pushed; body rewritten
+   for skimmability. Follow-on upstream triage in progress: UPDATE/DELETE
+   geo-literal crash (fork fix 26dcc0a4d1 exists, port depends on how much
+   of upstream ConstantIR matches) and any other P0s.
+2. **Phase 4.2 clustering engine feature — THE gap.** Multiplier proven
+   (23/25 vs 0/25 fragments skipped). No in-database clustering path
+   exists: INSERT-SELECT scrambles at write time even post-fix. Options by
+   effort: (a) manual export-COPY pipeline (works today); (b) insert-select
+   write-ordering fix (moderate executor work, unlocks SQL-only
+   reclustering); (c) DDL SORT KEY / CLUSTERED BY at COPY/CTAS (cleanest,
+   biggest); then (d) fragment SFC min/max metadata alongside bbox.
+3. **Phase 2.3 viewport predicate decomposition** — bbox prefilter
+   conjunct + exact refinement cascade in translator; verify JIT conjunct
+   evaluation order. Next performance item after clustering.
+4. **Phase 1.2 row-status error semantics — decision-blocked, not
+   coding-blocked.** Needs a ruling on query-fatal vs per-row-null
+   consistency with heavydb arithmetic error semantics.
+5. **Phase 3 composition repair — untouched.** 3.1 flatbuffer geo
+   operands; 3.2 NULL/EMPTY conformance matrix (folds in the
+   null-input-garbage divergence and Phase-0 hole-contradiction catalog).
+6. **Phase 4.1 exact predicate escalation / 4.3 GPU offload** — strategic,
+   unstarted.
+
+Housekeeping: smoke disk 4.6GB free after deleting 6 superseded install
+dirs; docker deps images ~30GB each are the hog (future cleanup, verify
+dev.sh requirements first). Active instance port 16274 = binary
+29c516a625 with verbose pruning logs; tables s2pts_raw/clustered3 and
+istest_src/dst loaded in /tmp/hdbtest-data.

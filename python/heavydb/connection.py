@@ -4,6 +4,7 @@ Connect to an HeavyDB database.
 """
 from collections import namedtuple
 from sqlalchemy.engine.url import make_url
+from thrift.Thrift import TApplicationException
 from thrift.protocol import TBinaryProtocol, TJSONProtocol
 from thrift.transport import TSocket, TSSLSocket, THttpClient, TTransport
 from thrift.transport.TSocket import TTransportException
@@ -11,7 +12,11 @@ from heavydb.thrift.Heavy import Client
 from heavydb.thrift.ttypes import TDBException
 
 from .cursor import Cursor
-from .exceptions import _translate_exception, OperationalError
+from .exceptions import (
+    _translate_exception,
+    OperationalError,
+    NotSupportedError,
+)
 
 from ._samlutils import get_saml_response
 
@@ -164,6 +169,93 @@ def _parse_uri(uri):
         bin_cert_validate,
         bin_ca_certs,
     )
+
+
+def _check_unknown_method(e, endpoint):
+    """Re-raise thrift UNKNOWN_METHOD errors as NotSupportedError.
+
+    Older servers do not implement every endpoint in heavy.thrift;
+    translate the generic thrift failure into actionable guidance.
+    """
+    if isinstance(e, TApplicationException) and (
+        e.type == TApplicationException.UNKNOWN_METHOD
+    ):
+        raise NotSupportedError(
+            "The server does not implement the '{}' endpoint. "
+            "Upgrade the HeavyDB server to a version shipping this "
+            "endpoint (see heavy.thrift).".format(endpoint)
+        ) from e
+    if isinstance(e, TDBException):
+        raise _translate_exception(e) from e
+    raise e
+
+
+def _make_copy_params(copy_params=None, **kwargs):
+    """Build a ``TCopyParams`` thrift struct.
+
+    Accepts an existing ``TCopyParams`` (returned unchanged), a dict of
+    field names to values, and/or keyword arguments. Unset fields keep
+    the server-side defaults declared in heavy.thrift.
+
+    In addition to the raw thrift field names, the friendly key
+    ``header`` (bool) maps onto ``has_header`` and ``file_type`` /
+    ``source_type`` accept enum names (e.g. ``'DELIMITED_FILE'``,
+    ``'PARQUET_FILE'``) case-insensitively.
+    """
+    from heavydb.thrift import ttypes as T
+
+    if isinstance(copy_params, T.TCopyParams):
+        if kwargs:
+            raise TypeError(
+                "Cannot combine a TCopyParams instance with keyword "
+                "arguments"
+            )
+        return copy_params
+
+    params = {}
+    if copy_params is not None:
+        if not isinstance(copy_params, dict):
+            raise TypeError(
+                "copy_params must be a dict or TCopyParams, got "
+                "{}".format(type(copy_params))
+            )
+        params.update(copy_params)
+    params.update(kwargs)
+
+    valid = set()
+    for spec in T.TCopyParams.thrift_spec:
+        if spec is not None:
+            valid.add(spec[2])
+
+    out = T.TCopyParams()
+    for key, value in params.items():
+        if key == 'header':
+            key = 'has_header'
+            value = (
+                T.TImportHeaderRow.HAS_HEADER
+                if value
+                else T.TImportHeaderRow.NO_HEADER
+            )
+        if key in ('source_type', 'file_type') and isinstance(value, str):
+            key = 'source_type'
+            upper = value.upper()
+            if upper not in T.TSourceType._VALUES_TO_NAMES.values():
+                raise ValueError(
+                    "Unknown source_type {!r}; valid values are {}".format(
+                        value, sorted(T.TSourceType._VALUES_TO_NAMES.values())
+                    )
+                )
+            value = T.TSourceType._NAMES_TO_VALUES[upper]
+        if key == 'has_header' and isinstance(value, str):
+            upper = value.upper()
+            value = T.TImportHeaderRow._NAMES_TO_VALUES[upper]
+        if key not in valid:
+            raise ValueError(
+                "{!r} is not a field of TCopyParams; valid fields are "
+                "{}".format(key, sorted(valid))
+            )
+        setattr(out, key, value)
+    return out
 
 
 class Connection:
@@ -410,3 +502,305 @@ class Connection:
         """
         if self._rbc is not None:
             self._rbc.register()
+
+    # ------------------------------------------------------------------
+    # Arrow data transfer
+    # ------------------------------------------------------------------
+
+    def select_ipc_arrow(self, query, device_type='cpu', first_n=-1):
+        """Execute a SQL query and return the result as a pyarrow.Table.
+
+        Uses the ``sql_execute_df`` thrift endpoint with WIRE transport,
+        so no shared-memory segment or GPU access is required: the arrow
+        IPC stream is transferred inline in the thrift response.
+
+        Parameters
+        ----------
+        query: str
+            A SQL SELECT statement
+        device_type: {'cpu', 'gpu'}
+            Where the server materializes the arrow result. ``'gpu'``
+            requires a GPU-enabled server build; ``'cpu'`` is the safe
+            default.
+        first_n: int
+            If positive, limit the result to this many rows
+            (-1 = no limit)
+
+        Returns
+        -------
+        table: pyarrow.Table
+
+        Examples
+        --------
+        >>> con.select_ipc_arrow('SELECT * FROM my_table LIMIT 10')
+        pyarrow.Table
+        ...
+        """
+        from heavydb.common.ttypes import TDeviceType
+        from heavydb.thrift.ttypes import TArrowTransport
+        from ._arrow import ipc_stream_to_table
+
+        try:
+            device = TDeviceType._NAMES_TO_VALUES[device_type.upper()]
+        except KeyError:
+            raise ValueError(
+                "device_type must be 'cpu' or 'gpu', got "
+                "{!r}".format(device_type)
+            )
+        try:
+            result = self._client.sql_execute_df(
+                self._session,
+                query,
+                device,
+                0,
+                first_n,
+                TArrowTransport.WIRE,
+            )
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'sql_execute_df')
+        return ipc_stream_to_table(result.df_buffer)
+
+    def load_table_arrow(self, table_name, data):
+        """Load arrow data into an existing table.
+
+        Serializes ``data`` to an in-memory Arrow IPC stream and passes
+        it to the ``load_table_binary_arrow`` endpoint. Column order (or
+        column names) must match the target table.
+
+        Parameters
+        ----------
+        table_name: str
+            Name of an existing table
+        data: pyarrow.Table, pyarrow.RecordBatch, iterable of
+            RecordBatch, or pandas.DataFrame
+            Rows to append. Two server-side constraints apply:
+
+            - the stream must contain exactly one record batch, so
+              chunks are combined client-side; very large inputs may
+              hit memory or thrift message size limits.
+            - arrow column types must match the table types exactly
+              (``int32`` for INTEGER, ``int64`` for BIGINT, ``float``
+              for FLOAT, ``double`` for DOUBLE, ``string`` for TEXT,
+              ``timestamp`` for TIMESTAMP, ...). pandas integer columns
+              become ``int64`` and therefore only load into BIGINT
+              columns; use ``table.cast()`` to convert.
+
+        Examples
+        --------
+        >>> import pyarrow as pa
+        >>> table = pa.table({'a': [1, 2, 3], 'b': ['x', 'y', 'z']})
+        >>> con.load_table_arrow('my_table', table)
+        """
+        from ._arrow import table_to_ipc_stream
+
+        stream = table_to_ipc_stream(data)
+        try:
+            self._client.load_table_binary_arrow(
+                self._session, table_name, stream, False
+            )
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'load_table_binary_arrow')
+
+    def load_table_columnar(self, table_name, data):
+        """Load arrow or pandas data into an existing table, using the
+        columnar (non-arrow) thrift endpoint.
+
+        .. note::
+           :meth:`load_table_arrow` is the preferred path: it handles
+           all arrow types natively and avoids per-value conversion.
+           This fallback exists for servers or payloads where the arrow
+           endpoint is unsuitable. Only integer, boolean, floating point
+           and string columns are supported; temporal and nested types
+           raise ``TypeError``.
+
+        Parameters
+        ----------
+        table_name: str
+            Name of an existing table
+        data: pyarrow.Table or pandas.DataFrame
+            Rows to append; columns are matched by name.
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> df = pd.DataFrame({'a': [1, 2], 'b': ['x', 'y']})
+        >>> con.load_table_columnar('my_table', df)
+        """
+        from ._arrow import table_to_thrift_columns
+
+        column_names, cols = table_to_thrift_columns(data)
+        try:
+            self._client.load_table_binary_columnar(
+                self._session, table_name, cols, column_names
+            )
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'load_table_binary_columnar')
+
+    # ------------------------------------------------------------------
+    # Server-side import
+    # ------------------------------------------------------------------
+
+    def import_table(self, table_name, file_path, copy_params=None, **kwargs):
+        """Import a file into an existing table, server-side.
+
+        The table must already exist (the thrift endpoint does not
+        create tables; use :meth:`detect_column_types` plus
+        ``CREATE TABLE`` for new imports). The file must be readable
+        by the *server* (local filesystem within the server's allowed
+        import paths, or S3 with credentials in ``copy_params``).
+
+        Parameters
+        ----------
+        table_name: str
+        file_path: str
+            Path as seen by the server
+        copy_params: dict or TCopyParams, optional
+            Import options, e.g.::
+
+                {'delimiter': ',', 'header': True,
+                 'source_type': 'DELIMITED_FILE', 'threads': 8}
+
+            Unset fields keep server-side defaults (see TCopyParams in
+            heavy.thrift). ``header`` is a friendly alias for the
+            ``has_header`` enum; ``source_type`` accepts enum names
+            case-insensitively.
+        kwargs:
+            Additional TCopyParams fields, merged over ``copy_params``.
+
+        Examples
+        --------
+        >>> con.import_table('my_table', '/tmp/data.csv',
+        ...                  copy_params={'header': True})
+        >>> con.import_table('parquet_table', '/tmp/data.parquet',
+        ...                  source_type='PARQUET_FILE')
+        """
+        params = _make_copy_params(copy_params, **kwargs)
+        try:
+            self._client.import_table(
+                self._session, table_name, file_path, params
+            )
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'import_table')
+
+    def detect_column_types(self, file_path, copy_params=None, **kwargs):
+        """Detect the column types of a server-visible import file.
+
+        Parameters
+        ----------
+        file_path: str
+            Path as seen by the server
+        copy_params: dict or TCopyParams, optional
+            See :meth:`import_table`.
+
+        Returns
+        -------
+        TDetectResult
+            Thrift struct with ``row_set`` (the detected schema as a
+            row descriptor) and ``copy_params`` (the detected copy
+            parameters, e.g. delimiter and header), suitable for passing
+            to :meth:`import_table`.
+
+        Examples
+        --------
+        >>> result = con.detect_column_types('/tmp/data.csv')
+        >>> con.import_table('my_table', '/tmp/data.csv',
+        ...                  copy_params=result.copy_params)
+        """
+        params = _make_copy_params(copy_params, **kwargs)
+        try:
+            return self._client.detect_column_types(
+                self._session, file_path, params
+            )
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'detect_column_types')
+
+    def import_table_status(self, import_id):
+        """Get the status of a running asynchronous import.
+
+        Parameters
+        ----------
+        import_id: str
+            The import identifier returned by the server when an import
+            is running asynchronously.
+
+        Returns
+        -------
+        TImportStatus
+            Thrift struct with ``elapsed``, ``rows_completed``,
+            ``rows_estimated`` and ``rows_rejected``.
+        """
+        try:
+            return self._client.import_table_status(self._session, import_id)
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'import_table_status')
+
+    # ------------------------------------------------------------------
+    # Session and catalog
+    # ------------------------------------------------------------------
+
+    def interrupt(self):
+        """Interrupt any query currently running on this session.
+
+        Uses ``interrupt(query_session, interrupt_session)`` with this
+        connection's session for both arguments, which is valid for
+        single-node servers: the session issuing the interrupt must be a
+        valid session of the same user.
+
+        Note the server must have runtime query interrupt enabled
+        (``--enable-runtime-query-interrupt`` or
+        ``--enable-non-kernel-time-query-interrupt``) for this to have
+        an effect.
+        """
+        try:
+            self._client.interrupt(self._session, self._session)
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'interrupt')
+
+    def clone_session(self):
+        """Clone this connection's session on the server.
+
+        Returns
+        -------
+        sessionid: str
+            A new session id sharing this session's user and database,
+            suitable for ``connect(sessionid=..., host=..., ...)`` or
+            for interrupting queries from another thread/connection.
+        """
+        try:
+            return self._client.clone_session(self._session)
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'clone_session')
+
+    def get_tables_meta(self):
+        """Return metadata for all tables and views in the database.
+
+        Returns
+        -------
+        list of TTableMeta
+            Thrift structs with ``table_name``, ``num_cols``,
+            ``num_rows``, ``is_view``, ``is_replicated``,
+            ``shard_count``, ``max_rows`` and ``partition_detail``.
+        """
+        try:
+            return self._client.get_tables_meta(self._session)
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'get_tables_meta')
+
+    def get_table_details(self, table_name):
+        """Return the column-level details of a table or view.
+
+        Parameters
+        ----------
+        table_name: str
+
+        Returns
+        -------
+        TTableDetails
+            Thrift struct with ``row_desc`` (list of TColumnType:
+            name, type, encoding, nullability, ...) and storage stats.
+        """
+        try:
+            return self._client.get_table_details(self._session, table_name)
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'get_table_details')
+

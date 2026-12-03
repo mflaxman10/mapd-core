@@ -649,3 +649,25 @@ production. Start it only when needed:
 Stop it when done: `kill $(pgrep -f d5-stage/data | head -1)`.
 GPU tenant map + free memory: NVML via `LD_LIBRARY_PATH=/data/nvidia-595.84/lib`
 python ctypes (host nvidia-smi is driver-mismatched and broken).
+
+## IS NULL over computed geometry — SIGSEGV fixed (2026-12-02, layer2 dbd0c55d4c)
+
+- `codegenIsNull` must never feed a computed-geometry llvm value to
+  `array_is_null`: it reinterprets the value as a `ChunkIter*`, and constructor
+  outputs lead with a malloc'd coords buffer, not a chunk iterator — coordinate
+  bytes dereferenced as iterator fields, SIGSEGV even on one valid row.
+  `SELECT ST_Buffer(poly, 1.0) IS NULL FROM t` killed the server, any input.
+- Constructor outputs are never null in this engine (op failure = GEOS_OR_H3
+  query error; null inputs materialize as empty-ish geometry, they do NOT
+  propagate as null — a Phase-3 NULL-conformance divergence, not correct
+  behavior). IS NULL over computed geometry now constant-folds to false.
+- Regression: `Tests/geo/test_d15_isnull_constructor.py` in the layer2 tree —
+  per-query server-liveness probes; physical-column null detection must stay
+  green alongside. Verified 8/8 on smoke-host cpu build.
+- Smoke-host bisect trap: `run-geo-literal-instance.sh` REQUIRES the
+  install-root argument; bare invocation exits with usage — a bisect loop
+  restarting into a dead instance reports false "crash" for every probe.
+  Verify liveness before each probe. Use the CPU iteration build
+  (`build-geo-literal-cpu.sh`, ~2 min incremental) for codegen-only changes;
+  version string of local-edit builds carries the branch head commit, not the
+  uncommitted edit.

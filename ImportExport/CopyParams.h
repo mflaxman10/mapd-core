@@ -72,6 +72,7 @@ struct CopyParams {
   size_t
       max_reject;  // maximum number of records that can be rejected before copy is failed
   import_export::SourceType source_type;
+  bool source_type_was_explicit = false;
   bool plain_text = false;
   bool trim_spaces;
   shared::S3Config s3_config;

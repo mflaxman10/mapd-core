@@ -1334,6 +1334,7 @@ void parse_copy_params(const std::list<std::unique_ptr<NameValueAssign>>& option
         if (str_literal == nullptr) {
           throw std::runtime_error("'source_type' option must be a string.");
         }
+        copy_params.source_type_was_explicit = true;
         const std::string* s = str_literal->get_stringval();
         if (boost::iequals(*s, "delimited_file")) {
           copy_params.source_type = import_export::SourceType::kDelimitedFile;
@@ -5875,6 +5876,32 @@ void CopyTableStmt::execute(
   import_export::CopyParams copy_params;
   std::vector<std::string> warnings;
   parse_copy_params(options_, copy_params, warnings, deferred_copy_from_partitions_);
+
+#if ENABLE_IMPORT_PARQUET
+  // Extension autodetect: a COPY whose source ends in .parquet/.parq/.geoparquet
+  // (optionally gzip-compressed) is a parquet import unless the user explicitly
+  // set source_type. Without this the delimited parser silently eats binary
+  // parquet and fails with confusing CSV tokenizer errors.
+  if (!copy_params.source_type_was_explicit &&
+      copy_params.source_type == import_export::SourceType::kDelimitedFile) {
+    std::string lower_pattern = *copy_from_source_pattern_;
+    boost::algorithm::to_lower(lower_pattern);
+    boost::algorithm::trim(lower_pattern);
+    auto ends_with = [&lower_pattern](const std::string& suffix) {
+      return lower_pattern.size() >= suffix.size() &&
+             lower_pattern.compare(
+                 lower_pattern.size() - suffix.size(), suffix.size(), suffix) == 0;
+    };
+    bool is_parquet = ends_with(".parquet") || ends_with(".parq") ||
+                      ends_with(".geoparquet") || ends_with(".parquet.gz") ||
+                      ends_with(".parq.gz");
+    if (is_parquet) {
+      copy_params.source_type = import_export::SourceType::kParquetFile;
+      LOG(INFO) << "COPY source_type auto-detected as parquet_file from file extension: "
+                << *copy_from_source_pattern_;
+    }
+  }
+#endif
 
   boost::regex non_local_file_regex{R"(^\s*(s3|http|https)://.+)",
                                     boost::regex::extended | boost::regex::icase};

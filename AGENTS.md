@@ -743,3 +743,31 @@ Hard-won correctness facts — do not re-derive:
   differ from mathematical truth for BOTH compressed and uncompressed columns —
   this is pre-existing engine semantics, not a pruning defect, and is identical
   on/off by construction of the differential test.
+
+## SQL-native spatial clustering (validated 2026-12-03, binary 741617d137+)
+
+The working recluster path — pure SQL, no export pipeline:
+
+```
+CREATE TABLE clustered (id INTEGER, lon DOUBLE, lat DOUBLE,
+  pt GEOMETRY(POINT,4326) ENCODING NONE, s2key BIGINT)
+  WITH (FRAGMENT_SIZE=4000, SORT_COLUMN='s2key');
+INSERT INTO clustered SELECT id, lon, lat, pt, S2_LonLatToCell(lon,lat,30)
+  FROM raw_table ORDER BY S2_LonLatToCell(lon,lat,30);
+```
+
+- Requires the ITAS write-ordering fix (layer2 16d4c475c2) — before it,
+  parallel conversion scrambled rows at >20k rows/block.
+- ORDER BY hidden/expression keys also require the ColumnarResults fix
+  (layer2 8c2f9a3b0f / upstream PR-953). Both fixes are in binary
+  741617d137 and later.
+- Physical scan order then has zero key-order violations and fragments
+  are spatially compact: pruning payoff 23/25 fragments skipped on 2x2deg
+  windows vs 0/25 unclustered (100k uniform points, fragment_size 4000).
+- SORT_COLUMN is optional for one-shot reclustering (plain tables cluster
+  identically); its mini-sort helps incremental-insert zone-map quality.
+- COPY direct-clustering of unsorted input does NOT work: multi-chunk
+  delimited import interleaves thread batches; mini-sort batch too small
+  for global clustering. Use the ITAS path.
+- Positional geo stats (2.1 pruning) only exist for chunks written by the
+  new binary — reclustered tables written post-2.1 get them automatically.

@@ -62,6 +62,8 @@ class RelAlgTranslator {
 
   bool generated_geos_ops() { return generated_geos_ops_; }
 
+  std::vector<GeoBBoxWindow> extractGeoBBoxWindows(const RexScalar*) const;
+
   template <typename T>
   std::shared_ptr<Analyzer::Expr> translateRexScalar(RexScalar const*) const {
     throw std::runtime_error("Specialization of translateRexScalar() required.");

@@ -17,8 +17,7 @@
 
 RelAlgExecutionUnit QueryRewriter::rewrite(
     const RelAlgExecutionUnit& ra_exe_unit_in) const {
-  auto rewritten_exe_unit = rewriteConstrainedByIn(ra_exe_unit_in);
-  return rewriteAggregateOnGroupByColumn(rewritten_exe_unit);
+  return rewriteAggregateOnGroupByColumn(rewriteConstrainedByIn(ra_exe_unit_in));
 }
 
 RelAlgExecutionUnit QueryRewriter::rewriteConstrainedByIn(
@@ -118,20 +117,22 @@ RelAlgExecutionUnit QueryRewriter::rewriteConstrainedByInImpl(
   if (!rewrite) {
     return ra_exe_unit_in;
   }
-  return {ra_exe_unit_in.input_descs,
-          ra_exe_unit_in.input_col_descs,
-          ra_exe_unit_in.simple_quals,
-          ra_exe_unit_in.quals,
-          ra_exe_unit_in.join_quals,
-          new_groupby_list,
-          new_target_exprs,
-          nullptr,
-          ra_exe_unit_in.sort_info,
-          ra_exe_unit_in.scan_limit,
-          ra_exe_unit_in.query_hint,
-          ra_exe_unit_in.query_plan_dag_hash,
-          ra_exe_unit_in.hash_table_build_plan_dag,
-          ra_exe_unit_in.table_id_to_node_map};
+  RelAlgExecutionUnit rewritten_exe_unit{ra_exe_unit_in.input_descs,
+                                         ra_exe_unit_in.input_col_descs,
+                                         ra_exe_unit_in.simple_quals,
+                                         ra_exe_unit_in.quals,
+                                         ra_exe_unit_in.join_quals,
+                                         new_groupby_list,
+                                         new_target_exprs,
+                                         nullptr,
+                                         ra_exe_unit_in.sort_info,
+                                         ra_exe_unit_in.scan_limit,
+                                         ra_exe_unit_in.query_hint,
+                                         ra_exe_unit_in.query_plan_dag_hash,
+                                         ra_exe_unit_in.hash_table_build_plan_dag,
+                                         ra_exe_unit_in.table_id_to_node_map};
+  rewritten_exe_unit.geo_bbox_windows = ra_exe_unit_in.geo_bbox_windows;
+  return rewritten_exe_unit;
 }
 
 std::shared_ptr<Analyzer::CaseExpr> QueryRewriter::generateCaseForDomainValues(
@@ -364,6 +365,7 @@ RelAlgExecutionUnit QueryRewriter::rewriteColumnarUpdate(
                                          ra_exe_unit_in.use_bump_allocator,
                                          ra_exe_unit_in.union_all,
                                          ra_exe_unit_in.query_state};
+  rewritten_exe_unit.geo_bbox_windows = ra_exe_unit_in.geo_bbox_windows;
   return rewritten_exe_unit;
 }
 
@@ -472,6 +474,7 @@ RelAlgExecutionUnit QueryRewriter::rewriteColumnarDelete(
                                          ra_exe_unit_in.use_bump_allocator,
                                          ra_exe_unit_in.union_all,
                                          ra_exe_unit_in.query_state};
+  rewritten_exe_unit.geo_bbox_windows = ra_exe_unit_in.geo_bbox_windows;
   return rewritten_exe_unit;
 }
 
@@ -580,5 +583,6 @@ RelAlgExecutionUnit QueryRewriter::rewriteAggregateOnGroupByColumn(
                                          ra_exe_unit_in.use_bump_allocator,
                                          ra_exe_unit_in.union_all,
                                          ra_exe_unit_in.query_state};
+  rewritten_exe_unit.geo_bbox_windows = ra_exe_unit_in.geo_bbox_windows;
   return rewritten_exe_unit;
 }

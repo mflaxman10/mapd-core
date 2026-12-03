@@ -151,6 +151,20 @@ struct JoinCondition {
 
 using JoinQualsPerNestingLevel = std::vector<JoinCondition>;
 
+enum class GeoBBoxStatsKind { kPointCoords, kBounds };
+
+struct GeoBBoxWindow {
+  shared::ColumnKey column_key;
+  shared::ColumnKey stats_column_key;
+  int32_t rte_idx{0};
+  GeoBBoxStatsKind stats_kind{GeoBBoxStatsKind::kBounds};
+  bool compressed_coords{false};
+  double xmin{0.0};
+  double ymin{0.0};
+  double xmax{0.0};
+  double ymax{0.0};
+};
+
 struct RelAlgExecutionUnit {
   std::vector<InputDescriptor> input_descs;
   std::list<std::shared_ptr<const InputColDescriptor>> input_col_descs;
@@ -172,6 +186,7 @@ struct RelAlgExecutionUnit {
   std::shared_ptr<const query_state::QueryState> query_state;
   std::vector<Analyzer::Expr*> target_exprs_union;  // targets in second subquery of UNION
   mutable std::vector<std::pair<std::vector<size_t>, size_t>> per_device_cardinality;
+  std::vector<GeoBBoxWindow> geo_bbox_windows{};
 
   RelAlgExecutionUnit createNdvExecutionUnit(const int64_t range) const;
   RelAlgExecutionUnit createCountAllExecutionUnit(

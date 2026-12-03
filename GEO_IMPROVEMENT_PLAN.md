@@ -49,3 +49,38 @@ matrices must probe physical-column scan paths, not just literals.
 
 ## Deferred: PostGIS rounding bug-compatibility; run-to-run determinism
 ## guarantees; benchmark-shaped optimization of any kind.
+
+## Phase 2.1 recon findings (2026-12-02, subagent recon of layer2 tree)
+
+- FREE WIN ALREADY SHIPPED: `injectFlatBBoxPrefilter` (RelAlgTranslatorGeo.cpp:1866-1940)
+  gives fragment pruning TODAY for tables with flat bbox_xmin/ymin/xmax/ymax
+  mirror columns — injected range quals become simple_quals and fire the
+  existing scalar zone-map skip in Executor::skipFragment (Execute.cpp:4750).
+  Zero engine changes for mirror-normalized tables; ST_DWithin expansion
+  already handled (line 2404).
+- The `_bounds` physical column (per-row bbox DOUBLE[4]) already exists for
+  every non-POINT geo type and is computed at ingestion (Catalog.cpp:2979-3118,
+  Importer.cpp:1743-1832). Fragment bbox aggregation is nearly free. POINT
+  coords are stride-2 fixed arrays — positional stats yield bbox directly.
+- Metadata format is versioned with precedent: MetadataVersion{kBase,kRaster}
+  (Encoder.h:137) — kGeoPositional bump is the template. FixedLengthArray-
+  NoneEncoder::update_elem_stats is the single ingestion hook covering
+  INSERT/CTAS/import. readChunkStats needs version threading (small refactor).
+- Positional stats required: existing array stats flatten all positions into
+  one min/max — useless for bbox. Compute positional stats generically for
+  fixed fp arrays; INTERPRET as bbox only after catalog confirmation the
+  column is a geo `_bounds` physical column.
+- THE CRUX RISK: injected ST_XMin(col)<=const quals are FunctionOper lhs, not
+  ColumnVar-vs-Constant, so normalize_simple_predicate (Analyzer.cpp:1585)
+  won't classify them as simple_quals and skipFragment never sees them.
+  Options: extend normalization (hot shared contract) or sidecar channel of
+  bbox-window quals on the execution unit (smaller blast radius, recommended).
+- Correctness direction: false-positive overlap is SAFE (row-level filter
+  decides), false negatives corrupt results — every comparison direction
+  double-checked; GEOINT compressed points compare in compressed space
+  (monotonic transform, valid); missing stats must fail closed (not-skippable).
+- Fallback architecture if crux blows up: system-maintained shadow bbox
+  columns reusing 100% of scalar machinery, no ABI change.
+- Row-level bbox short-circuit already exists: Contains/Intersects kernels
+  receive per-row bounds (with_bounds=true, line 2052). Fragment-level
+  skipping is the only missing layer.

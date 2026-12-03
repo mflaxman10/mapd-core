@@ -158,7 +158,10 @@ order; acceptable since prefilter quals precede it.
   classification) for exact polygon and distance workloads. Anti-priorities:
   learned indexes (Flood/LISA/Tsunami conditional gains, research-only),
   persistent R-tree as core analytical index, raw H3 integer as sort key.
-- 4.3 GPU offload evaluation at the filter/refine seam.
+- 4.3 GPU offload evaluation at the filter/refine seam. DONE 2026-12-03:
+  verdict = already wired (predicates bind GPU by default, fatbin +
+  device-aware varlen fetch); measured up to 26x on winding refine.
+  CPU-only remainder = the GEOS family (per-query-step fallback).
 
 ## Deferred: PostGIS rounding bug-compatibility; run-to-run determinism
 ## guarantees; benchmark-shaped optimization of any kind.
@@ -349,9 +352,11 @@ validated on the fixed binary: 0 key-order violations at 100k rows
 5. **Phase 3 composition repair.** 3.1 flatbuffer geo operands —
    committed (2a0765fb7) + WIP in mflaxman-src tree. 3.2
    NULL-propagation DONE and validated (b36e86955, 38/38 conformance
-   + 12/12 d15); EMPTY-semantics catalog decisions remain.
-6. **Phase 4.1 exact predicate escalation / 4.3 GPU offload** — strategic,
-   unstarted.
+   + 12/12 d15); boundary semantics DONE (9 -> corpus rulings).
+6. **Phase 4.1 exact predicate escalation — DONE 2026-12-03** (build
+   a161292949, corpus 9 -> 1 divergence; the 1 accepted as principled).
+   **4.3 GPU offload — DONE 2026-12-03** (verdict: seam already wired,
+   up to 26x on refine; GEOS family stays CPU by necessity).
 
 Housekeeping: smoke disk 4.6GB free after deleting 6 superseded install
 dirs; docker deps images ~30GB each are the hog (future cleanup, verify
@@ -538,3 +543,84 @@ Validation (install-p32-boundary, :26274):
   through the negated path purely to reproduce an invalid-geometry quirk.
   Details: boundary_oracle/DIVERGENCE_CATALOG.md Phase 4.1 section,
   capture in boundary_oracle/hdb_capture_p41/.
+
+## Phase 4.3 GPU offload evaluation — VERDICT: already wired, no engine work needed (2026-12-03)
+
+Hypothesis going in: geo predicates are CPU-only and would need a
+filter/refine seam implementation to reach GPU. **Measured reality: the
+seam already exists and fires.** On maraathi (production GPU instance,
+RTX 4090, CUDA 13.02 driver):
+
+- `codegenFunctionOper` binds extension functions for GPU first
+  (`bind_function(is_gpu=true)`), throwing QueryMustRunOnCpu only if no
+  GPU-capable signature exists (ExtensionsIR.cpp:230-246). All
+  ST_Contains/ST_Intersects/ST_DWithin/ST_Distance predicates are
+  `EXTENSION_NOINLINE` (no `_cpu_` suffix) -> GPU-bindable by default.
+- `ExtensionFunctionsGeo.hpp` compiles into `cuda_mapd_rt.fatbin` via
+  nvcc (QueryEngine/CMakeLists.txt:491 DEPENDS list; DEVICE functions,
+  including the Phase 4.1 exact-sign helpers — plain fma + double ops,
+  device-safe).
+- Varlen geo physical columns linearize to device buffers
+  (`linearizeVarLenArrayColFrags` honors `memory_level=GPU_LEVEL`,
+  ColumnFetcher.cpp:497+) — multi-fragment tables work.
+- Log evidence: `compiled_GPU_code` cache grew across every predicate
+  benchmark; zero Redirecting warnings except ST_AsText (CPU-only, as
+  expected for a text-returning function).
+
+Measured (885,610 POINT rows, best-of-3 warm, identical data both sides;
+GPU = prod :6274, CPU = scratch --cpu-only :9674, same install):
+
+| query (literal predicate) | GPU | CPU | speedup |
+|---|---|---|---|
+| ST_Contains vs 4-vertex bbox | 7 ms | 19 ms | ~2.7x |
+| ST_Contains vs 200-vertex star | 11 ms | 292 ms | **~26x** |
+| ST_DWithin point, r=0.05 deg | 5-7 ms | 15-16 ms | ~2.7x |
+| ST_Distance < 0.05 | 4-6 ms | 14-15 ms | ~3x |
+| ST_Intersects multipoly-col vs literal | GPU (works) | — | — |
+| ST_Intersects geom vs geom (self-join) | GPU (works) | — | — |
+
+The 200-vertex case is the tell: winding-number refine is
+embarrassingly parallel and FLOPs-bound — 26x is what GPU offload was
+supposed to buy. First-call JIT adds ~100ms one-time per query shape.
+
+### What still forces CPU (dispatch granularity = whole query step)
+
+`QueryMustRunOnCpu` retries the ENTIRE query step on CPU
+(RelAlgExecutor.cpp:1396, confirmed live: one `ST_IsValid` in a WHERE
+clause dragged the whole filter). CPU-only surface:
+
+- GEOS-backed ops (GeoBinOper/GeoUOper/GeoH3Oper, GeoIR.cpp:208/299/461):
+  Equals/Touches/Crosses/Overlaps/Covers/CoveredBy/Relate +
+  Buffer/Intersection/Union/Difference/SymDifference/Translate/Scale/
+  Affine/ConcaveHull/ConvexHull/Boundary/PointOnSurface/Envelope/
+  ExteriorRing + IsEmpty/IsValid/IsSimple/IsRing.
+- Buffer-returning ext funcs (is_buffer ret → CPU, ExtensionsIR.cpp:251),
+  usesManager() funcs (:382), ST_AsText/ST_AsBinary serialization family.
+
+### Caveats / findings
+
+- **Cross-device determinism is not guaranteed**: star-polygon count
+  differed by 1 row between devices (814984 GPU vs 814985 CPU on
+  byte-close-but-not-proven-identical data — the CPU copy went through a
+  ~15-digit CSV round-trip, so last-ulp coordinate differences are the
+  more likely cause than codegen). Still: nvcc FP contraction differs
+  from host LLVM, so epsilon-band classification near boundaries should
+  not be assumed bit-identical across devices. Phase 4.1 exact
+  escalation narrows this window but the fast-path filters remain
+  epsilon-based.
+- **GPU memory is contended**: a second GPU instance on maraathi fails
+  to create a CUDA context (out of memory → CPU-only fallback) while
+  prod instances hold the card. BufferMgr negotiates slab size down
+  under pressure (observed 4GB→256MB progression).
+- Smoke host has no GPU at all — all smoke instances run CPU-only
+  (cuda-stubs only satisfy linkage).
+
+### Recommendation
+
+No new seam work. The remaining CPU-only surface is the GEOS family —
+GEOS is a host library and cannot be offloaded; the only path is the
+existing pattern of reimplementing predicates natively (as
+Contains/Intersects/Distance already are). If Equals/Touches-class
+predicates matter for GPU workloads, that is a per-op native rewrite
+project, not a plumbing project — defer unless a concrete workload
+demands it.

@@ -205,6 +205,48 @@ ordered COPY (geoparquet) remains the ONLY working clustering path;
 in-SQL reclustering requires either an insert-select write-ordering fix
 or DDL-level clustered ingest (see investment sequence in 4.2).
 
+### ITAS write-ordering race — FIXED 2026-12-03 (layer2 16d4c475c2, smoke 741617d13)
+
+The insert-select scrambling was root-caused to a SECOND instance of the
+same fetch_add race, this time in the CTAS/ITAS parallel value conversion
+(ParserNode.cpp populateData): logical-order reads, thread-completion-order
+write positions once rows_per_block > 20000. Fixed with the same
+deterministic discipline: per-resultset compacted positions precomputed
+(two-phase parallel count + prefix-sum + fill, SIZE_MAX for empty entries),
+conversion writes at pos - block_base. Stop/resume exactness preserved
+because positions are monotonic within each thread stride.
+
+VALIDATED end-to-end on smoke (binary 741617d137, 100k points,
+FRAGMENT_SIZE=4000): INSERT INTO t SELECT ...,S2_LonLatToCell(lon,lat,30)
+FROM s2pts_raw ORDER BY <key> produces ZERO key-order violations in
+physical scan order (was ~50%), and the clustered tables reproduce the
+full pruning payoff in PURE SQL — no export/COPY pipeline needed:
+
+| window | raw skips | clust_plain skips | clust_sorted(SORT_COLUMN) skips |
+|---|---|---|---|
+| 2x2 deg   | 0/25 | 23/25 | 23/25 |
+| 2x2 deg b | 0/25 | 23/25 | 23/25 |
+| 10x10     | 0/25 | 19/25 | 19/25 |
+| 30x30     | 0/25 | 13/25 | 13/25 |
+
+(row counts identical everywhere; regression: orderby suite 8/8.)
+
+Key architectural facts established:
+- SORT_COLUMN DDL + SortedOrderFragmenter mini-sort ALREADY EXIST upstream
+  (fully catalog-plumbed): each insert batch is sorted by the sort column
+  before append. For already-sorted input it is a no-op; its real value is
+  incremental-insert zone-map quality. A plain table clusters equally well
+  for the one-shot recluster path.
+- outer_frag_count chunking does not apply to ORDER BY queries (multi-step
+  plans return 0), so ITAS sorted reclustering executes as a single query.
+- COPY-path ordering is only robust for single-chunk inputs; multi-chunk
+  delimited import interleaves thread batches arbitrarily. The SQL-native
+  ITAS path is strictly superior — COPY direct-clustering of unsorted input
+  remains a documented limitation (would need import-time global sort).
+
+This is a second upstreamable P0 instance of the columnarize race class
+(bug exists in upstream master, same file lineage).
+
 ## Where we are — priority order (2026-12-03)
 
 1. **Upstream PR-953 (ORDER BY columnarize race)** — in review flight.
@@ -212,13 +254,16 @@ or DDL-level clustered ingest (see investment sequence in 4.2).
    for skimmability. Follow-on upstream triage in progress: UPDATE/DELETE
    geo-literal crash (fork fix 26dcc0a4d1 exists, port depends on how much
    of upstream ConstantIR matches) and any other P0s.
-2. **Phase 4.2 clustering engine feature — THE gap.** Multiplier proven
-   (23/25 vs 0/25 fragments skipped). No in-database clustering path
-   exists: INSERT-SELECT scrambles at write time even post-fix. Options by
-   effort: (a) manual export-COPY pipeline (works today); (b) insert-select
-   write-ordering fix (moderate executor work, unlocks SQL-only
-   reclustering); (c) DDL SORT KEY / CLUSTERED BY at COPY/CTAS (cleanest,
-   biggest); then (d) fragment SFC min/max metadata alongside bbox.
+2. **Phase 4.2 clustering — CORE UNLOCKED 2026-12-03.** ITAS write-ordering
+   race fixed; SQL-native reclustering validated end-to-end with full
+   pruning payoff. SORT_COLUMN machinery already existed upstream.
+   Remaining: (d) fragment SFC min/max — ANALYSIS: zero work needed, scalar
+   zone-maps on the key column are collected automatically and are tight
+   when clustered (exploitation for geo windows is redundant with 2.1 bbox
+   pruning; the real step-4 value is coverings/chips exact classification,
+   deferred). Open followups: upstream PR for the ITAS race instance;
+   COPY direct-clustering of unsorted input (import-time global sort) —
+   low priority given ITAS path.
 3. **Phase 2.3 viewport predicate decomposition** — bbox prefilter
    conjunct + exact refinement cascade in translator; verify JIT conjunct
    evaluation order. Next performance item after clustering.

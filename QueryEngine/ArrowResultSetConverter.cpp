@@ -42,6 +42,7 @@ using key_t = size_t;
 #include "arrow/ipc/api.h"
 
 #include "Shared/ArrowUtil.h"
+#include "Geospatial/Compression.h"
 
 #ifdef HAVE_CUDA
 #include <arrow/gpu/cuda_api.h>
@@ -569,6 +570,90 @@ std::string geo_target_value_to_wkb(const GeoTargetValue& geo, bool& is_null) {
   return boost::apply_visitor(GeoWkbSerializer(), *geo);
 }
 
+// Convert a GeoTargetValuePtr (host-accessible varlen datums from the GPU
+// fetch path or lazily fetched geo columns) into the decompressed
+// GeoTargetValue form so it encodes identically. Raw device pointers never
+// reach here: the GPU datum fetcher copies to host first.
+struct GeoPtrToTargetValue : boost::static_visitor<GeoTargetValue> {
+  const SQLTypeInfo& ti;
+  explicit GeoPtrToTargetValue(const SQLTypeInfo& ti_in) : ti(ti_in) {}
+
+  static bool null_datum(const std::shared_ptr<VarlenDatum>& d) {
+    return !d || d->is_null || !d->pointer || d->length == 0;
+  }
+
+  static std::vector<int32_t> unpack_sizes(
+      const std::shared_ptr<VarlenDatum>& d) {
+    std::vector<int32_t> out;
+    Geospatial::unpack_geo_vector(out, d->pointer, d->length);
+    return out;
+  }
+
+  std::vector<double> decompress(const std::shared_ptr<VarlenDatum>& d) const {
+    return *Geospatial::decompress_coords<double, SQLTypeInfo>(
+        ti, d->pointer, d->length);
+  }
+
+  GeoTargetValue operator()(const GeoPointTargetValuePtr& p) const {
+    if (null_datum(p.coords_data)) {
+      return GeoTargetValue(boost::optional<GeoPointTargetValue>{});
+    }
+    return GeoTargetValue(
+        boost::optional<GeoPointTargetValue>{decompress(p.coords_data)});
+  }
+
+  GeoTargetValue operator()(const GeoMultiPointTargetValuePtr& p) const {
+    if (null_datum(p.coords_data)) {
+      return GeoTargetValue(boost::optional<GeoMultiPointTargetValue>{});
+    }
+    return GeoTargetValue(
+        boost::optional<GeoMultiPointTargetValue>{decompress(p.coords_data)});
+  }
+
+  GeoTargetValue operator()(const GeoLineStringTargetValuePtr& p) const {
+    if (null_datum(p.coords_data)) {
+      return GeoTargetValue(boost::optional<GeoLineStringTargetValue>{});
+    }
+    return GeoTargetValue(
+        boost::optional<GeoLineStringTargetValue>{decompress(p.coords_data)});
+  }
+
+  GeoTargetValue operator()(const GeoMultiLineStringTargetValuePtr& p) const {
+    if (null_datum(p.coords_data) || null_datum(p.linestring_sizes_data)) {
+      return GeoTargetValue(boost::optional<GeoMultiLineStringTargetValue>{});
+    }
+    return GeoTargetValue(GeoMultiLineStringTargetValue{
+        decompress(p.coords_data), unpack_sizes(p.linestring_sizes_data)});
+  }
+
+  GeoTargetValue operator()(const GeoPolyTargetValuePtr& p) const {
+    if (null_datum(p.coords_data) || null_datum(p.ring_sizes_data)) {
+      return GeoTargetValue(boost::optional<GeoPolyTargetValue>{});
+    }
+    return GeoTargetValue(GeoPolyTargetValue{decompress(p.coords_data),
+                                             unpack_sizes(p.ring_sizes_data)});
+  }
+
+  GeoTargetValue operator()(const GeoMultiPolyTargetValuePtr& p) const {
+    if (null_datum(p.coords_data) || null_datum(p.ring_sizes_data) ||
+        null_datum(p.poly_rings_data)) {
+      return GeoTargetValue(boost::optional<GeoMultiPolyTargetValue>{});
+    }
+    return GeoTargetValue(GeoMultiPolyTargetValue{decompress(p.coords_data),
+                                                  unpack_sizes(p.ring_sizes_data),
+                                                  unpack_sizes(p.poly_rings_data)});
+  }
+};
+
+// Encode a GeoTargetValuePtr row entry as ISO WKB by first converting it
+// to the decompressed GeoTargetValue form.
+std::string geo_target_value_ptr_to_wkb(const GeoTargetValuePtr& geo,
+                                        const SQLTypeInfo& ti,
+                                        bool& is_null) {
+  const auto value = boost::apply_visitor(GeoPtrToTargetValue(ti), geo);
+  return geo_target_value_to_wkb(value, is_null);
+}
+
 }  // namespace
 
 namespace arrow {
@@ -1090,10 +1175,25 @@ std::shared_ptr<arrow::RecordBatch> ArrowResultSetConverter::getArrowBatch(
             }
             null_bitmap_seg[j]->push_back(!is_null);
           }
-        } else if (boost::get<GeoTargetValuePtr>(&row[j])) {
-          throw std::runtime_error(
-              builders[j].col_type.get_type_name() +
-              " geo columns are only supported on CPU Arrow result sets.");
+        } else if (auto geo_ptr = boost::get<GeoTargetValuePtr>(&row[j])) {
+          const auto& column = builders[j];
+          if (!value_seg[j]) {
+            value_seg[j] =
+                std::make_shared<ValueArray>(std::vector<std::string>());
+          }
+          bool is_null = false;
+          auto wkb = geo_target_value_ptr_to_wkb(
+              *geo_ptr, column.col_type, is_null);
+          boost::get<std::vector<std::string>>(*value_seg[j])
+              .push_back(std::move(wkb));
+          if (!column.col_type.get_notnull()) {
+            if (!null_bitmap_seg[j]) {
+              null_bitmap_seg[j] =
+                  std::make_shared<std::vector<bool>>();
+              null_bitmap_seg[j]->reserve(local_entry_count);
+            }
+            null_bitmap_seg[j]->push_back(!is_null);
+          }
         }
       }
     }

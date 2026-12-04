@@ -105,11 +105,13 @@ def main():
     probe("union-overlap-returns-geom",
           r.startswith("POLYGON") or r.startswith("MULTIPOLYGON"), r[:50])
 
-    # ST_* over a TF geo output: controlled codegen error, server stays alive.
+    # ST_* over a TF geo output: flatbuffer operands are supported
+    # (Phase 3.1) — ST_AsText returns the union's WKT directly.
     r = run_sql(a.heavysql, a.port,
         "SELECT ST_AsText(u) FROM TABLE(tf_geo_union("
         "cursor(SELECT geom FROM u_t))) t(u);", a.db)
-    probe("st-over-tf-controlled-error", flatbuffer_err(r), r[:80])
+    probe("st-over-tf-works",
+          r.startswith("POLYGON") or r.startswith("MULTIPOLYGON"), r[:80])
     alive("alive-after-st-error")
 
     # Materialization path: CTAS converts the flatbuffer output into a
@@ -239,18 +241,18 @@ def main():
     # u_mp holds one MULTIPOLYGON with 2 overlapping parts (created above)
     r = run_sql(a.heavysql, a.port,
         "SELECT COUNT(polys) FROM TABLE(tf_geo_dump("
-        "cursor(SELECT geom FROM u_mp))) t(pts,lns,polys);", a.db)
+        "cursor(SELECT geom FROM u_mp))) t(pts,lns,polys,n);", a.db)
     probe("dump-multipoly-part-count", r.strip() == "2", r[:40])
 
     r = run_sql(a.heavysql, a.port,
         "SELECT COUNT(*) FROM TABLE(tf_geo_dump("
-        "cursor(SELECT geom FROM u_t WHERE grp=1))) t(pts,lns,polys);", a.db)
+        "cursor(SELECT geom FROM u_t WHERE grp=1))) t(pts,lns,polys,n);", a.db)
     probe("dump-polygons-passthrough", r.strip() == "2", r[:40])
 
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS mat_d;", a.db)
     run_sql(a.heavysql, a.port,
         "CREATE TABLE mat_d AS SELECT polys FROM TABLE(tf_geo_dump("
-        "cursor(SELECT geom FROM u_mp))) x(pts,lns,polys);", a.db)
+        "cursor(SELECT geom FROM u_mp))) x(pts,lns,polys,n);", a.db)
     r = run_sql(a.heavysql, a.port,
         "SELECT ST_Area(polys) FROM mat_d;", a.db)
     try:
@@ -268,15 +270,45 @@ def main():
 
     r = run_sql(a.heavysql, a.port,
         "SELECT pts FROM TABLE(tf_geo_dump("
-        "cursor(SELECT pt FROM m_t WHERE ord=1))) t(pts,lns,polys);", a.db)
+        "cursor(SELECT pt FROM m_t WHERE ord=1))) t(pts,lns,polys,n);", a.db)
     probe("dump-point-wkt", r.startswith("POINT"), r[:50])
 
-    # GeoOperator over TF output: same controlled error, no crash.
+    # GeoOperator over TF output: flatbuffer operands work — real
+    # predicate evaluation (both u_mp members lie inside the bbox poly).
     r = run_sql(a.heavysql, a.port,
         "SELECT ST_Intersects(polys, ST_GeomFromText("
-        "'POLYGON((0 0,10 0,10 10,0 10,0 0))')) FROM TABLE(tf_geo_dump("
-        "cursor(SELECT geom FROM u_mp))) t(pts,lns,polys);", a.db)
-    probe("geooperator-over-tf-controlled-error", flatbuffer_err(r), r[:80])
+        "'POLYGON((0 0,10 0,10 10,0 10,0 0))',4326)) FROM TABLE(tf_geo_dump("
+        "cursor(SELECT geom FROM u_mp))) t(pts,lns,polys,n);", a.db)
+    probe("geooperator-over-tf-works",
+          r.strip().count("true") == 2, r[:80])
+
+    # n = 1-based member ordinal per source geometry (PostGIS path[]).
+    # u_mp has 2 members -> {1,2}.
+    r = run_sql(a.heavysql, a.port,
+        "SELECT n FROM TABLE(tf_geo_dump(cursor(SELECT geom FROM u_mp)))"
+        " t(pts,lns,polys,n);", a.db)
+    probe("dump-member-ordinals",
+          sorted(v.strip() for v in r.splitlines()) == ["1", "2"], r[:40])
+
+    # Multi-row cursor: n resets per input geometry, not a running count.
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS dump_mpt;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE dump_mpt (id INT, mp GEOMETRY(MULTIPOINT,0)"
+            " ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO dump_mpt VALUES (1,'MULTIPOINT(1 1,2 2,3 3)'),"
+            "(2,'MULTIPOINT(4 4,5 5)'),(3,NULL);", a.db)
+    r = run_sql(a.heavysql, a.port,
+        "SELECT n FROM TABLE(tf_geo_dump(cursor(SELECT mp FROM dump_mpt)))"
+        " t(pts,lns,polys,n);", a.db)
+    probe("dump-ordinals-reset-per-row",
+          sorted(v.strip() for v in r.splitlines()) ==
+          ["1", "1", "2", "2", "3"], r[:60])
+    r = run_sql(a.heavysql, a.port,
+        "SELECT COUNT(pts) FROM TABLE(tf_geo_dump("
+        "cursor(SELECT mp FROM dump_mpt))) t(pts,lns,polys,n);", a.db)
+    probe("dump-multipoint-count", r.strip() == "5", r[:40])
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS dump_mpt;", a.db)
     alive("alive-after-all")
 
     print(f"\n{green}/{total} green")

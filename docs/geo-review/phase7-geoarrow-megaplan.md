@@ -127,7 +127,44 @@ Replace `column_to_wkb` + `decode_wkb_host` in
 Effort: ~1-2 sessions. No storage changes. This is T1 — kill the
 double-work, prove the format round-trip.
 
-### G1 — stream-ordered zero-borrow import
+### G1 — stream-ordered zero-borrow import — IMPLEMENTED, partially verified (2026-12-04)
+
+**Live on maraathi `install-cugeo-g1b`.** Stream-ordered import is the
+default; `CUGEO_GEOARROW_BLOCKING=1` selects the G0 blocking path.
+
+**SDK semantics discovered (the plan's assumption needed revising):**
+stream-ordered import returns a *pending* geometry that `index_prepare`,
+`measure_distance_pairs` and `evaluate_region_pairs` REFUSE ("a pending
+geometry needs a stream-ordered consumer"). `geometry_get_info` alone does
+not resolve it. The only accepted consumers are export, retain/release,
+and `geometry_collection_extract_device`. The working chain:
+
+```
+import(stream, borrow) -> collection_extract(family=1|2|3, rows=NULL)
+                        -> get_info -> ops
+```
+
+`collection_extract` accepts pending input and emits a resolved geometry;
+family 1/2/3 with identity row order re-emits every row as stored — a
+stream-ordered passthrough for our homogeneous columns. Buffers are
+borrowed until the producer stream passes post-import work, so
+`GeoArrowUpload` (coords/offsets/validity/failure words) is hoisted into
+`run_*` scope and freed after its final `cuStreamSynchronize`. Failure
+words per stage are downloaded and decoded via
+`stream_failure_status`.
+
+**Verification state:** intersects passed the full matrix through the
+stream chain (poly×poly T/F/T/T, point×poly T/F/T/NULL/NULL,
+linestring×multipoly T/F/T — exact vs oracle). contains/distance currently
+fail with "CUDA submission/launch failed" — reproduced identically on the
+older geoarrow4 binary, i.e. **environmental GPU contention** (four
+processes hold the RTX 4090: production heavydb 1091388, heavydb 2508483,
+the parallel session's v5 instance, a python process — each heavydb
+reserves a large buffer pool). Index/distance ops need larger allocations
+than intersects and lose. Pending: full predicate+distance differential
+and the buffer-lifetime gate once the GPU is quiet.
+
+Original plan below.
 
 Upgrade G0's import to the stream-ordered variant: keep our uploaded
 device buffers alive through the call (`sync_event` after the HtoD,

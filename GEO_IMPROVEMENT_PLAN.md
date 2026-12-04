@@ -839,19 +839,47 @@ non-spatial namespace collisions.
    canonical launcher; AGENTS.md rules section). Loose-type note:
    aliases parse any WKT type (PostGIS errors on type mismatch) —
    permissive by design for now.
-2. **GEOS unary-constructor delegation batch** — ST_MakeValid,
-   ST_Snap, ST_UnaryUnion, ST_LineMerge, ST_Polygonize,
-   ST_LineInterpolatePoint, ST_LineLocatePoint: each follows the
-   existing GeosRuntime.cpp op template; vendored GEOS is **3.11.1**
-   (MakeValid/UnaryUnion/LineMerge/Polygonize/Snap/Interpolate all
-   present in geos_c.h). Design mapped: new GeoOp enum tail values +
-   `translateUnaryGeoConstructor` arms + `Geos_Wkb_double` dispatch
-   arms (unary geo→geo rides the dummy-double path like ConvexHull);
-   ST_Snap rides Geos_Wkb_Wkb; ST_LineInterpolatePoint uses
-   Geos_Wkb_double's real arg2; ST_LineLocatePoint needs a new
-   geo×geo→double entry — deferred.
-3. **ST_Multi + ST_Force2D coercions** — ST_Force2D is a pure arg
-   passthrough (storage is 2D-only). ST_Multi: literal-fold via WKT
-   rewrap/OGR-force before getGeoColumns (POINT→MULTIPOINT physical
-   layouts differ: 1 vs 2 cols — no TI retag); non-literal args get a
-   documented unsupported-error for now; ~70k files combined.
+2. **GEOS unary-constructor delegation batch — DONE, validated
+   (2026-12-04).** Shipped 5 of 7 planned: ST_MakeValid,
+   ST_UnaryUnion, ST_LineMerge, ST_Polygonize ride `Geos_Wkb_double`'s
+   dummy-scalar path like ConvexHull; ST_LineInterpolatePoint rides
+   `Geos_Wkb_double` with the real fraction arg (GEOS normalized
+   interpolation == PostGIS fraction semantics). New GeoOp enum values
+   32-37 + arms in `Geos_Wkb_double`'s if-chain, `codegenGeoUOper`'s
+   ctor block, `codegenGeoBinOper`'s `_double` list, the
+   `op_bypasses_postprocess` switch (critical — `postprocess()` buffers
+   non-polygon results into polygon approximations; LineMerge output
+   must bypass), unary/binary ctor translator dispatch, gdal-transform
+   allow-list, and two parametrized calcite classes
+   (GeoUnary/GeoBinaryConstructorFunction). **Deferred:**
+   ST_Snap — PostGIS signature is 3-arg (input, reference, tolerance),
+   needs a new `Geos_Wkb_Wkb_double` runtime entry (geo×geo→geo with
+   trailing scalar has no existing ABI); ST_LineLocatePoint returns
+   double, needs a geo→double entry. Enum slots reserved.
+   Deviation noted: our ST_Polygonize is scalar (one geometry's
+   linework); PostGIS's is a set-returning aggregate.
+3. **ST_Multi + ST_Force2D coercions — DONE, validated (2026-12-04).**
+   ST_Force2D is a pure arg passthrough arm in translateGeoFunctionArg
+   (storage is 2D-only). ST_Multi: literal-fold via `wrap_wkt_to_multi`
+   string-level WKT rewrap before getGeoColumns — POINT→MULTIPOINT
+   (flat member form), LINE/POLY→multi with body paren-wrap, already-
+   multi and EMPTY passthrough, GEOMETRYCOLLECTION/unsupported →
+   controlled QueryNotSupported; geography subtype args rejected
+   (subtype would silently shift semantics); non-literal args →
+   "not yet supported" (physical layouts differ: POINT 1 phys col vs
+   MULTIPOINT 2 — column multi-ification needs real materialization).
+   Both names routed via the projection router + excluded from
+   use_geo_projections (literal-producing). ~70k files combined.
+
+**Items 2+3 validation**: harness 143/143 (13 new geos-*/f2d-*/multi-*
+probes — bowtie MakeValid area, UnaryUnion self-parity, LineMerge length,
+Polygonize ring->poly area, snap-unregistered controlled error,
+LineInterpolatePoint Equals/ST_X, NULL-literal controlled error, Force2D
+literal+column parity, Multi single->multi/idempotent/column-controlled);
+d15 12/12. Runtime addition beyond the template:
+`coerce_to_declared_type` normalizes GEOS results the columnar WKB
+import can't store — GEOMETRYCOLLECTION->MULTIPOLYGON member extraction
+(Polygonize always returns GC; MakeValid/UnaryUnion can on mixed input)
+and LINESTRING->MULTILINESTRING rewrap (LineMerge on a multi input that
+fully merges). Note: GEOS ST_Polygonize is scalar here (one geometry's
+linework) vs PostGIS's set-returning aggregate.

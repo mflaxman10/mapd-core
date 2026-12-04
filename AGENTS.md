@@ -1232,3 +1232,27 @@ The Arrow-WKB geo stack was split for upstreaming; catalog work stays internal o
   fresh dir for upstream test instances.
 - **`ENCODING COMPRESSED(32)` (geo default) quantizes coords** to int32-in-bounds —
   byte-exact WKB assertions must use `ENCODING NONE`.
+
+## GPU geo Arrow — verified + deploy notes (2026-12-04)
+
+- `select_ipc_arrow` with geo on GPU-resident result sets works via the
+  `GeoTargetValue` return type: `GeoQueryOutputFetchHandler` already stages
+  device→host through `GpuDatumFetcher`/`CudaAllocator` before host decompose —
+  no separate GPU decode path needed. `GeoTargetValuePtr` row entries (host-side
+  varlen datums from the GPU fetcher or lazy fetch) convert via
+  `GeoPtrToTargetValue` in ArrowResultSetConverter.cpp then encode identically.
+- **GPU gtest on a shared card**: `SHARED_MEMORY` transport needs a client-side
+  CUDA context — on a saturated card (multiple instances holding buffer pools)
+  `cuDevicePrimaryCtxRetain` returns CUDA_ERROR_OUT_OF_MEMORY and EVERY
+  `IpcGpu*` test fails identically (pre-existing, not a regression signal).
+  `ExecutorDeviceType::GPU` + `WIRE` transport exercises the same GPU
+  fetch path without any client CUDA context — used by `GeoWkbGpu`.
+- Server `--gpu-buffer-mem-bytes` caps the pool reservation — needed on
+  multi-tenant GPU hosts (default reserves ~90% of VRAM).
+- Bare-binary deploy on a GPU host needs more than `bin/`: also
+  `QueryEngine/{*.bc,ExtensionFunctions.ast,cuda_mapd_rt.fatbin,CudaTableFunctions.a}`
+  and `Catalog/SystemDashboards/` — missing pieces fail loudly at boot
+  ("GPU runtime library not found", "Dashboard file does not exist").
+- Verified end-to-end on maraathi: CUDA build of pr/arrow-wkb-geo
+  (~/build-pr-cuda on smoke, deps image has nvcc 12.9), instance on
+  port 4674, GeoWkbGpu + GeoWkbAllTypes + GeoWkbBinaryLoadAllTypes all green.

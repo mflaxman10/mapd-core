@@ -549,24 +549,36 @@ joins) sees consistent columns.
   run a query whose plan uses bounds (bbox-intersect hash join or
   ST_XMin/Max fragment pruning) and verify no stale-bounds mis-answer.
 
-### Milestones
+### Milestones — implementation status (2026-12-04, `bcf4492c7` on `feat/geo-update`)
 
-- **U0** — remove the `is_geometry` throw; probe `UPDATE ... SET pt1 =
-  'POINT(...)'` end-to-end. Expected outcomes: works (converters do
-  everything), throws deeper (localize next seam), or wrong result
-  (bounds/parts).
-- **U1** — all six geo types × literal SET + filtered WHERE, asserting
-  ST_X/ST_Y/ST_Area/ST_Intersects answers post-update.
-- **U2** — bounds-consistency check via a bbox-path query post-update.
-- **U3** — non-literal SET sources: other physical column, computed
-  geometry, temp column — only if the GeoTargetValue seam allows;
-  otherwise document boundary.
-- **U4** — NULL update, multi-column SET, multi-fragment table;
-  regression `Select.Geo*`, `Update.*`.
+- **U0 — DONE.** Removing the guard surfaced two real bugs underneath:
+  1. `updateColumns` geo part-skip was off by one for POLYGON (`+4`) and
+     MULTIPOLYGON (`+5`): correct part counts are 3 and 4 respectively
+     (coords, ring_sizes, poly_rings?, bounds). The overshoot skipped
+     the deleted-column chunk → null `deletedChunk` → SEGV in
+     `UpdelRoll::addDirtyChunk`. Fixed counts + added `CHECK(deletedChunk)`.
+  2. `executeUpdate` compiles with `hoist_literals=false` (dict-string
+     interference), and folded geo literals arrive as array `Constant`s
+     that `codegenConstant`'s raw switch cannot emit (`CHECK(false)` on
+     kARRAY). Non-hoisted array constants now codegen through the
+     `ArrayExpr` path (GEOINT flag stripped — elements are already
+     compressed). Both literal forms behave as documented:
+     `ST_GeomFromText(...)` works; a bare `'POINT(...)'` string literal
+     casts to generic `kGEOMETRY` and still throws in
+     `Constant::do_cast`/`StringToDatum` (upstream-bounded, not
+     update-specific).
+- **U1 — partial:** POINT + POLYGON verified end-to-end (ST_X match and
+  ST_Area = 100 on an updated 10x10 polygon, meaning coords/ring_sizes/
+  bounds all consistent). Remaining four types untested — cheap to add.
+- **U2 — open:** bounds-consistency via bbox-path query post-update not
+  yet exercised.
+- **U3/U4 — open:** non-literal SET sources, NULL update, multi-column
+  SET, multi-fragment.
 
-### Commit strategy
+### Commit strategy — executed
 
-Separate branch `feat/geo-update` off `feat/geo-temp-intermediates`
-(or master if the PR is merged by then); keep the test coverage inside
-`GeoIntermediateResults` vs a new `Update.Geo*` block — decide by
-fixture needs (Update tests use a different harness).
+`feat/geo-update` branched off `feat/geo-temp-intermediates` tip
+(`ee0437772`); coverage lives in `GeoIntermediateResults` (same
+`geo_insert2` fixture). Single commit `bcf4492c7` lands the guard
+removal, the two fixes, and the assertions. 41/41
+`Select.Geo*:Joins_*:UnionAll*` + 31/31 `Update.*` green.

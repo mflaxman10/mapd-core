@@ -444,7 +444,7 @@ how geo joins over temp columns actually behave:
   `9978dd59e` (lazy bounds synthesis for temp-geo bbox hash builds) +
   `4560eb946` (GPU upload path for synthesized bounds).
 - **Upstream PR: heavyai/heavydb#968** (`pr/geo-temp-intermediates` on
-  `mflaxman10/mapd-core`, 7 commits on top of `5867ddd21`).
+  `mflaxman10/mapd-core`, 8 commits on top of `5867ddd21`).
 
 ## UNION ALL over temp geo — DONE (`67a422a23`, 2026-12-04)
 
@@ -482,4 +482,10 @@ pre-existing expected-error case, unchanged).
   physical and temp columns identically. Asserted as parity (both
   throw), not a temp-specific gap. Per plan M5 was explicitly lowest
   value and may stay unsupported — the guard makes that safe.
-- 41/41 regression green; PR #968 at 7 commits.
+- **UPDATE of a geo column is uniformly unsupported upstream** —
+  `RelUpdate` (RelAlgDag.h:2847) throws `UPDATE of a geo column is
+  unsupported` at plan time on `is_geometry()` SET targets, physical
+  and temp identically (`ee04377724` adds the assertion). Updating
+  non-geo columns in geo-containing tables is unaffected — UpdelStorage
+  already skips the physical geo-part chunks during sibling updates.
+- 41/41 regression green; PR #968 at 8 commits.

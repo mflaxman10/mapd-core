@@ -153,16 +153,19 @@ borrowed until the producer stream passes post-import work, so
 words per stage are downloaded and decoded via
 `stream_failure_status`.
 
-**Verification state:** intersects passed the full matrix through the
-stream chain (poly×poly T/F/T/T, point×poly T/F/T/NULL/NULL,
-linestring×multipoly T/F/T — exact vs oracle). contains/distance currently
-fail with "CUDA submission/launch failed" — reproduced identically on the
-older geoarrow4 binary, i.e. **environmental GPU contention** (four
-processes hold the RTX 4090: production heavydb 1091388, heavydb 2508483,
-the parallel session's v5 instance, a python process — each heavydb
-reserves a large buffer pool). Index/distance ops need larger allocations
-than intersects and lose. Pending: full predicate+distance differential
-and the buffer-lifetime gate once the GPU is quiet.
+**Verification state: COMPLETE.** All ops verified through the stream
+chain — intersects/contains/within/covers/coveredby/touches/disjoint +
+distance + dwithin, exact vs oracle across all fixtures; WKB A/B byte-
+identical; buffer-lifetime test green (16384-row columns + 65536-row
+cross cursor, exact fractional counts).
+
+**Operational trap found:** "CUDA submission/launch failed" /
+"distance pair launch failed" (status CUGEO_GEOMETRY_CUDA_CAPACITY) was
+NOT a code bug — on a shared GPU, heavydb's default buffer-pool
+reservation starves the SDK's allocations. The test instance must launch
+with `--gpu-buffer-mem-bytes 536870912` (512MB) when other heavydb
+instances hold the card. Reproduced identically on the older geoarrow4
+binary, proving environmental.
 
 Original plan below.
 

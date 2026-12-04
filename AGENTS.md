@@ -252,6 +252,20 @@ separators; heavysql splits input on newlines not semicolons.
   registration is pre-existing and benign for int64/double UDFs but indicates
   the signature parser's type vocabulary is narrow.
 
+## cuGeo bridge GPU contention trap (2026-12-04)
+
+- Multiple heavydb processes on one GPU starve the cuGeo SDK: each
+  heavydb reserves a large default GPU buffer pool, leaving too little
+  for `index_prepare`/distance-kernel allocations → ops fail with
+  status `CUGEO_GEOMETRY_CUDA_CAPACITY` ("fragment CUDA submission
+  failed" / "distance pair launch failed") that looks like a code bug.
+  Fix: launch the cugeo test instance with
+  `--gpu-buffer-mem-bytes 536870912` (512MB is plenty for TF tests) —
+  frees ~all of its reservation for SDK use.
+- When investigating "fix not working" on maraathi, enumerate GPU
+  holders FIRST: `fuser -v /dev/nvidia*`. Parallel sessions launch
+  install-cugeo-vN instances that grab the card.
+
 ## Smoke-host operational traps (each cost a cycle or more)
 
 - **ssh process survival**: `nohup cmd &` inside an ssh one-liner still dies

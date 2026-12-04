@@ -489,3 +489,84 @@ pre-existing expected-error case, unchanged).
   non-geo columns in geo-containing tables is unaffected — UpdelStorage
   already skips the physical geo-part chunks during sibling updates.
 - 41/41 regression green; PR #968 at 8 commits.
+
+## Feature: functional UPDATE of geometry columns — implementation plan (2026-12-04)
+
+Goal: `UPDATE t SET geo_col = <geo expr>` produces correct physical
+storage — all encoding parts (coords, sizes arrays) AND a recomputed
+DOUBLE[4] bounds — so every downstream path (reads, bbox pruning, hash
+joins) sees consistent columns.
+
+### Survey verdict: the machinery already exists; only the gate blocks it
+
+- **Plan-level gate (the throw):** `RelUpdate::
+  applyUpdateModificationsToInputNode` → varlen_scan_visitor at
+  `RelAlgDag.h:2847` throws on `is_geometry()` SET targets. Also check
+  whether `column_desc->columnType.is_varlen()` returns true for
+  geometry TIs — the update MUST take the varlen (delete+insert via
+  insertData) path; if geometry isn't varlen here, force
+  `varlen_update_required` for geo targets.
+- **Converters — DONE upstream:** `TargetValueConvertersImpl.h` has all
+  six: `GeoPointValueConverter` (logical+coords, GEOINT compression via
+  `Geospatial::compress_coords`), `GeoMultiPointValueConverter`,
+  `GeoLinestringValueConverter`, `GeoMultiLinestringValueConverter`,
+  `GeoPolygonValueConverter` (+ring_sizes+bounds),
+  `GeoMultiPolygonValueConverter` (+ring_sizes+poly_rings+bounds).
+  Bounds are recomputed via `compute_bounds_of_coords` — NOT carried
+  over, which is exactly the invariant we need. NULL rows handled.
+  All six are registered in `TargetValueConverterFactory::create`.
+- **Chunk navigation — DONE:** `UpdelStorage::updateColumns` skips the
+  geo target's physical-part chunks (`indexOfChunk += 1..5` per type)
+  so they don't get carry-forward chunk converters — the geo
+  converter's InsertData covers them.
+- **Row source:** `UpdateLogForFragment` already sets
+  `GeoReturnType::GeoTargetValue`, so update rows arrive as
+  `Geo{Point,LineString,Poly,MultiPoly}TargetValue` variants matching
+  the converters' `checked_get`s.
+- **Write path:** varlen updates are delete+insert — converted columns
+  feed `InsertData` keyed by columnId (logical + each part column id
+  resolved via `columnId + 1..N` catalog lookups in the converter
+  ctors), then standard insert encoding writes all parts.
+
+### Open questions / risk surface
+
+- **SET-value expression forms:** `SET pt1 = 'POINT(7 7)'` (WKT literal
+  — binds as what? cast/geo literal/ctor?), `SET pt1 = other_geo_col`
+  (physical colvar → GeoTargetValue fine), `SET pt1 = temp_geo_col` /
+  `SET pt1 = ST_GeomFromText(...)` — computed/temp geo arrives as
+  flatbuffer; does `ResultSet::getRowAt` with `GeoTargetValue` decode
+  flatbuffer items into the struct-of-vectors form? If not, that's the
+  one real missing seam (flatbuffer → GeoTargetValue decode, or
+  require an explicit `ST_GeomFromText(ST_AsText(...))`-style bridge).
+- **`is_varlen()` for geometry TIs:** if false, the update takes the
+  fixed-size in-place path which cannot carry geo; must be routed to
+  the varlen path.
+- **Multi-column SET mixing geo + non-geo targets**, multi-fragment
+  tables, shard-key adjacency (geo can be a non-shard col; the existing
+  shard-key guard still applies), and NULL assignment
+  (`SET pt1 = NULL` — converter handles NULL GeoTargetValue already).
+- **Bounds staleness check (the real correctness bar):** after UPDATE,
+  run a query whose plan uses bounds (bbox-intersect hash join or
+  ST_XMin/Max fragment pruning) and verify no stale-bounds mis-answer.
+
+### Milestones
+
+- **U0** — remove the `is_geometry` throw; probe `UPDATE ... SET pt1 =
+  'POINT(...)'` end-to-end. Expected outcomes: works (converters do
+  everything), throws deeper (localize next seam), or wrong result
+  (bounds/parts).
+- **U1** — all six geo types × literal SET + filtered WHERE, asserting
+  ST_X/ST_Y/ST_Area/ST_Intersects answers post-update.
+- **U2** — bounds-consistency check via a bbox-path query post-update.
+- **U3** — non-literal SET sources: other physical column, computed
+  geometry, temp column — only if the GeoTargetValue seam allows;
+  otherwise document boundary.
+- **U4** — NULL update, multi-column SET, multi-fragment table;
+  regression `Select.Geo*`, `Update.*`.
+
+### Commit strategy
+
+Separate branch `feat/geo-update` off `feat/geo-temp-intermediates`
+(or master if the PR is merged by then); keep the test coverage inside
+`GeoIntermediateResults` vs a new `Update.Geo*` block — decide by
+fixture needs (Update tests use a different harness).

@@ -186,12 +186,39 @@ Effort: small, purely bridge-internal. T2 — real device zero-copy on the
 input side, with the caveat that today the buffers are built fresh per
 call anyway (the deeper win needs G2).
 
-### G2 — temp intermediates carrying GeoArrow buffers
+### G2 — direct-parts marshal + GeoArrow-carrying intermediates — PARTIAL (marshal half DONE 2026-12-04)
 
-The phase5 D2 discovery applies double here: intermediates already
-materialize geo as adjacent (ptr,size) slot-pairs mirroring the physical
-parts. A **GeoArrow-layout intermediate** — coords buffer + offsets +
-validity as slot columns — would be consumable by:
+**Shipped (bridge side):** `column_to_geoarrow` no longer decodes rows
+through `Geo::*::toCoords()` temp vectors. `geoarrow_row` walks the
+flatbuffer views directly — leaf rows (`GeoNestedArray<Point2D>`:
+LineString/MultiPoint elements, polygon rings) go through `getRawBuffer`
+→ bulk `insert` of the raw f64 span for uncompressed columns or a
+`Geo::decompress_*_coord` loop for GEOINT; nested levels iterate
+`size()`/`getItem(i)` (child counts read straight from flatbuffer sizes —
+no decode). `geometry_is_empty` likewise uses `size()` instead of
+`toCoords()`; only the MultiPolygon EMPTY-sentinel check decodes, and only
+the single candidate ring after `npolys/nrings` shape rejection. Every
+intermediate `std::vector` between physical parts and the Arrow buffers
+is gone — marshal is now flatbuffer-span → Arrow-buffer.
+
+**Verified on GPU** (`install-cugeo-g2b`, 2026-12-04): poly×poly
+intersects T/F/T/T exact, GEOINT-compressed points + all six families
+through the decompress path, all seven predicates exact vs oracle,
+mpoly×poly F/T/NULL exact.
+
+**SDK discovery:** region-pairs evaluation rejects MultiLineString
+entirely — WKB path gets status 5 ("MultiPoint/MultiLineString geometry
+is not executable by this operation"); GeoArrow path reports the same
+rejection as status 1 during structural scan. `GeoMultiLineString`
+removed from all seven region-pairs TF signatures (16 valid TL×TR
+combos each now) — cursors bind-reject cleanly like MultiPoint.
+Distance/dwithin signatures keep it (measure path support unverified).
+
+**Still open (the deeper half):** the original G2 idea — intermediates
+carrying GeoArrow buffers as a *view* over the D2 slot-pair
+materialization — requires executor-layer work below the TF cursor
+interface: `Column<GeoX>` only ever delivers flatbuffer rows, so a true
+zero-marshal feed needs a new column contract for computed geo, as below.
 
 - the cuGeo bridge **without any marshal** (buffers already columnar —
   the T3 state for temp columns),
@@ -272,7 +299,8 @@ Effort: small-medium; independent of G0-G5 ordering.
 |---|---|---|
 | G0 | bridge input = GeoArrow marshal + blocking import | full intersects/distance differential matrix green vs WKB path |
 | G1 | stream-ordered zero-borrow import | same matrix + buffer-lifetime stress |
-| G2 | GeoArrow view for temp intermediates | computed geo → `tf_cugeo_st_intersects` with no marshal |
+| G2a | direct-parts marshal (flatbuffer → Arrow buffers, no temp vectors) | DONE — verified on GPU |
+| G2b | GeoArrow view for temp intermediates | computed geo → `tf_cugeo_st_intersects` with no marshal |
 | G3 | geometry-returning TF via EXPORT_GEOARROW | a real geometry output consumed back as SQL geo |
 | G4 | GeoParquet import → GeoArrow staging | import perf on a real multi-row file vs GDAL loop |
 | G5 | (conditional) physical GeoArrow storage | revisit only after G2+G4 |

@@ -856,6 +856,8 @@ class Connection:
         'datetime64[ns]': 'TIMESTAMP',
         'datetime64[us]': 'TIMESTAMP',
         'date32[day][pyarrow]': 'DATE',
+        'str': 'TEXT',
+        'string': 'TEXT',
     }
 
     _SHAPETYPE_TO_GEO_SQL = {

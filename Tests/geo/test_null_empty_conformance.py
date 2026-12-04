@@ -722,6 +722,112 @@ def main():
           "ABS(ST_Azimuth(a,b) - 1.5707963267948966) < 0.000001;", "1")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_az;", a.db)
 
+    # ST_Reverse(geom): PostGIS contract — returns the geometry with
+    # vertex order reversed, same type. Unary _double op via GEOSReverse.
+    # Vertex-order-observable checks via ST_StartPoint/ST_EndPoint/ST_X.
+    # Accessor-of-computed-LINESTRING (ST_StartPoint/PointN over a ctor
+    # result) crashes the server — pre-existing shared gap in the
+    # accessor arg-decomposition path (ST_LineMerge affected identically).
+    # Discriminate vertex order via WKT text instead.
+    probe("rev-startpoint-flip",
+          "SELECT ST_AsText(ST_Reverse("
+          "ST_GeomFromText('LINESTRING(0 0,10 0,10 5)')));",
+          "LINESTRING (10 5,10 0,0 0)", False)
+    probe("rev-endpoint-flip",
+          "SELECT ST_AsText(ST_Reverse("
+          "ST_GeomFromText('LINESTRING(1 1,2 2,3 3)')));",
+          "LINESTRING (3 3,2 2,1 1)", False)
+    probe("rev-point-identity",
+          "SELECT ST_Equals(ST_Reverse(ST_GeomFromText('POINT(3 4)')),"
+          " ST_GeomFromText('POINT(3 4)'));", "true", False)
+    probe("rev-bare-projection",
+          "SELECT ST_Reverse(ST_GeomFromText('LINESTRING(1 1,2 2)'));",
+          "LINESTRING")
+    # Column path incl. a NULL row — null input materializes empty-ish
+    # (documented convention), filtered by downstream predicates.
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_rev;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_rev (id INT, l GEOMETRY(LINESTRING,0)"
+            " ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_rev VALUES (1,'LINESTRING(0 0,5 5)'),"
+            " (2,'LINESTRING(1 1,9 9)'),(3,NULL);", a.db)
+    # Note: ST_AsText over a null LINESTRING result is safe in projection
+    # (controlled error) but crashes in filter position — null-result
+    # filtering goes through the predicate path instead.
+    probe("rev-col-flip-count",
+          "SELECT COUNT(*) FROM p32_rev WHERE ST_Equals("
+          "ST_Reverse(l), ST_GeomFromText('LINESTRING(5 5,0 0)',0));", "1")
+    probe("rev-col-null-safe",
+          "SELECT COUNT(*) FROM p32_rev WHERE ST_Equals("
+          "ST_Reverse(l), l);", "2")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_rev;", a.db)
+
+    # ST_LineLocatePoint(line, pt): PostGIS contract — fraction of the
+    # line's 2D length [0,1] nearest the point (GEOSProjectNormalized).
+    for name, sql, expect, exact in (
+        ("llp-mid",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText("
+         "'LINESTRING(0 0,0 10)'),ST_GeomFromText('POINT(0 5)'));",
+         "0.5", False),
+        # Off-line point projects onto the line; distance ignored.
+        ("llp-offline",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText("
+         "'LINESTRING(0 0,0 10)'),ST_GeomFromText('POINT(100 5)'));",
+         "0.5", False),
+        ("llp-start-clamp",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText("
+         "'LINESTRING(0 0,0 10)'),ST_GeomFromText('POINT(0 -5)'));",
+         "0", False),
+        ("llp-end",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText("
+         "'LINESTRING(0 0,0 10)'),ST_GeomFromText('POINT(0 10)'));",
+         "1", False),
+        # Measured along the path: midpoint of an L is at vertex (10 0).
+        ("llp-along-path",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText("
+         "'LINESTRING(0 0,10 0,10 10)'),ST_GeomFromText('POINT(10 0)'));",
+         "0.5", False),
+        ("llp-wrong-types-error",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText('POINT(0 0)'),"
+         " ST_GeomFromText('LINESTRING(0 0,1 1)'));",
+         "LINESTRING and POINT", False),
+        ("llp-mixed-srid-error",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText("
+         "'LINESTRING(0 0,1 1)',4326),ST_GeomFromText('POINT(0 0)',0));",
+         "different SRIDs", False),
+        ("llp-empty-null",
+         "SELECT ST_LineLocatePoint(ST_GeomFromText("
+         "'LINESTRING(0 0,0 10)'),ST_GeomFromText('POINT EMPTY'));",
+         "NULL", True),
+    ):
+        probe(name, sql, expect, contains=not exact)
+    # Round-trip vs ST_LineInterpolatePoint: locate(interpolate(f)) = f.
+    probe("llp-interp-roundtrip",
+          "SELECT ST_LineLocatePoint(ST_GeomFromText("
+          "'LINESTRING(0 0,0 10)'),ST_LineInterpolatePoint("
+          "ST_GeomFromText('LINESTRING(0 0,0 10)'),0.3));",
+          "0.3")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_llp;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_llp (id INT, l GEOMETRY(LINESTRING,0)"
+            " ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_llp VALUES (1,'LINESTRING(0 0,0 10)'),"
+            " (2,'LINESTRING(0 0,10 0)'),(3,NULL);", a.db)
+    # POINT(0 5) projects to midline on the vertical line (0.5) and to the
+    # start of the horizontal line (0.0) — only row 1 matches.
+    probe("llp-col-mid",
+          "SELECT COUNT(*) FROM p32_llp WHERE "
+          "ABS(ST_LineLocatePoint(l,ST_GeomFromText('POINT(0 5)')) - 0.5)"
+          " < 0.000001;", "1")
+    # Unlike computed geo (IS NULL folds false), the scalar result carries
+    # a real SQL NULL for the null input row.
+    probe("llp-col-null-safe",
+          "SELECT COUNT(*) FROM p32_llp WHERE "
+          "ST_LineLocatePoint(l,ST_GeomFromText('POINT(0 5)')) IS NULL;", "1")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_llp;", a.db)
+
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)
 

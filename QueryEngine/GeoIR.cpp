@@ -275,7 +275,8 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoUOper(
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kUNARYUNION ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kLINEMERGE ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kPOLYGONIZE ||
-      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kCOLLECTIONEXTRACT) {
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kCOLLECTIONEXTRACT ||
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kREVERSE) {
     func += "_double"s;  // Use same interface as ST_ConcaveHull, with a dummy double
 
     // Insert that dummy double arg
@@ -364,6 +365,8 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoBinOper(
   }
   auto arg1_list = codegenGeoArgs(args1_geo, co);
 
+  const bool is_binary_scalar =
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kLINELOCATEPOINT;
   const bool is_binary_predicate =
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kEQUALS ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kTOUCHES ||
@@ -376,10 +379,13 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoBinOper(
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kINTERSECTION ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kUNION ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kSYMDIFFERENCE ||
-      is_binary_predicate) {
+      is_binary_predicate || is_binary_scalar) {
     func += "_Wkb"s;
     if (is_binary_predicate) {
       func += "_Predicate"s;
+    }
+    if (is_binary_scalar) {
+      func += "_Scalar"s;
     }
     // Prepend arg1 geo SQLType
     arg1_list.insert(
@@ -450,6 +456,11 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoBinOper(
   // Deal with binary geo predicates
   if (is_binary_predicate) {
     return codegenGeosPredicateCall(func, argument_list, co);
+  }
+
+  // geo x geo -> scalar ops (ST_LineLocatePoint fraction)
+  if (is_binary_scalar) {
+    return codegenGeosScalarCall(func, argument_list, co);
   }
 
   auto result_srid = cgen_state_->llInt(geo_expr->get_type_info().get_output_srid());
@@ -644,6 +655,42 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeosPredicateCall(
   cgen_state_->ir_builder_.CreateRet(cgen_state_->llInt(int32_t(ErrorCode::GEOS_OR_H3)));
   cgen_state_->needs_error_check_ = true;
   cgen_state_->ir_builder_.SetInsertPoint(geos_pred_ok_bb);
+  auto res = cgen_state_->ir_builder_.CreateLoad(
+      result->getType()->getPointerElementType(), result);
+  return {res};
+}
+
+// geo x geo -> double scalar ops (ST_LineLocatePoint): same status
+// protocol as the predicate call but the result slot is a double.
+std::vector<llvm::Value*> CodeGenerator::codegenGeosScalarCall(
+    const std::string& func,
+    std::vector<llvm::Value*> argument_list,
+    const CompilationOptions& co) {
+  AUTOMATIC_IR_METADATA(cgen_state_);
+  auto result = cgen_state_->ir_builder_.CreateAlloca(
+      llvm::Type::getDoubleTy(cgen_state_->context_), nullptr, "scalar_result");
+  argument_list.emplace_back(result);
+
+  // Generate call to GEOS wrapper
+  cgen_state_->needs_geos_ = true;
+  auto status_lv = cgen_state_->emitExternalCall(
+      func, llvm::Type::getInt1Ty(cgen_state_->context_), argument_list);
+  // Need to check the status and throw an error if this call has failed.
+  llvm::BasicBlock* geos_scalar_ok_bb{nullptr};
+  llvm::BasicBlock* geos_scalar_fail_bb{nullptr};
+  geos_scalar_ok_bb = llvm::BasicBlock::Create(
+      cgen_state_->context_, "geos_scalar_ok_bb", cgen_state_->current_func_);
+  geos_scalar_fail_bb = llvm::BasicBlock::Create(
+      cgen_state_->context_, "geos_scalar_fail_bb", cgen_state_->current_func_);
+  if (!status_lv) {
+    status_lv = cgen_state_->llBool(false);
+  }
+  cgen_state_->ir_builder_.CreateCondBr(
+      status_lv, geos_scalar_ok_bb, geos_scalar_fail_bb);
+  cgen_state_->ir_builder_.SetInsertPoint(geos_scalar_fail_bb);
+  cgen_state_->ir_builder_.CreateRet(cgen_state_->llInt(int32_t(ErrorCode::GEOS_OR_H3)));
+  cgen_state_->needs_error_check_ = true;
+  cgen_state_->ir_builder_.SetInsertPoint(geos_scalar_ok_bb);
   auto res = cgen_state_->ir_builder_.CreateLoad(
       result->getType()->getPointerElementType(), result);
   return {res};

@@ -2094,9 +2094,18 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateFunction(
                    "ST_Rotate"sv,
                    "ST_SnapToGrid"sv,
                    "ST_Expand"sv,
-                   "ST_LineInterpolatePoint"sv)) {
+                   "ST_LineInterpolatePoint"sv,
+                   "ST_GeometryN"sv)) {
     CHECK_EQ(rex_function->size(), size_t(2));
     SQLTypeInfo ti;
+    return translateBinaryGeoConstructor(rex_function, ti, false);
+  }
+  if (rex_function->getName() == "ST_CollectionExtract"sv) {
+    CHECK(size_t(1) == rex_function->size() || size_t(2) == rex_function->size());
+    SQLTypeInfo ti;
+    if (rex_function->size() == size_t(1)) {
+      return translateUnaryGeoConstructor(rex_function, ti, false);
+    }
     return translateBinaryGeoConstructor(rex_function, ti, false);
   }
   if (func_resolve(rex_function->getName(), "ST_Translate"sv, "ST_Scale"sv)) {

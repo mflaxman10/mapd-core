@@ -570,6 +570,95 @@ def main():
           "SELECT ST_Multi(pt) FROM p32_f2d;", "not yet supported")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_f2d;", a.db)
 
+    # Collection accessors: ST_GeometryN (1-based member extract, NULL on
+    # out-of-range) and ST_CollectionExtract (typed member gather into the
+    # matching multi, 1-arg default polygon). GEOS GetGeometryN returns the
+    # input itself at index 0 for non-collections, matching PostGIS.
+    for name, sql, expect in (
+        ("geon-mpoint-first",
+         "SELECT ST_Equals(ST_GeometryN(ST_GeomFromText("
+         "'MULTIPOINT(1 1,5 5)'),1), ST_GeomFromText('POINT(1 1)'));",
+         "true"),
+        ("geon-mpoly-second-area",
+         "SELECT ST_Area(ST_GeometryN(ST_GeomFromText("
+         "'MULTIPOLYGON(((0 0,4 0,4 4,0 4,0 0)),"
+         "((10 10,12 10,12 12,10 12,10 10)))'),2));", "4"),
+        ("geon-single-self",
+         "SELECT ST_Equals(ST_GeometryN(ST_GeomFromText('POINT(7 7)'),1),"
+         " ST_GeomFromText('POINT(7 7)'));", "true"),
+        # Out-of-range surfaces as a controlled query error (PostGIS NULL
+        # is unrepresentable: computed geo can't carry null, and POINT
+        # EMPTY is rejected by result materialization).
+        ("geon-outofrange-error",
+         "SELECT ST_GeometryN(ST_GeomFromText('MULTIPOINT(1 1)'),5);",
+         "GEOS or H3 error"),
+        ("geon-zero-error",
+         "SELECT ST_GeometryN(ST_GeomFromText('MULTIPOINT(1 1)'),0);",
+         "GEOS or H3 error"),
+        # Extraction: matching multi passes through, single wraps,
+        # mismatch yields the empty multi (no members -> GeometryN NULL).
+        ("colex-multi-passthrough",
+         "SELECT ST_Equals(ST_CollectionExtract(ST_GeomFromText("
+         "'MULTIPOINT(1 1,5 5)'),1),"
+         " ST_GeomFromText('MULTIPOINT(1 1,5 5)'));", "true"),
+        ("colex-single-wrap",
+         "SELECT ST_Equals(ST_CollectionExtract(ST_GeomFromText("
+         "'LINESTRING(0 0,10 10)'),2),"
+         " ST_GeomFromText('MULTILINESTRING((0 0,10 10))'));", "true"),
+        # Mismatch yields an empty multi; IsEmpty is the observable
+        # (NumGeometries only accepts geo columns).
+        ("colex-mismatch-empty",
+         "SELECT ST_IsEmpty(ST_CollectionExtract("
+         "ST_GeomFromText('MULTIPOINT(1 1)'),3));", "true"),
+        # 1-arg form defaults to polygon extract.
+        ("colex-default-polygon",
+         "SELECT ST_Area(ST_CollectionExtract("
+         "ST_GeomFromText('POLYGON((0 0,4 0,4 4,0 4,0 0))')));", "16"),
+    ):
+        probe(name, sql, expect)
+    # Column path: MULTIPOINT member extraction through a predicate.
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_geon;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_geon (id INT, mp GEOMETRY(MULTIPOINT,0)"
+            " ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_geon VALUES (1,'MULTIPOINT(1 1,20 20)'),"
+            " (2,'MULTIPOINT(3 3)'),(3,NULL);", a.db)
+    probe("geon-col-first-member",
+          "SELECT COUNT(*) FROM p32_geon WHERE ST_Equals("
+          "ST_GeometryN(mp,1), ST_GeomFromText('POINT(1 1)',0));", "1")
+    # Out-of-range on a column row raises a query error for the whole
+    # query — PostGIS would return NULL for that row and filter it, but
+    # computed geo can't carry NULL (documented divergence).
+    probe("geon-col-outofrange-error",
+          "SELECT COUNT(*) FROM p32_geon WHERE ST_Equals("
+          "ST_GeometryN(mp,2), ST_GeomFromText('POINT(20 20)',0));",
+          "GEOS or H3 error")
+    # IS NULL over computed geo constant-folds false (documented engine
+    # contract) — even the NULL-input row yields no match.
+    probe("geon-col-isnull-folds-false",
+          "SELECT COUNT(*) FROM p32_geon WHERE ST_GeometryN(mp,1)"
+          " IS NULL;", "0")
+    # Bare projection of _double-ABI point/polygon results: fromWkb
+    # honors the declared type (previously forced a polygon stand-in).
+    probe("geon-projection-point",
+          "SELECT ST_GeometryN(ST_GeomFromText('MULTIPOINT(1 1,5 5)'),1);",
+          "POINT (1 1)")
+    probe("geon-projection-poly",
+          "SELECT ST_GeometryN(ST_GeomFromText('MULTIPOLYGON("
+          "((0 0,4 0,4 4,0 4,0 0)),((10 10,12 10,12 12,10 12,10 10)))'),1);",
+          "POLYGON")
+    probe("lineinterp-projection-point",
+          "SELECT ST_LineInterpolatePoint(ST_GeomFromText("
+          "'LINESTRING(0 0,10 10)'),0.5);", "POINT (5 5)")
+    probe("colex-projection-multi",
+          "SELECT ST_CollectionExtract(ST_GeomFromText("
+          "'MULTIPOINT(1 1,5 5)'),1);", "MULTIPOINT")
+    probe("colex-col-wrap",
+          "SELECT COUNT(*) FROM p32_geon WHERE ST_Equals("
+          "ST_CollectionExtract(mp,1), mp);", "2")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_geon;", a.db)
+
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)
 

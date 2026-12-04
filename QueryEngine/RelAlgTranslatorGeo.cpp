@@ -1224,9 +1224,18 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                             "ST_Rotate"sv,
                             "ST_SnapToGrid"sv,
                             "ST_Expand"sv,
-                            "ST_LineInterpolatePoint"sv)) {
+                            "ST_LineInterpolatePoint"sv,
+                            "ST_GeometryN"sv)) {
       CHECK_EQ(size_t(2), rex_function->size());
       // What geo type will the constructor return? Could be anything.
+      return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
+    } else if (rex_function->getName() == "ST_CollectionExtract"sv) {
+      CHECK(size_t(1) == rex_function->size() || size_t(2) == rex_function->size());
+      // 1-arg form defaults to polygon extract (PostGIS) via the unary
+      // ctor path; 2-arg takes the explicit member-type scalar.
+      if (rex_function->size() == size_t(1)) {
+        return {translateUnaryGeoConstructor(rex_function, arg_ti, with_bounds)};
+      }
       return {translateBinaryGeoConstructor(rex_function, arg_ti, with_bounds)};
     } else if (func_resolve(rex_function->getName(),
                             "ST_Translate"sv,
@@ -1371,7 +1380,9 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoProjection(
                                       "ST_UnaryUnion"sv,
                                       "ST_LineMerge"sv,
                                       "ST_Polygonize"sv,
-                                      "ST_LineInterpolatePoint"sv)) {
+                                      "ST_LineInterpolatePoint"sv,
+                                      "ST_GeometryN"sv,
+                                      "ST_CollectionExtract"sv)) {
       // Allow projection of gdal-transformed geos outputs
       allow_gdal_transform = true;
     }
@@ -1459,6 +1470,10 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
     op = Geospatial::GeoBase::GeoOp::kAFFINE;
   } else if (rex_function->getName() == "ST_LineInterpolatePoint"sv) {
     op = Geospatial::GeoBase::GeoOp::kLINEINTERPOLATEPOINT;
+  } else if (rex_function->getName() == "ST_GeometryN"sv) {
+    op = Geospatial::GeoBase::GeoOp::kGEOMETRYN;
+  } else if (rex_function->getName() == "ST_CollectionExtract"sv) {
+    op = Geospatial::GeoBase::GeoOp::kCOLLECTIONEXTRACT;
   }
 
   Analyzer::ExpressionPtrVector geoargs0{};
@@ -1481,7 +1496,9 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                    "ST_Translate"sv,
                    "ST_Scale"sv,
                    "ST_Affine"sv,
-                   "ST_LineInterpolatePoint"sv)) {
+                   "ST_LineInterpolatePoint"sv,
+                   "ST_GeometryN"sv,
+                   "ST_CollectionExtract"sv)) {
     // First arg: geometry
     geoargs0 = translateGeoFunctionArg(rex_function->getOperand(0),
                                        arg0_ti,
@@ -1522,7 +1539,9 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                             "ST_Translate"sv,
                             "ST_Scale"sv,
                             "ST_Affine"sv,
-                            "ST_LineInterpolatePoint"sv)) {
+                            "ST_LineInterpolatePoint"sv,
+                            "ST_GeometryN"sv,
+                            "ST_CollectionExtract"sv)) {
     // Trailing args: double scalars. Most ops take one; ST_Translate/ST_Scale
     // take two (x,y). All are packed into geoargs1 — codegenGeoArgs emits
     // them as consecutive doubles matching the runtime ABI.
@@ -1541,9 +1560,11 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
   // Build the typeinfo of the constructed geometry. Output type fidelity
   // (batch-5): affine/grid/simplify ops preserve the input type exactly;
   // InteriorRingN yields LINESTRING. Exception: POINT inputs stay
-  // MULTIPOLYGON-declared because fromWkb still polygon-ifies point results
-  // (the static-type system's degenerate-result accommodation). Set ops and
-  // the buffer family keep MULTIPOLYGON — their output type is input-dependent.
+  // MULTIPOLYGON-declared for type stability (a degenerate-result
+  // accommodation; fromWkb honors declared non-polygon types but the
+  // static-type system's declared-vs-actual contract is kept simple here).
+  // Set ops and the buffer family keep MULTIPOLYGON — their output type is
+  // input-dependent.
   SQLTypeInfo arg_ti = arg0_ti;
   arg_ti.set_type(kMULTIPOLYGON);
   if (func_resolve(rex_function->getName(),
@@ -1560,6 +1581,43 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
     }
   } else if (func_resolve(rex_function->getName(), "ST_InteriorRingN"sv)) {
     arg_ti.set_type(kLINESTRING);
+  } else if (func_resolve(rex_function->getName(), "ST_GeometryN"sv)) {
+    // Member type follows the input's multi family; single inputs return
+    // themselves (n=1) so the input type holds there too. GeometryN is
+    // postprocess-bypassed, so honest POINT results are declared as such.
+    if (arg0_ti.get_type() == kMULTIPOINT) {
+      arg_ti.set_type(kPOINT);
+    } else if (arg0_ti.get_type() == kMULTILINESTRING) {
+      arg_ti.set_type(kLINESTRING);
+    } else if (arg0_ti.get_type() == kMULTIPOLYGON) {
+      arg_ti.set_type(kPOLYGON);
+    } else {
+      arg_ti.set_type(arg0_ti.get_type());
+    }
+  } else if (func_resolve(rex_function->getName(), "ST_CollectionExtract"sv)) {
+    // Requested member type -> output multi family. The type scalar is a
+    // literal in virtually all real usage; non-literal defaults to the
+    // PostGIS 1-arg polygon form's declaration.
+    int32_t member_type = 3;
+    if (const auto rex_literal =
+            dynamic_cast<const RexLiteral*>(rex_function->getOperand(1))) {
+      const auto e = translateLiteral(rex_literal);
+      auto ce = std::dynamic_pointer_cast<Analyzer::Constant>(e);
+      if (ce) {
+        if (e->get_type_info().get_type() == kINT) {
+          member_type = ce->get_constval().intval;
+        } else if (e->get_type_info().get_type() == kSMALLINT) {
+          member_type = ce->get_constval().smallintval;
+        } else if (e->get_type_info().get_type() == kTINYINT) {
+          member_type = ce->get_constval().tinyintval;
+        }
+      }
+    }
+    if (member_type == 1) {
+      arg_ti.set_type(kMULTIPOINT);
+    } else if (member_type == 2) {
+      arg_ti.set_type(kMULTILINESTRING);
+    }
   } else if (func_resolve(rex_function->getName(), "ST_LineInterpolatePoint"sv)) {
     arg_ti.set_type(kPOINT);
   }
@@ -1706,6 +1764,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoConstructor(
     op = Geospatial::GeoBase::GeoOp::kLINEMERGE;
   } else if (rex_function->getName() == "ST_Polygonize"sv) {
     op = Geospatial::GeoBase::GeoOp::kPOLYGONIZE;
+  } else if (rex_function->getName() == "ST_CollectionExtract"sv) {
+    op = Geospatial::GeoBase::GeoOp::kCOLLECTIONEXTRACT;
   }
 
   Analyzer::ExpressionPtrVector geoargs0{};
@@ -1719,7 +1779,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateUnaryGeoConstructor(
                    "ST_MakeValid"sv,
                    "ST_UnaryUnion"sv,
                    "ST_LineMerge"sv,
-                   "ST_Polygonize"sv)) {
+                   "ST_Polygonize"sv,
+                   "ST_CollectionExtract"sv)) {
     // First arg: geometry
     geoargs0 = translateGeoFunctionArg(rex_function->getOperand(0),
                                        arg0_ti,

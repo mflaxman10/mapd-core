@@ -274,7 +274,8 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoUOper(
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kMAKEVALID ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kUNARYUNION ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kLINEMERGE ||
-      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kPOLYGONIZE) {
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kPOLYGONIZE ||
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kCOLLECTIONEXTRACT) {
     func += "_double"s;  // Use same interface as ST_ConcaveHull, with a dummy double
 
     // Insert that dummy double arg
@@ -409,7 +410,10 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoBinOper(
              geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kSNAPTOGRID ||
              geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kEXPAND ||
              geo_expr->getOp() ==
-                 Geospatial::GeoBase::GeoOp::kLINEINTERPOLATEPOINT) {
+                 Geospatial::GeoBase::GeoOp::kLINEINTERPOLATEPOINT ||
+             geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kGEOMETRYN ||
+             geo_expr->getOp() ==
+                 Geospatial::GeoBase::GeoOp::kCOLLECTIONEXTRACT) {
     // Extra argument in this case is double
     func += "_double"s;
   } else if (geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kTRANSLATE ||
@@ -715,6 +719,12 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoConstructorCall(
   }
   if (result_srid) {
     argument_list.emplace_back(result_srid);
+  }
+  if (func.rfind("Geos_", 0) == 0) {
+    // Geos_* wrappers carry a trailing declared-output-type arg so fromWkb
+    // can emit honest columns for non-polygon declared outputs (e.g.
+    // POINT-declared member accessors) instead of the polygon stand-in.
+    argument_list.emplace_back(cgen_state_->llInt(static_cast<int>(output_type)));
   }
 
   // Generate call to GEOS or H3 wrapper

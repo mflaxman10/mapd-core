@@ -182,7 +182,8 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_Wkb(
     int32_t** result_meta2,
     int64_t* result_meta2_size,
     // TODO: add support for output compression
-    int32_t result_srid_out) {
+    int32_t result_srid_out,
+    int32_t declared_type) {
 #ifndef __CUDACC__
   // Get the result geo
   // What if intersection is not a POLYGON? POINT? LINESTRING, MULTIPOLYGON?
@@ -281,7 +282,8 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_Wkb(
                            result_meta2_size,
                            /* result_srid_in = */ arg1_srid_out,
                            result_srid_out,
-                           best_planar_srid_ptr);
+                           best_planar_srid_ptr,
+                           declared_type);
         }
         GEOSGeom_destroy_r(context, g);
       }
@@ -583,6 +585,53 @@ GEOSGeometry* coerce_to_declared_type(GEOSContextHandle_t context,
   return wrapped;
 }
 
+// ST_CollectionExtract(geom, type): gather members of the requested type
+// (1=POINT, 2=LINESTRING, 3=POLYGON) into the matching multi collection;
+// type 0 is the unary-form sentinel (arg2's dummy-double slot) mapping to
+// PostGIS's 1-arg default of 3. Single matching input wraps into a
+// multi-of-1; non-matching input/members yield the empty multi.
+GEOSGeometry* extract_collection_members(GEOSContextHandle_t context,
+                                       GEOSGeometry* g1,
+                                       const int type) {
+  int member_tid, multi_tid;
+  switch (type) {
+    case 0:  // unary-arity form: dummy scalar slot, default is polygon
+    case 3:
+      member_tid = GEOS_POLYGON;
+      multi_tid = GEOS_MULTIPOLYGON;
+      break;
+    case 1:
+      member_tid = GEOS_POINT;
+      multi_tid = GEOS_MULTIPOINT;
+      break;
+    case 2:
+      member_tid = GEOS_LINESTRING;
+      multi_tid = GEOS_MULTILINESTRING;
+      break;
+    default:
+      return nullptr;
+  }
+  const auto tid = GEOSGeomTypeId_r(context, g1);
+  if (tid == multi_tid) {
+    return GEOSGeom_clone_r(context, g1);
+  }
+  std::vector<GEOSGeometry*> members;
+  if (tid == member_tid) {
+    members.push_back(GEOSGeom_clone_r(context, g1));
+  } else if (tid == GEOS_MULTIPOINT || tid == GEOS_MULTILINESTRING ||
+             tid == GEOS_MULTIPOLYGON || tid == GEOS_GEOMETRYCOLLECTION) {
+    const auto n = GEOSGetNumGeometries_r(context, g1);
+    for (int i = 0; i < n; i++) {
+      const auto* sub = GEOSGetGeometryN_r(context, g1, i);
+      if (sub && GEOSGeomTypeId_r(context, sub) == member_tid) {
+        members.push_back(GEOSGeom_clone_r(context, sub));
+      }
+    }
+  }
+  return GEOSGeom_createCollection_r(
+      context, multi_tid, members.data(), members.size());
+}
+
 // ops that preserve the input geometry type (affine transforms, snap) — or
 // yield non-polygon types by design (boundary, rings) — must not pass through
 // postprocess(), which buffers non-polygon results into polygon approximations
@@ -602,6 +651,8 @@ bool op_bypasses_postprocess(const int op) {
     case GeoBase::GeoOp::kUNARYUNION:
     case GeoBase::GeoOp::kLINEMERGE:
     case GeoBase::GeoOp::kPOLYGONIZE:
+    case GeoBase::GeoOp::kGEOMETRYN:
+    case GeoBase::GeoOp::kCOLLECTIONEXTRACT:
       return true;
     default:
       return false;
@@ -670,16 +721,37 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
     int32_t** result_meta2,
     int64_t* result_meta2_size,
     // TODO: add support for output compression
-    int32_t result_srid_out) {
+    int32_t result_srid_out,
+    int32_t declared_type) {
 #ifndef __CUDACC__
   if (is_null_geo_input(arg1_type, arg1_coords, arg1_coords_size, arg1_ic)) {
-    set_null_geo_result(result_type,
-                        result_coords,
-                        result_coords_size,
-                        result_meta1,
-                        result_meta1_size,
-                        result_meta2,
-                        result_meta2_size);
+    if (declared_type == static_cast<int>(kPOINT)) {
+      // POINT coords are a fixed-size column: the native null encoding is
+      // the sentinel coord pair, not a null pointer — consumers (accessors
+      // like ST_X, predicates via is_null_geo_input) load coords eagerly
+      // and would dereference a null pointer.
+      auto* buf = static_cast<double*>(malloc(2 * sizeof(double)));
+      if (!buf) {
+        return false;
+      }
+      buf[0] = NULL_ARRAY_DOUBLE;
+      buf[1] = NULL_DOUBLE;
+      *result_type = static_cast<int>(kPOINT);
+      *result_coords = reinterpret_cast<int8_t*>(buf);
+      *result_coords_size = 2 * sizeof(double);
+      *result_meta1 = nullptr;
+      *result_meta1_size = 0;
+      *result_meta2 = nullptr;
+      *result_meta2_size = 0;
+    } else {
+      set_null_geo_result(result_type,
+                          result_coords,
+                          result_coords_size,
+                          result_meta1,
+                          result_meta1_size,
+                          result_meta2,
+                          result_meta2_size);
+    }
     return true;
   }
   int32_t best_planar_srid;
@@ -776,6 +848,31 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
                GeoBase::GeoOp::kLINEINTERPOLATEPOINT) {
       // PostGIS fraction semantics == GEOS normalized distance
       g = GEOSInterpolateNormalized_r(context, g1, arg2);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kGEOMETRYN) {
+      // 1-based member index (PostGIS). Singles return themselves at n=1 —
+      // handled explicitly because GEOSGetGeometryN only indexes real
+      // collections (ids >= GEOS_MULTIPOINT). PostGIS returns NULL on an
+      // out-of-range index, but neither a SQL NULL nor an EMPTY member can
+      // pass result materialization (POINT EMPTY is rejected by the WKB
+      // import) — the miss leaves g null and surfaces as a query error.
+      const auto n = static_cast<int>(arg2);
+      if (n >= 1) {
+        if (GEOSGeomTypeId_r(context, g1) < GEOS_MULTIPOINT) {
+          if (n == 1) {
+            g = GEOSGeom_clone_r(context, g1);
+          }
+        } else if (n <= GEOSGetNumGeometries_r(context, g1)) {
+          // Bound-checked explicitly: GEOSGetGeometryN has UB (segfault)
+          // on out-of-range indices rather than returning null.
+          const auto* sub = GEOSGetGeometryN_r(context, g1, n - 1);
+          if (sub) {
+            g = GEOSGeom_clone_r(context, sub);
+          }
+        }
+      }
+    } else if (static_cast<GeoBase::GeoOp>(op) ==
+               GeoBase::GeoOp::kCOLLECTIONEXTRACT) {
+      g = extract_collection_members(context, g1, static_cast<int>(arg2));
     }
     // postprocess() buffers any non-POINT/POLYGON/MULTIPOLYGON result into a
     // polygon approximation — correct for constructors declared
@@ -801,7 +898,8 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
                          result_meta2_size,
                          /* result_srid_in = */ arg1_srid_out,
                          result_srid_out,
-                         best_planar_srid_ptr);
+                         best_planar_srid_ptr,
+                         declared_type);
       }
       GEOSGeom_destroy_r(context, g);
     }
@@ -835,7 +933,8 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double_double(
     int64_t* result_meta1_size,
     int32_t** result_meta2,
     int64_t* result_meta2_size,
-    int32_t result_srid_out) {
+    int32_t result_srid_out,
+    int32_t declared_type) {
 #ifndef __CUDACC__
   if (is_null_geo_input(arg1_type, arg1_coords, arg1_coords_size, arg1_ic)) {
     set_null_geo_result(result_type,
@@ -896,7 +995,8 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double_double(
                          result_meta2_size,
                          /* result_srid_in = */ arg1_srid_out,
                          result_srid_out,
-                         nullptr);
+                         nullptr,
+                         declared_type);
       }
       GEOSGeom_destroy_r(context, g);
     }
@@ -934,7 +1034,8 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_affine(
     int64_t* result_meta1_size,
     int32_t** result_meta2,
     int64_t* result_meta2_size,
-    int32_t result_srid_out) {
+    int32_t result_srid_out,
+    int32_t declared_type) {
 #ifndef __CUDACC__
   if (is_null_geo_input(arg1_type, arg1_coords, arg1_coords_size, arg1_ic)) {
     set_null_geo_result(result_type,
@@ -990,7 +1091,8 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_affine(
                          result_meta2_size,
                          /* result_srid_in = */ arg1_srid_out,
                          result_srid_out,
-                         nullptr);
+                         nullptr,
+                         declared_type);
       }
       GEOSGeom_destroy_r(context, g);
     }

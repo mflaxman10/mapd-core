@@ -344,8 +344,9 @@ validated on the fixed binary: 0 key-order violations at 100k rows
    Remaining: (d) fragment SFC min/max — ANALYSIS: zero work needed, scalar
    zone-maps on the key column are collected automatically and are tight
    when clustered (exploitation for geo windows is redundant with 2.1 bbox
-   pruning; the real step-4 value is coverings/chips exact classification,
-   deferred). Open followups: upstream PR for the ITAS race instance;
+   pruning; step-4 coverings/chips now implemented as plan-time S2
+   coverings — record at end of doc). Open followups: upstream PR for the
+   ITAS race instance;
    COPY direct-clustering of unsorted input (import-time global sort) —
    low priority given ITAS path.
 3. **Phase 2.3 viewport predicate decomposition — DONE.** Row-level
@@ -367,9 +368,8 @@ validated on the fixed binary: 0 key-order violations at 100k rows
    Plan-time folding in RelAlgTranslatorGeo.cpp
    (is_empty_geo_literal); the 12 null.empty_* capability gaps close
    without a physical-column encoding. Remaining open followups after
-   this: 4.2 step-4 coverings/chips (go/no-go needed), upstream PR
-   followups, GEOS-predicate native reimplementation (only if a GPU
-   workload demands it).
+   this: upstream PR followups, GEOS-predicate native reimplementation
+   (only if a GPU workload demands it). Step-4 coverings landed below.
 
 Housekeeping: smoke disk 4.6GB free after deleting 6 superseded install
 dirs; docker deps images ~30GB each are the hog (future cleanup, verify
@@ -696,3 +696,60 @@ sentinel.
 guard). Expected corpus posture: 288 match-or-close + the single
 ruled-principled `deg.point_ring.disjoint` divergence (capability-gap
 12 → 0). Build + validation in flight on smoke at write time.
+
+## Phase 4.2 step-4 — plan-time S2 coverings — IMPLEMENTED 2026-12-04
+
+First slice of the hierarchical-covering investment (Mosaic / SQL Server
+tessellation pattern, three-way inside/maybe/outside classification),
+scoped to the highest-value seam: polygon LITERAL x point predicates
+under ST_Contains / ST_Intersects (and, through the existing rewrites,
+ST_Within and ST_Disjoint).
+
+### Design
+
+- `QueryEngine/S2Covering.{h,cpp}` — host-side covering builder. Rasterizes
+  the literal at one S2 level (finest whose estimated count fits a 512-cell
+  budget) by grid-enumerating cells over the polygon bbox, then classifies:
+  a cell is `inside` only when NO polygon vertex lies in its rect and no
+  edge bbox overlaps it (zero boundary contact -> whole cell shares corner
+  parity, so the verdict is airtight); `maybe` on any boundary contact;
+  absent = disjoint. Cell ids come from the SAME s2_detail source the
+  kernels run — the .cpp wraps `#include "ExtensionFunctionsS2.hpp"` in an
+  anonymous namespace (internal linkage; the public EXTENSION_* symbols and
+  s2_detail:: functions otherwise collide with ExtensionsIR.cpp's host
+  copies — two link errors hunted this way).
+- `ST_CVR_Contains_Polygon_Point` / `ST_CVR_Intersects_Polygon_Point` in
+  ExtensionFunctionsGeo.hpp: get_point() decompresses+transforms the row
+  point to output srid, S2_LonLatToCell maps it to its level-L cell, two
+  binary searches over the sorted BIGINT[] inside/maybe arg constants give
+  TRUE / refine / FALSE. ExtensionFunctions.hpp include order swapped (S2
+  before Geo) so the kernels see s2_detail.
+- RelAlgTranslatorGeo.cpp `translateBinaryGeoFunction`: after the
+  Within/Disjoint rewrites and arg translation, detect POLYGON literal
+  (extract_geo_literal_wkt: bare literal, GeomFromText/GeogFromText,
+  ST_SetSRID unwrap — ST_Transform excluded) at 4326 with input==output
+  srid x POINT arg; normalize literal to arg0 (Intersects swap mirrors the
+  compressed-coords swap); getGeoColumns re-parse -> s2_covering_build;
+  dispatch ST_CVR_* and append inside/maybe/level as trailing args.
+- Exactness argument: verdicts are per-cell and conservative (margin-padded
+  rects, vertex-inclusive tests), so a host/device last-ulp trig difference
+  on a cell seam can only swap between two correctly-classified adjacent
+  cells — never a wrong verdict.
+
+### Deliberate scope (normal path otherwise)
+
+POLYGON literal only (MultiPolygon poly_rings deferred), POINT arg only,
+GEOMETRY subtype at 4326 with input_srid == output_srid, degenerate/
+antimeridian literals bail to the normal path. Covering composes under the
+EMPTY fold (EMPTY never reaches it), bbox prefilter, disjoint negation and
+the compressed-coords gate (c-variants skipped when covering applies).
+
+### Validation (smoke, install-p32-boundary @ a161292949+)
+
+Harness 112/112 (11 new cvr-* probes: interior/hole/vertex/edge/far
+cells, arg1->arg0 normalize, Within swap, column x literal with
+compressed points + NULL row). d15 12/12. Corpus 284 match / 4
+numeric-close / 1 divergence of 289 — unchanged, as required for a
+semantics-preserving path. Literal-array gotcha learned: no BIGINT
+subtype in literal constants — cell ids are packed as TINYINT bytes and
+reinterpreted kernel-side (same convention as compressed coords).

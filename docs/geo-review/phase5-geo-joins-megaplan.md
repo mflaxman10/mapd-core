@@ -574,10 +574,18 @@ joins) sees consistent columns.
 - **U2 — DONE:** ST_XMax reads the physical bounds part column directly —
   every type's post-update assertion doubles as a bounds-recomputation
   check (e.g. MULTIPOLYGON spanning (30,30)-(31,31) → ST_XMax=31).
-- **U3 — DONE:** column-source SET (`SET pt = pt2`) and computed SET
-  (`SET pt = ST_SetSRID(pt2, 4326)`) both write correctly. Boundary:
-  Calcite rejects geo mixing in CASE/COALESCE ("Illegal mixing of
-  types") — a Calcite type-coercion limitation, not update-path.
+- **U3 — DONE** (`11bb450f8`): column-source SET (`SET pt = pt2`),
+  computed SET (`ST_SetSRID(pt2, 4326)`), AND temp/subquery sources
+  (`SET pt = (SELECT pt2 ...)` and nested `(SELECT g FROM (SELECT pt2 AS
+  g ...) s)`) all write correctly. The subquery path needed a real fix:
+  `translateScalarSubquery` CHECK(false)d on geo-typed results — a
+  **latent SIGABRT in plain SELECT too**, not update-specific. Geo
+  subquery rows now rebuild into `GeoConstant` (GeoTargetValue vectors →
+  GeoBase ctors 1:1; WKT ScalarTargetValue → createGeoType), and
+  `codegenAggArg` treats GeoConstant as a ptr+size-pair geo expr. NULL
+  geo subquery results throw clearly (typed-null geo literals are
+  unbindable upstream). Boundary: Calcite rejects geo mixing in
+  CASE/COALESCE — not update-path.
 - **U4 — DONE:** multi-column SET (`SET pt=..., ls=...`) and unfiltered
   multi-fragment update verified (fixture uses `fragment_size=1` so each
   row is its own fragment). NULL geo assignment is **unbindable

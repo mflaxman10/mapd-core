@@ -87,7 +87,13 @@ class GeoBase {
     kTRANSLATE = 28,
     kSCALE = 29,
     kAFFINE = 30,
-    kRELATE = 31
+    kRELATE = 31,
+    kMAKEVALID = 32,
+    kUNARYUNION = 33,
+    kLINEMERGE = 34,
+    kPOLYGONIZE = 35,
+    kSNAP = 36,
+    kLINEINTERPOLATEPOINT = 37
   };
   virtual GeoType getType() const = 0;
   const OGRGeometry* getOGRGeometry() const { return geom_; }

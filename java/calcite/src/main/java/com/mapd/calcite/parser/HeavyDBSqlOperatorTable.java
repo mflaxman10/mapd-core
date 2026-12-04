@@ -288,6 +288,14 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     addOperator(new ST_Buffer());
     addOperator(new ST_ConcaveHull());
     addOperator(new ST_ConvexHull());
+    addOperator(new GeoUnaryConstructorFunction("ST_MakeValid"));
+    addOperator(new GeoUnaryConstructorFunction("ST_UnaryUnion"));
+    addOperator(new GeoUnaryConstructorFunction("ST_LineMerge"));
+    addOperator(new GeoUnaryConstructorFunction("ST_Polygonize"));
+    addOperator(new GeoUnaryConstructorFunction("ST_Force2D"));
+    addOperator(new GeoUnaryConstructorFunction("ST_Multi"));
+    addOperator(new GeoBinaryConstructorFunction("ST_LineInterpolatePoint",
+            true));
     addOperator(new ST_Intersection());
     addOperator(new ST_Union());
     addOperator(new ST_Difference());
@@ -3446,6 +3454,66 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
       st_concavehull_sig.add(SqlTypeFamily.ANY);
       st_concavehull_sig.add(SqlTypeFamily.NUMERIC);
       return st_concavehull_sig;
+    }
+  }
+
+  // Generic unary geo->geo constructor delegated to the Geos_Wkb runtime
+  // path (ST_MakeValid, ST_UnaryUnion, ST_LineMerge, ST_Polygonize).
+  static class GeoUnaryConstructorFunction extends SqlFunction {
+    GeoUnaryConstructorFunction(String name) {
+      super(name,
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(signature()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 1;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> signature() {
+      java.util.List<SqlTypeFamily> sig = new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      return sig;
+    }
+  }
+
+  // Generic binary geo->geo constructor: (geo, geo) when numericTrailingArg
+  // is false (ST_Snap), (geo, numeric) when true (ST_LineInterpolatePoint).
+  static class GeoBinaryConstructorFunction extends SqlFunction {
+    GeoBinaryConstructorFunction(String name, boolean numericTrailingArg) {
+      super(name,
+              SqlKind.OTHER_FUNCTION,
+              null,
+              null,
+              OperandTypes.family(numericTrailingArg ? sigGeoNum() : sigGeoGeo()),
+              SqlFunctionCategory.SYSTEM);
+    }
+
+    @Override
+    public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
+      assert opBinding.getOperandCount() == 2;
+      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+      return typeFactory.createSqlType(SqlTypeName.GEOMETRY);
+    }
+
+    private static java.util.List<SqlTypeFamily> sigGeoGeo() {
+      java.util.List<SqlTypeFamily> sig = new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.ANY);
+      return sig;
+    }
+
+    private static java.util.List<SqlTypeFamily> sigGeoNum() {
+      java.util.List<SqlTypeFamily> sig = new java.util.ArrayList<SqlTypeFamily>();
+      sig.add(SqlTypeFamily.ANY);
+      sig.add(SqlTypeFamily.NUMERIC);
+      return sig;
     }
   }
 

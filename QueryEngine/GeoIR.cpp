@@ -270,7 +270,11 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoUOper(
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kBOUNDARY ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kPOINTONSURFACE ||
       geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kENVELOPE ||
-      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kEXTERIORRING) {
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kEXTERIORRING ||
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kMAKEVALID ||
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kUNARYUNION ||
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kLINEMERGE ||
+      geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kPOLYGONIZE) {
     func += "_double"s;  // Use same interface as ST_ConcaveHull, with a dummy double
 
     // Insert that dummy double arg
@@ -403,7 +407,9 @@ std::vector<llvm::Value*> CodeGenerator::codegenGeoBinOper(
                  Geospatial::GeoBase::GeoOp::kSIMPLIFYPRESERVETOPOLOGY ||
              geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kROTATE ||
              geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kSNAPTOGRID ||
-             geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kEXPAND) {
+             geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kEXPAND ||
+             geo_expr->getOp() ==
+                 Geospatial::GeoBase::GeoOp::kLINEINTERPOLATEPOINT) {
     // Extra argument in this case is double
     func += "_double"s;
   } else if (geo_expr->getOp() == Geospatial::GeoBase::GeoOp::kTRANSLATE ||

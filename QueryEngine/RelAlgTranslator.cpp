@@ -2006,7 +2006,11 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateFunction(
                    "ST_Boundary"sv,
                    "ST_PointOnSurface"sv,
                    "ST_Envelope"sv,
-                   "ST_ExteriorRing"sv)) {
+                   "ST_ExteriorRing"sv,
+                   "ST_MakeValid"sv,
+                   "ST_UnaryUnion"sv,
+                   "ST_LineMerge"sv,
+                   "ST_Polygonize"sv)) {
     CHECK_EQ(rex_function->size(), size_t(1));
     SQLTypeInfo ti;
     return translateUnaryGeoConstructor(rex_function, ti, false);
@@ -2059,6 +2063,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateFunction(
                    "ST_MakeLine"sv,
                    "ST_Centroid"sv,
                    "ST_SetSRID"sv,
+                   "ST_Force2D"sv,
+                   "ST_Multi"sv,
                    "ST_Point"sv,  // TODO: where should this and below live?
                    "ST_PointN"sv,
                    "ST_StartPoint"sv,
@@ -2087,7 +2093,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateFunction(
                    "ST_SimplifyPreserveTopology"sv,
                    "ST_Rotate"sv,
                    "ST_SnapToGrid"sv,
-                   "ST_Expand"sv)) {
+                   "ST_Expand"sv,
+                   "ST_LineInterpolatePoint"sv)) {
     CHECK_EQ(rex_function->size(), size_t(2));
     SQLTypeInfo ti;
     return translateBinaryGeoConstructor(rex_function, ti, false);

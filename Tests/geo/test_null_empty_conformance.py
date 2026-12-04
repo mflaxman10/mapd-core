@@ -480,6 +480,96 @@ def main():
           "1")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_wkta;", a.db)
 
+    # GEOS unary/binary constructor delegations (GeoOp enum 32-37):
+    # MakeValid/UnaryUnion/LineMerge/Polygonize ride Geos_Wkb_double with a
+    # dummy scalar; Snap rides Geos_Wkb_Wkb; LineInterpolatePoint rides
+    # Geos_Wkb_double. Verified through deterministic predicates/accessors
+    # on the constructed results.
+    for name, sql, expect in (
+        # srid 0 -> planar exact arithmetic (4326 takes the geodesic path).
+        # Bowtie polygon -> two triangles of area 25 each, total 50.
+        ("geos-makevalid-area",
+         "SELECT ST_Area(ST_MakeValid(ST_GeomFromText("
+         "'POLYGON((0 0,10 10,10 0,0 10,0 0))')));", "50"),
+        ("geos-unaryunion",
+         "SELECT ST_Area(ST_UnaryUnion(ST_GeomFromText("
+         "'POLYGON((0 0,4 0,4 4,0 4,0 0))')));", "16"),
+        # Two contiguous linestrings merge to one of length 20.
+        ("geos-linemerge",
+         "SELECT ST_Length(ST_LineMerge(ST_GeomFromText("
+         "'MULTILINESTRING((0 0,10 0),(10 0,10 10))')));", "20"),
+        # Closed ring linework polygonizes to area 100 (GEOS returns a
+        # GEOMETRYCOLLECTION; runtime coerces to declared MULTIPOLYGON).
+        ("geos-polygonize",
+         "SELECT ST_Area(ST_Polygonize(ST_GeomFromText("
+         "'LINESTRING(0 0,10 0,10 10,0 10,0 0)')));", "100"),
+        # ST_Snap deferred: PostGIS signature is 3-arg (input, reference,
+        # tolerance) needing a new Geos_Wkb_Wkb_double runtime entry.
+        ("geos-snap-notyet",
+         "SELECT ST_Snap(ST_GeomFromText('POINT(0 0)',4326),"
+         " ST_GeomFromText('POINT(1 1)',4326), 1.0) IS NULL;",
+         "No match found"),
+        # srid 0 on both sides: constructed results are uncompressed,
+        # compressed-4326 literals need a compression tolerance Equals can't
+        # derive across the pair.
+        ("geos-lineinterpolatepoint",
+         "SELECT ST_Equals(ST_LineInterpolatePoint("
+         "ST_GeomFromText('LINESTRING(0 0,0 10)'), 0.5),"
+         " ST_GeomFromText('POINT(0 5)'));", "true"),
+        # Bare NULL literal in ctor position is the engine's existing
+        # controlled parse error (matches ST_ConvexHull(NULL)); typed NULL
+        # propagation goes through columns instead.
+        ("geos-makevalid-null",
+         "SELECT ST_MakeValid(NULL) IS NULL;",
+         "Geo literals must be strings"),
+        # ST_Force2D is an identity passthrough over 2D storage.
+        ("f2d-literal",
+         "SELECT ST_Equals(ST_Force2D(ST_GeomFromText('POINT(1 1)',4326)),"
+         " ST_GeomFromText('POINT(1 1)',4326));", "true"),
+        # ST_Multi literal fold: single -> multi, predicate parity vs an
+        # equivalent multi literal.
+        ("multi-point",
+         "SELECT ST_Equals(ST_Multi(ST_GeomFromText('POINT(1 1)',4326)),"
+         " ST_GeomFromText('MULTIPOINT(1 1)',4326));", "true"),
+        ("multi-line",
+         "SELECT ST_Equals(ST_Multi(ST_GeomFromText("
+         "'LINESTRING(0 0,10 10)',4326)),"
+         " ST_GeomFromText('MULTILINESTRING((0 0,10 10))',4326));", "true"),
+        ("multi-poly",
+         "SELECT ST_Equals(ST_Multi(ST_GeomFromText("
+         "'POLYGON((0 0,10 0,10 10,0 0))',4326)),"
+         " ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 0)))',4326));",
+         "true"),
+        # Idempotent on already-multi input.
+        ("multi-idempotent",
+         "SELECT ST_Equals(ST_Multi(ST_GeomFromText("
+         "'MULTIPOINT(1 1,5 5)',4326)),"
+         " ST_GeomFromText('MULTIPOINT(1 1,5 5)',4326));", "true"),
+    ):
+        probe(name, sql, expect)
+    # Force2D on a column arg: predicate parity with the bare column.
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_f2d;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_f2d (id INT, pt GEOMETRY(POINT,4326)"
+            " ENCODING COMPRESSED(32));", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_f2d VALUES (1,'POINT(1 1)'),(2,'POINT(20 20)');",
+            a.db)
+    probe("f2d-col-predicate-parity",
+          "SELECT COUNT(*) FROM p32_f2d WHERE ST_Intersects("
+          "ST_GeomFromText('POLYGON((0 0,8 0,8 8,0 8,0 0))',4326),"
+          " ST_Force2D(pt));", "1")
+    # LineInterpolatePoint column arg: fraction from SQL constant.
+    probe("geos-lineinterp-col",
+          "SELECT COUNT(*) FROM p32_f2d WHERE ST_X("
+          "ST_LineInterpolatePoint("
+          "ST_GeomFromText('LINESTRING(0 0,0 10)',4326), 0.0)) = 0;", "2")
+    # Column-level multi-ification is out of MVP scope: controlled
+    # error, not a wrong answer.
+    probe("multi-column-controlled",
+          "SELECT ST_Multi(pt) FROM p32_f2d;", "not yet supported")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_f2d;", a.db)
+
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)
 

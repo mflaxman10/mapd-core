@@ -545,6 +545,44 @@ int transform_snap_cb(double* x, double* y, void* userdata) {
   return 1;
 }
 
+// Normalize a GEOS result into a type heavydb's columnar WKB import can
+// store. GEOS freely returns GEOMETRYCOLLECTION (Polygonize always,
+// MakeValid/UnaryUnion on mixed input) which the import factory cannot
+// represent; extract same-family members into the declared multi type.
+// LineMerge may collapse a MULTILINESTRING input to a single LINESTRING —
+// rewrap so the declared multi output type holds.
+GEOSGeometry* coerce_to_declared_type(GEOSContextHandle_t context,
+                                      GEOSGeometry* g,
+                                      const int32_t declared_type) {
+  if (!g) {
+    return g;
+  }
+  const auto tid = GEOSGeomTypeId_r(context, g);
+  int target_collection = -1, target_member = -1;
+  if (declared_type == kMULTIPOLYGON && tid == GEOS_GEOMETRYCOLLECTION) {
+    target_collection = GEOS_MULTIPOLYGON;
+    target_member = GEOS_POLYGON;
+  } else if (declared_type == kMULTILINESTRING && tid == GEOS_LINESTRING) {
+    GEOSGeometry* lines[] = {g};
+    return GEOSGeom_createCollection_r(context, GEOS_MULTILINESTRING, lines, 1);
+  }
+  if (target_collection < 0) {
+    return g;
+  }
+  const auto n = GEOSGetNumGeometries_r(context, g);
+  std::vector<GEOSGeometry*> members;
+  for (int i = 0; i < n; i++) {
+    const auto* sub = GEOSGetGeometryN_r(context, g, i);
+    if (sub && GEOSGeomTypeId_r(context, sub) == target_member) {
+      members.push_back(GEOSGeom_clone_r(context, sub));
+    }
+  }
+  auto* wrapped = GEOSGeom_createCollection_r(
+      context, target_collection, members.data(), members.size());
+  GEOSGeom_destroy_r(context, g);
+  return wrapped;
+}
+
 // ops that preserve the input geometry type (affine transforms, snap) — or
 // yield non-polygon types by design (boundary, rings) — must not pass through
 // postprocess(), which buffers non-polygon results into polygon approximations
@@ -560,6 +598,10 @@ bool op_bypasses_postprocess(const int op) {
     case GeoBase::GeoOp::kTRANSLATE:
     case GeoBase::GeoOp::kSCALE:
     case GeoBase::GeoOp::kAFFINE:
+    case GeoBase::GeoOp::kMAKEVALID:
+    case GeoBase::GeoOp::kUNARYUNION:
+    case GeoBase::GeoOp::kLINEMERGE:
+    case GeoBase::GeoOp::kPOLYGONIZE:
       return true;
     default:
       return false;
@@ -717,6 +759,23 @@ extern "C" RUNTIME_EXPORT bool Geos_Wkb_double(
       }
     } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kEXPAND) {
       g = make_expanded_envelope(context, g1, arg2);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kMAKEVALID) {
+      g = coerce_to_declared_type(
+          context, GEOSMakeValid_r(context, g1), kMULTIPOLYGON);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kUNARYUNION) {
+      g = coerce_to_declared_type(
+          context, GEOSUnaryUnion_r(context, g1), kMULTIPOLYGON);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kLINEMERGE) {
+      g = coerce_to_declared_type(
+          context, GEOSLineMerge_r(context, g1), arg1_type);
+    } else if (static_cast<GeoBase::GeoOp>(op) == GeoBase::GeoOp::kPOLYGONIZE) {
+      const GEOSGeometry* linework[] = {g1};
+      g = coerce_to_declared_type(
+          context, GEOSPolygonize_r(context, linework, 1), kMULTIPOLYGON);
+    } else if (static_cast<GeoBase::GeoOp>(op) ==
+               GeoBase::GeoOp::kLINEINTERPOLATEPOINT) {
+      // PostGIS fraction semantics == GEOS normalized distance
+      g = GEOSInterpolateNormalized_r(context, g1, arg2);
     }
     // postprocess() buffers any non-POINT/POLYGON/MULTIPOLYGON result into a
     // polygon approximation — correct for constructors declared

@@ -936,3 +936,46 @@ Docs live in the PR body — do not add docs files to the diff. Keep PRs
 single-purpose (one defect/fix per PR, own branch off upstream/master).
 Verified convention: PRs 958/967 (2026-12-04) follow this format; the
 953–966 batch was retrofitted to it.
+
+## Instance required-config doctrine + preflight gate (adopted 2026-12-04)
+
+**GEOS and CUDA are required components, not options.** A server running
+without libgeos is broken — `ST_Buffer`, `ST_Equals`, and every
+GEOS-delegated op error or silently degrade. CPU-only mode is for
+explicit, asked-for debugging on this host (which has no GPU anyway);
+`--expect-gpu` exists for maraathi-class instances.
+
+**Canonical launcher — the ONLY approved way to stand up an instance**:
+`heavydb-layer2/Tests/geo/launch_instance.sh <pkg.tar.gz> <install_dir>
+<data_dir> <port> <http_port> <calcite_port>`. It bakes in:
+`LD_LIBRARY_PATH=/home/ubuntu/cuda-stubs:/home/ubuntu/geoslibs`,
+`--enable-runtime-udfs`, `--libgeos-so-filename
+/home/ubuntu/geoslibs/libgeos_c.so`, an explicit `--calcite-port`, atomic
+install-dir swap via `.old.$$`, and a post-launch preflight. Ad-hoc nohup
+launches have repeatedly produced half-configured servers; deviate only
+for explicit debugging asks.
+
+**Preflight gate** — `Tests/geo/preflight_instance.py --heavysql <hs>
+--port <p> [--log <instance.log>] [--expect-gpu]`. Run BEFORE any
+conformance/corpus work and after every install/relaunch. Checks:
+- `alive` — SELECT 1 answers
+- `geos` — ST_Equals round-trip (FAILs with remediation if libgeos absent)
+- `jar-lineage` — resolves the JVM serving the instance's `--calcite-port`
+  and asserts its `-m <port>` matches — catches the **orphaned-parser
+  trap**: a JVM left by a dead instance can hold the default calcite port
+  and serve your instance a foreign jar (observed 2026-12-04: queries
+  parsed via a dead test instance's JVM)
+- `jar-freshness` — serving jar md5 vs build-tree jar (stale jar → "No
+  match found" for newly-registered functions; hit 2026-12-04 because a
+  `set -e` + `pkill` chain aborted the install-dir swap mid-way)
+- `binary-freshness` — install binary md5 vs the package located by
+  `heavyai_git_hash.txt` (link build-ids make bare build-bin comparison
+  meaningless; the build dir is shared across sessions so a bare
+  `_CPack_Packages` glob picks up foreign packages)
+- `gpu` — INFO unless `--expect-gpu` (then "Unable to instantiate
+  CudaMgr" in the log FAILs)
+
+**d15 note**: with GEOS loaded, `ST_Buffer(NULL)` → NULL geo →
+`IS NULL` counts the NULL row (d15-buffer-isnull-filter expects `1`).
+An earlier `12/12` with expected `0` was measured on a no-libgeos
+instance — a config artifact, not a code change.

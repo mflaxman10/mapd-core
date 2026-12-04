@@ -814,17 +814,44 @@ non-spatial namespace collisions.
 
 ### Top-3 easiest work items (pulled 2026-12-04 for parallel impl)
 
-1. **WKT alias family** — ST_PointFromText, ST_LineFromText,
-   ST_PolygonFromText, ST_MPointFromText, ST_MLineFromText,
-   ST_MPolyFromText, ST_GeomCollFromText, ST_GeometryFromText,
-   ST_WKTToSQL (+ srid-variant overloads): calcite registration +
-   map to the GeomFromText translation path; optional return-type
-   assertion. ~40k files of convention coverage.
+1. **WKT alias family — DONE, validated (2026-12-04).** Registered 14
+   spellings via one parametrized `WKTGeoConstructorFunction` calcite
+   class: ST_GeometryFromText, ST_GeographyFromText, ST_PointFromText,
+   ST_LineFromText, ST_LineStringFromText, ST_PolygonFromText,
+   ST_MPointFromText, ST_MLineFromText, ST_MultiLineStringFromText,
+   ST_MPolyFromText, ST_MultiPolygonFromText, ST_GeomCollFromText,
+   ST_GeometryCollectionFromText, ST_WKTToSQL. C++ side: three shared
+   name predicates `is_wkt_{geom,geog,geo}_ctor` in RelAlgTranslator.h
+   consumed at all ~10 dispatch sites (ctor arg path, srid/subtype
+   checks, geo-projection gate, col×literal detectors, translateFunction
+   projection router, hit-test throw list) — aliases compose with the
+   CVR covering dispatch and the geodesic geography path for free.
+   **Validated: 128/128 harness** (16 new wkt-* probes — ST_Equals
+   parity per type alias, geog DWithin far/near proving geodesic,
+   GC ctors document the controlled getGeoColumns parse error,
+   col×literal through the covering), **12/12 d15**. Known surface
+   gaps the probes document (pre-existing, not alias bugs):
+   line×point/multi-type intersects combos, geography predicates other
+   than distance, non-empty GEOMETRYCOLLECTION literals.
+   Deployed alongside: **required-config doctrine + preflight gate**
+   (`Tests/geo/preflight_instance.py` — alive/geos/jar-lineage/
+   jar-freshness/binary-freshness/gpu checks; `launch_instance.sh`
+   canonical launcher; AGENTS.md rules section). Loose-type note:
+   aliases parse any WKT type (PostGIS errors on type mismatch) —
+   permissive by design for now.
 2. **GEOS unary-constructor delegation batch** — ST_MakeValid,
    ST_Snap, ST_UnaryUnion, ST_LineMerge, ST_Polygonize,
    ST_LineInterpolatePoint, ST_LineLocatePoint: each follows the
-   existing GeosRuntime.cpp op template; requires vendored GEOS >=
-   3.10 for MakeValid.
-3. **ST_Multi + ST_Force2D coercions** — literal fold (wrap/strip
-   via OGR before getGeoColumns) + column passthrough or light
-   conversion function; ~70k files combined.
+   existing GeosRuntime.cpp op template; vendored GEOS is **3.11.1**
+   (MakeValid/UnaryUnion/LineMerge/Polygonize/Snap/Interpolate all
+   present in geos_c.h). Design mapped: new GeoOp enum tail values +
+   `translateUnaryGeoConstructor` arms + `Geos_Wkb_double` dispatch
+   arms (unary geo→geo rides the dummy-double path like ConvexHull);
+   ST_Snap rides Geos_Wkb_Wkb; ST_LineInterpolatePoint uses
+   Geos_Wkb_double's real arg2; ST_LineLocatePoint needs a new
+   geo×geo→double entry — deferred.
+3. **ST_Multi + ST_Force2D coercions** — ST_Force2D is a pure arg
+   passthrough (storage is 2D-only). ST_Multi: literal-fold via WKT
+   rewrap/OGR-force before getGeoColumns (POINT→MULTIPOINT physical
+   layouts differ: 1 vs 2 cols — no TI retag); non-literal args get a
+   documented unsupported-error for now; ~70k files combined.

@@ -883,3 +883,31 @@ import can't store — GEOMETRYCOLLECTION->MULTIPOLYGON member extraction
 and LINESTRING->MULTILINESTRING rewrap (LineMerge on a multi input that
 fully merges). Note: GEOS ST_Polygonize is scalar here (one geometry's
 linework) vs PostGIS's set-returning aggregate.
+
+4. **ST_GeometryN + ST_CollectionExtract accessors — DONE, validated
+   (2026-12-04).** kGEOMETRYN/kCOLLECTIONEXTRACT ride `Geos_Wkb_double`
+   (arg2 = 1-based member index / type code; CollectionExtract's 1-arg
+   form packs a dummy 0 = default polygon extract). GeometryN declared
+   type = member family of input (MULTIPOINT->POINT etc.); singles
+   return themselves at n=1 (GEOS doesn't index non-collections).
+   Three runtime-contract discoveries, all fixed: (a) GEOSGetGeometryN
+   has UB on out-of-range indices — bound-checked with
+   GetNumGeometries; out-of-range surfaces as a controlled GEOS_OR_H3
+   query error (PostGIS NULL is unrepresentable AND POINT EMPTY fails
+   WKB import — "coord size" rejection). (b) `fromWkb` learned a
+   trailing `declared_type` ABI arg (all geo-producing Geos_* entries +
+   codegen append, gated on "Geos_" prefix): POINT-declared results now
+   emit honest 2-coord arrays instead of the legacy tiny-triangle
+   MULTIPOLYGON stand-in — bare `SELECT ST_GeometryN(...)` /
+   `ST_LineInterpolatePoint(...)` projections work (previously a
+   controlled "coord size" factory error); empty results emit honest
+   empty columns for non-poly declared types. (c) NULL input under a
+   POINT-declared op now emits the native null-point sentinel coord
+   pair `{NULL_ARRAY_DOUBLE, NULL_DOUBLE}` rather than null buffers —
+   consumers (ST_X, predicates) load fixed-size point coords eagerly
+   and were dereferencing the null pointer (live SIGSEGV on a NULL
+   column row). Extract: matching-multi passthrough, single wrap,
+   no-match -> honest empty MULTI (materializes fine; ST_IsEmpty is
+   the observable — ST_NumGeometries only accepts geo columns).
+   Validation: harness 160/160 (17 new geon-*/colex-* probes incl.
+   column path, projection forms, error contracts), d15 12/12.

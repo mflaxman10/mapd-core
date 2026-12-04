@@ -80,7 +80,28 @@ There are three distinct win tiers; do not conflate them:
 
 ## Workstreams (ordered)
 
-### G0 — bridge input swap: GeoArrow marshal + `import_arrow_device`
+### G0 — bridge input swap: GeoArrow marshal + `import_arrow_device` — DONE (2026-12-04)
+
+**Verified live on maraathi `install-cugeo-geoarrow4`.** Implementation:
+`GeoArrowColumn` marshal in `.hpp` (flat f64 coords + int32 offsets per
+nesting level + validity/empties bitmaps); Arrow ABI tree +
+`import_geoarrow` in `.cpp` (blocking mode; SDK ships `arrow_c_device.h`,
+no Arrow lib needed). `run_measure`/`run_region_pairs` are templated on
+column type; `CUGEO_INPUT_FORMAT=wkb` selects the WKB path (force-off per
+doctrine). Verified: intersects/contains/disjoint/distance exact vs oracle
+across polygon×polygon, point×polygon (NULLs→NULL), linestring×multipolygon;
+WKB A/B identical.
+
+Contract gotchas found (now encoded in the bridge):
+- null `release` on ArrowSchema/ArrowArray = "already released" — every
+  node needs a no-op release callback.
+- heavydb polygon rings are open; the SDK requires XY-closed rings —
+  `geoarrow_close_ring` appends the first vertex.
+- fixed_size_list children occupy slots even for null rows — depth-0
+  POINT nulls/empties must still emit 2 dummy doubles.
+- Point columns deduce as `Geo::Point2D` (not `Geo::Point`).
+
+Original plan below.
 
 Replace `column_to_wkb` + `decode_wkb_host` in
 `CuGeoDistanceTableFunctions.{cpp,hpp}` with a GeoArrow marshal:

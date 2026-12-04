@@ -397,6 +397,89 @@ def main():
           f"SELECT COUNT(*) FROM p32_cvr WHERE ST_Disjoint(pt, {HP});", "2")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_cvr;", a.db)
 
+    # WKT-constructor alias family (PostGIS/MySQL spellings): each registered
+    # name must reach the identical literal path as ST_GeomFromText —
+    # parse, srid overload, geog subtype, and predicate participation
+    # (col x literal also exercises the CVR covering dispatch).
+    for name, sql, expect in (
+        ("wkt-pointfromtext",
+         "SELECT ST_Contains(ST_PolygonFromText("
+         "'POLYGON((0 0,10 0,10 10,0 10,0 0))',4326),"
+         " ST_PointFromText('POINT(5 5)',4326));", "true"),
+        # Type-specific aliases verified via ST_Equals parity with
+        # ST_GeomFromText (line/multi-type predicate combos are a
+        # pre-existing engine gap, not an alias issue).
+        ("wkt-linefromtext",
+         "SELECT ST_Equals(ST_LineFromText('LINESTRING(0 0,10 10)',4326),"
+         " ST_GeomFromText('LINESTRING(0 0,10 10)',4326));", "true"),
+        ("wkt-linestringfromtext",
+         "SELECT ST_Equals(ST_LineStringFromText("
+         "'LINESTRING(0 0,10 10)',4326),"
+         " ST_GeomFromText('LINESTRING(0 0,10 10)',4326));", "true"),
+        ("wkt-mpointfromtext",
+         "SELECT ST_Equals(ST_MPointFromText('MULTIPOINT(1 1,5 5)',4326),"
+         " ST_GeomFromText('MULTIPOINT(1 1,5 5)',4326));", "true"),
+        ("wkt-mlinefromtext",
+         "SELECT ST_Equals(ST_MLineFromText("
+         "'MULTILINESTRING((0 0,10 10))',4326),"
+         " ST_GeomFromText('MULTILINESTRING((0 0,10 10))',4326));", "true"),
+        ("wkt-multilinestringfromtext",
+         "SELECT ST_Equals(ST_MultiLineStringFromText("
+         "'MULTILINESTRING((0 0,10 10))',4326),"
+         " ST_GeomFromText('MULTILINESTRING((0 0,10 10))',4326));", "true"),
+        ("wkt-mpolyfromtext",
+         "SELECT ST_Contains(ST_MPolyFromText("
+         "'MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)))',4326),"
+         " ST_PointFromText('POINT(5 5)',4326));", "true"),
+        ("wkt-multipolygonfromtext",
+         "SELECT ST_Contains(ST_MultiPolygonFromText("
+         "'MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)))',4326),"
+         " ST_PointFromText('POINT(5 5)',4326));", "true"),
+        ("wkt-geometryfromtext",
+         "SELECT ST_Equals(ST_GeometryFromText('POINT(1 1)',4326),"
+         " ST_GeomFromText('POINT(1 1)',4326));", "true"),
+        ("wkt-wkttosql",
+         "SELECT ST_Equals(ST_WKTToSQL('POINT(1 1)',4326),"
+         " ST_GeomFromText('POINT(1 1)',4326));", "true"),
+        # Geography spelling -> GEOGRAPHY subtype, implicit-4326 geodesic:
+        # 0.01 deg lon ~ 1.11 km, so DWithin is true at 2000m and false at
+        # 1000m (planar degrees would answer true for both).
+        ("wkt-geographyfromtext-dwithin-far",
+         "SELECT ST_DWithin(ST_GeographyFromText('POINT(0 0)'),"
+         " ST_GeographyFromText('POINT(0 0.01)'), 2000);", "true"),
+        ("wkt-geographyfromtext-dwithin-near",
+         "SELECT ST_DWithin(ST_GeographyFromText('POINT(0 0)'),"
+         " ST_GeographyFromText('POINT(0 0.01)'), 1000);", "false"),
+        # srid-0 default arg form
+        ("wkt-pointfromtext-nosrid",
+         "SELECT ST_Intersects(ST_PointFromText('POINT(0 0)'),"
+         " ST_PointFromText('POINT(0 0)'));", "true"),
+        # collection ctors: registered, but GEOMETRYCOLLECTION WKT fails
+        # the literal parser upstream (getGeoColumns) — document the
+        # controlled parse error rather than a successful parse.
+        ("wkt-geomcollfromtext",
+         "SELECT ST_GeomCollFromText('GEOMETRYCOLLECTION(POINT(1 1))',4326)"
+         " IS NOT NULL;", "Could not read geometry from text"),
+        ("wkt-geometrycollectionfromtext",
+         "SELECT ST_GeometryCollectionFromText("
+         "'GEOMETRYCOLLECTION(POINT(1 1))',4326) IS NOT NULL;",
+         "Could not read geometry from text"),
+    ):
+        probe(name, sql, expect)
+    # col x literal through an alias name (covering-dispatch path)
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_wkta;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_wkta (id INT, pt GEOMETRY(POINT,4326)"
+            " ENCODING COMPRESSED(32));", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_wkta VALUES (1,'POINT(1 1)'),(2,'POINT(20 20)');",
+            a.db)
+    probe("wkt-col-intersects-count",
+          "SELECT COUNT(*) FROM p32_wkta WHERE ST_Intersects("
+          "ST_PolygonFromText('POLYGON((0 0,8 0,8 8,0 8,0 0))',4326), pt);",
+          "1")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_wkta;", a.db)
+
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)
 

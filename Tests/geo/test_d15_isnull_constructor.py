@@ -80,9 +80,12 @@ def main():
     probe_alive("d15-buffer-isnull-projection",
                 "SELECT id, ST_Buffer(poly, 1.0) IS NULL FROM d15t WHERE id = 1;",
                 "false")
+    # Null-propagation ruling: ST_Buffer(NULL) -> NULL geo -> IS NULL true
+    # -> row 2 counted. Requires GEOS loaded (preflight_instance.py gates
+    # this); without libgeos ST_Buffer errors and this probe fails loudly.
     probe_alive("d15-buffer-isnull-filter",
                 "SELECT COUNT(*) FROM d15t WHERE ST_Buffer(poly, 1.0) IS NULL;",
-                "0")
+                "1")
     probe_alive("d15-buffer-notnull",
                 "SELECT id, ST_Buffer(poly, 1.0) IS NOT NULL FROM d15t WHERE id = 1;",
                 "true")

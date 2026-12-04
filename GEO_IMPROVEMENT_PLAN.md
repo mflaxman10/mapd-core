@@ -753,3 +753,78 @@ numeric-close / 1 divergence of 289 — unchanged, as required for a
 semantics-preserving path. Literal-array gotcha learned: no BIGINT
 subtype in literal constants — cell ids are packed as TINYINT bytes and
 reinterpreted kernel-side (same convention as compressed coords).
+
+## Appendix — PostGIS coverage gap, frequency-ranked (2026-12-04)
+
+Method: PostGIS reference catalog (337 ST_* names) vs heavydb surface
+(69 translator functions + 11 RowFunctionManager UDFs ~= 80). Frequency =
+GitHub code-search file matches for `<fn>(` across public repos — file
+count not query count, but a fair relative proxy; it also covers engines
+sharing the OGC namespace (MySQL/DuckDB/Sedona — the spellings users
+expect, which matters for adoption). dagger = count inflated by
+non-spatial namespace collisions.
+
+| Rank | Function | Files | What it is | GEOS | cuSpatial | Note |
+|---|---|---|---|---|---|---|
+| 1 | ST_Dump | 73,728 | unnest collection->rows | via GetGeometryN | no | SRF — architectural gap, not a kernel |
+| 2 | ST_Multi | 53,696 | wrap -> MULTI* | trivial | no | cheap coercion |
+| 3 | ST_Reverse | 117,504+ | reverse vertex order | GEOSReverse | no | plausible real use, count inflated |
+| 4 | ST_Extent | 27,040 | aggregate bbox | n/a (agg) | no | bbox-union aggregate |
+| 5 | ST_Collect | 24,992 | aggregate/pairwise collect | createCollection | no | |
+| 6 | ST_PointFromText | 20,256 | WKT ctor (MySQL name) | n/a | no | alias to GeomFromText |
+| 7 | ST_LineFromText | 19,072 | WKT ctor (MySQL name) | n/a | no | alias to GeomFromText |
+| 8 | ST_Force2D | 16,400 | drop Z/M | trivial | no | cheap coercion |
+| 9 | ST_MakeValid | 7,408 | repair invalid | GEOSMakeValid (>=3.10) | no | GEOS-backed, real gap |
+| 10 | ST_Azimuth | 7,344 | bearing between points | no | partial | trig util, not GEOS |
+| 11 | ST_GeometryN | 6,016 | nth collection member | GetGeometryN | no | accessor |
+| 12 | ST_Snap | 5,816 | snap to grid/geom | GEOSSnap | no | GEOS-backed |
+| 13 | ST_CollectionExtract | 4,792 | pull type from collection | GetGeometryN | no | accessor (needs collections) |
+| 14 | ST_DistanceSphere | 3,556 | haversine distance | no | partial | geodetic — alias-able to geodesic path |
+| 15 | ST_MakePolygon | 3,464 | build poly from rings | createPolygon | no | ctor |
+| 16 | ST_GeoHash | 3,296 | geohash encode | no | no | encoding |
+| 17 | ST_LineMerge | 2,960 | join contiguous lines | GEOSLineMerge | no | GEOS-backed |
+| 18 | ST_Polygonize | 2,852 | build polys from linework | GEOSPolygonize | no | GEOS-backed |
+| 19 | ST_TileEnvelope | 2,708 | MVT tile bbox | no | no | tiling util |
+| 20 | ST_AsMVT | 2,652 | vector-tile encode | no | no | protobuf tiles |
+| 21 | ST_LineInterpolatePoint | 2,608 | point at fraction | GEOSInterpolate | no | GEOS-backed |
+| 22 | ST_LineLocatePoint | 2,424 | fraction of nearest pt | GEOSProject | no | GEOS-backed |
+| 23 | ST_Subdivide | 1,810 | split by max vertices | no (lwgeom) | no | PostGIS-internal impl |
+| 24 | ST_UnaryUnion | 1,778 | self-dissolve | GEOSUnaryUnion | no | GEOS-backed |
+| 25 | ST_ClusterDBSCAN | 1,300 | clustering window fn | no | no | PostGIS-specific window fn |
+| 26 | ST_HausdorffDistance | 1,150 | hausdorff dist | GEOSHausdorffDistance | yes | only fn where cuSpatial beats us |
+| 27 | ST_Split | 3.1M++ | cut by blade | partial (lwgeom) | no | count useless — syntax-tree collision; real ~low-k |
+| 28 | ST_Node | 544k++ | node linework | GEOSNode | no | count useless — same collision |
+| 29 | ST_OrderingEquals | 17,856+ | exact-order equality | equalsExact | no | marginal fn, inflated count |
+| 30 | ST_IsValidReason / ST_ContainsProperly etc | 1-2k | misc | yes / via-relate | no | the long tail |
+
+### What the shape of the gap says
+
+- The top is surface plumbing, not geometry math: an SRF (ST_Dump —
+  needs set-returning function machinery, not a kernel), trivial
+  coercions (ST_Multi, ST_Force2D, ST_CollectionExtract), aggregates
+  (ST_Extent, ST_Collect), and name aliases (PointFromText/LineFromText
+  et al. — MySQL spellings; alias to GeomFromText for ~40k files of
+  convention coverage).
+- The GEOS-backed cluster is the real capability gap: ST_MakeValid
+  (7.4k), ST_Snap, ST_Polygonize, ST_LineMerge,
+  ST_LineInterpolatePoint/LocatePoint, ST_UnaryUnion, ST_Split — all
+  reachable through the existing GeosRuntime CPU delegation seam.
+- cuSpatial coverage of the gap is ~zero (hausdorff only, 1.1k tail);
+  GPU porting of the gap does not pay.
+
+### Top-3 easiest work items (pulled 2026-12-04 for parallel impl)
+
+1. **WKT alias family** — ST_PointFromText, ST_LineFromText,
+   ST_PolygonFromText, ST_MPointFromText, ST_MLineFromText,
+   ST_MPolyFromText, ST_GeomCollFromText, ST_GeometryFromText,
+   ST_WKTToSQL (+ srid-variant overloads): calcite registration +
+   map to the GeomFromText translation path; optional return-type
+   assertion. ~40k files of convention coverage.
+2. **GEOS unary-constructor delegation batch** — ST_MakeValid,
+   ST_Snap, ST_UnaryUnion, ST_LineMerge, ST_Polygonize,
+   ST_LineInterpolatePoint, ST_LineLocatePoint: each follows the
+   existing GeosRuntime.cpp op template; requires vendored GEOS >=
+   3.10 for MakeValid.
+3. **ST_Multi + ST_Force2D coercions** — literal fold (wrap/strip
+   via OGR before getGeoColumns) + column passthrough or light
+   conversion function; ~70k files combined.

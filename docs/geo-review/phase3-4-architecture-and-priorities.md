@@ -116,6 +116,66 @@ renderer or the SQL layer needed them, not where OGC completeness wants
 them. Any completeness investment should be workload-driven, not
 standard-driven.
 
+### A5. Storage representation vs the lakehouse world (2026-12-03)
+
+**Question**: how far is heavydb's storage architecture from GeoParquet /
+lakehouse interoperability, and what's worth doing about it?
+
+**Evidence** (from the gpu_tile_chain marshaling investigation):
+- The storage model is columnar and maps *conceptually* onto lakehouse
+  terms: fragment ≈ row-group, chunk ≈ column-chunk, ChunkMetadata ≈
+  statistics. The substrate is not alien — it's proprietary but
+  isomorphic.
+- But the varlen representation is **flatbuffer-shaped, not
+  Arrow-shaped**. The profiling that motivated this review found ~85% of
+  a 268M-cell TF query spent in per-element boost::variant conversion —
+  that cost IS the representation gap, measured.
+- Interchange is already partially Arrow-native: `load_table_binary_columnar`
+  is Arrow IPC ingestion; `ArrowResultSetConverter` exports to Arrow;
+  Parquet/GDAL import exists (`Importer.cpp`, `QueryExporterGDAL.cpp`).
+- Reads are already zero-copy for real tables: `ColumnFetcher` returns
+  chunk buffer pointers directly. The expensive part is only the
+  flatbuffer↔Arrow semantic crossing at TF/cursor boundaries.
+- Metadata lives in the catalog, not in file footers/manifests — no
+  snapshot or statistics-file model exists.
+
+**Assessment**: one representation mismatch away from first-class
+interoperability, not a different model. Ranked by leverage/difficulty:
+
+1. **GeoParquet import/export done properly** — geo file metadata,
+   `covering.bbox` columns, WKB vs native encoding choice. Weeks, low
+   risk. Cheapest path to lakehouse citizenship; pure interchange work,
+   no storage surgery.
+2. **Fragment-level spatial statistics** — extend ChunkMetadata with a
+   spatial covering bbox per fragment = GeoParquet `covering` semantics
+   inside the engine. The row-level geo bbox prefilter cascade work
+   (geo-literal tree, 2026-12-03) is exactly this; pays off internally
+   before any external consumer sees it.
+3. **Arrow-native varlen columns** — migrate internal varlen storage
+   from flatbuffer serialization to Arrow offsets+values layout. Months,
+   deep: touches chunk encoding, import, every varlen read path. But it
+   *deletes* the marshaling floor entirely rather than optimizing it, and
+   opens Arrow C Data Interface as free UDF/TF interchange (DuckDB/
+   Polars/Python zero-copy). This is the strategic fix this session's
+   profile argues for; the parallel-conversion relaxation shipped first
+   is the measured intermediate step.
+4. **External read-only tables over object storage** — map parquet
+   row-groups to fragments behind a fetch-on-demand BufferMgr cache.
+   Architecturally tractable (the fragment model absorbs it); the hard
+   parts are catalog semantics and cache consistency, not I/O. Do only
+   if external-table demand appears.
+5. **Iceberg/Delta write path — deprioritized.** Snapshot/manifest/commit
+   semantics conflict with catalog+epoch. The right end-state is "fast
+   proprietary store + first-class open-format read/write" (Trino/DuckDB
+   positioning), not becoming an Iceberg engine — the memory-mapped slab
+   design is the store's reason to exist.
+
+**Recommendation**: sequence 1→2 now (interchange + internal stats), 3
+when the marshaling measurements make the case quantitative (in progress:
+parallel-conversion gate + tiles2 relaxation are the cheap steps, the
+Arrow-native column is the step that removes the conversion rather than
+parallelizing it), 4 on demand, 5 never.
+
 ## Phase 4 — Prioritization
 
 Scoring: user-impact x workaround-cost x architectural-centrality / fix-cost.

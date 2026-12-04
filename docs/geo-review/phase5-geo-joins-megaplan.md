@@ -567,13 +567,22 @@ joins) sees consistent columns.
      casts to generic `kGEOMETRY` and still throws in
      `Constant::do_cast`/`StringToDatum` (upstream-bounded, not
      update-specific).
-- **U1 — partial:** POINT + POLYGON verified end-to-end (ST_X match and
-  ST_Area = 100 on an updated 10x10 polygon, meaning coords/ring_sizes/
-  bounds all consistent). Remaining four types untested — cheap to add.
-- **U2 — open:** bounds-consistency via bbox-path query post-update not
-  yet exercised.
-- **U3/U4 — open:** non-literal SET sources, NULL update, multi-column
-  SET, multi-fragment.
+- **U1 — DONE** (`dae96a06d`, `Update.GeoColumns`): all six geo types
+  verified with literal SET (LINESTRING, MULTIPOINT, MULTILINESTRING,
+  POLYGON, MULTIPOLYGON in the new test + POINT in
+  `GeoIntermediateResults`), checked by ST_XMax/ST_Area reads.
+- **U2 — DONE:** ST_XMax reads the physical bounds part column directly —
+  every type's post-update assertion doubles as a bounds-recomputation
+  check (e.g. MULTIPOLYGON spanning (30,30)-(31,31) → ST_XMax=31).
+- **U3 — DONE:** column-source SET (`SET pt = pt2`) and computed SET
+  (`SET pt = ST_SetSRID(pt2, 4326)`) both write correctly. Boundary:
+  Calcite rejects geo mixing in CASE/COALESCE ("Illegal mixing of
+  types") — a Calcite type-coercion limitation, not update-path.
+- **U4 — DONE:** multi-column SET (`SET pt=..., ls=...`) and unfiltered
+  multi-fragment update verified (fixture uses `fragment_size=1` so each
+  row is its own fragment). NULL geo assignment is **unbindable
+  upstream** — NULL literals are untyped and `ST_GeomFromText` rejects
+  typed nulls — asserted as a documented boundary, not an update gap.
 
 ### Commit strategy — executed
 

@@ -3297,12 +3297,28 @@ void DBHandler::get_geo_catalog_impl(
     const Catalog_Namespace::SessionInfo& session_info,
     const Catalog_Namespace::Catalog& cat,
     const std::string& db_name,
+    const TGeoCatalogFilter& filter,
     const bool with_table_locks) {
   // Copies to avoid dangling pointers if tables drop concurrently.
   const auto tables = cat.getAllTableMetadataCopy();
   for (const auto& td : tables) {
     if (td.shard >= 0) {
       continue;  // shards are not standalone tables
+    }
+    if (filter.__isset.is_view && td.isView != filter.is_view) {
+      continue;
+    }
+    if (filter.__isset.storage_type && td.storageType != filter.storage_type) {
+      continue;
+    }
+    if (filter.__isset.table_names &&
+        std::find(filter.table_names.begin(), filter.table_names.end(), td.tableName) ==
+            filter.table_names.end()) {
+      continue;
+    }
+    if (filter.__isset.table_name_substring &&
+        td.tableName.find(filter.table_name_substring) == std::string::npos) {
+      continue;
     }
     if (!has_table_access_privileges_for_catalog(&td, session_info, cat)) {
       continue;
@@ -3311,10 +3327,20 @@ void DBHandler::get_geo_catalog_impl(
     TGeoTableInfo info;
     info.table_name = td.tableName;
     info.database_name = db_name;
+    info.table_id = td.tableId;
     info.is_view = td.isView;
-    info.row_count = td.maxRows;
+    info.shard_count = td.nShards;
+    info.storage_type = td.storageType;
+    info.max_rows = td.maxRows;
+    if (td.comment.has_value()) {
+      info.__set_comment(*td.comment);
+    }
+    if (!td.keyMetainfo.empty()) {
+      info.__set_key_metainfo(td.keyMetainfo);
+    }
 
     if (td.isView) {
+      info.__set_view_sql(td.viewSQL);
       // View output columns come from validating its SQL — the same path
       // get_tables_meta uses (broken views log + skip). Caveat: the parse
       // resolves against the session's catalog, so views in OTHER
@@ -3349,7 +3375,8 @@ void DBHandler::get_geo_catalog_impl(
           TGeoColumnInfo gc;
           gc.col_name = col.col_name;
           gc.col_type = col.col_type;
-          gc.srid = col.col_type.scale;
+          gc.output_srid = col.col_type.scale;
+          gc.input_srid = 0;  // not carried on the wire for view columns
           info.geo_cols.push_back(std::move(gc));
         }
       } catch (std::exception& e) {
@@ -3372,20 +3399,46 @@ void DBHandler::get_geo_catalog_impl(
         TGeoColumnInfo gc;
         gc.col_name = cd->columnName;
         gc.col_type = ThriftSerializers::type_info_to_thrift(ti);
-        gc.srid = ti.get_output_srid();
+        gc.output_srid = ti.get_output_srid();
+        gc.input_srid = ti.get_input_srid();
         info.geo_cols.push_back(std::move(gc));
       }
     }
 
-    if (!info.geo_cols.empty()) {
-      _return.push_back(std::move(info));
+    if (info.geo_cols.empty()) {
+      continue;
     }
+    if (filter.__isset.geo_types &&
+        std::none_of(info.geo_cols.begin(),
+                     info.geo_cols.end(),
+                     [&filter](const TGeoColumnInfo& gc) {
+                       return std::find(filter.geo_types.begin(),
+                                        filter.geo_types.end(),
+                                        gc.col_type.type) != filter.geo_types.end();
+                     })) {
+      continue;
+    }
+    if (filter.__isset.output_srids &&
+        std::none_of(info.geo_cols.begin(),
+                     info.geo_cols.end(),
+                     [&filter](const TGeoColumnInfo& gc) {
+                       return std::find(filter.output_srids.begin(),
+                                        filter.output_srids.end(),
+                                        gc.output_srid) !=
+                              filter.output_srids.end();
+                     })) {
+      continue;
+    }
+    if (!filter.include_columns) {
+      info.geo_cols.clear();
+    }
+    _return.push_back(std::move(info));
   }
 }
 
-void DBHandler::get_geo_catalog(std::vector<TGeoTableInfo>& _return,
+void DBHandler::get_geo_catalog(TGeoCatalogResult& _return,
                                 const TSessionId& session_id_or_json,
-                                const std::string& database_name) {
+                                const TGeoCatalogFilter& filter) {
   heavyai::RequestInfo const request_info(session_id_or_json);
   SET_REQUEST_ID(request_info.requestId());
   auto stdlog = STDLOG(get_session_ptr(request_info.sessionId()));
@@ -3396,31 +3449,58 @@ void DBHandler::get_geo_catalog(std::vector<TGeoTableInfo>& _return,
   auto execute_read_lock = legacylockmgr::getExecuteReadLock();
 
   try {
-    if (database_name.empty()) {
+    std::vector<TGeoTableInfo> tables;
+    if (!filter.__isset.database_name || filter.database_name.empty()) {
       // Every database the session's user can see — the same RBAC
       // list get_databases uses, so a superuser gets the union view and a
       // regular user gets exactly the DBs they hold privileges on.
       for (const auto& db : SysCatalog::instance().getDatabaseListForUser(
                session_ptr->get_currentUser())) {
         if (auto cat = SysCatalog::instance().getCatalog(db.dbName)) {
-          get_geo_catalog_impl(_return,
+          get_geo_catalog_impl(tables,
                                query_state->createQueryStateProxy(),
                                *session_ptr,
                                *cat,
-                               db.dbName);
+                               db.dbName,
+                               filter);
         }
       }
     } else {
-      auto cat = SysCatalog::instance().getCatalog(database_name);
+      auto cat = SysCatalog::instance().getCatalog(filter.database_name);
       if (!cat) {
-        THROW_DB_EXCEPTION("Database " + database_name + " does not exist.");
+        THROW_DB_EXCEPTION("Database " + filter.database_name + " does not exist.");
       }
-      get_geo_catalog_impl(_return,
+      get_geo_catalog_impl(tables,
                            query_state->createQueryStateProxy(),
                            *session_ptr,
                            *cat,
-                           database_name);
+                           filter.database_name,
+                           filter);
     }
+
+    if (filter.__isset.sort_by) {
+      std::sort(tables.begin(),
+                tables.end(),
+                [&filter](const TGeoTableInfo& a, const TGeoTableInfo& b) {
+                  switch (filter.sort_by) {
+                    case TGeoCatalogSort::TABLE_ID:
+                      return a.table_id < b.table_id;
+                    case TGeoCatalogSort::MAX_ROWS:
+                      return a.max_rows < b.max_rows;
+                    case TGeoCatalogSort::TABLE_NAME:
+                    default:
+                      return std::tie(a.database_name, a.table_name) <
+                             std::tie(b.database_name, b.table_name);
+                  }
+                });
+    }
+    _return.matched = static_cast<int64_t>(tables.size());
+    const auto begin =
+        std::min<size_t>(std::max<int64_t>(filter.offset, 0), tables.size());
+    const auto end = filter.limit > 0
+                         ? std::min<size_t>(begin + filter.limit, tables.size())
+                         : tables.size();
+    _return.tables.assign(tables.begin() + begin, tables.begin() + end);
   } catch (const TDBException&) {
     throw;
   } catch (const std::exception& e) {

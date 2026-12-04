@@ -16,6 +16,7 @@ from .exceptions import (
     _translate_exception,
     OperationalError,
     NotSupportedError,
+    ProgrammingError,
 )
 
 from ._samlutils import get_saml_response
@@ -560,6 +561,151 @@ class Connection:
             _check_unknown_method(e, 'sql_execute_df')
         return ipc_stream_to_table(result.df_buffer)
 
+    def query(self, sql, device_type='cpu', first_n=-1):
+        """Execute a SELECT and return the result as a pandas.DataFrame.
+
+        Shorthand for ``select_ipc_arrow(...).to_pandas()``. Geometry
+        columns come back as WKB ``bytes`` tagged with the
+        ``geoarrow.wkb`` Arrow extension — use :meth:`query_geo` to get
+        them decoded into a GeoDataFrame.
+
+        Parameters
+        ----------
+        sql: str
+            A SQL SELECT statement
+        device_type: {'cpu', 'gpu'}
+            Where the server materializes the arrow result.
+        first_n: int
+            If positive, limit the result to this many rows.
+
+        Returns
+        -------
+        pandas.DataFrame
+        """
+        return self.select_ipc_arrow(
+            sql, device_type=device_type, first_n=first_n
+        ).to_pandas()
+
+    def query_geo(self, operation, geometry=None, device_type='cpu'):
+        """Execute a SELECT and return the result as a GeoDataFrame.
+
+        Geometry columns arrive in the Arrow result as WKB-encoded
+        binary tagged with the ``geoarrow.wkb`` extension, and are
+        converted to a shapely-backed GeoSeries.
+
+        Parameters
+        ----------
+        operation: str
+            A SQL SELECT statement
+        geometry: str, optional
+            Name of the column to use as the GeoDataFrame's active
+            geometry. Inferred automatically when the result has exactly
+            one geometry column; required when it has several.
+        device_type: {'cpu'}
+            Geometry columns are only materialized on CPU.
+
+        Returns
+        -------
+        gdf: geopandas.GeoDataFrame
+
+        Examples
+        --------
+        >>> con.query_geo('SELECT name, geom FROM cities LIMIT 10')
+        """
+        try:
+            import geopandas
+        except ImportError:
+            raise ImportError(
+                "The 'geopandas' package is required for `query_geo`"
+            )
+
+        table = self.select_ipc_arrow(operation, device_type=device_type)
+        geo_col_names = [
+            f.name
+            for f in table.schema
+            if f.metadata and f.metadata.get(b'ARROW:extension:name')
+            == b'geoarrow.wkb'
+        ]
+        if geometry is None:
+            if len(geo_col_names) != 1:
+                raise ValueError(
+                    "Expected exactly one geometry column in the result, "
+                    "got {!r}; pass geometry= to pick one".format(geo_col_names)
+                )
+            geometry = geo_col_names[0]
+        elif geometry not in geo_col_names:
+            raise ValueError(
+                "{!r} is not a geometry column in the result {!r}".format(
+                    geometry, geo_col_names
+                )
+            )
+
+        df = table.to_pandas()
+        df[geometry] = geopandas.GeoSeries.from_wkb(
+            df[geometry].map(
+                lambda v: bytes(v) if isinstance(v, (bytearray, memoryview))
+                else v
+            )
+        )
+        return geopandas.GeoDataFrame(df, geometry=geometry)
+
+    def render_vega(self, vega, widget_id=0, compression_level=0):
+        """Render a vega spec server-side and return the raw result.
+
+        The server rasterizes the spec over its data — billions of points
+        can render to an image without moving rows to the client.
+
+        Parameters
+        ----------
+        vega: str or dict
+            Vega JSON; dicts/lists are serialized with json.dumps.
+        widget_id: int
+            Dashboard widget id to render for (0 = ad-hoc).
+        compression_level: int
+            PNG compression level, 0-9.
+
+        Returns
+        -------
+        TRenderResult: ``.image`` PNG bytes, ``.execution_time_ms``,
+        ``.render_time_ms``, ``.total_time_ms``, ``.vega_metadata``.
+        """
+        import json
+
+        if isinstance(vega, (dict, list)):
+            vega = json.dumps(vega)
+        try:
+            return self._client.render_vega(
+                self._session, widget_id, vega, compression_level, ""
+            )
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'render_vega')
+
+    def render(self, vega, widget_id=0, compression_level=0):
+        """Render a vega spec and return a displayable image.
+
+        Returns a ``PIL.Image`` when Pillow is installed, otherwise raw
+        PNG bytes.
+
+        Parameters
+        ----------
+        vega: str or dict
+            Vega JSON; dicts/lists are serialized with json.dumps.
+        widget_id: int
+            Dashboard widget id to render for (0 = ad-hoc).
+        compression_level: int
+            PNG compression level, 0-9.
+        """
+        import io
+
+        result = self.render_vega(
+            vega, widget_id=widget_id, compression_level=compression_level
+        )
+        try:
+            from PIL import Image
+        except ImportError:
+            return result.image
+        return Image.open(io.BytesIO(result.image))
+
     def load_table_arrow(self, table_name, data):
         """Load arrow data into an existing table.
 
@@ -803,4 +949,102 @@ class Connection:
             return self._client.get_table_details(self._session, table_name)
         except (TDBException, TApplicationException) as e:
             _check_unknown_method(e, 'get_table_details')
+
+    def get_geo_catalog(
+        self,
+        database_name=None,
+        table_names=None,
+        table_name_substring=None,
+        geo_types=None,
+        output_srids=None,
+        is_view=None,
+        storage_type=None,
+        limit=0,
+        offset=0,
+        sort_by=None,
+        include_columns=True,
+    ):
+        """Search the catalog for tables and views with geometry columns.
+
+        Only keyword arguments you pass are sent as filters — a bare call
+        returns every geo table visible to the session user across all
+        databases.
+
+        Parameters
+        ----------
+        database_name: str, optional
+            Restrict to one database; unset = every database the user
+            can see.
+        table_names: list of str, optional
+            Exact table names to include.
+        table_name_substring: str, optional
+            Substring match on table name.
+        geo_types: list of str, optional
+            Only tables having a geo column of one of these types, e.g.
+            ``['POINT', 'POLYGON']``.
+        output_srids: list of int, optional
+            Only tables having a geo column served in one of these SRIDs.
+        is_view: bool, optional
+            True = views only, False = base tables only.
+        storage_type: str, optional
+            e.g. ``'FOREIGN_TABLE'`` / ``'LOCAL_TABLE'``.
+        limit: int
+            Max entries to return (0 = unlimited). Pair with ``offset``
+            for paging; ``matched`` reports the full count.
+        offset: int
+        sort_by: str, optional
+            'table_name', 'table_id', or 'max_rows'.
+        include_columns: bool
+            False = names/ids only, skips per-column detail.
+
+        Returns
+        -------
+        TGeoCatalogResult
+            ``.tables``: list of TGeoTableInfo (table_name,
+            database_name, table_id, is_view, shard_count, storage_type,
+            max_rows, geo_cols, view_sql, comment, key_metainfo).
+            Each geo col has col_name, col_type, output_srid, input_srid.
+            ``.matched``: total matching entries before limit/offset.
+        """
+        from heavydb.common.ttypes import TDatumType
+        from heavydb.thrift.ttypes import TGeoCatalogFilter, TGeoCatalogSort
+
+        catalog_filter = TGeoCatalogFilter()
+        if database_name is not None:
+            catalog_filter.database_name = database_name
+        if table_names is not None:
+            catalog_filter.table_names = list(table_names)
+        if table_name_substring is not None:
+            catalog_filter.table_name_substring = table_name_substring
+        if geo_types is not None:
+            catalog_filter.geo_types = [
+                TDatumType._NAMES_TO_VALUES[t.upper()]
+                if isinstance(t, str)
+                else t
+                for t in geo_types
+            ]
+        if output_srids is not None:
+            catalog_filter.output_srids = list(output_srids)
+        if is_view is not None:
+            catalog_filter.is_view = is_view
+        if storage_type is not None:
+            catalog_filter.storage_type = storage_type
+        if sort_by is not None:
+            try:
+                catalog_filter.sort_by = TGeoCatalogSort._NAMES_TO_VALUES[
+                    sort_by.upper()
+                ]
+            except KeyError:
+                raise ValueError(
+                    "sort_by must be one of {!r}, got {!r}".format(
+                        sorted(TGeoCatalogSort._NAMES_TO_VALUES), sort_by
+                    )
+                )
+        catalog_filter.limit = limit
+        catalog_filter.offset = offset
+        catalog_filter.include_columns = include_columns
+        try:
+            return self._client.get_geo_catalog(self._session, catalog_filter)
+        except (TDBException, TApplicationException) as e:
+            _check_unknown_method(e, 'get_geo_catalog')
 

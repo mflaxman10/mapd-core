@@ -243,9 +243,9 @@ class DBHandler : public HeavyIf {
   void get_views(std::vector<std::string>& _return, const TSessionId& session) override;
   void get_tables_meta(std::vector<TTableMeta>& _return,
                        const TSessionId& session) override;
-  void get_geo_catalog(std::vector<TGeoTableInfo>& _return,
+  void get_geo_catalog(TGeoCatalogResult& _return,
                        const TSessionId& session,
-                       const std::string& database_name) override;
+                       const TGeoCatalogFilter& filter) override;
   void get_table_details(TTableDetails& _return,
                          const TSessionId& session,
                          const std::string& table_name) override;
@@ -695,6 +695,7 @@ class DBHandler : public HeavyIf {
                             const Catalog_Namespace::SessionInfo& session_info,
                             const Catalog_Namespace::Catalog& cat,
                             const std::string& db_name,
+                            const TGeoCatalogFilter& filter,
                             const bool with_table_locks = true);
 
   // Visible for use in tests.

@@ -372,20 +372,68 @@ struct TTableMeta {
 
 struct TGeoColumnInfo {
   1: string col_name;
+  // Wire-faithful serialized type: col_type.type is already the concrete
+  // geo type (POINT/LINESTRING/...); col_type.precision carries the
+  // GEOMETRY vs GEOGRAPHY family (the serializer's documented overload);
+  // col_type.scale == output_srid.
   2: common.TTypeInfo col_type;
-  // geo_coords_srid — TTypeInfo.scale for geo types; 0 = unspecified.
-  3: i32 srid;
+  // SRID geometry is served in (== col_type.scale; 0 = unspecified).
+  3: i32 output_srid;
+  // SRID geometry is stored in; 0 = unspecified. Not recoverable from
+  // col_type — the serializer does not carry it. 0 for view columns.
+  4: i32 input_srid;
+}
+
+enum TGeoCatalogSort {
+  TABLE_NAME,
+  TABLE_ID,
+  MAX_ROWS
+}
+
+struct TGeoCatalogFilter {
+  // Restrict to one database; unset = every database visible to the user.
+  1: optional string database_name;
+  // Exact table names to include.
+  2: optional list<string> table_names;
+  // Substring match on table_name.
+  3: optional string table_name_substring;
+  // Only tables having at least one geo column of these types.
+  4: optional list<common.TDatumType> geo_types;
+  // Only tables having at least one geo column served in these SRIDs.
+  5: optional list<i32> output_srids;
+  6: optional bool is_view;
+  // e.g. 'FOREIGN_TABLE' / 'LOCAL_TABLE'.
+  7: optional string storage_type;
+  // 0 = unlimited.
+  8: i32 limit = 0;
+  9: i64 offset = 0;
+  10: optional TGeoCatalogSort sort_by;
+  // false = names/ids only, skips per-column detail.
+  11: bool include_columns = true;
 }
 
 struct TGeoTableInfo {
   1: string table_name;
   2: string database_name;
-  3: bool is_view;
-  4: i64 row_count;
-  5: list<TGeoColumnInfo> geo_cols;
-  // Reserved for a future cheap extent source (fragment stats do not
-  // exist for geo coord arrays today — extents stay caller-side lazy).
-  6: optional list<double> extent_bbox;
+  3: i64 table_id;
+  4: bool is_view;
+  5: i32 shard_count;
+  6: string storage_type;
+  // Declared row estimate/limit (td.maxRows) — not a live count.
+  7: i64 max_rows;
+  8: list<TGeoColumnInfo> geo_cols;
+  9: optional string view_sql;
+  10: optional string comment;
+  // Raw catalog keyMetainfo JSON (shard keys, shared dictionaries,
+  // foreign-table options) — the generic property escape hatch for
+  // server-side adapters; clients needing it parse it themselves.
+  11: optional string key_metainfo;
+}
+
+struct TGeoCatalogResult {
+  1: list<TGeoTableInfo> tables;
+  // Total entries matching the filter before limit/offset.
+  2: i64 matched;
 }
 
 struct TTableRefreshInfo {
@@ -711,7 +759,7 @@ service Heavy {
   list<string> get_physical_tables(1: TSessionId session) throws (1: TDBException e)
   list<string> get_views(1: TSessionId session) throws (1: TDBException e)
   list<TTableMeta> get_tables_meta(1: TSessionId session) throws (1: TDBException e)
-  list<TGeoTableInfo> get_geo_catalog(1: TSessionId session, 2: string database_name = "") throws (1: TDBException e)
+  TGeoCatalogResult get_geo_catalog(1: TSessionId session, 2: TGeoCatalogFilter filter) throws (1: TDBException e)
   TTableDetails get_table_details(1: TSessionId session, 2: string table_name) throws (1: TDBException e)
   TTableDetails get_table_details_for_database(1: TSessionId session, 2: string table_name, 3: string database_name) throws (1: TDBException e)
   TTableDetails get_internal_table_details(1: TSessionId session, 2: string table_name, 3: bool include_system_columns = true) throws (1: TDBException e)

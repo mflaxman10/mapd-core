@@ -1,0 +1,507 @@
+key,status,value
+pip.inside.st_contains,ok,TRUE
+pip.outside.st_contains,ok,FALSE
+pip.on_edge.st_contains,ok,FALSE
+pip.on_vertex.st_contains,ok,FALSE
+pip.on_edge_top.st_contains,ok,FALSE
+pip.eps_in.st_contains,ok,FALSE
+pip.eps_out.st_contains,ok,FALSE
+pip.eps_in_big.st_contains,ok,TRUE
+pip.collinear_beyond.st_contains,ok,FALSE
+pip.near_vertex_in.st_contains,ok,FALSE
+hole.in_hole.st_contains,ok,FALSE
+hole.in_shell.st_contains,ok,TRUE
+hole.on_hole_edge.st_contains,ok,FALSE
+hole.on_hole_vertex.st_contains,ok,FALSE
+tri.on_slant.st_contains,ok,FALSE
+tri.on_hyp.st_contains,ok,FALSE
+tri.hyp_eps_in.st_contains,ok,FALSE
+tri.hyp_eps_out.st_contains,ok,FALSE
+pp.corner_touch.st_contains,ok,FALSE
+pp.edge_share.st_contains,ok,FALSE
+pp.overlap.st_contains,ok,FALSE
+pp.identical.st_contains,ok,TRUE
+pp.reversed_ring.st_contains,ok,TRUE
+pp.disjoint.st_contains,ok,FALSE
+pp.contained.st_contains,ok,TRUE
+pp.touch_vertex_edge.st_contains,ok,FALSE
+deg.zero_width.st_contains,ok,FALSE
+deg.zero_area_tri.st_contains,ok,FALSE
+deg.point_ring.st_contains,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:429 cugeo_region_pairs_tf: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too few
+deg.selftouch.st_contains,ok,FALSE
+ls.line_on_edge.st_contains,ok,FALSE
+ls.line_crosses.st_contains,ok,FALSE
+ls.line_touch_vertex.st_contains,ok,FALSE
+ls.line_inside.st_contains,ok,TRUE
+dist.touching.st_contains,ok,FALSE
+dist.point_edge.st_contains,ok,FALSE
+dist.point_vertex.st_contains,ok,FALSE
+dist.point_slant.st_contains,ok,FALSE
+dist.dwithin_boundary.st_contains,ok,FALSE
+mp.multi.st_contains,ok,TRUE
+mp.multi_boundary.st_contains,ok,FALSE
+mag.large_coords.st_contains,ok,TRUE
+mag.large_on_edge.st_contains,ok,FALSE
+mag.tiny_coords.st_contains,ok,FALSE
+null.empty_point.st_contains,ok,NULL
+null.empty_poly.st_contains,ok,NULL
+pip.inside.st_within,ok,FALSE
+pip.outside.st_within,ok,FALSE
+pip.on_edge.st_within,ok,FALSE
+pip.on_vertex.st_within,ok,FALSE
+pip.on_edge_top.st_within,ok,FALSE
+pip.eps_in.st_within,ok,FALSE
+pip.eps_out.st_within,ok,FALSE
+pip.eps_in_big.st_within,ok,FALSE
+pip.collinear_beyond.st_within,ok,FALSE
+pip.near_vertex_in.st_within,ok,FALSE
+hole.in_hole.st_within,ok,FALSE
+hole.in_shell.st_within,ok,FALSE
+hole.on_hole_edge.st_within,ok,FALSE
+hole.on_hole_vertex.st_within,ok,FALSE
+tri.on_slant.st_within,ok,FALSE
+tri.on_hyp.st_within,ok,FALSE
+tri.hyp_eps_in.st_within,ok,FALSE
+tri.hyp_eps_out.st_within,ok,FALSE
+pp.corner_touch.st_within,ok,FALSE
+pp.edge_share.st_within,ok,FALSE
+pp.overlap.st_within,ok,FALSE
+pp.identical.st_within,ok,TRUE
+pp.reversed_ring.st_within,ok,TRUE
+pp.disjoint.st_within,ok,FALSE
+pp.contained.st_within,ok,FALSE
+pp.touch_vertex_edge.st_within,ok,FALSE
+deg.zero_width.st_within,ok,FALSE
+deg.zero_area_tri.st_within,ok,FALSE
+deg.point_ring.st_within,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:429 cugeo_region_pairs_tf: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too few
+deg.selftouch.st_within,ok,FALSE
+ls.line_on_edge.st_within,ok,FALSE
+ls.line_crosses.st_within,ok,FALSE
+ls.line_touch_vertex.st_within,ok,FALSE
+ls.line_inside.st_within,ok,FALSE
+dist.touching.st_within,ok,FALSE
+dist.point_edge.st_within,ok,FALSE
+dist.point_vertex.st_within,ok,FALSE
+dist.point_slant.st_within,ok,FALSE
+dist.dwithin_boundary.st_within,ok,FALSE
+mp.multi.st_within,ok,FALSE
+mp.multi_boundary.st_within,ok,FALSE
+mag.large_coords.st_within,ok,FALSE
+mag.large_on_edge.st_within,ok,FALSE
+mag.tiny_coords.st_within,ok,FALSE
+null.empty_point.st_within,ok,NULL
+null.empty_poly.st_within,ok,NULL
+pip.inside.st_covers,ok,TRUE
+pip.outside.st_covers,ok,FALSE
+pip.on_edge.st_covers,ok,TRUE
+pip.on_vertex.st_covers,ok,TRUE
+pip.on_edge_top.st_covers,ok,TRUE
+pip.eps_in.st_covers,ok,TRUE
+pip.eps_out.st_covers,ok,TRUE
+pip.eps_in_big.st_covers,ok,TRUE
+pip.collinear_beyond.st_covers,ok,FALSE
+pip.near_vertex_in.st_covers,ok,TRUE
+hole.in_hole.st_covers,ok,FALSE
+hole.in_shell.st_covers,ok,TRUE
+hole.on_hole_edge.st_covers,ok,TRUE
+hole.on_hole_vertex.st_covers,ok,TRUE
+tri.on_slant.st_covers,ok,TRUE
+tri.on_hyp.st_covers,ok,FALSE
+tri.hyp_eps_in.st_covers,ok,FALSE
+tri.hyp_eps_out.st_covers,ok,FALSE
+pp.corner_touch.st_covers,ok,FALSE
+pp.edge_share.st_covers,ok,FALSE
+pp.overlap.st_covers,ok,FALSE
+pp.identical.st_covers,ok,TRUE
+pp.reversed_ring.st_covers,ok,TRUE
+pp.disjoint.st_covers,ok,FALSE
+pp.contained.st_covers,ok,TRUE
+pp.touch_vertex_edge.st_covers,ok,FALSE
+deg.zero_width.st_covers,ok,TRUE
+deg.zero_area_tri.st_covers,ok,TRUE
+deg.point_ring.st_covers,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:429 cugeo_region_pairs_tf: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too few
+deg.selftouch.st_covers,ok,TRUE
+ls.line_on_edge.st_covers,ok,TRUE
+ls.line_crosses.st_covers,ok,FALSE
+ls.line_touch_vertex.st_covers,ok,FALSE
+ls.line_inside.st_covers,ok,TRUE
+dist.touching.st_covers,ok,FALSE
+dist.point_edge.st_covers,ok,FALSE
+dist.point_vertex.st_covers,ok,FALSE
+dist.point_slant.st_covers,ok,FALSE
+dist.dwithin_boundary.st_covers,ok,FALSE
+mp.multi.st_covers,ok,TRUE
+mp.multi_boundary.st_covers,ok,TRUE
+mag.large_coords.st_covers,ok,TRUE
+mag.large_on_edge.st_covers,ok,TRUE
+mag.tiny_coords.st_covers,ok,TRUE
+null.empty_point.st_covers,ok,NULL
+null.empty_poly.st_covers,ok,NULL
+pip.inside.st_coveredby,ok,FALSE
+pip.outside.st_coveredby,ok,FALSE
+pip.on_edge.st_coveredby,ok,FALSE
+pip.on_vertex.st_coveredby,ok,FALSE
+pip.on_edge_top.st_coveredby,ok,FALSE
+pip.eps_in.st_coveredby,ok,FALSE
+pip.eps_out.st_coveredby,ok,FALSE
+pip.eps_in_big.st_coveredby,ok,FALSE
+pip.collinear_beyond.st_coveredby,ok,FALSE
+pip.near_vertex_in.st_coveredby,ok,FALSE
+hole.in_hole.st_coveredby,ok,FALSE
+hole.in_shell.st_coveredby,ok,FALSE
+hole.on_hole_edge.st_coveredby,ok,FALSE
+hole.on_hole_vertex.st_coveredby,ok,FALSE
+tri.on_slant.st_coveredby,ok,FALSE
+tri.on_hyp.st_coveredby,ok,FALSE
+tri.hyp_eps_in.st_coveredby,ok,FALSE
+tri.hyp_eps_out.st_coveredby,ok,FALSE
+pp.corner_touch.st_coveredby,ok,FALSE
+pp.edge_share.st_coveredby,ok,FALSE
+pp.overlap.st_coveredby,ok,FALSE
+pp.identical.st_coveredby,ok,TRUE
+pp.reversed_ring.st_coveredby,ok,TRUE
+pp.disjoint.st_coveredby,ok,FALSE
+pp.contained.st_coveredby,ok,FALSE
+pp.touch_vertex_edge.st_coveredby,ok,FALSE
+deg.zero_width.st_coveredby,ok,FALSE
+deg.zero_area_tri.st_coveredby,ok,FALSE
+deg.point_ring.st_coveredby,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:429 cugeo_region_pairs_tf: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too few
+deg.selftouch.st_coveredby,ok,FALSE
+ls.line_on_edge.st_coveredby,ok,FALSE
+ls.line_crosses.st_coveredby,ok,FALSE
+ls.line_touch_vertex.st_coveredby,ok,FALSE
+ls.line_inside.st_coveredby,ok,FALSE
+dist.touching.st_coveredby,ok,FALSE
+dist.point_edge.st_coveredby,ok,FALSE
+dist.point_vertex.st_coveredby,ok,FALSE
+dist.point_slant.st_coveredby,ok,FALSE
+dist.dwithin_boundary.st_coveredby,ok,FALSE
+mp.multi.st_coveredby,ok,FALSE
+mp.multi_boundary.st_coveredby,ok,FALSE
+mag.large_coords.st_coveredby,ok,FALSE
+mag.large_on_edge.st_coveredby,ok,FALSE
+mag.tiny_coords.st_coveredby,ok,FALSE
+null.empty_point.st_coveredby,ok,NULL
+null.empty_poly.st_coveredby,ok,NULL
+pip.inside.st_touches,ok,FALSE
+pip.outside.st_touches,ok,FALSE
+pip.on_edge.st_touches,ok,TRUE
+pip.on_vertex.st_touches,ok,TRUE
+pip.on_edge_top.st_touches,ok,TRUE
+pip.eps_in.st_touches,ok,TRUE
+pip.eps_out.st_touches,ok,TRUE
+pip.eps_in_big.st_touches,ok,FALSE
+pip.collinear_beyond.st_touches,ok,FALSE
+pip.near_vertex_in.st_touches,ok,TRUE
+hole.in_hole.st_touches,ok,FALSE
+hole.in_shell.st_touches,ok,FALSE
+hole.on_hole_edge.st_touches,ok,TRUE
+hole.on_hole_vertex.st_touches,ok,TRUE
+tri.on_slant.st_touches,ok,TRUE
+tri.on_hyp.st_touches,ok,FALSE
+tri.hyp_eps_in.st_touches,ok,FALSE
+tri.hyp_eps_out.st_touches,ok,FALSE
+pp.corner_touch.st_touches,ok,TRUE
+pp.edge_share.st_touches,ok,TRUE
+pp.overlap.st_touches,ok,FALSE
+pp.identical.st_touches,ok,FALSE
+pp.reversed_ring.st_touches,ok,FALSE
+pp.disjoint.st_touches,ok,FALSE
+pp.contained.st_touches,ok,FALSE
+pp.touch_vertex_edge.st_touches,ok,TRUE
+deg.zero_width.st_touches,ok,TRUE
+deg.zero_area_tri.st_touches,ok,TRUE
+deg.point_ring.st_touches,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:429 cugeo_region_pairs_tf: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too few
+deg.selftouch.st_touches,ok,TRUE
+ls.line_on_edge.st_touches,ok,TRUE
+ls.line_crosses.st_touches,ok,FALSE
+ls.line_touch_vertex.st_touches,ok,TRUE
+ls.line_inside.st_touches,ok,FALSE
+dist.touching.st_touches,ok,TRUE
+dist.point_edge.st_touches,ok,FALSE
+dist.point_vertex.st_touches,ok,FALSE
+dist.point_slant.st_touches,ok,FALSE
+dist.dwithin_boundary.st_touches,ok,FALSE
+mp.multi.st_touches,ok,FALSE
+mp.multi_boundary.st_touches,ok,TRUE
+mag.large_coords.st_touches,ok,FALSE
+mag.large_on_edge.st_touches,ok,TRUE
+mag.tiny_coords.st_touches,ok,TRUE
+null.empty_point.st_touches,ok,NULL
+null.empty_poly.st_touches,ok,NULL
+pip.inside.st_intersects,ok,TRUE
+pip.outside.st_intersects,ok,FALSE
+pip.on_edge.st_intersects,ok,TRUE
+pip.on_vertex.st_intersects,ok,TRUE
+pip.on_edge_top.st_intersects,ok,TRUE
+pip.eps_in.st_intersects,ok,TRUE
+pip.eps_out.st_intersects,ok,TRUE
+pip.eps_in_big.st_intersects,ok,TRUE
+pip.collinear_beyond.st_intersects,ok,FALSE
+pip.near_vertex_in.st_intersects,ok,TRUE
+hole.in_hole.st_intersects,ok,FALSE
+hole.in_shell.st_intersects,ok,TRUE
+hole.on_hole_edge.st_intersects,ok,TRUE
+hole.on_hole_vertex.st_intersects,ok,TRUE
+tri.on_slant.st_intersects,ok,TRUE
+tri.on_hyp.st_intersects,ok,FALSE
+tri.hyp_eps_in.st_intersects,ok,FALSE
+tri.hyp_eps_out.st_intersects,ok,FALSE
+pp.corner_touch.st_intersects,ok,TRUE
+pp.edge_share.st_intersects,ok,TRUE
+pp.overlap.st_intersects,ok,TRUE
+pp.identical.st_intersects,ok,TRUE
+pp.reversed_ring.st_intersects,ok,TRUE
+pp.disjoint.st_intersects,ok,FALSE
+pp.contained.st_intersects,ok,TRUE
+pp.touch_vertex_edge.st_intersects,ok,TRUE
+deg.zero_width.st_intersects,ok,TRUE
+deg.zero_area_tri.st_intersects,ok,TRUE
+deg.point_ring.st_intersects,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:429 cugeo_region_pairs_tf: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too few
+deg.selftouch.st_intersects,ok,TRUE
+ls.line_on_edge.st_intersects,ok,TRUE
+ls.line_crosses.st_intersects,ok,TRUE
+ls.line_touch_vertex.st_intersects,ok,TRUE
+ls.line_inside.st_intersects,ok,TRUE
+dist.touching.st_intersects,ok,TRUE
+dist.point_edge.st_intersects,ok,FALSE
+dist.point_vertex.st_intersects,ok,FALSE
+dist.point_slant.st_intersects,ok,FALSE
+dist.dwithin_boundary.st_intersects,ok,FALSE
+mp.multi.st_intersects,ok,TRUE
+mp.multi_boundary.st_intersects,ok,TRUE
+mag.large_coords.st_intersects,ok,TRUE
+mag.large_on_edge.st_intersects,ok,TRUE
+mag.tiny_coords.st_intersects,ok,TRUE
+null.empty_point.st_intersects,ok,NULL
+null.empty_poly.st_intersects,ok,NULL
+pip.inside.st_disjoint,ok,FALSE
+pip.outside.st_disjoint,ok,TRUE
+pip.on_edge.st_disjoint,ok,FALSE
+pip.on_vertex.st_disjoint,ok,FALSE
+pip.on_edge_top.st_disjoint,ok,FALSE
+pip.eps_in.st_disjoint,ok,FALSE
+pip.eps_out.st_disjoint,ok,FALSE
+pip.eps_in_big.st_disjoint,ok,FALSE
+pip.collinear_beyond.st_disjoint,ok,TRUE
+pip.near_vertex_in.st_disjoint,ok,FALSE
+hole.in_hole.st_disjoint,ok,TRUE
+hole.in_shell.st_disjoint,ok,FALSE
+hole.on_hole_edge.st_disjoint,ok,FALSE
+hole.on_hole_vertex.st_disjoint,ok,FALSE
+tri.on_slant.st_disjoint,ok,FALSE
+tri.on_hyp.st_disjoint,ok,TRUE
+tri.hyp_eps_in.st_disjoint,ok,TRUE
+tri.hyp_eps_out.st_disjoint,ok,TRUE
+pp.corner_touch.st_disjoint,ok,FALSE
+pp.edge_share.st_disjoint,ok,FALSE
+pp.overlap.st_disjoint,ok,FALSE
+pp.identical.st_disjoint,ok,FALSE
+pp.reversed_ring.st_disjoint,ok,FALSE
+pp.disjoint.st_disjoint,ok,TRUE
+pp.contained.st_disjoint,ok,FALSE
+pp.touch_vertex_edge.st_disjoint,ok,FALSE
+deg.zero_width.st_disjoint,ok,FALSE
+deg.zero_area_tri.st_disjoint,ok,FALSE
+deg.point_ring.st_disjoint,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:429 cugeo_region_pairs_tf: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too few
+deg.selftouch.st_disjoint,ok,FALSE
+ls.line_on_edge.st_disjoint,ok,FALSE
+ls.line_crosses.st_disjoint,ok,FALSE
+ls.line_touch_vertex.st_disjoint,ok,FALSE
+ls.line_inside.st_disjoint,ok,FALSE
+dist.touching.st_disjoint,ok,FALSE
+dist.point_edge.st_disjoint,ok,TRUE
+dist.point_vertex.st_disjoint,ok,TRUE
+dist.point_slant.st_disjoint,ok,TRUE
+dist.dwithin_boundary.st_disjoint,ok,TRUE
+mp.multi.st_disjoint,ok,FALSE
+mp.multi_boundary.st_disjoint,ok,FALSE
+mag.large_coords.st_disjoint,ok,FALSE
+mag.large_on_edge.st_disjoint,ok,FALSE
+mag.tiny_coords.st_disjoint,ok,FALSE
+null.empty_point.st_disjoint,ok,NULL
+null.empty_poly.st_disjoint,ok,NULL
+pip.inside.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.outside.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.on_edge.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.on_vertex.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.on_edge_top.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.eps_in.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 155: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.eps_out.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 156: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.eps_in_big.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 155: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.collinear_beyond.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.near_vertex_in.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 158: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+hole.in_hole.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 174: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+hole.in_shell.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 174: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+hole.on_hole_edge.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 174: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+hole.on_hole_vertex.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 174: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+tri.on_slant.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 146: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+tri.on_hyp.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 148: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+tri.hyp_eps_in.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 158: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+tri.hyp_eps_out.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 158: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.corner_touch.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 182: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.edge_share.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 179: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.overlap.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 176: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.identical.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 176: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.reversed_ring.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 176: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.disjoint.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 182: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.contained.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 172: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pp.touch_vertex_edge.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 170: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+deg.zero_width.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 146: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+deg.zero_area_tri.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 145: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+deg.point_ring.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 144: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+deg.selftouch.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+ls.line_on_edge.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 162: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+ls.line_crosses.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 163: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+ls.line_touch_vertex.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 163: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+ls.line_inside.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 161: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+dist.touching.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 182: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+dist.point_edge.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+dist.point_vertex.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+dist.point_slant.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 139: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+dist.dwithin_boundary.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+mp.multi.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 195: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+mp.multi_boundary.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 195: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+mag.large_coords.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 198: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+mag.large_on_edge.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 197: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+mag.tiny_coords.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 169: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+null.empty_point.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 260: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+null.empty_poly.st_crosses,error,"SQL Error: From line 2, column 12 to line 2, column 236: No match found for function signature tf_cugeo_st_crosses(<CURSOR>)"
+pip.inside.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.outside.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.on_edge.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.on_vertex.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.on_edge_top.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.eps_in.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 156: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.eps_out.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 157: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.eps_in_big.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 156: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.collinear_beyond.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.near_vertex_in.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 159: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+hole.in_hole.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 175: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+hole.in_shell.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 175: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+hole.on_hole_edge.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 175: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+hole.on_hole_vertex.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 175: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+tri.on_slant.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 147: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+tri.on_hyp.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 149: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+tri.hyp_eps_in.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 159: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+tri.hyp_eps_out.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 159: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.corner_touch.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 183: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.edge_share.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 180: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.overlap.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 177: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.identical.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 177: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.reversed_ring.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 177: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.disjoint.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 183: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.contained.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 173: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pp.touch_vertex_edge.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 171: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+deg.zero_width.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 147: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+deg.zero_area_tri.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 146: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+deg.point_ring.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 145: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+deg.selftouch.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+ls.line_on_edge.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 163: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+ls.line_crosses.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 164: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+ls.line_touch_vertex.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 164: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+ls.line_inside.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 162: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+dist.touching.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 183: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+dist.point_edge.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+dist.point_vertex.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 155: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+dist.point_slant.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 140: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+dist.dwithin_boundary.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+mp.multi.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 196: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+mp.multi_boundary.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 196: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+mag.large_coords.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 199: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+mag.large_on_edge.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 198: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+mag.tiny_coords.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 170: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+null.empty_point.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 261: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+null.empty_poly.st_overlaps,error,"SQL Error: From line 2, column 12 to line 2, column 237: No match found for function signature tf_cugeo_st_overlaps(<CURSOR>)"
+pip.inside.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 151: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.outside.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.on_edge.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 151: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.on_vertex.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 151: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.on_edge_top.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.eps_in.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.eps_out.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 155: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.eps_in_big.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 154: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.collinear_beyond.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.near_vertex_in.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 157: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+hole.in_hole.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 173: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+hole.in_shell.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 173: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+hole.on_hole_edge.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 173: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+hole.on_hole_vertex.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 173: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+tri.on_slant.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 145: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+tri.on_hyp.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 147: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+tri.hyp_eps_in.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 157: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+tri.hyp_eps_out.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 157: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.corner_touch.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 181: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.edge_share.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 178: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.overlap.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 175: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.identical.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 175: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.reversed_ring.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 175: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.disjoint.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 181: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.contained.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 171: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pp.touch_vertex_edge.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 169: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+deg.zero_width.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 145: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+deg.zero_area_tri.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 144: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+deg.point_ring.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 143: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+deg.selftouch.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 151: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+ls.line_on_edge.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 161: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+ls.line_crosses.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 162: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+ls.line_touch_vertex.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 162: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+ls.line_inside.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 160: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+dist.touching.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 181: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+dist.point_edge.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+dist.point_vertex.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 153: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+dist.point_slant.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 138: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+dist.dwithin_boundary.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 152: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+mp.multi.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 194: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+mp.multi_boundary.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 194: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+mag.large_coords.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 197: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+mag.large_on_edge.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 196: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+mag.tiny_coords.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 168: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+null.empty_point.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 259: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+null.empty_poly.st_equals,error,"SQL Error: From line 2, column 12 to line 2, column 235: No match found for function signature tf_cugeo_st_equals(<CURSOR>)"
+pip.inside.geog_distance,ok,0
+pip.outside.geog_distance,ok,554488.1639470017
+pip.on_edge.geog_distance,ok,0
+pip.on_vertex.geog_distance,ok,0
+pip.on_edge_top.geog_distance,ok,0
+pip.eps_in.geog_distance,ok,0
+pip.eps_out.geog_distance,ok,0
+pip.eps_in_big.geog_distance,ok,0
+pip.collinear_beyond.geog_distance,ok,222638.9777453148
+pip.near_vertex_in.geog_distance,ok,0
+hole.in_hole.geog_distance,ok,110513.9783900112
+hole.in_shell.geog_distance,ok,0
+hole.on_hole_edge.geog_distance,ok,0
+hole.on_hole_vertex.geog_distance,ok,0
+tri.on_slant.geog_distance,ok,0
+tri.on_hyp.geog_distance,ok,0
+tri.hyp_eps_in.geog_distance,ok,0
+tri.hyp_eps_out.geog_distance,ok,0
+pp.corner_touch.geog_distance,ok,0
+pp.edge_share.geog_distance,ok,0
+pp.overlap.geog_distance,ok,0
+pp.identical.geog_distance,ok,0
+pp.reversed_ring.geog_distance,ok,0
+pp.disjoint.geog_distance,ok,1541856.433242228
+pp.contained.geog_distance,ok,0
+pp.touch_vertex_edge.geog_distance,ok,0
+deg.zero_width.geog_distance,ok,0
+deg.zero_area_tri.geog_distance,ok,0
+deg.point_ring.geog_distance,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:339 tf_cugeo_geog_distance: cuGeo CUDA status 1: invalid WKB row 0: invalid ring or line: too fe
+deg.selftouch.geog_distance,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:339 tf_cugeo_geog_distance: cuGeo CUDA status 15: geography pair requires further numerical refi
+ls.line_on_edge.geog_distance,ok,0
+ls.line_crosses.geog_distance,ok,0
+ls.line_touch_vertex.geog_distance,ok,0
+ls.line_inside.geog_distance,ok,0
+dist.touching.geog_distance,ok,0
+dist.point_edge.geog_distance,ok,331725.8641807229
+dist.point_vertex.geog_distance,ok,554058.9150921556
+dist.point_slant.geog_distance,ok,395011.0911220966
+dist.dwithin_boundary.geog_distance,ok,333149.6498918171
+mp.multi.geog_distance,ok,0
+mp.multi_boundary.geog_distance,ok,0
+mag.large_coords.geog_distance,ok,0
+mag.large_on_edge.geog_distance,ok,1.169427244287682
+mag.tiny_coords.geog_distance,ok,0
+null.empty_point.geog_distance,ok,NULL
+null.empty_poly.geog_distance,ok,NULL

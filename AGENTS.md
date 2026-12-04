@@ -1033,10 +1033,21 @@ instance — a config artifact, not a code change.
 
 ## cuGeo in-process bridge (2026-12-04, b36e86955d, VALIDATED on maraathi RTX 4090)
 
-- `tf_cugeo_geog_distance`/`tf_cugeo_geog_dwithin` = table functions in
+- `tf_cugeo_geog_distance`/`tf_cugeo_geog_dwithin` (geodesic, meters) plus
+  planar topology predicates `tf_cugeo_st_intersects`/`st_contains`/
+  `st_within`/`st_covers`/`st_coveredby`/`st_touches`/`st_disjoint` = table
+  functions in
   `QueryEngine/TableFunctions/SystemFunctions/os/CuGeoDistanceTableFunctions.{hpp,cpp}`;
-  single `CURSOR[GEOMETRY,GEOMETRY]` arg + `radius_m DOUBLE` for dwithin; 72
-  mixed-family instantiations. Runtime `dlopen`s `libcugeo_geometry_cuda.so`
+  single `CURSOR[GEOMETRY,GEOMETRY]` arg + `radius_m DOUBLE` for dwithin.
+  Predicates share `cugeo_region_pairs_tf` over the SDK's
+  `evaluate_region_pairs` operation enum (INTERSECTS=1 CONTAINS=2 WITHIN=3
+  COVERS=4 COVERED_BY=5 DWITHIN=6 TOUCHES=7 RELATE=8); disjoint is NOT
+  intersects with identical NULL masking; CROSSES/OVERLAPS/EQUALS need the
+  RELATE matrix result kind (not plumbed). Predicates admit no GeoMultiPoint
+  (SDK point/region entry points); distance/dwithin take all 6 families.
+  Predicates are PLANAR — a point planar-on a segment returns true even at
+  84m geodesic distance; that's correct, not a bug.
+- Runtime `dlopen`s `libcugeo_geometry_cuda.so`
   (env `CUGEO_CUDA_LIBRARY`); CPU-only builds error out cleanly.
 - **Build isolation**: `heavydb-cugeo-src` worktree @ b36e86955 (detached,
   cuGeo files only, no foreign geo-catalog churn) → `build-cugeo-render`
@@ -1049,7 +1060,8 @@ instance — a config artifact, not a code change.
   ld-linux 2.39) so `/proc/self/exe` stays inside the install for fatbin/jar
   resolution. Isolated ports 17274/17276/17278/17279, data
   `/tmp/cugeo-bridge-data`. Do NOT put the cuGeo sysroot lib64 in global
-  LD_LIBRARY_PATH.
+  LD_LIBRARY_PATH. Current validated install:
+  `/data/heavyai/install-cugeo-v4/` (empty-handling + 7 predicate TFs).
 - **Null-sentinel trap**: `Column<bool>::setNull` writes
   `serialized_null_value<bool>()` = 1 == `true`; SQL kBOOLEAN NULL is int8
   **-128** (`inline_int_null_value<int8_t>`). dwithin writes the byte
@@ -1060,14 +1072,47 @@ instance — a config artifact, not a code change.
   (point "on" a constant-lat segment is ~84m off the true geodesic — not a
   bug); dwithin boundary is inclusive `<=` (display-truncated radii test
   false, so bracket with extra digits); NULL rows -> NULL for both TFs.
-- KNOWN DIVERGENCE: HeavyAI "empty" is stored as a degenerate compressed
-  polygon (~1.2e-7° triangle at origin) — cuGeo sees real coords, so
-  empty-vs-empty distance returns 0 / dwithin true instead of PostGIS's
-  NULL/false. Empty detection needs a bridge-level isNull/isEmpty check.
+- EMPTY handling: the bridge detects both stored empty encodings — zero-coord
+  rows and the `fromWkb` sentinel `MULTIPOLYGON (((0 0,1.2345e-7 0,
+  0 1.2345e-7)))` — and outputs NULL for them (PostGIS convention for the
+  distance family). Computed empties passed as flatbuffer TF operands carry
+  the exact sentinel → NULL. Caveat: once a sentinel is STORED in a
+  COMPRESSED(32) column, the encoder quantizes 1.2345e-7 -> ~8.38e-8 and the
+  engine itself can no longer recognize it (`ST_IsEmpty` returns false on
+  the stored value) — bridge matches engine semantics there (treated as a
+  real degenerate polygon, distance 0 / dwithin+intersects true), which is
+  arguably correct since no engine path can distinguish it either.
 - heavysql quirks on this instance: no `-e` flag; `INSERT ... VALUES` with
   mixed literal+function args fails ("Unexpected node") — use
   `INSERT ... SELECT`; `POINT EMPTY` WKT rejected; DECIMAL literal doesn't
   bind to DOUBLE radius — use `CAST(x AS DOUBLE)`.
+- **cuGeo dev traps learned 2026-12-04 (v4 round)**:
+  - `TableFunctionsFactory.cpp` TF whitelist uses `binary_search` → entries
+    MUST be alphabetically sorted (`coveredby` < `covers`, 'e'<'s' at
+    position 5). Unsorted entries silently fail to register.
+  - The remote `heavydb-cugeo-src` worktree drifts: push BOTH
+    `CuGeoDistanceTableFunctions.cpp` AND `.hpp` before every rebuild — a
+    stale `.cpp` produced "undefined reference to evaluate_region_pairs" at
+    link time after an .hpp-only push.
+  - `ar`/link "No space left" during incremental builds can be TRANSIENT —
+    the mflaxman session's concurrent package step fills the disk for a
+    window. Check `df -h` and retry before touching the build.
+  - heavysql/parser: `result` is a RESERVED WORD — the predicate TFs' output
+    column must be quoted (`t."result"`). `CURSOR(SELECT expr, expr)` with
+    no FROM works fine for inline literal geometries.
+  - Differential test suite: `Tests/geo/cugeo_oracle/` (gen_probes.py →
+    probes_all.sql, capture_cugeo.py on maraathi, compare.py). Expected
+    answers in `answers_cugeo_expected.csv` = PostGIS 3.6 oracle (utility-
+    postgres MCP) adjusted so `null.*` cases expect NULL (bridge's uniform
+    EMPTY→NULL mask; PostGIS returns false). Regenerate oracle via MCP
+    `SELECT id||'.'||op, ST_<Op>(...)` over a VALUES list of
+    boundary_oracle/cases.jsonl WKTs. First full run (v4): 341/506 green —
+    see cugeo_oracle/README.md for the two open findings (boundary-epsilon
+    snapping class; hole.in_hole geodesic 0.35% off).
+  - RELATE surface for crosses/overlaps/equals: megaplan at
+    `os/CUGEO_RELATE_MEGAPLAN.md`. Key limit: `evaluate_selected_relate_device`
+    admits only Point/Point and Point/{Polygon,MultiPolygon} pairs — equals
+    is shippable for P/P now; crosses/overlaps need upstream SDK widening.
 
 ## Smoke-host disk + contention traps (2026-12-04)
 

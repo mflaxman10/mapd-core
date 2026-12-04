@@ -1134,3 +1134,43 @@ instance — a config artifact, not a code change.
 - `ST_Azimuth` is an RA rewrite (CASE + Atan2/Floor ext-fns over ST_X/ST_Y
   GeoOperator exprs), not a GEOS arm — no runtime ABI needed for
   geo×geo→scalar when it decomposes into existing accessors.
+
+## GeoArrow WKB upstream split (2026-12-04, PRs open)
+
+The Arrow-WKB geo stack was split for upstreaming; catalog work stays internal only:
+
+- **Server PR heavyai/heavydb#973** — `pr/arrow-wkb-geo` on `mflaxman10/mapd-core`:
+  `ArrowResultSetConverter` emits geo as `binary` + `geoarrow.wkb` metadata via a
+  native `GeoWkbSerializer` over `GeoTargetValue` (ring re-closure on encode);
+  `load_table_binary_arrow` accepts binary WKB geo columns + downcasts
+  large_*/view Arrow types (pyarrow >=21 compat). Includes
+  `ArrowIpcBasic.GeoWkb{,BinaryLoad}` gtests, 8/8 CPU-path green on smoke.
+- **Client PR heavyai/pyheavydb#12** — `feat/arrow-geo-wkb` on `mflaxman10/pyheavydb`:
+  `select_ipc_arrow`, `query`, `query_geo`, `load_table_arrow`,
+  `load_geodataframe`, `create_geotable`, `_arrow.py`, `arrow`/`geo` extras.
+- **Kept internal (sand estate)**: `feat/geo-catalog-rpc` — TGeoCatalog thrift,
+  `get_geo_catalog` endpoint + wrapper, `render*` wrappers, the full
+  internal-python modernization (arrow wire/batching) that upstream pyheavydb lacks.
+
+### Porting facts that cost time
+
+- **pyheavydb is a SEPARATE upstream repo** (`heavyai/pyheavydb`, `src/heavydb`
+  layout, stubs via `make thrift`). Its public `Connection` is a bare DBAPI shim —
+  no `select_ipc_arrow`/`load_table_arrow`; the Arrow transport had to be ported
+  whole, not just the geo methods.
+- **`~/heavydb` worktree `pr/*` flow**: branch off `upstream/master` in a fresh
+  worktree, copy the 4 GDAL-overlay files from `~/heavydb-pr-tests`
+  (CMakeLists.txt + GDAL.{cpp,h} + GDALTableFunctions.hpp — uncommitted, needed to
+  compile vs the pdal284 deps image), build via `build-pr-test.sh <wt>
+  ~/build-pr-tests <target>` (worktree-mounted at /workspace so the build dir
+  caches across worktrees).
+- **Smoke's `fork` remote is unauthenticated HTTPS** — push pr branches from the
+  LOCAL repo instead: `git fetch smoke pr/x && git push mapd-fork pr/x`.
+- **Running pr gtests**: `run-pr-test.sh` runs docker WITHOUT `--network host` —
+  add `--network host --ipc host` or shm-transport tests fail "Failed to get IPC
+  memory segment" and port defaults to 6274. Pass `--port <inst>` to the binary.
+- **Data dirs are NOT cross-lineage**: an internal-binary catalog (metadata v2)
+  crashes the upstream binary ("unsupported metadata version (2)") — initheavy a
+  fresh dir for upstream test instances.
+- **`ENCODING COMPRESSED(32)` (geo default) quantizes coords** to int32-in-bounds —
+  byte-exact WKB assertions must use `ENCODING NONE`.

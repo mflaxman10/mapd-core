@@ -929,3 +929,24 @@ linework) vs PostGIS's set-returning aggregate.
    real predicate verdicts) instead of raising the flatbuffer
    codegen error. Validation: TF suite 34/34 (3 new dump-ordinal
    probes), harness 160/160, d15 12/12.
+
+6. **ST_Azimuth — DONE, validated (2026-12-04).** Not a GEOS delegation:
+   PostGIS implements it natively (atan2 math on point coords). Rewritten
+   at RA translation over the proven ST_X/ST_Y operand path — no new
+   runtime entry, no new ABI:
+   `az = Atan2(x_b - x_a, y_b - y_a)`;
+   `res = CASE WHEN x_a = x_b AND y_a = y_b THEN NULL
+         ELSE az - Floor(az/(2*pi)) * (2*pi) END` — normalizes to
+   [0, 2*pi) clockwise from +Y exactly like PostGIS (west prints 4.71,
+   not -pi/2). Contracts matched: POINT-only inputs (controlled
+   "only valid for point inputs" error), NULL on coincident, NULL on
+   EMPTY literal (added to the existing empty-fold), NULL propagates
+   through NULL rows/columns, mixed SRID and mixed subtype errors match
+   the shared binary-geo checks. GEOGRAPHY inputs rejected with a
+   controlled "not yet supported" — the spheroid azimuth is a different
+   algorithm, not this planar formula. Composes: computed-POINT
+   operands (ST_LineInterpolatePoint etc.) and point columns work since
+   ST_X/ST_Y accept all operand classes. Validation: harness 174/174
+   (14 new az-* probes: cardinal directions, PostGIS doc example
+   42.2737deg, coincident/NULL/EMPTY, column path, error contracts),
+   d15 12/12, TF suite 34/34.

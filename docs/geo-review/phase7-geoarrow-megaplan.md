@@ -1,0 +1,238 @@
+# Phase 7 — GeoArrow base upgrade megaplan
+
+2026-12-04. Follows phase5-geo-joins-megaplan.md (temp-geo intermediates now
+landed) and phase6-wgs84-distance-plan.md (the cuGeo columnar bridge, whose
+first two table functions — distance and ST_INTERSECTS — are live on
+maraathi). The question that motivates it: "what does upgrading our base to
+GeoArrow mean across the platform, and where can it make things 0-copy or
+more efficient — particularly in the cuGeo bridge?"
+
+## What GeoArrow is
+
+Apache Arrow's geo extension spec (geoarrow.org): a geometry column is a
+plain Arrow array — nested lists of `float64` coordinates plus a validity
+bitmap — with extension metadata on the field
+(`ARROW:extension:name = geoarrow.point | linestring | polygon |
+multipoint | multilinestring | multipolygon | wkb | wkt | box`). Two
+coordinate layouts: **separated** (`struct {x, y[, z, m]}` — one buffer per
+ordinate) and **interleaved** (`fixed_size_list<float64>` of width 2-4 —
+one flat xy xy xy buffer). Serialized to GeoParquet it is the standard
+on-disk geo column; over the Arrow C Data / C Device interfaces it is the
+standard in-memory geo column. DuckDB spatial, GDAL, cuSpatial/cuGeo,
+pyarrow/geopandas and Arrow IPC all read it natively.
+
+## Current state — every geometry representation in the platform
+
+| Layer | Format today | Copy/parse cost |
+|---|---|---|
+| Physical storage | Logical col = N physical parts: coords (DOUBLE pairs or GEOINT-compressed), ring sizes, poly rings, bounds DOUBLE[4]. POINT=1, LINE/MULTIPOINT=2, MULTILINE/POLYGON=3, MULTIPOLYGON=4 | decode per row, GEOINT decompress |
+| Temp intermediates | Flatbuffer blob per row (M1, `GeoFlatBufferArrayVar`) — plus the D2 slot-pair convention (intermediates materialize parts as adjacent ptr+size slots) | marshal on write, decode on read |
+| TF surface | `Column<Geo*>` materializes `Geo::Polygon` etc. host objects per row | object construction per row |
+| cuGeo bridge (today) | `column_to_wkb` (inline WKB writer) → `decode_wkb_host` → SDK geometry | WKB byte-write + full host parse |
+| Result sets | thrift `GeoTargetValue` (decoded vectors) / WKT for scalar subqueries | decode + stringify |
+| Imports | GeoParquet/zarr → GDAL → per-row WKB-ish decode → `create_string_view_encoder` | GDAL row loop + encode |
+| Results to Arrow | `ArrowResultSetConverter` → Arrow IPC (already links arrow 11+, `arrow/gpu/cuda_api.h`) | geo probably degraded to WKT/WKB column |
+
+## The core structural fact
+
+heavydb's physical part columns are already **structurally** the GeoArrow
+nested-list shape: a flat coordinate buffer + per-row sizes. The deltas
+that keep it from being a reinterpretable GeoArrow view:
+
+1. **sizes vs offsets** — heavydb stores per-part *counts*; GeoArrow list
+   levels store *cumulative offsets*. A prefix-sum pass converts them —
+   cheap integer op, but not free (not a literal reinterpret).
+2. **coordinate layout** — heavydb coords are interleaved double pairs.
+   GeoArrow accepts interleaved `fixed_size_list<float64>` width 2, so
+   uncompressed DOUBLE coords could be wrapped directly. GEOINT-compressed
+   coords cannot — they must decompress first.
+3. **bounds** — the DOUBLE[4] bounds part is heavydb-specific; GeoArrow
+   has no bounds part (it has `geoarrow.box` as a separate column). Ours
+   stays a derived sidecar.
+4. **validity** — heavydb NULL lives at the column level; GeoArrow wants
+   the top-level array's validity bitmap — trivially mappable.
+
+So "upgrade base to GeoArrow" is not a format invention — it is naming
+what our parts already are, in the Arrow interop standard, plus the two
+mechanical deltas above.
+
+## Where 0-copy is actually achievable — honest accounting
+
+There are three distinct win tiers; do not conflate them:
+
+- **T1 — eliminate double-work today.** The WKB bridge writes bytes then
+  parses them on the host. Building flat float64 buffers + offset arrays
+  instead is a simpler marshal (no byte-level records, no host decode).
+  Same round-trip count, less CPU, less code.
+- **T2 — device-resident borrow (real zero-copy, available now).**
+  `cugeo_geometry_cuda_geometry_import_arrow_device` requires
+  `ARROW_DEVICE_CUDA` buffers in a mapped non-managed allocation on the
+  context's device. With the stream-ordered call the SDK *borrows* our
+  device buffers in place (sync_event ordering, no internal copy) —
+  import is metadata-only. This is real zero-copy **if the source buffers
+  already live on device in GeoArrow layout**.
+- **T3 — end-to-end zero-copy (the full upgrade).** Only when the source
+  column itself stores GeoArrow buffers: a temp intermediate carrying
+  GeoArrow buffers, a physical column stored GeoArrow-native, or a
+  GeoParquet import whose parquet pages ARE the Arrow buffers. Then the
+  bridge (and every other columnar consumer) reads the same buffers with
+  no marshal at all.
+
+## Workstreams (ordered)
+
+### G0 — bridge input swap: GeoArrow marshal + `import_arrow_device`
+
+Replace `column_to_wkb` + `decode_wkb_host` in
+`CuGeoDistanceTableFunctions.{cpp,hpp}` with a GeoArrow marshal:
+
+- From `Column<Geo*>` rows build the GeoArrow buffers directly:
+  interleaved coords (`float64` xy pairs — heavydb `Geo::*::toCoords()`
+  already returns flat doubles), list offsets per level from the row's
+  ring/part counts (prefix sums), top-level validity bitmap — reuse the
+  existing `column.isNull(row)` bitmap convention.
+- Upload buffers once (`cuMemcpyHtoDAsync` per buffer — flat contiguous
+  copies, unlike the per-record WKB writer).
+- `cugeo_geometry_cuda_geometry_import_arrow_device` with
+  `kind=CUGEO_GEOMETRY_CUDA_ANY`, blocking variant first (SDK copies into
+  owned storage — simplest correct version; schema/array/ArrowDeviceArray
+  borrowed until return).
+- Keep `column_to_wkb`+`decode_wkb_host` for geoarrow.wkb-shaped needs or
+  delete once parity is proven — the distance TF (`measure_distance_pairs`)
+  and `run_region_pairs` (intersects) both switch.
+- Gate: same differential matrix as today's intersects verification —
+  exact boolean verdicts + distances vs native oracle, all 6 families,
+  NULLs, EMPTYs.
+
+Effort: ~1-2 sessions. No storage changes. This is T1 — kill the
+double-work, prove the format round-trip.
+
+### G1 — stream-ordered zero-borrow import
+
+Upgrade G0's import to the stream-ordered variant: keep our uploaded
+device buffers alive through the call (`sync_event` after the HtoD,
+producer-stream rule), let the SDK read them in place — no internal copy
+of potentially-GB coordinate buffers. Our `DeviceBuffer`/`StreamGuard`
+RAII already models the lifecycle; the buffers must outlive the enqueued
+device work (the lease pattern the SDK uses for results).
+
+- Add `sync_event` (cuEventCreate/Record) + device failure word.
+- Failure semantics: stream-ordered import writes row failures to the
+  device failure word; read it back after the evaluation call.
+- Gate: identical results to G0 + a buffer-lifetime test (large input,
+  verify no corruption when subsequent calls reuse the arena).
+
+Effort: small, purely bridge-internal. T2 — real device zero-copy on the
+input side, with the caveat that today the buffers are built fresh per
+call anyway (the deeper win needs G2).
+
+### G2 — temp intermediates carrying GeoArrow buffers
+
+The phase5 D2 discovery applies double here: intermediates already
+materialize geo as adjacent (ptr,size) slot-pairs mirroring the physical
+parts. A **GeoArrow-layout intermediate** — coords buffer + offsets +
+validity as slot columns — would be consumable by:
+
+- the cuGeo bridge **without any marshal** (buffers already columnar —
+  the T3 state for temp columns),
+- native predicates/joins (the parts are the same data),
+- Arrow-flavored result export.
+
+This is a representation choice for the flatbuffer path: flatbuffer blobs
+(what we have) vs a GeoArrow-buffer column family. The flatbuffer path is
+already shipped and works — the GeoArrow layout would be an additional
+*view* materialized when a temp geo column feeds a columnar consumer
+(bridge TF, Arrow export), not a replacement. Lazy materialization keeps
+the pure-SQL cost at zero.
+
+Effort: medium — one more materialization seam in the temp-column
+machinery + the view builder. Unlocks real T3 on the hottest future path
+(computed geo → cuGeo).
+
+### G3 — geometry-returning bridge TFs via `EXPORT_GEOARROW`
+
+The SDK exports native GeoArrow (`GEOMETRY_EXPORT_GEOARROW`) — for the
+functions that return geometry (future intersection/union/ST_Dump-style
+TFs, the WKB-transport work), the result could land directly as GeoArrow
+buffers → paired with G2, a bridge TF could output a column that flows
+back into SQL as a geo expression with zero WKB round-trip in either
+direction.
+
+Effort: medium — needs a GeoArrow output column in the TF return path
+and the G2 view for re-consumption.
+
+### G4 — GeoParquet/zarr import straight to GeoArrow
+
+GeoParquet geo columns are WKB or native-GeoArrow parquet. Today the
+import decodes per row through GDAL then re-encodes through the
+fragmenter's string-view encoders. If a staging column (G2's shape) could
+accept the parquet page's Arrow buffers (parquet geo IS arrow data),
+import becomes buffer copies + offset/sizes conversion instead of a row
+loop — matters at the multi-million-row raster/parcel scale this repo's
+importer actually faces.
+
+Effort: medium-large — importer plumbing + the G2 column contract.
+
+### G5 — the actual base upgrade: physical storage as GeoArrow
+
+The question's literal reading. Store geo physical columns as GeoArrow
+buffers (interleaved or separated coords + list offsets + validity;
+bounds as a derivable sidecar or `geoarrow.box` column).
+
+Costs, honestly:
+
+- every runtime geosql op reads **parts** today — full sweep of
+  GeoIR/runtime decode sites;
+- GEOINT compression is a real storage win — GeoArrow is plain float64;
+  either drop it (storage grows) or keep GEOINT as a codec layer that
+  decompresses into GeoArrow buffers at read time (still compatible with
+  the bridge since the bridge re-marshals anyway);
+- chunk metadata, fragmenter encoders, ALTER COLUMN paths, the parts
+  adjacency convention `column_id + 1 + i` — the deepest seam in the
+  codebase.
+
+Payoff only compounds when G2+G4 exist and columnar consumers multiply —
+as a standalone move it is high-cost/low-value. Frame it as *conditional*:
+revisit after G2/G4, or when a second columnar consumer (renderer?
+analytics export?) needs it.
+
+### G6 — Arrow result-set export of geo
+
+`ArrowResultSetConverter` already serializes results to Arrow IPC.
+Emitting geo columns as GeoArrow extension fields (instead of degraded
+WKT/WKB) makes every Arrow consumer downstream (notebooks, GeoParquet
+export, DuckDB) read geometry natively — and the heavydb→heavydb Arrow
+round-trip keeps geometry typed.
+
+Effort: small-medium; independent of G0-G5 ordering.
+
+## Milestones
+
+| # | Deliverable | Gate |
+|---|---|---|
+| G0 | bridge input = GeoArrow marshal + blocking import | full intersects/distance differential matrix green vs WKB path |
+| G1 | stream-ordered zero-borrow import | same matrix + buffer-lifetime stress |
+| G2 | GeoArrow view for temp intermediates | computed geo → `tf_cugeo_st_intersects` with no marshal |
+| G3 | geometry-returning TF via EXPORT_GEOARROW | a real geometry output consumed back as SQL geo |
+| G4 | GeoParquet import → GeoArrow staging | import perf on a real multi-row file vs GDAL loop |
+| G5 | (conditional) physical GeoArrow storage | revisit only after G2+G4 |
+| G6 | Arrow result export emits GeoArrow fields | Arrow IPC consumer reads geometry natively |
+
+## Boundaries & risks
+
+- **GEOINT compression** is incompatible with raw GeoArrow float64 —
+  storage grows unless a codec layer is kept; this is the main reason G5
+  is conditional, not default.
+- **Bounds part** has no GeoArrow equivalent — keep as a sidecar column
+  or recompute; don't let format purity delete a working fast path.
+- **sizes → offsets** prefix-sum is the universal conversion cost when
+  the source isn't already offset-based — cheap but never literally free;
+  only T3 sources skip it.
+- **SDK limits**: MultiPoint unsupported in index ops (region pairs);
+  nested dictionaries/list-views/binary-views rejected; top-level nulls
+  only. The marshal must emit canonical layouts — no exotic Arrow shapes.
+- **CRS**: SDK does not interpret crs metadata — SRID stays a
+  caller-binding concern (we bind 4326 today; keep the contract).
+- **CPU-only builds** still need the WKB/host path (or the GeoArrow host
+  marshal is fine too — it produces plain host buffers; the *device*
+  import is the only CUDA-bound step).
+

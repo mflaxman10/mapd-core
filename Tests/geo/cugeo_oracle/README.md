@@ -65,3 +65,31 @@ over a VALUES list of cases.jsonl WKTs.
   investigation (bridge WKB, hole handling, or SDK distance choice).
 - `pip.eps_out.geog_distance` 0.000111 vs 0: consistent with the snapping
   class (sees it as on-boundary).
+
+## Second full run (install-cugeo-v7, 2026-12-04): 403/624 green
+
+Phase A of CUGEO_RELATE_MEGAPLAN landed: `tf_cugeo_st_equals` (Point/Point,
+boolean-mode mask `T*F**FFF*`) and `tf_cugeo_st_relate` (matrix -> Text).
+Six supplementary cases (`cases_extra.jsonl`) cover the admitted domain:
+Point/Point, Point/MultiPoint (not instantiated — capability gap),
+Line/Line and ring-rotated Poly/Poly (capability gap until Phase B).
+
+- 357 match + 46 numeric-close; 197 capability-gap: crosses/overlaps TFs
+  still unshipped, equals/relate on non-admitted family pairs (correct
+  signature refusal), MultiPoint (not instantiated), deg.* refusals.
+- `st_equals`: `pt.equal`->TRUE, `pt.distinct`->FALSE — matches PostGIS.
+- `st_relate` on admitted pairs: exact matrices, e.g. `pt.equal`->`0FFFFFFF2`,
+  `pt.distinct`->`FF0FFF0F2`; new outputs confirm the snapping class in
+  matrix form — `tri.on_hyp` returns `FF2FF10F2` (disjoint) where the point
+  is exactly on edge y=2x in binary64; `pip.eps_*` rows return `FF20F1FF2`
+  (boundary snap) for both sides of the edge; `tri.hyp_eps_in` and
+  `deg.zero_width` return `FF2FF10F2` exterior.
+  Filed upstream as cugeo-geometry tracker issue #2 (type::bug, ready).
+- `hole.in_hole.geog_distance` 0.35% deviation persists.
+- Gotcha: relate needs `DERIVE_INTERSECTS_OPERAND` after WKB decode — the
+  SDK wants "completed normalized storage" (status 5 without it). Text
+  outputs need `set_output_item_values_total_number` before
+  `set_output_row_size`. Column is named `relate`, not `result`.
+- Deploy note: maraathi port 17274 + shared data dir now belong to other
+  sessions; bridge instance runs on 17374/17376/17378/17379 with its own
+  data dir /tmp/cugeo-bridge-data-v5.

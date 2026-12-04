@@ -224,33 +224,42 @@ inline bool geometry_is_empty(const Geo::Point2D&) {
   return false;
 }
 
+// size() reads the flatbuffer child count directly — no decode needed.
 inline bool geometry_is_empty(const Geo::LineString& line) {
-  return line.toCoords().empty();
+  return line.size() == 0;
 }
 
 inline bool geometry_is_empty(const Geo::MultiPoint& multipoint) {
-  return multipoint.toCoords().empty();
+  return multipoint.size() == 0;
 }
 
 inline bool geometry_is_empty(const Geo::MultiLineString& multiline) {
-  return multiline.toCoords().empty();
+  return multiline.size() == 0;
 }
 
 inline bool geometry_is_empty(const Geo::Polygon& polygon) {
-  return polygon.toCoords().empty();
+  return polygon.size() == 0;
 }
 
 inline bool geometry_is_empty(const Geo::MultiPolygon& multipolygon) {
-  const auto polygons = multipolygon.toCoords();
-  if (polygons.empty()) {
+  const int64_t npolys = multipolygon.size();
+  if (npolys == 0) {
     return true;
   }
+  if (npolys != 1) {
+    return false;
+  }
+  const auto polygon = multipolygon.getItem(0);
+  if (polygon.size() != 1) {
+    return false;
+  }
   // fromWkb encodes an empty result as MULTIPOLYGON (((0 0,1.2345e-7 0,
-  // 0 1.2345e-7))): one polygon, one ring, these exact coordinates.
+  // 0 1.2345e-7))): one polygon, one ring, these exact coordinates. Only
+  // decode the single candidate ring — every other shape is cheaply rejected
+  // above.
   static const std::vector<double> sentinel = {
       0.0, 0.0, 0.00000012345, 0.0, 0.0, 0.00000012345};
-  return polygons.size() == 1 && polygons[0].size() == 1 &&
-         polygons[0][0] == sentinel;
+  return polygon.getItem(0).toCoords() == sentinel;
 }
 
 enum class GeoArrowFamily {
@@ -319,51 +328,89 @@ inline void geoarrow_row(GeoArrowColumn& c, const Geo::Point2D& point) {
   c.coords.push_back(point.y);
 }
 
+// G2: append a leaf row's raw coord span straight into c.coords — bulk
+// insert for uncompressed columns, decompression loop for GEOINT. Skips the
+// per-row temp vector + copy that toCoords() allocates. The flatbuffer leaf
+// stores nof_values points as 2*count scalars (Geo::decompress_*_coord 3-arg
+// form — no SRID transform, same as the toCoords leaf path).
+inline void geoarrow_append_coords(GeoArrowColumn& c,
+                                   const Geo::GeoNestedArray<Geo::Point2D>& leaf) {
+  int8_t* values;
+  int64_t n;
+  size_t value_size;
+  bool is_null;
+  leaf.getRawBuffer(values, n, value_size, is_null);
+  if (is_null || n <= 0) {
+    return;
+  }
+  const auto* ti = leaf.getTypeInfo();
+  if (ti != nullptr && ti->is_geoint()) {
+    c.coords.reserve(c.coords.size() + 2 * n);
+    for (int64_t i = 0; i < n; ++i) {
+      c.coords.push_back(Geo::decompress_x_coord(values, 2 * i, true));
+      c.coords.push_back(Geo::decompress_y_coord(values, 2 * i, true));
+    }
+  } else {
+    const double* buf = reinterpret_cast<const double*>(values);
+    c.coords.insert(c.coords.end(), buf, buf + 2 * n);
+  }
+}
+
+// Close the most recently appended ring in place: the SDK requires XY-closed
+// rings; heavydb rings are open (the closing vertex is implied), so append the
+// ring's first vertex when it does not repeat at the end. `start` is the
+// coords index where the ring began.
+inline void geoarrow_close_appended_ring(GeoArrowColumn& c, const size_t start) {
+  const size_t n = (c.coords.size() - start) / 2;
+  if (n > 0 && (c.coords[start] != c.coords[c.coords.size() - 2] ||
+                c.coords[start + 1] != c.coords[c.coords.size() - 1])) {
+    c.coords.push_back(c.coords[start]);
+    c.coords.push_back(c.coords[start + 1]);
+  }
+}
+
+// Append one ring (a LineString leaf) + closing vertex + its offsets entry.
+inline void geoarrow_append_ring(GeoArrowColumn& c, const Geo::LineString& ring) {
+  const size_t start = c.coords.size();
+  geoarrow_append_coords(c, ring);
+  geoarrow_close_appended_ring(c, start);
+  c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
+}
+
 inline void geoarrow_row(GeoArrowColumn& c, const Geo::LineString& line) {
-  const auto coords = line.toCoords();
-  c.coords.insert(c.coords.end(), coords.begin(), coords.end());
+  geoarrow_append_coords(c, line);
   c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
 }
 
 inline void geoarrow_row(GeoArrowColumn& c, const Geo::MultiPoint& multipoint) {
-  const auto coords = multipoint.toCoords();
-  c.coords.insert(c.coords.end(), coords.begin(), coords.end());
+  geoarrow_append_coords(c, multipoint);
   c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
 }
 
-// The SDK requires XY-closed polygon rings; heavydb rings are open (the closing
-// vertex is implied), so append the first vertex when the ring is not closed.
-inline void geoarrow_close_ring(GeoArrowColumn& c, const std::vector<double>& ring) {
-  const size_t n = ring.size() / 2;
-  if (n > 0 && (ring[0] != ring[ring.size() - 2] || ring[1] != ring[ring.size() - 1])) {
-    c.coords.push_back(ring[0]);
-    c.coords.push_back(ring[1]);
-  }
-}
-
 inline void geoarrow_row(GeoArrowColumn& c, const Geo::Polygon& polygon) {
-  for (const auto& ring : polygon.toCoords()) {
-    c.coords.insert(c.coords.end(), ring.begin(), ring.end());
-    geoarrow_close_ring(c, ring);
-    c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
+  const int64_t nrings = polygon.size();
+  for (int64_t i = 0; i < nrings; ++i) {
+    geoarrow_append_ring(c, polygon.getItem(i));
   }
   c.level_offsets[1].push_back(static_cast<int32_t>(c.level_offsets[0].size() - 1));
 }
 
 inline void geoarrow_row(GeoArrowColumn& c, const Geo::MultiLineString& multiline) {
-  for (const auto& line : multiline.toCoords()) {
-    c.coords.insert(c.coords.end(), line.begin(), line.end());
+  const int64_t nlines = multiline.size();
+  for (int64_t i = 0; i < nlines; ++i) {
+    geoarrow_append_coords(c, multiline.getItem(i));
     c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
   }
   c.level_offsets[1].push_back(static_cast<int32_t>(c.level_offsets[0].size() - 1));
 }
 
 inline void geoarrow_row(GeoArrowColumn& c, const Geo::MultiPolygon& multipolygon) {
-  for (const auto& polygon : multipolygon.toCoords()) {
-    for (const auto& ring : polygon) {
-      c.coords.insert(c.coords.end(), ring.begin(), ring.end());
-      geoarrow_close_ring(c, ring);
-      c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
+  const int64_t npolys = multipolygon.size();
+  for (int64_t i = 0; i < npolys; ++i) {
+    const auto polygon = multipolygon.getItem(i);
+    const int64_t nrings = polygon.size();
+    for (int64_t j = 0; j < nrings; ++j) {
+      geoarrow_append_ring(c, polygon.getItem(j));
     }
     c.level_offsets[1].push_back(static_cast<int32_t>(c.level_offsets[0].size() - 1));
   }
@@ -899,6 +946,7 @@ TEMPLATE_NOINLINE int32_t tf_cugeo_st_relate__cpu_template(
       return mgr.ERROR_MESSAGE(error);
     }
     const auto rows = left_geo.size();
+    mgr.set_output_item_values_total_number(1, rows * 9);
     mgr.set_output_row_size(rows);
     for (int64_t i = 0; i < rows; ++i) {
       row_id[i] = i;

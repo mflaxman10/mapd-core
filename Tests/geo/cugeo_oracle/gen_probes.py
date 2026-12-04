@@ -21,7 +21,10 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CASES = os.path.join(HERE, "..", "boundary_oracle", "cases.jsonl")
+CASES = [
+    os.path.join(HERE, "..", "boundary_oracle", "cases.jsonl"),
+    os.path.join(HERE, "cases_extra.jsonl"),
+]
 
 # tf name -> output column
 OPS = {
@@ -45,7 +48,9 @@ def geom(wkt):
 
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else HERE
-    cases = [json.loads(l) for l in open(CASES) if l.strip()]
+    cases = []
+    for path in CASES:
+        cases.extend(json.loads(l) for l in open(path) if l.strip())
     cases = [c for c in cases if c.get("b_wkt")]
     all_probes = []
     for op, outcol in OPS.items():

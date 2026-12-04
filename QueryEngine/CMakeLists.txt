@@ -273,6 +273,8 @@ if(ENABLE_SYSTEM_TFS)
   list(APPEND TABLE_FUNCTION_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/TableFunctions/SystemFunctions/os/MLTableFunctions.hpp)
   list(APPEND TABLE_FUNCTION_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/TableFunctions/SystemFunctions/os/GDALTableFunctions.hpp)
   list(APPEND TABLE_FUNCTION_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/TableFunctions/SystemFunctions/os/CrossSectionTableFunctions.hpp)
+  list(APPEND TABLE_FUNCTION_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/TableFunctions/SystemFunctions/os/CuGeoDistanceTableFunctions.hpp)
+  list(APPEND query_engine_source_files ${CMAKE_CURRENT_SOURCE_DIR}/TableFunctions/SystemFunctions/os/CuGeoDistanceTableFunctions.cpp)
   list(APPEND query_engine_source_files ${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/kdtree-cpp/kdtree.cpp)
   list(APPEND TABLE_FUNCTION_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/kdtree-cpp/kdtree.hpp)
 
@@ -428,7 +430,7 @@ target_precompile_headers(QueryEngine PRIVATE
   [["QueryEngine/Execute.h"]]
 )
 
-set(QUERY_ENGINE_INCLUDES ".") # fails to find other stuff if just ""
+set(QUERY_ENGINE_INCLUDES "." "${CMAKE_CURRENT_SOURCE_DIR}/TableFunctions/SystemFunctions/os/include") # fails to find other stuff if just ""
 
 set(QUERY_ENGINE_LIBS
   OSDependent

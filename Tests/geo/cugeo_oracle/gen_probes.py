@@ -28,7 +28,8 @@ OPS = {
     "st_contains": "result", "st_within": "result", "st_covers": "result",
     "st_coveredby": "result", "st_touches": "result", "st_intersects": "intersects",
     "st_disjoint": "result", "st_crosses": "result", "st_overlaps": "result",
-    "st_equals": "result", "geog_distance": "distance_m",
+    "st_equals": "result", "st_relate": "relate",
+    "geog_distance": "distance_m",
 }
 
 EMPTY = ("ST_Intersection(ST_GeomFromText("

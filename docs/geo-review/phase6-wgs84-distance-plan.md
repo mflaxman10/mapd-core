@@ -73,6 +73,80 @@ The relevant cuGeo behaviors to match or consciously diverge from are:
    case is not yet supported, it must remain a capability refusal until its
    correctness oracle exists.
 
+## Existing bridge audit — confirmed 2026-12-05
+
+There are three distinct facts that must not be conflated:
+
+1. **Heavydb already has GPU offload for row-wise geo extension functions.**
+   Phase 4.3 verified that `ExtensionFunctionsGeo.hpp` compiles into
+   `cuda_mapd_rt.fatbin`, geo varlen columns can be linearized to device memory,
+   and GPU binding is attempted before CPU fallback. This is real and validated,
+   with up to ~26x measured for winding-number refinement. It means broad
+   geography distance does **not** need a new GPU plumbing seam if implemented
+   as scalar row-wise extension functions.
+
+2. **The flatbuffer temp-geo intermediate work exists, but not on this branch.**
+   `GeoFlatBufferArrayVar` and related temp-table geo plumbing are present on
+   `pr/geo-temp-intermediates` / `remotes/smoke/feat/geo-temp-intermediates`.
+   They are not ancestors of the current `feat/geo-catalog-rpc` HEAD. That work
+   matters for composed geo expressions and joins, but it is not itself a cuGeo
+   bridge and cannot be assumed present until branch convergence is explicit.
+
+3. **No cuGeo SDK bridge exists in any local heavydb branch checked.**
+   A `git grep` across local branches found no `cugeo`, `spatial_cuda`, or
+   `measure_distance_pairs` integration. cuGeo reuse therefore remains a build
+   decision, not an existing asset.
+
+Consequence: the near-term implementation should use the already validated
+row-wise CPU/GPU extension-function bridge. A true cuGeo SDK bridge should be
+treated as a separate architectural prototype, not a prerequisite for Phase
+6.1/6.2. The scalar primitives remain necessary for CPU-only execution and for
+differential validation even if a cuGeo bridge is later built.
+
+## cuGeo reuse versus reimplementation
+
+cuGeo can be reused, but not as a drop-in scalar UDF. The relevant cuGeo entry
+point is columnar and CUDA-native: `cugeo_geometry_cuda_measure_distance_pairs_device`
+accepts two decoded geometry resources plus row-pair mappings and writes
+distance or DWithin results. It already supports all seven simple-feature
+families, nested GeometryCollection, planar/spherical/spheroid modes, NULLs,
+EMPTYs, SRID errors and certified numerical refusal behavior.
+
+The integration obstacles are architectural rather than licensing-related:
+
+- heavydb geo expressions are currently row-wise extension functions compiled
+  into CPU/GPU LLVM execution kernels;
+- cuGeo is a columnar CUDA SDK that launches its own native kernels;
+- generated row bitcode cannot call back into that CUDA SDK per row;
+- heavydb stores geometry as coords plus ring/part metadata, while cuGeo
+  requires Point, packed Region or validated WKB resources;
+- memory ownership, CUDA streams, device residency, row-domain mapping and
+  error aggregation differ;
+- cuGeo does not provide a CPU fallback, while heavydb must define CPU-only
+  behavior.
+
+Therefore the correct strategy is neither “use cuGeo unchanged everywhere” nor
+“reimplement every function.” It is a hybrid:
+
+1. build scalar device-compilable primitives where heavydb's current row-wise
+   execution model requires them, especially CPU fallback and narrow hot paths;
+2. build a columnar cuGeo bridge for batch geometry evaluation where the
+   operation is naturally columnar and expensive — broad geography distance is
+   the ideal first candidate because its output is scalar double/Boolean rather
+   than variable-length geometry;
+3. use differential oracles across literal/computed/physical inputs and CPU/GPU
+   paths. Boolean behavior must be governed by one contract; unresolved or
+   hardware-dependent boundary cases must be classified rather than silently
+   diverging.
+
+The first cuGeo bridge prototype should be scoped to physical-column
+`ST_Distance(geog, geog)` pairs. It should materialize or view heavydb geometry
+in a cuGeo-admitted layout, evaluate one batch through
+`cugeo_geometry_cuda_measure_distance_pairs_device`, and return scalar rows to the
+executor. That is substantially simpler than bridging geometry-producing
+overlay functions and avoids reimplementing cuGeo's certified all-family
+spheroid-arc solver on the GPU path.
+
 ## Implementation architecture
 
 ### Stage 6.1 — spheroidal point-inverse primitive [initial implementation slice]

@@ -482,12 +482,12 @@ pre-existing expected-error case, unchanged).
   physical and temp columns identically. Asserted as parity (both
   throw), not a temp-specific gap. Per plan M5 was explicitly lowest
   value and may stay unsupported — the guard makes that safe.
-- **UPDATE of a geo column is uniformly unsupported upstream** —
-  `RelUpdate` (RelAlgDag.h:2847) throws `UPDATE of a geo column is
+- **UPDATE of a geo column was uniformly unsupported upstream** —
+  `RelUpdate` (RelAlgDag.h:2847) threw `UPDATE of a geo column is
   unsupported` at plan time on `is_geometry()` SET targets, physical
-  and temp identically (`ee04377724` adds the assertion). Updating
-  non-geo columns in geo-containing tables is unaffected — UpdelStorage
-  already skips the physical geo-part chunks during sibling updates.
+  and temp identically (`ee04377724` asserts the guard on the geo-temp
+  branch). The follow-up `feat/geo-update` branch removes the guard and
+  makes UPDATE functional — see the section below and PR #969.
 - 41/41 regression green; PR #968 at 8 commits.
 
 ## Feature: functional UPDATE of geometry columns — implementation plan (2026-12-04)

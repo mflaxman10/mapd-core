@@ -1030,3 +1030,62 @@ instance — a config artifact, not a code change.
   produces a working binary of the WRONG source.
 - Their build's errors and yours interleave in the shared build log —
   identify the failing source path before assuming your code broke.
+
+## cuGeo in-process bridge (2026-12-04, b36e86955d, VALIDATED on maraathi RTX 4090)
+
+- `tf_cugeo_geog_distance`/`tf_cugeo_geog_dwithin` = table functions in
+  `QueryEngine/TableFunctions/SystemFunctions/os/CuGeoDistanceTableFunctions.{hpp,cpp}`;
+  single `CURSOR[GEOMETRY,GEOMETRY]` arg + `radius_m DOUBLE` for dwithin; 72
+  mixed-family instantiations. Runtime `dlopen`s `libcugeo_geometry_cuda.so`
+  (env `CUGEO_CUDA_LIBRARY`); CPU-only builds error out cleanly.
+- **Build isolation**: `heavydb-cugeo-src` worktree @ b36e86955 (detached,
+  cuGeo files only, no foreign geo-catalog churn) → `build-cugeo-render`
+  output dir via `/home/ubuntu/build-cugeo-bridge.sh`. NEVER share
+  `build-render` — it's the mflaxman session's dir (frankenbuild, see
+  BUILD_COORDINATION.md); the `a161292949` package on maraathi lacks cuGeo
+  TFs entirely, discard it.
+- **maraathi deploy**: `/data/heavyai/run-cugeo-bridge.sh` with
+  `HEAVYAI_INSTALL=<install>`; runs via `bin/ld-cugeo` (copied conda sysroot
+  ld-linux 2.39) so `/proc/self/exe` stays inside the install for fatbin/jar
+  resolution. Isolated ports 17274/17276/17278/17279, data
+  `/tmp/cugeo-bridge-data`. Do NOT put the cuGeo sysroot lib64 in global
+  LD_LIBRARY_PATH.
+- **Null-sentinel trap**: `Column<bool>::setNull` writes
+  `serialized_null_value<bool>()` = 1 == `true`; SQL kBOOLEAN NULL is int8
+  **-128** (`inline_int_null_value<int8_t>`). dwithin writes the byte
+  directly through `reinterpret_cast<int8_t*>(col.getPtr())`. Same class of
+  bug: allocate_output_buffers never inits output bytes — every row must be
+  written.
+- Validated: distance = pyproj geodesic to ~9e-3m incl. geodesic-bow case
+  (point "on" a constant-lat segment is ~84m off the true geodesic — not a
+  bug); dwithin boundary is inclusive `<=` (display-truncated radii test
+  false, so bracket with extra digits); NULL rows -> NULL for both TFs.
+- KNOWN DIVERGENCE: HeavyAI "empty" is stored as a degenerate compressed
+  polygon (~1.2e-7° triangle at origin) — cuGeo sees real coords, so
+  empty-vs-empty distance returns 0 / dwithin true instead of PostGIS's
+  NULL/false. Empty detection needs a bridge-level isNull/isEmpty check.
+- heavysql quirks on this instance: no `-e` flag; `INSERT ... VALUES` with
+  mixed literal+function args fails ("Unexpected node") — use
+  `INSERT ... SELECT`; `POINT EMPTY` WKT rejected; DECIMAL literal doesn't
+  bind to DOUBLE radius — use `CAST(x AS DOUBLE)`.
+
+## Smoke-host disk + contention traps (2026-12-04)
+
+- **Disk fills silently to 100% and failures are cryptic**: cc1plus "Bus
+  error signal" and CPack "Problem copying the package" were both a full
+  `/dev/root`, not compiler/package bugs. Check `df -h /` before
+  interpreting any odd build error. Biggest accumulator:
+  `install-p32-boundary.old*` — the launcher rotates ~1GB install dirs on
+  every relaunch and never prunes; clean them periodically
+  (`rm -rf install-p32-boundary.old*`, they're my lineage's artifacts).
+- The other session repeatedly builds into `build-render` despite the
+  coordination doc assigning it to the mflaxman lineage (their allocation
+  is `build-cpu-geo`); they don't honor the lockfile. If contention
+  continues, a per-session output dir works fine — `dev.sh build ...
+  --output-dir=/home/ubuntu/heavydb/build-render-az` built clean in ~15
+  min on warm ccache. Preflight needs `--build-bin <dir>/bin` then.
+- A `BinOper` takes `SQLTypes` (kDOUBLE) or `(SQLTypeInfo, has_agg, ...)`
+  — passing a bare `SQLTypeInfo` without has_agg is a compile error.
+- `ST_Azimuth` is an RA rewrite (CASE + Atan2/Floor ext-fns over ST_X/ST_Y
+  GeoOperator exprs), not a GEOS arm — no runtime ABI needed for
+  geo×geo→scalar when it decomposes into existing accessors.

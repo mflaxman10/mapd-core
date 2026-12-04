@@ -1017,6 +1017,34 @@ instance — a config artifact, not a code change.
   ST_*/GeoOperator compose over TF output — the old controlled-error probes
   were stale expectations, not a regression.
 
+## GeoBinOper arg marshalling + accessor-crash traps (2026-12-04, layer2 37d2ea3b14)
+
+- **`_Wkb`-ABI args need `expand_geo_col=true, use_geo_expressions=false`.**
+  `use_geo_expressions=true` wraps geo columns in GeoColumnVar, which
+  codegenGeoColumnVar emits as bare ptrs (no sizes) — every trailing arg
+  slot shifts and the extern reads garbage (e.g. arg2_type <- a pointer ->
+  toWkb fails -> GEOS_OR_H3). The established unary/binary-ctor convention
+  (`expand=true, is_projection=true, use_geo_expressions=false`) expands
+  columns to per-physical-column ColumnVars = (ptr,size) pairs. Accessor-
+  ABI ops (ST_X etc., which translate args through the GeoOperator path)
+  want the opposite — GeoColumnVar IS their operand shape. Literals and
+  computed-ctor args work under either flag (literal decomposition and
+  GeoExpr codegen both emit (ptr,size)).
+- **geo x geo -> scalar extern template**: `Geos_Wkb_Wkb_Scalar` — same
+  signature as `Geos_Wkb_Wkb_Predicate` except `double* result` written
+  `NULL_DOUBLE` on null inputs (a real SQL NULL, unlike computed-geo).
+  Codegen `codegenGeosScalarCall` clones the predicate status/fail block
+  with a double alloca; dispatch via `is_binary_scalar` suffix list.
+- **Accessor-of-computed-LINESTRING SIGSEGVs** (pre-existing, shared):
+  `ST_StartPoint`/`ST_PointN` over a ctor-result LINESTRING crashes the
+  server — ST_LineMerge affected identically, so it predates ST_Reverse.
+  ST_AsText over the same computed LINESTRING works — use WKT text to
+  discriminate vertex order in tests.
+- **`ST_AsText` over a null LINESTRING result crashes in FILTER position**
+  (WHERE) but throws a controlled `vector::_M_default_append` in
+  projection. Filter null-geo results through predicates (ST_Equals
+  handles null inputs via is_null_geo_input) — validated working.
+
 ## Shared build-render cross-session traps (2026-12-04)
 
 - Another session's build in the SAME output dir can regen `gen-cpp` from

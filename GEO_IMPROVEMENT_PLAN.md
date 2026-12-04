@@ -768,7 +768,7 @@ non-spatial namespace collisions.
 |---|---|---|---|---|---|---|
 | 1 | ST_Dump | 73,728 | unnest collection->rows | via GetGeometryN | no | DONE — tf_geo_dump SRF shipped + member-ordinal col (item 5) |
 | 2 | ST_Multi | 53,696 | wrap -> MULTI* | trivial | no | cheap coercion |
-| 3 | ST_Reverse | 117,504+ | reverse vertex order | GEOSReverse | no | plausible real use, count inflated |
+| 3 | ST_Reverse | 117,504+ | reverse vertex order | GEOSReverse | no | DONE — unary _double arm (item 7) |
 | 4 | ST_Extent | 27,040 | aggregate bbox | n/a (agg) | no | bbox-union aggregate |
 | 5 | ST_Collect | 24,992 | aggregate/pairwise collect | createCollection | no | |
 | 6 | ST_PointFromText | 20,256 | WKT ctor (MySQL name) | n/a | no | alias to GeomFromText |
@@ -787,7 +787,7 @@ non-spatial namespace collisions.
 | 19 | ST_TileEnvelope | 2,708 | MVT tile bbox | no | no | tiling util |
 | 20 | ST_AsMVT | 2,652 | vector-tile encode | no | no | protobuf tiles |
 | 21 | ST_LineInterpolatePoint | 2,608 | point at fraction | GEOSInterpolate | no | GEOS-backed |
-| 22 | ST_LineLocatePoint | 2,424 | fraction of nearest pt | GEOSProject | no | GEOS-backed |
+| 22 | ST_LineLocatePoint | 2,424 | fraction of nearest pt | GEOSProject | no | DONE — new _Scalar ABI (item 7) |
 | 23 | ST_Subdivide | 1,810 | split by max vertices | no (lwgeom) | no | PostGIS-internal impl |
 | 24 | ST_UnaryUnion | 1,778 | self-dissolve | GEOSUnaryUnion | no | GEOS-backed |
 | 25 | ST_ClusterDBSCAN | 1,300 | clustering window fn | no | no | PostGIS-specific window fn |
@@ -854,8 +854,8 @@ non-spatial namespace collisions.
    (GeoUnary/GeoBinaryConstructorFunction). **Deferred:**
    ST_Snap — PostGIS signature is 3-arg (input, reference, tolerance),
    needs a new `Geos_Wkb_Wkb_double` runtime entry (geo×geo→geo with
-   trailing scalar has no existing ABI); ST_LineLocatePoint returns
-   double, needs a geo→double entry. Enum slots reserved.
+   trailing scalar has no existing ABI). ~~ST_LineLocatePoint~~ — DONE
+   (item 7; the geo×geo→scalar ABI it needed is Geos_Wkb_Wkb_Scalar).
    Deviation noted: our ST_Polygonize is scalar (one geometry's
    linework); PostGIS's is a set-returning aggregate.
 3. **ST_Multi + ST_Force2D coercions — DONE, validated (2026-12-04).**
@@ -950,3 +950,31 @@ linework) vs PostGIS's set-returning aggregate.
    (14 new az-* probes: cardinal directions, PostGIS doc example
    42.2737deg, coincident/NULL/EMPTY, column path, error contracts),
    d15 12/12, TF suite 34/34.
+
+7. **ST_Reverse + ST_LineLocatePoint — DONE, validated (2026-12-04).**
+   ST_Reverse: GEOSReverse_r in the unary `_double` arm (dummy arg2,
+   `op_bypasses_postprocess`); result keeps the input's declared type
+   (vertex order is the only change). ST_LineLocatePoint:
+   GEOSProjectNormalized_r — the PostGIS fraction [0,1] semantics
+   exactly — behind the FIRST geo×geo→scalar extern,
+   `Geos_Wkb_Wkb_Scalar`: same arg marshalling as the predicate entry
+   but writes `double*` (`NULL_DOUBLE` for null inputs — a real SQL
+   NULL, unlike computed-geo null results). Codegen:
+   `codegenGeosScalarCall` clones the predicate status/fail-block.
+   Translator arm is dedicated (like ST_Azimuth's): LINESTRING×POINT
+   enforced (PostGIS contract), mixed-SRID/subtype/geography →
+   controlled errors, EMPTY-literal operand → NULL fold.
+   **Arg-shape gotcha found the hard way**: `_Wkb`-ABI GeoBinOper args
+   must translate with `expand_geo_col=true, use_geo_expressions=false`
+   — `use_geo_expressions=true` emits a GeoColumnVar (ptrs-only), which
+   shifts every trailing arg slot (arg2_type received a heap pointer →
+   false → GEOS_OR_H3). Accessor-ABI ops (ST_X etc.) want the opposite
+   form — GeoColumnVar IS their shape. Two pre-existing crashes
+   surfaced during probing (documented, unfixed): accessor-of-computed-
+   LINESTRING segfaults (ST_StartPoint over ctor result; ST_LineMerge
+   identical), and ST_AsText over a null LINESTRING result crashes in
+   filter position (projection throws a controlled
+   vector::_M_default_append; predicate-path filtering works).
+   Validation: 191/191 conformance (rev-* WKT-discrimination + llp-*
+   probes incl. locate(interpolate(f))==f round-trip), 12/12 d15,
+   34/34 TF.

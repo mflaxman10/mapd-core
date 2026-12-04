@@ -979,3 +979,54 @@ conformance/corpus work and after every install/relaunch. Checks:
 `IS NULL` counts the NULL row (d15-buffer-isnull-filter expects `1`).
 An earlier `12/12` with expected `0` was measured on a no-libgeos
 instance — a config artifact, not a code change.
+
+## Computed-geo result contract — fromWkb declared-type ABI (2026-12-04, layer2 bb46a63156)
+
+- `fromWkb` (QueryEngine/WKB.cpp) takes a trailing `int32_t declared_type`
+  (SQLTypes ordinal). All four geo-producing `Geos_*` externs carry it;
+  `codegenGeoConstructorCall` appends the op's output type for `Geos_`-prefixed
+  calls; `Geos_Wkb` (predicate entry) is unchanged. Internal-only ABI — JIT
+  links through the wrappers, no external callers.
+- **Non-poly declared types emit honest columns.** Legacy code forced every
+  result into a 3-vertex MULTIPOLYGON stand-in (POINT results materialized as
+  6-coord triangles → "coord size of 6, expected 2" factory errors on bare
+  projections). Now: POINT->2-coord array, honest empty columns for non-poly
+  empties, polygon family unchanged.
+- **Neither SQL NULL nor POINT EMPTY is representable** in computed results:
+  IS NULL over computed geo constant-folds false; `POINT EMPTY` dies in WKB
+  import ("EMPTY not supported"). Contract for out-of-domain results
+  (e.g. ST_GeometryN out-of-range): `return false` -> controlled
+  `GEOS_OR_H3` query error — a PostGIS divergence (PostGIS returns NULL).
+- **Null input under a POINT-declared op must emit the null-point sentinel**
+  `{NULL_ARRAY_DOUBLE, NULL_DOUBLE}` (uncompressed constructed-geo encoding),
+  not null buffers — consumers (ST_X, predicates) eagerly load fixed-size
+  point coords and SIGSEGV on the null pointer (live crash, `ST_GeometryN`
+  over a NULL column row).
+- **GEOSGetGeometryN is UB for idx >= numGeometries** — bound-check with
+  GetNumGeometries first; the crash only fires on the projection path.
+- `ST_IsEmpty`/`ST_Area` accept computed args (emptiness observable);
+  `ST_NumGeometries` accepts geo COLUMNS only (pre-existing restriction).
+- `coerce_to_declared_type` (GeosRuntime.cpp): GEOS GEOMETRYCOLLECTION
+  results (Polygonize always, MakeValid/UnaryUnion on mixed input) ->
+  same-family member extraction into declared MULTI; LINESTRING->
+  MULTILINESTRING rewrap for LineMerge-on-multi. Columnar WKB import
+  cannot store GC — an uncoerced GC result is a server crash.
+- `tf_geo_dump` gained `Column<int32_t> n` = PostGIS `path` analogue
+  (1-based member ordinal, resets per input row — heavydb has no nested
+  collections so path is always scalar). Phase-3.1 flatbuffer operands mean
+  ST_*/GeoOperator compose over TF output — the old controlled-error probes
+  were stale expectations, not a regression.
+
+## Shared build-render cross-session traps (2026-12-04)
+
+- Another session's build in the SAME output dir can regen `gen-cpp` from
+  THEIR .thrift and leave objects newer than your inputs — make then skips
+  your regen and your compile fails on their symbols (TGeoCatalogResult
+  collision, both directions). Fix: `touch` your own .thrift files to force
+  regen; if objects are mixed-lineage, wipe `.o` files and rebuild per
+  BUILD_COORDINATION.md (ccache keeps it tolerable).
+- **Verify lineage of any package built during a collision**: `nm`/`strings`
+  the binary for the other lineage's symbols — a frankenbuild links fine and
+  produces a working binary of the WRONG source.
+- Their build's errors and yours interleave in the shared build log —
+  identify the failing source path before assuming your code broke.

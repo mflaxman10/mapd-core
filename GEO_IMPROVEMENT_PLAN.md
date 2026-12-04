@@ -766,7 +766,7 @@ non-spatial namespace collisions.
 
 | Rank | Function | Files | What it is | GEOS | cuSpatial | Note |
 |---|---|---|---|---|---|---|
-| 1 | ST_Dump | 73,728 | unnest collection->rows | via GetGeometryN | no | SRF — architectural gap, not a kernel |
+| 1 | ST_Dump | 73,728 | unnest collection->rows | via GetGeometryN | no | DONE — tf_geo_dump SRF shipped + member-ordinal col (item 5) |
 | 2 | ST_Multi | 53,696 | wrap -> MULTI* | trivial | no | cheap coercion |
 | 3 | ST_Reverse | 117,504+ | reverse vertex order | GEOSReverse | no | plausible real use, count inflated |
 | 4 | ST_Extent | 27,040 | aggregate bbox | n/a (agg) | no | bbox-union aggregate |
@@ -799,10 +799,10 @@ non-spatial namespace collisions.
 
 ### What the shape of the gap says
 
-- The top is surface plumbing, not geometry math: an SRF (ST_Dump —
-  needs set-returning function machinery, not a kernel), trivial
-  coercions (ST_Multi, ST_Force2D, ST_CollectionExtract), aggregates
-  (ST_Extent, ST_Collect), and name aliases (PointFromText/LineFromText
+- The top is surface plumbing, not geometry math: set-returning
+  TF machinery (ST_Dump — SHIPPED as tf_geo_dump, item 5), trivial
+  coercions (ST_Multi, ST_Force2D, ST_CollectionExtract — all DONE),
+  aggregates (ST_Extent, ST_Collect), and name aliases (PointFromText/LineFromText
   et al. — MySQL spellings; alias to GeomFromText for ~40k files of
   convention coverage).
 - The GEOS-backed cluster is the real capability gap: ST_MakeValid
@@ -911,3 +911,21 @@ linework) vs PostGIS's set-returning aggregate.
    the observable — ST_NumGeometries only accepts geo columns).
    Validation: harness 160/160 (17 new geon-*/colex-* probes incl.
    column path, projection forms, error contracts), d15 12/12.
+
+5. **ST_Dump — DONE, validated (2026-12-04).** The SRF machinery was
+   already shipped with the set-ops work: `tf_geo_dump` /
+   `tf_geo_geometryn` (GeoSetOpsTableFunctions.hpp, whitelisted in
+   TableFunctionsFactory) decompose collection members to output rows
+   — no architectural gap after all. What was missing vs PostGIS was
+   the `path` member index: added `Column<int32_t> n` to tf_geo_dump —
+   1-based per-geometry member ordinal (resets per input row; plain
+   `Column<T>` writes via `operator[]`, `setItem` is Column<Array>
+   only). tf_geo_geometryn keeps its 3 outputs. PostGIS `path` is an
+   int[] because PostGIS dumps nested collections recursively; heavydb
+   has no nested collections (GEOMETRYCOLLECTION unrepresentable), so a
+   scalar ordinal is the exact analogue. Also fixed two stale
+   controlled-error probes — Phase 3.1 flatbuffer operands mean
+   ST_*/GeoOperator over TF output now EVALUATES (returned geometry /
+   real predicate verdicts) instead of raising the flatbuffer
+   codegen error. Validation: TF suite 34/34 (3 new dump-ordinal
+   probes), harness 160/160, d15 12/12.

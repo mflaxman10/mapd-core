@@ -74,10 +74,19 @@ int32_t evaluate_region_pairs(const WkbColumn& left,
 
 // DE-9IM cell admit-bits for cugeo_geometry_cuda_relate_request.requirements:
 // bits F=1, 0=2, 1=4, 2=8, so T (any dimension) = 14 and '*' = 15.
-// PostGIS equality mask T*F**FFF*; the relate domain is Point/Point and
-// Point/polygonal pairs only (see CUGEO_RELATE_MEGAPLAN.md).
+// The relate domain is Point/Point and Point/polygonal pairs only
+// (see CUGEO_RELATE_MEGAPLAN.md). PostGIS equals mask T*F**FFF*.
 constexpr std::array<uint8_t, 9> kCugeoRelateEquals{
     14, 15, 1, 15, 15, 1, 1, 1, 15};
+// Crosses T*T****** and overlaps T*T***T**. On the admitted domain every
+// pair evaluates FALSE — crossings and overlaps need a line or same-dim
+// non-point pair — which is the correct PostGIS answer for these families.
+// Masks are per-dimension: when the relate domain admits lines and
+// polygonal/polygonal pairs, mask selection must read both row families.
+constexpr std::array<uint8_t, 9> kCugeoRelateCrosses{
+    14, 15, 14, 15, 15, 15, 15, 15, 15};
+constexpr std::array<uint8_t, 9> kCugeoRelateOverlaps{
+    14, 15, 14, 15, 15, 15, 14, 15, 15};
 
 // Boolean-mode relate: booleans[i] set when the pair's matrix matches the
 // per-cell admit-sets; valid[i]==0 marks suppressed pairs (missing/NULL rows).
@@ -566,49 +575,79 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   UDTF: tf_cugeo_st_intersects__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> intersects,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_contains__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_within__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_covers__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_coveredby__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_touches__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_disjoint__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiLineString, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_equals__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPoint],
+  TR=[GeoPoint, GeoPolygon, GeoMultiPolygon]
+
+  UDTF: tf_cugeo_st_equals__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint]
+
+  UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoPoint],
+  TR=[GeoPoint, GeoPolygon, GeoMultiPolygon]
+
+  UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPoint]
+
+  UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoPoint],
+  TR=[GeoPoint, GeoPolygon, GeoMultiPolygon]
+
+  UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoPolygon, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_relate__cpu_template(TableFunctionManager mgr,
@@ -844,68 +883,78 @@ CUGEO_REGION_PAIRS_TF(tf_cugeo_st_disjoint__cpu_template,
 
 #undef CUGEO_REGION_PAIRS_TF
 
-// st_equals via boolean-mode relate (mask T*F**FFF*). Only Point/Point is
-// instantiated: the SDK's relate domain today is Point/Point and
-// Point/polygonal pairs; wider equals + crosses/overlaps need upstream
-// widening — see CUGEO_RELATE_MEGAPLAN.md.
-template <typename TL, typename TR>
-TEMPLATE_NOINLINE int32_t tf_cugeo_st_equals__cpu_template(
-    TableFunctionManager& mgr,
-    const Column<TL>& left_geo,
-    const Column<TR>& right_geo,
-    Column<int64_t>& row_id,
-    Column<bool>& result) {
-  if (left_geo.size() != right_geo.size()) {
-    return mgr.ERROR_MESSAGE("cuGeo equals inputs have different row counts");
+// st_equals/st_crosses/st_overlaps via boolean-mode relate with one mask
+// per TF. Instantiated for the whole admitted relate domain (Point/Point
+// and Point/polygonal, either order) — see the mask comments in
+// cugeo_tf_detail for why that gives correct PostGIS answers already.
+#define CUGEO_RELATE_MASK_TF(name, mask, errmsg, outcol)                     \
+  template <typename TL, typename TR>                                       \
+  TEMPLATE_NOINLINE int32_t name(TableFunctionManager& mgr,                 \
+                                 const Column<TL>& left_geo,                \
+                                 const Column<TR>& right_geo,               \
+                                 Column<int64_t>& row_id,                   \
+                                 Column<bool>& result) {                    \
+    if (left_geo.size() != right_geo.size()) {                              \
+      return mgr.ERROR_MESSAGE(errmsg " inputs have different row counts"); \
+    }                                                                       \
+    try {                                                                   \
+      std::vector<uint8_t> booleans;                                        \
+      std::vector<uint8_t> valid;                                           \
+      std::vector<uint8_t> left_empties;                                    \
+      std::vector<uint8_t> right_empties;                                   \
+      std::string error;                                                    \
+      int32_t status;                                                       \
+      if (cugeo_tf_detail::input_format_is_wkb()) {                         \
+        const auto left = cugeo_tf_detail::column_to_wkb(left_geo);         \
+        const auto right = cugeo_tf_detail::column_to_wkb(right_geo);       \
+        left_empties = left.empties;                                        \
+        right_empties = right.empties;                                      \
+        status = cugeo_tf_detail::evaluate_relate_booleans(                 \
+            left, right, mask, booleans, valid, error);                     \
+      } else {                                                              \
+        const auto left = cugeo_tf_detail::column_to_geoarrow(left_geo);    \
+        const auto right = cugeo_tf_detail::column_to_geoarrow(right_geo);  \
+        left_empties = left.empties;                                        \
+        right_empties = right.empties;                                      \
+        status = cugeo_tf_detail::evaluate_relate_booleans(                 \
+            left, right, mask, booleans, valid, error);                     \
+      }                                                                     \
+      if (status != 0) {                                                    \
+        return mgr.ERROR_MESSAGE(error);                                    \
+      }                                                                     \
+      const auto rows = left_geo.size();                                    \
+      mgr.set_output_row_size(rows);                                        \
+      auto* out_bytes = reinterpret_cast<int8_t*>(result.getPtr());         \
+      for (int64_t i = 0; i < rows; ++i) {                                  \
+        row_id[i] = i;                                                      \
+        if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&         \
+            !right_geo.isNull(i) &&                                         \
+            !cugeo_tf_detail::bitmap_bit(left_empties, i) &&                \
+            !cugeo_tf_detail::bitmap_bit(right_empties, i)) {               \
+          out_bytes[i] = booleans[static_cast<size_t>(i)] != 0 ? 1 : 0;     \
+        } else {                                                            \
+          out_bytes[i] = static_cast<int8_t>(inline_int_null_value<int8_t>()); \
+        }                                                                   \
+      }                                                                     \
+      return rows;                                                          \
+    } catch (const std::exception& e) {                                     \
+      return mgr.ERROR_MESSAGE(std::string(errmsg " bridge: ") + e.what()); \
+    } catch (...) {                                                         \
+      return mgr.ERROR_MESSAGE(errmsg " bridge: unknown exception");        \
+    }                                                                       \
   }
-  try {
-    std::vector<uint8_t> booleans;
-    std::vector<uint8_t> valid;
-    std::vector<uint8_t> left_empties;
-    std::vector<uint8_t> right_empties;
-    std::string error;
-    int32_t status;
-    if (cugeo_tf_detail::input_format_is_wkb()) {
-      const auto left = cugeo_tf_detail::column_to_wkb(left_geo);
-      const auto right = cugeo_tf_detail::column_to_wkb(right_geo);
-      left_empties = left.empties;
-      right_empties = right.empties;
-      status = cugeo_tf_detail::evaluate_relate_booleans(
-          left, right, cugeo_tf_detail::kCugeoRelateEquals, booleans, valid,
-          error);
-    } else {
-      const auto left = cugeo_tf_detail::column_to_geoarrow(left_geo);
-      const auto right = cugeo_tf_detail::column_to_geoarrow(right_geo);
-      left_empties = left.empties;
-      right_empties = right.empties;
-      status = cugeo_tf_detail::evaluate_relate_booleans(
-          left, right, cugeo_tf_detail::kCugeoRelateEquals, booleans, valid,
-          error);
-    }
-    if (status != 0) {
-      return mgr.ERROR_MESSAGE(error);
-    }
-    const auto rows = left_geo.size();
-    mgr.set_output_row_size(rows);
-    auto* out_bytes = reinterpret_cast<int8_t*>(result.getPtr());
-    for (int64_t i = 0; i < rows; ++i) {
-      row_id[i] = i;
-      if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&
-          !right_geo.isNull(i) &&
-          !cugeo_tf_detail::bitmap_bit(left_empties, i) &&
-          !cugeo_tf_detail::bitmap_bit(right_empties, i)) {
-        out_bytes[i] = booleans[static_cast<size_t>(i)] != 0 ? 1 : 0;
-      } else {
-        out_bytes[i] = static_cast<int8_t>(inline_int_null_value<int8_t>());
-      }
-    }
-    return rows;
-  } catch (const std::exception& e) {
-    return mgr.ERROR_MESSAGE(std::string("cuGeo equals bridge: ") + e.what());
-  } catch (...) {
-    return mgr.ERROR_MESSAGE("cuGeo equals bridge: unknown exception");
-  }
-}
+
+CUGEO_RELATE_MASK_TF(tf_cugeo_st_equals__cpu_template,
+                     cugeo_tf_detail::kCugeoRelateEquals, "cuGeo equals",
+                     result)
+CUGEO_RELATE_MASK_TF(tf_cugeo_st_crosses__cpu_template,
+                     cugeo_tf_detail::kCugeoRelateCrosses, "cuGeo crosses",
+                     result)
+CUGEO_RELATE_MASK_TF(tf_cugeo_st_overlaps__cpu_template,
+                     cugeo_tf_detail::kCugeoRelateOverlaps, "cuGeo overlaps",
+                     result)
+
+#undef CUGEO_RELATE_MASK_TF
 
 // st_relate via matrix-mode relate: one 9-char row-major DE-9IM per pair,
 // NULL for masked rows. Instantiated only for the SDK relate domain

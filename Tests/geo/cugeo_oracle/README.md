@@ -93,3 +93,16 @@ Line/Line and ring-rotated Poly/Poly (capability gap until Phase B).
 - Deploy note: maraathi port 17274 + shared data dir now belong to other
   sessions; bridge instance runs on 17374/17376/17378/17379 with its own
   data dir /tmp/cugeo-bridge-data-v5.
+
+## hole.in_hole.geog_distance reclassified (2026-12-04) — reference defect
+
+PostGIS geography distance from `POINT(5 5)` to the hole's closed ring
+returns 110898.66 m — larger than its own distance to the contained bottom
+edge `LINESTRING(4 4,6 4)` = 110513.98 m. The ring contains that edge, so
+the true minimum is 110513.98 — which is exactly what cuGeo returns
+(110513.9783900112). PostGIS's circ-tree geography distance overshoots on
+multi-segment rings enclosing the query point; expected updated to the exact
+value (PostGIS's per-edge answer), flips divergence → match. Cross-checks:
+(5,5)→(5,4) meridional = 110581.14 (both engines), edge distances
+right/left 110898.66, top 110684.84 — PostGIS's ring answer matches its
+side-edge answers, not the minimum.

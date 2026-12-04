@@ -119,7 +119,7 @@ hole.in_hole.st_disjoint,ok,TRUE
 hole.in_hole.st_crosses,ok,FALSE
 hole.in_hole.st_overlaps,ok,FALSE
 hole.in_hole.st_equals,ok,FALSE
-hole.in_hole.geog_distance,ok,110898.66346
+hole.in_hole.geog_distance,ok,110513.9783900112
 hole.in_shell.st_contains,ok,TRUE
 hole.in_shell.st_within,ok,FALSE
 hole.in_shell.st_covers,ok,TRUE

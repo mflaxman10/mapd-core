@@ -659,6 +659,69 @@ def main():
           "ST_CollectionExtract(mp,1), mp);", "2")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_geon;", a.db)
 
+    # ST_Azimuth(a,b): PostGIS contract — POINT-only, NULL on coincident
+    # or NULL input, angle clockwise from +Y normalized to [0, 2*pi).
+    # RA rewrite over ST_X/ST_Y: az = Atan2(dx, dy);
+    # res = CASE WHEN coincident THEN NULL ELSE az - Floor(az/2pi)*2pi END.
+    for name, sql, expect, exact in (
+        ("az-north",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(0 0)'),"
+         " ST_GeomFromText('POINT(0 10)')) = 0;", "true", True),
+        ("az-east",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(0 0)'),"
+         " ST_GeomFromText('POINT(10 0)'));", "1.5707963", False),
+        ("az-south",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(0 0)'),"
+         " ST_GeomFromText('POINT(0 -10)'));", "3.1415926", False),
+        # West normalizes to +3*pi/2 (PostGIS prints 4.71), not -pi/2.
+        ("az-west-normalized",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(0 0)'),"
+         " ST_GeomFromText('POINT(-10 0)'));", "4.7123889", False),
+        # PostGIS doc example: (25,45)->(75,100) = 42.27368900609371 deg.
+        ("az-doc-example",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(25 45)'),"
+         " ST_GeomFromText('POINT(75 100)'));", "0.737815", False),
+        ("az-coincident-null",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(5 5)'),"
+         " ST_GeomFromText('POINT(5 5)'));", "NULL", True),
+        # Computed-POINT operands (constructor results) work as inputs:
+        # (0,10) -> (10,20) is NE = pi/4.
+        ("az-computed-arg",
+         "SELECT ST_Azimuth(ST_LineInterpolatePoint("
+         "ST_GeomFromText('LINESTRING(0 0,0 10)'),1.0),"
+         " ST_GeomFromText('POINT(10 20)'));", "0.7853981", False),
+        ("az-nonpoint-error",
+         "SELECT ST_Azimuth(ST_GeomFromText('LINESTRING(0 0,1 1)'),"
+         " ST_GeomFromText('POINT(1 1)'));", "only valid for point inputs", False),
+        ("az-mixed-srid-error",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(0 0)',4326),"
+         " ST_GeomFromText('POINT(0 10)',0));", "different SRIDs", False),
+        ("az-geog-controlled",
+         "SELECT ST_Azimuth(ST_GeogFromText('POINT(0 0)'),"
+         " ST_GeogFromText('POINT(0 10)'));", "not yet supported", False),
+        ("az-empty-null",
+         "SELECT ST_Azimuth(ST_GeomFromText('POINT(0 0)'),"
+         " ST_GeomFromText('POINT EMPTY'));", "NULL", True),
+    ):
+        probe(name, sql, expect, contains=not exact)
+    # Column path: per-row azimuth, coincident/NULL rows yield NULL.
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_az;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_az (id INT, a GEOMETRY(POINT,0),"
+            " b GEOMETRY(POINT,0) ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_az VALUES (1,'POINT(0 0)','POINT(0 10)'),"
+            " (2,'POINT(4 4)','POINT(4 4)'),(3,'POINT(1 1)',NULL),"
+            " (4,'POINT(0 0)','POINT(10 0)');", a.db)
+    probe("az-col-north-zero",
+          "SELECT COUNT(*) FROM p32_az WHERE ST_Azimuth(a,b) = 0;", "1")
+    probe("az-col-null-count",
+          "SELECT COUNT(*) FROM p32_az WHERE ST_Azimuth(a,b) IS NULL;", "2")
+    probe("az-col-east",
+          "SELECT COUNT(*) FROM p32_az WHERE "
+          "ABS(ST_Azimuth(a,b) - 1.5707963267948966) < 0.000001;", "1")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_az;", a.db)
+
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)
 

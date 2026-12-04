@@ -444,7 +444,7 @@ how geo joins over temp columns actually behave:
   `9978dd59e` (lazy bounds synthesis for temp-geo bbox hash builds) +
   `4560eb946` (GPU upload path for synthesized bounds).
 - **Upstream PR: heavyai/heavydb#968** (`pr/geo-temp-intermediates` on
-  `mflaxman10/mapd-core`, 6 commits on top of `5867ddd21`).
+  `mflaxman10/mapd-core`, 7 commits on top of `5867ddd21`).
 
 ## UNION ALL over temp geo — DONE (`67a422a23`, 2026-12-04)
 
@@ -468,3 +468,18 @@ and `ST_Intersects` over two unioned geo columns (count=2); full
 `Select.Geo*:Select.Joins_*:Select.UnionAll*` regression 41/41 green
 (the UNION ALL type-mismatch log line in `Select.UnionAll` is a
 pre-existing expected-error case, unchanged).
+
+## M3/M4 (computed geo through joins) + M5 (group-by) — surveyed
+(`398de2456`, 2026-12-04)
+
+- **M3/M4 just work** — constructor results (`ST_GeomFromText`) flowing
+  through temp columns exercise the spatial-join probe side, the bbox
+  build side via synthesized bounds, and the range-join probe; all
+  return the same answers as passthrough columns. Constructor outputs
+  flatbufferize identically to physical passthrough — no extra seam.
+- **M5 is uniformly unsupported by design** — `GroupByAndAggregate`
+  throws `Group by geometry not supported` on `is_geometry()` for
+  physical and temp columns identically. Asserted as parity (both
+  throw), not a temp-specific gap. Per plan M5 was explicitly lowest
+  value and may stay unsupported — the guard makes that safe.
+- 41/41 regression green; PR #968 at 7 commits.

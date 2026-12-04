@@ -444,4 +444,27 @@ how geo joins over temp columns actually behave:
   `9978dd59e` (lazy bounds synthesis for temp-geo bbox hash builds) +
   `4560eb946` (GPU upload path for synthesized bounds).
 - **Upstream PR: heavyai/heavydb#968** (`pr/geo-temp-intermediates` on
-  `mflaxman10/mapd-core`, 5 commits on top of `5867ddd21`).
+  `mflaxman10/mapd-core`, 6 commits on top of `5867ddd21`).
+
+## UNION ALL over temp geo — DONE (`67a422a23`, 2026-12-04)
+
+Two sequential gates, both now removed:
+
+1. `executeUnion` threw outright on geometry output metainfo
+   (`RelAlgExecutor.cpp`, "UNION does not support subqueries with
+   geo-columns").
+2. `target_exprs_for_union` builds each union branch's target
+   `ColumnVar` from the input node's *logical* metainfo — the geo TI
+   arrives with `usesFlatBuffer=0`, while the branch's temp ResultSet
+   physically stores a FlatBuffer blob. `TargetExprCodegen` then
+   expected the physical multi-part slot layout (lvs=1 vs fns=4) and
+   threw the M1-style "not yet supported in intermediate results".
+   Fix: geometry target TIs get `setUsesFlatBuffer(true)` there — one
+   flag, and the flag then propagates through the union ResultSet's
+   stored target_infos to the temp column TI seen by outer scans.
+
+Verified: `SELECT py1 UNION ALL SELECT py1` under `ST_Area` (count=2)
+and `ST_Intersects` over two unioned geo columns (count=2); full
+`Select.Geo*:Select.Joins_*:Select.UnionAll*` regression 41/41 green
+(the UNION ALL type-mismatch log line in `Select.UnionAll` is a
+pre-existing expected-error case, unchanged).

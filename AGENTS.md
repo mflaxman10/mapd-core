@@ -1155,6 +1155,22 @@ instance — a config artifact, not a code change.
     `os/CUGEO_RELATE_MEGAPLAN.md`. Key limit: `evaluate_selected_relate_device`
     admits only Point/Point and Point/{Polygon,MultiPolygon} pairs — equals
     is shippable for P/P now; crosses/overlaps need upstream SDK widening.
+    Phase A shipped (v7): `st_equals` (P/P) + `st_relate` (matrix→Text).
+    Upstream widening tracked as cugeo tracker issue #1 (tier 1 =
+    Point/LineString, in progress on branch agent/1-widen-relate-admission);
+    the boundary-epsilon snapping defect is cugeo tracker issue #2.
+  - RELATE implementation traps: WKB/GeoArrow decode produces deferred
+    storage — relate needs `cugeo_geometry_cuda_geometry_derive_device`
+    with `DERIVE_INTERSECTS_OPERAND=5` first (status 5 "relation requires
+    completed normalized storage" without it). `Column<TextEncodingNone>`
+    TF outputs need `set_output_item_values_total_number(<out_idx>, total)`
+    BEFORE `set_output_row_size`. st_relate's output column is `relate`.
+  - maraathi port map moved: 17274 + shared `/tmp/cugeo-bridge-data` belong
+    to other sessions; our instance runs on 17374 (+17376/17378/17379) with
+    `DATA_DIR=/tmp/cugeo-bridge-data-v5`. Current install
+    `install-cugeo-v7`. The run script reads `HEAVYAI_INSTALL` — a typo'd
+    var silently falls back to the default install; verify by
+    `readlink /proc/<pid>/exe`.
 
 ## Smoke-host disk + contention traps (2026-12-04)
 

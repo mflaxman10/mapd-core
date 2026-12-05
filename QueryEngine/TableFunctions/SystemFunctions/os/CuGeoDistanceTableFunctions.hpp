@@ -18,6 +18,7 @@
 
 #ifndef __CUDACC__
 
+#include "CuGeoArrowColumn.h"
 #include "QueryEngine/heavydbTypes.h"
 
 #include <array>
@@ -257,272 +258,9 @@ inline void append_geometry_wkb(const Geo::MultiPolygon& multipolygon,
   }
 }
 
-// An empty point has no columnar encoding (fromWkb only produces the
-// multipolygon sentinel for empties), and a zero-size stored point reads
-// as NULL, so only nested families need a real emptiness check.
-inline bool geometry_is_empty(const Geo::Point2D&) {
-  return false;
-}
+// geometry_is_empty, GeoArrowColumn + the flatbuffer→GeoArrow marshal live
+// in CuGeoArrowColumn.h — shared with the executor's cursor seam (G2-B).
 
-// size() reads the flatbuffer child count directly — no decode needed.
-inline bool geometry_is_empty(const Geo::LineString& line) {
-  return line.size() == 0;
-}
-
-inline bool geometry_is_empty(const Geo::MultiPoint& multipoint) {
-  return multipoint.size() == 0;
-}
-
-inline bool geometry_is_empty(const Geo::MultiLineString& multiline) {
-  return multiline.size() == 0;
-}
-
-inline bool geometry_is_empty(const Geo::Polygon& polygon) {
-  return polygon.size() == 0;
-}
-
-inline bool geometry_is_empty(const Geo::MultiPolygon& multipolygon) {
-  const int64_t npolys = multipolygon.size();
-  if (npolys == 0) {
-    return true;
-  }
-  if (npolys != 1) {
-    return false;
-  }
-  const auto polygon = multipolygon.getItem(0);
-  if (polygon.size() != 1) {
-    return false;
-  }
-  // fromWkb encodes an empty result as MULTIPOLYGON (((0 0,1.2345e-7 0,
-  // 0 1.2345e-7))): one polygon, one ring, these exact coordinates. Only
-  // decode the single candidate ring — every other shape is cheaply rejected
-  // above.
-  static const std::vector<double> sentinel = {
-      0.0, 0.0, 0.00000012345, 0.0, 0.0, 0.00000012345};
-  return polygon.getItem(0).toCoords() == sentinel;
-}
-
-enum class GeoArrowFamily {
-  Point,
-  LineString,
-  Polygon,
-  MultiPoint,
-  MultiLineString,
-  MultiPolygon
-};
-
-// Host-side GeoArrow marshal — interleaved float64 xy pairs + int32 list
-// offsets + top-level validity bitmap, the shape
-// cugeo_geometry_cuda_geometry_import_arrow_device reads device-side.
-struct GeoArrowColumn {
-  GeoArrowFamily family{GeoArrowFamily::Point};
-  int depth{0};
-  int64_t rows{0};
-  std::vector<double> coords;
-  std::vector<int32_t> level_offsets[3];
-  std::vector<uint8_t> validity;
-  // Same empty-row contract as WkbColumn: EMPTY geometries contribute no
-  // elements, read as invalid, and produce NULL outputs.
-  std::vector<uint8_t> empties;
-
-  bool is_empty(const int64_t row) const {
-    return (empties[static_cast<size_t>(row) / 8] >> (row % 8)) & 1;
-  }
-};
-
-template <typename Geo>
-struct GeoArrowTraits;
-template <>
-struct GeoArrowTraits<Geo::Point2D> {
-  static constexpr GeoArrowFamily family = GeoArrowFamily::Point;
-  static constexpr int depth = 0;
-};
-template <>
-struct GeoArrowTraits<Geo::LineString> {
-  static constexpr GeoArrowFamily family = GeoArrowFamily::LineString;
-  static constexpr int depth = 1;
-};
-template <>
-struct GeoArrowTraits<Geo::Polygon> {
-  static constexpr GeoArrowFamily family = GeoArrowFamily::Polygon;
-  static constexpr int depth = 2;
-};
-template <>
-struct GeoArrowTraits<Geo::MultiPoint> {
-  static constexpr GeoArrowFamily family = GeoArrowFamily::MultiPoint;
-  static constexpr int depth = 1;
-};
-template <>
-struct GeoArrowTraits<Geo::MultiLineString> {
-  static constexpr GeoArrowFamily family = GeoArrowFamily::MultiLineString;
-  static constexpr int depth = 2;
-};
-template <>
-struct GeoArrowTraits<Geo::MultiPolygon> {
-  static constexpr GeoArrowFamily family = GeoArrowFamily::MultiPolygon;
-  static constexpr int depth = 3;
-};
-
-inline void geoarrow_row(GeoArrowColumn& c, const Geo::Point2D& point) {
-  c.coords.push_back(point.x);
-  c.coords.push_back(point.y);
-}
-
-// G2: append a leaf row's raw coord span straight into c.coords — bulk
-// insert for uncompressed columns, decompression loop for GEOINT. Skips the
-// per-row temp vector + copy that toCoords() allocates. The flatbuffer leaf
-// stores nof_values points as 2*count scalars (Geo::decompress_*_coord 3-arg
-// form — no SRID transform, same as the toCoords leaf path).
-inline void geoarrow_append_coords(GeoArrowColumn& c,
-                                   const Geo::GeoNestedArray<Geo::Point2D>& leaf) {
-  int8_t* values;
-  int64_t n;
-  size_t value_size;
-  bool is_null;
-  leaf.getRawBuffer(values, n, value_size, is_null);
-  if (is_null || n <= 0) {
-    return;
-  }
-  const auto* ti = leaf.getTypeInfo();
-  if (ti != nullptr && ti->is_geoint()) {
-    c.coords.reserve(c.coords.size() + 2 * n);
-    for (int64_t i = 0; i < n; ++i) {
-      c.coords.push_back(Geo::decompress_x_coord(values, 2 * i, true));
-      c.coords.push_back(Geo::decompress_y_coord(values, 2 * i, true));
-    }
-  } else {
-    const double* buf = reinterpret_cast<const double*>(values);
-    c.coords.insert(c.coords.end(), buf, buf + 2 * n);
-  }
-}
-
-// Close the most recently appended ring in place: the SDK requires XY-closed
-// rings; heavydb rings are open (the closing vertex is implied), so append the
-// ring's first vertex when it does not repeat at the end. `start` is the
-// coords index where the ring began.
-inline void geoarrow_close_appended_ring(GeoArrowColumn& c, const size_t start) {
-  const size_t n = (c.coords.size() - start) / 2;
-  if (n > 0 && (c.coords[start] != c.coords[c.coords.size() - 2] ||
-                c.coords[start + 1] != c.coords[c.coords.size() - 1])) {
-    c.coords.push_back(c.coords[start]);
-    c.coords.push_back(c.coords[start + 1]);
-  }
-}
-
-// Append one ring (a LineString leaf) + closing vertex + its offsets entry.
-inline void geoarrow_append_ring(GeoArrowColumn& c, const Geo::LineString& ring) {
-  const size_t start = c.coords.size();
-  geoarrow_append_coords(c, ring);
-  geoarrow_close_appended_ring(c, start);
-  c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
-}
-
-inline void geoarrow_row(GeoArrowColumn& c, const Geo::LineString& line) {
-  geoarrow_append_coords(c, line);
-  c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
-}
-
-inline void geoarrow_row(GeoArrowColumn& c, const Geo::MultiPoint& multipoint) {
-  geoarrow_append_coords(c, multipoint);
-  c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
-}
-
-inline void geoarrow_row(GeoArrowColumn& c, const Geo::Polygon& polygon) {
-  const int64_t nrings = polygon.size();
-  for (int64_t i = 0; i < nrings; ++i) {
-    geoarrow_append_ring(c, polygon.getItem(i));
-  }
-  c.level_offsets[1].push_back(static_cast<int32_t>(c.level_offsets[0].size() - 1));
-}
-
-inline void geoarrow_row(GeoArrowColumn& c, const Geo::MultiLineString& multiline) {
-  const int64_t nlines = multiline.size();
-  for (int64_t i = 0; i < nlines; ++i) {
-    geoarrow_append_coords(c, multiline.getItem(i));
-    c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
-  }
-  c.level_offsets[1].push_back(static_cast<int32_t>(c.level_offsets[0].size() - 1));
-}
-
-inline void geoarrow_row(GeoArrowColumn& c, const Geo::MultiPolygon& multipolygon) {
-  const int64_t npolys = multipolygon.size();
-  for (int64_t i = 0; i < npolys; ++i) {
-    const auto polygon = multipolygon.getItem(i);
-    const int64_t nrings = polygon.size();
-    for (int64_t j = 0; j < nrings; ++j) {
-      geoarrow_append_ring(c, polygon.getItem(j));
-    }
-    c.level_offsets[1].push_back(static_cast<int32_t>(c.level_offsets[0].size() - 1));
-  }
-  c.level_offsets[2].push_back(static_cast<int32_t>(c.level_offsets[1].size() - 1));
-}
-
-// A NULL row contributes no elements; only the top-level mark advances
-// (the row's element range is empty).
-inline void geoarrow_null(GeoArrowColumn& c) {
-  switch (c.depth) {
-    case 0:
-      // fixed_size_list children occupy slots even for null rows.
-      c.coords.push_back(0.0);
-      c.coords.push_back(0.0);
-      break;
-    case 1:
-      c.level_offsets[0].push_back(static_cast<int32_t>(c.coords.size() / 2));
-      break;
-    case 2:
-      c.level_offsets[1].push_back(static_cast<int32_t>(c.level_offsets[0].size() - 1));
-      break;
-    case 3:
-      c.level_offsets[2].push_back(static_cast<int32_t>(c.level_offsets[1].size() - 1));
-      break;
-    default:
-      break;
-  }
-}
-
-template <typename T>
-GeoArrowColumn column_to_geoarrow(const Column<T>& column) {
-  using Element = std::decay_t<decltype(std::declval<const Column<T>&>()[0])>;
-  GeoArrowColumn result;
-  result.family = GeoArrowTraits<Element>::family;
-  result.depth = GeoArrowTraits<Element>::depth;
-  const int64_t rows = column.size();
-  result.rows = rows;
-  const size_t bitmap_bytes = static_cast<size_t>((rows + 7) / 8);
-  result.validity.assign(bitmap_bytes, 0);
-  result.empties.assign(bitmap_bytes, 0);
-  for (int level = 0; level < result.depth; ++level) {
-    result.level_offsets[level].push_back(0);
-  }
-  for (int64_t row = 0; row < rows; ++row) {
-    if (!column.isNull(row)) {
-      const auto geom = column[row];
-      if (geometry_is_empty(geom)) {
-        result.empties[static_cast<size_t>(row) / 8] |=
-            static_cast<uint8_t>(1u << (row % 8));
-        geoarrow_null(result);
-      } else {
-        result.validity[static_cast<size_t>(row) / 8] |=
-            static_cast<uint8_t>(1u << (row % 8));
-        geoarrow_row(result, geom);
-        if (result.coords.size() / 2 > std::numeric_limits<int32_t>::max()) {
-          throw std::runtime_error("cuGeo GeoArrow coords exceed int32 offsets");
-        }
-      }
-    } else {
-      geoarrow_null(result);
-    }
-  }
-  return result;
-}
-
-inline bool input_format_is_wkb() {
-  static const bool wkb = [] {
-    const char* env = std::getenv("CUGEO_INPUT_FORMAT");
-    return env != nullptr && std::string(env) == "wkb";
-  }();
-  return wkb;
-}
 
 inline bool bitmap_bit(const std::vector<uint8_t>& bitmap, const int64_t row) {
   return (bitmap[static_cast<size_t>(row) / 8] >> (row % 8)) & 1;
@@ -828,8 +566,8 @@ TEMPLATE_NOINLINE int32_t tf_cugeo_geog_dwithin__cpu_template(
       row_id[i] = i;
       // Column<bool>::setNull would store serialized_null_value<bool>() (=1),
       // colliding with true; SQL kBOOLEAN nulls use the int8 sentinel -128.
-      if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&
-          !right_geo.isNull(i) &&
+      if (valid[static_cast<size_t>(i)] && !cugeo_tf_detail::cursor_geo_is_null(left_geo, i) &&
+          !cugeo_tf_detail::cursor_geo_is_null(right_geo, i) &&
           !cugeo_tf_detail::bitmap_bit(left_empties, i) &&
           !cugeo_tf_detail::bitmap_bit(right_empties, i)) {
         within_bytes[i] = booleans[static_cast<size_t>(i)] != 0 ? 1 : 0;
@@ -892,8 +630,8 @@ int32_t cugeo_region_pairs_tf(TableFunctionManager& mgr,
     for (int64_t i = 0; i < rows; ++i) {
       row_id[i] = i;
       // Same bool-null sentinel convention as tf_cugeo_geog_dwithin.
-      if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&
-          !right_geo.isNull(i) &&
+      if (valid[static_cast<size_t>(i)] && !cugeo_tf_detail::cursor_geo_is_null(left_geo, i) &&
+          !cugeo_tf_detail::cursor_geo_is_null(right_geo, i) &&
           !cugeo_tf_detail::bitmap_bit(left_empties, i) &&
           !cugeo_tf_detail::bitmap_bit(right_empties, i)) {
         const bool answer = booleans[static_cast<size_t>(i)] != 0;
@@ -991,8 +729,8 @@ CUGEO_REGION_PAIRS_TF(tf_cugeo_st_disjoint__cpu_template,
       auto* out_bytes = reinterpret_cast<int8_t*>(result.getPtr());         \
       for (int64_t i = 0; i < rows; ++i) {                                  \
         row_id[i] = i;                                                      \
-        if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&         \
-            !right_geo.isNull(i) &&                                         \
+        if (valid[static_cast<size_t>(i)] && !cugeo_tf_detail::cursor_geo_is_null(left_geo, i) &&         \
+            !cugeo_tf_detail::cursor_geo_is_null(right_geo, i) &&                                         \
             !cugeo_tf_detail::bitmap_bit(left_empties, i) &&                \
             !cugeo_tf_detail::bitmap_bit(right_empties, i)) {               \
           out_bytes[i] = booleans[static_cast<size_t>(i)] != 0 ? 1 : 0;     \
@@ -1083,8 +821,8 @@ int32_t cugeo_overlay_tf(TableFunctionManager& mgr,
     for (int64_t i = 0; i < rows; ++i) {
       row_id[i] = i;
       parts_bytes[i] = parts[static_cast<size_t>(i)] ? 1 : 0;
-      if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&
-          !right_geo.isNull(i) &&
+      if (valid[static_cast<size_t>(i)] && !cugeo_tf_detail::cursor_geo_is_null(left_geo, i) &&
+          !cugeo_tf_detail::cursor_geo_is_null(right_geo, i) &&
           !cugeo_tf_detail::bitmap_bit(left_empties, i) &&
           !cugeo_tf_detail::bitmap_bit(right_empties, i)) {
         const auto from_status = geom[i].fromCoords(polygons[static_cast<size_t>(i)]);
@@ -1161,8 +899,8 @@ TEMPLATE_NOINLINE int32_t tf_cugeo_st_relate__cpu_template(
     mgr.set_output_row_size(rows);
     for (int64_t i = 0; i < rows; ++i) {
       row_id[i] = i;
-      if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&
-          !right_geo.isNull(i) &&
+      if (valid[static_cast<size_t>(i)] && !cugeo_tf_detail::cursor_geo_is_null(left_geo, i) &&
+          !cugeo_tf_detail::cursor_geo_is_null(right_geo, i) &&
           !cugeo_tf_detail::bitmap_bit(left_empties, i) &&
           !cugeo_tf_detail::bitmap_bit(right_empties, i)) {
         relate[i] =

@@ -43,6 +43,7 @@ using ValueArray = boost::variant<std::vector<bool>,
                                   std::vector<float>,
                                   std::vector<double>,
                                   std::vector<std::string>,
+                                  std::vector<GeoTargetValue>,
                                   std::vector<std::vector<int8_t>>,
                                   std::vector<std::vector<int16_t>>,
                                   std::vector<std::vector<int32_t>>,
@@ -286,6 +287,10 @@ class ArrowResultSetConverter {
     std::shared_ptr<arrow::StringArray> string_array;
     SQLTypeInfo col_type;
     SQLTypes physical_type;
+    // G6: geometry columns export native GeoArrow (nested list/struct)
+    // instead of the default geoarrow.wkb binary encoding — rows append
+    // straight into `builder` at fetch time (no ValueArray pass).
+    bool geo_native{false};
     ArrowStringRemapMode string_remap_mode{ArrowStringRemapMode::INVALID};
     std::unordered_map<StrId, ArrowStrId> string_remapping;
   };

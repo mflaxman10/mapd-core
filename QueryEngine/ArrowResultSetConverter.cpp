@@ -561,6 +561,184 @@ class GeoWkbSerializer : public boost::static_visitor<std::string> {
   }
 };
 
+// checked_cast matching this file's dynamic_cast+CHECK convention.
+template <typename T, typename U>
+T geo_arrow_checked_cast(U* p) {
+  auto out = dynamic_cast<T>(p);
+  CHECK(out);
+  return out;
+}
+
+// G6: native GeoArrow column export. Default remains the geoarrow.wkb
+// binary encoding; HEAVYDB_ARROW_GEO=native emits the GeoArrow nested
+// layout (separated-coordinate struct children) per geometry family.
+bool geoarrow_native_results() {
+  static const bool native = [] {
+    const char* env = std::getenv("HEAVYDB_ARROW_GEO");
+    return env && std::string(env) == "native";
+  }();
+  return native;
+}
+
+std::shared_ptr<arrow::DataType> geoarrow_nested_type(const SQLTypes type) {
+  const auto xy = arrow::struct_({arrow::field("x", arrow::float64(), false),
+                                  arrow::field("y", arrow::float64(), false)});
+  const auto verts = arrow::list(arrow::field("vertices", xy));
+  const auto rings = arrow::list(arrow::field("rings", verts));
+  const auto polys = arrow::list(arrow::field("polygons", rings));
+  switch (type) {
+    case kPOINT:
+      return xy;
+    case kMULTIPOINT:
+    case kLINESTRING:
+      return verts;
+    case kMULTILINESTRING:
+    case kPOLYGON:
+      return rings;
+    case kMULTIPOLYGON:
+      return polys;
+    default:
+      CHECK(false);
+      return nullptr;
+  }
+}
+
+std::string geoarrow_extension_name(const SQLTypes type) {
+  switch (type) {
+    case kPOINT:
+      return "geoarrow.point";
+    case kMULTIPOINT:
+      return "geoarrow.multipoint";
+    case kLINESTRING:
+      return "geoarrow.linestring";
+    case kMULTILINESTRING:
+      return "geoarrow.multilinestring";
+    case kPOLYGON:
+      return "geoarrow.polygon";
+    case kMULTIPOLYGON:
+      return "geoarrow.multipolygon";
+    default:
+      CHECK(false);
+      return "";
+  }
+}
+
+// Append one row of geometry into a native-GeoArrow nested builder tree.
+// `top` is the column's root builder: StructBuilder for point columns,
+// ListBuilder (over a vertex StructBuilder) otherwise.
+class GeoArrowAppender : public boost::static_visitor<> {
+ public:
+  explicit GeoArrowAppender(arrow::ArrayBuilder* top) : top_(top) {}
+
+  void operator()(const GeoPointTargetValue& geo) const {
+    append_xy(geo_arrow_checked_cast<arrow::StructBuilder*>(top_),
+              geo.coords->data());
+  }
+
+  void operator()(const GeoMultiPointTargetValue& geo) const {
+    append_verts(geo_arrow_checked_cast<arrow::ListBuilder*>(top_),
+                 *geo.coords,
+                 0,
+                 geo.coords->size() / 2);
+  }
+
+  void operator()(const GeoLineStringTargetValue& geo) const {
+    append_verts(geo_arrow_checked_cast<arrow::ListBuilder*>(top_),
+                 *geo.coords,
+                 0,
+                 geo.coords->size() / 2);
+  }
+
+  void operator()(const GeoMultiLineStringTargetValue& geo) const {
+    size_t point_offset = 0;
+    append_parts(geo_arrow_checked_cast<arrow::ListBuilder*>(top_),
+                 *geo.coords,
+                 *geo.linestring_sizes,
+                 0,
+                 geo.linestring_sizes->size(),
+                 point_offset);
+  }
+
+  void operator()(const GeoPolyTargetValue& geo) const {
+    size_t point_offset = 0;
+    append_parts(geo_arrow_checked_cast<arrow::ListBuilder*>(top_),
+                 *geo.coords,
+                 *geo.ring_sizes,
+                 0,
+                 geo.ring_sizes->size(),
+                 point_offset);
+  }
+
+  void operator()(const GeoMultiPolyTargetValue& geo) const {
+    auto* polys_b = geo_arrow_checked_cast<arrow::ListBuilder*>(top_);
+    ARROW_THROW_NOT_OK(polys_b->Append());
+    auto* rings_b =
+        geo_arrow_checked_cast<arrow::ListBuilder*>(polys_b->value_builder());
+    const auto& coords = *geo.coords;
+    const auto& ring_sizes = *geo.ring_sizes;
+    const auto& poly_rings = *geo.poly_rings;
+    size_t point_offset = 0;
+    size_t ring_offset = 0;
+    for (const auto rings_in_poly : poly_rings) {
+      size_t poly_point_offset = point_offset;
+      append_parts(rings_b, coords, ring_sizes, ring_offset,
+                   static_cast<size_t>(rings_in_poly), poly_point_offset);
+      ring_offset += static_cast<size_t>(rings_in_poly);
+      point_offset = poly_point_offset;
+    }
+  }
+
+ private:
+  static void append_xy(arrow::StructBuilder* sb, const double* xy) {
+    ARROW_THROW_NOT_OK(sb->Append());
+    ARROW_THROW_NOT_OK(
+        geo_arrow_checked_cast<arrow::DoubleBuilder*>(sb->field_builder(0))
+            ->Append(xy[0]));
+    ARROW_THROW_NOT_OK(
+        geo_arrow_checked_cast<arrow::DoubleBuilder*>(sb->field_builder(1))
+            ->Append(xy[1]));
+  }
+
+  static void append_verts(arrow::ListBuilder* lb,
+                           const std::vector<double>& coords,
+                           size_t point_offset,
+                           size_t num_points) {
+    ARROW_THROW_NOT_OK(lb->Append());
+    auto* sb =
+        geo_arrow_checked_cast<arrow::StructBuilder*>(lb->value_builder());
+    for (size_t i = 0; i < num_points; ++i) {
+      append_xy(sb, coords.data() + 2 * (point_offset + i));
+    }
+  }
+
+  // One list-of-list<xy> level: opens the outer list then each inner list.
+  static void append_parts(arrow::ListBuilder* lb,
+                           const std::vector<double>& coords,
+                           const std::vector<int32_t>& part_sizes,
+                           size_t part_offset,
+                           size_t num_parts,
+                           size_t& point_offset) {
+    ARROW_THROW_NOT_OK(lb->Append());
+    auto* inner =
+        geo_arrow_checked_cast<arrow::ListBuilder*>(lb->value_builder());
+    for (size_t p = 0; p < num_parts; ++p) {
+      const auto npts = static_cast<size_t>(part_sizes[part_offset + p]);
+      append_verts(inner, coords, point_offset, npts);
+      point_offset += npts;
+    }
+  }
+
+  arrow::ArrayBuilder* top_;
+};
+
+void geo_arrow_append(arrow::ArrayBuilder* top, const GeoTargetValue& geo) {
+  if (!geo) {
+    ARROW_THROW_NOT_OK(top->AppendNull());
+    return;
+  }
+  boost::apply_visitor(GeoArrowAppender(top), *geo);
+}
+
 // Encode a GeoTargetValue row entry as ISO WKB. is_null reports SQL NULL.
 std::string geo_target_value_to_wkb(const GeoTargetValue& geo, bool& is_null) {
   is_null = !geo.has_value();
@@ -1160,14 +1338,24 @@ std::shared_ptr<arrow::RecordBatch> ArrowResultSetConverter::getArrowBatch(
           }
         } else if (auto geo_value = boost::get<GeoTargetValue>(&row[j])) {
           const auto& column = builders[j];
-          if (!value_seg[j]) {
-            value_seg[j] =
-                std::make_shared<ValueArray>(std::vector<std::string>());
-          }
           bool is_null = false;
-          auto wkb = geo_target_value_to_wkb(*geo_value, is_null);
-          boost::get<std::vector<std::string>>(*value_seg[j])
-              .push_back(std::move(wkb));
+          if (column.geo_native) {
+            if (!value_seg[j]) {
+              value_seg[j] = std::make_shared<ValueArray>(
+                  std::vector<GeoTargetValue>());
+            }
+            is_null = !*geo_value;
+            boost::get<std::vector<GeoTargetValue>>(*value_seg[j])
+                .push_back(*geo_value);
+          } else {
+            if (!value_seg[j]) {
+              value_seg[j] =
+                  std::make_shared<ValueArray>(std::vector<std::string>());
+            }
+            auto wkb = geo_target_value_to_wkb(*geo_value, is_null);
+            boost::get<std::vector<std::string>>(*value_seg[j])
+                .push_back(std::move(wkb));
+          }
           if (!column.col_type.get_notnull()) {
             if (!null_bitmap_seg[j]) {
               null_bitmap_seg[j] = std::make_shared<std::vector<bool>>();
@@ -1177,15 +1365,27 @@ std::shared_ptr<arrow::RecordBatch> ArrowResultSetConverter::getArrowBatch(
           }
         } else if (auto geo_ptr = boost::get<GeoTargetValuePtr>(&row[j])) {
           const auto& column = builders[j];
-          if (!value_seg[j]) {
-            value_seg[j] =
-                std::make_shared<ValueArray>(std::vector<std::string>());
-          }
           bool is_null = false;
-          auto wkb = geo_target_value_ptr_to_wkb(
-              *geo_ptr, column.col_type, is_null);
-          boost::get<std::vector<std::string>>(*value_seg[j])
-              .push_back(std::move(wkb));
+          if (column.geo_native) {
+            if (!value_seg[j]) {
+              value_seg[j] = std::make_shared<ValueArray>(
+                  std::vector<GeoTargetValue>());
+            }
+            auto value =
+                boost::apply_visitor(GeoPtrToTargetValue(column.col_type), *geo_ptr);
+            is_null = !value;
+            boost::get<std::vector<GeoTargetValue>>(*value_seg[j])
+                .push_back(std::move(value));
+          } else {
+            if (!value_seg[j]) {
+              value_seg[j] =
+                  std::make_shared<ValueArray>(std::vector<std::string>());
+            }
+            auto wkb = geo_target_value_ptr_to_wkb(
+                *geo_ptr, column.col_type, is_null);
+            boost::get<std::vector<std::string>>(*value_seg[j])
+                .push_back(std::move(wkb));
+          }
           if (!column.col_type.get_notnull()) {
             if (!null_bitmap_seg[j]) {
               null_bitmap_seg[j] =
@@ -1417,8 +1617,12 @@ std::shared_ptr<arrow::DataType> get_arrow_type(const SQLTypeInfo& sql_type,
       }
       return arrow::utf8();
     case kDECIMAL:
-    case kNUMERIC:
-      return arrow::decimal(sql_type.get_precision(), sql_type.get_scale());
+    case kNUMERIC: {
+      auto decimal_type =
+          arrow::Decimal128Type::Make(sql_type.get_precision(), sql_type.get_scale());
+      ARROW_THROW_NOT_OK(decimal_type.status());
+      return *decimal_type;
+    }
     case kTIME:
       return time32(arrow::TimeUnit::SECOND);
     case kDATE: {
@@ -1479,8 +1683,11 @@ std::shared_ptr<arrow::DataType> get_arrow_type(const SQLTypeInfo& sql_type,
     case kMULTILINESTRING:
     case kPOLYGON:
     case kMULTIPOLYGON:
-      // Geometry columns are emitted as ISO WKB in a binary column so
-      // clients receive real geometry, not text.
+      // Default: ISO WKB in a binary column. HEAVYDB_ARROW_GEO=native
+      // exports the GeoArrow nested layout instead.
+      if (geoarrow_native_results()) {
+        return geoarrow_nested_type(sql_type.get_type());
+      }
       return arrow::binary();
     default:
       throw std::runtime_error(sql_type.get_type_name() +
@@ -1502,8 +1709,11 @@ std::shared_ptr<arrow::Field> ArrowResultSetConverter::makeField(
         name,
         arrow_type,
         !target_type.get_notnull(),
-        arrow::KeyValueMetadata::Make({"ARROW:extension:name"},
-                                      {"geoarrow.wkb"}));
+        arrow::KeyValueMetadata::Make(
+            {"ARROW:extension:name"},
+            {geoarrow_native_results()
+                 ? geoarrow_extension_name(target_type.get_type())
+                 : "geoarrow.wkb"}));
   }
   return arrow::field(
       name, arrow_type, !target_type.get_notnull());
@@ -1560,6 +1770,8 @@ void ArrowResultSetConverter::initializeColumnBuilder(
                                      ? get_dict_index_type(col_type)
                                      : get_physical_type(col_type);
 
+  column_builder.geo_native =
+      IS_GEO(col_type.get_type()) && geoarrow_native_results();
   auto value_type = field->type();
   if (col_type.is_dict_encoded_type()) {
     auto timer = DEBUG_TIMER("Translate string dictionary to Arrow dictionary");
@@ -2041,8 +2253,15 @@ void ArrowResultSetConverter::append(
     case kMULTILINESTRING:
     case kPOLYGON:
     case kMULTIPOLYGON:
-      appendToColumnBuilder<arrow::BinaryBuilder, std::string>(
-          column_builder, values, is_valid);
+      if (column_builder.geo_native) {
+        const auto& vals = boost::get<std::vector<GeoTargetValue>>(values);
+        for (const auto& geo : vals) {
+          geo_arrow_append(column_builder.builder.get(), geo);
+        }
+      } else {
+        appendToColumnBuilder<arrow::BinaryBuilder, std::string>(
+            column_builder, values, is_valid);
+      }
       break;
     default:
       // TODO(miyu): support more scalar types.

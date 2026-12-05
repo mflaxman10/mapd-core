@@ -21,13 +21,25 @@
 #include "QueryEngine/ColumnFetcher.h"
 #include "QueryEngine/GpuMemUtils.h"
 #include "QueryEngine/QueryEngine.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/CuGeoPackedColumn.h"
 #include "QueryEngine/TableFunctions/TableFunctionCompilationContext.h"
 #include "QueryEngine/TableFunctions/TableFunctionManager.h"
 #include "QueryEngine/Utils/FlatBuffer.h"
 #include "Shared/funcannotations.h"
 #include "Shared/scope.h"
 
+#include <unordered_map>
+
 namespace {
+
+// G2-B: true when this TF consumes cuGeo packed-GeoArrow columns
+// (tf_cugeo_* with the default GeoArrow input format — WKB mode still
+// wants the raw flatbuffer).
+bool is_packed_geoarrow_consumer(const table_functions::TableFunction& tf) {
+  return !cugeo_tf_detail::input_format_is_wkb() &&
+         cugeo_tf_detail::geoarrow_packed_columns_enabled() &&
+         tf.getName(/*drop_suffix=*/true, /*lower=*/true).rfind("tf_cugeo_", 0) == 0;
+}
 
 void append_literal_buffer(const Datum& d,
                            const SQLTypeInfo& ti,
@@ -140,6 +152,9 @@ ResultSetPtr TableFunctionExecutionContext::execute(
   // arguments are not supported on GPU atm.
   std::vector<std::vector<const int8_t*>> col_list_bufs;
   std::vector<std::vector<const int8_t*>> input_col_list_str_dict_proxy_ptrs;
+  // G2-B: flatbuffer col_buf → packed GeoArrow blob produced for this
+  // execution — repeated binds of the same cursor column marshal once.
+  std::unordered_map<const int8_t*, const int8_t*> packed_geoarrow_cols;
 
   for (const auto& input_expr : exe_unit.input_exprs) {
     auto ti = input_expr->get_type_info();
@@ -199,6 +214,19 @@ ResultSetPtr TableFunctionExecutionContext::execute(
         input_str_dict_proxy_ptrs.push_back(
             (const int8_t*)input_col_list_str_dict_proxy_ptrs.back().data());
       } else {
+        if (ti.is_geometry() && is_packed_geoarrow_consumer(exe_unit.table_func)) {
+          // G2-B: marshal flatbuffer→GeoArrow here, once per cursor column;
+          // the TF-side column_to_geoarrow adopts the packed blob zero-copy.
+          auto packed_it = packed_geoarrow_cols.find(col_buf);
+          if (packed_it != packed_geoarrow_cols.end()) {
+            col_buf = packed_it->second;
+          } else {
+            const int8_t* packed = cugeo_tf_detail::pack_geoarrow_column(
+                ti, col_buf, buf_elem_count, executor->getRowSetMemoryOwner().get());
+            packed_geoarrow_cols.emplace(col_buf, packed);
+            col_buf = packed;
+          }
+        }
         col_buf_ptrs.push_back(col_buf);
         input_str_dict_proxy_ptrs.push_back(input_str_dict_proxy_ptr);
       }

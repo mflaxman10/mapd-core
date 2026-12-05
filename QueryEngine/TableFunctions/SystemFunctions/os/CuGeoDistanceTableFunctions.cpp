@@ -26,6 +26,7 @@
 
 #include <cuda.h>
 
+#include "QueryEngine/Descriptors/RowSetMemoryOwner.h"
 #include "QueryEngine/TableFunctions/SystemFunctions/os/include/cugeo/geometry/cuda/cuda_interop.h"
 #endif
 
@@ -617,10 +618,10 @@ bool build_geoarrow_abi(const GeoArrowColumn& input,
                         std::string& error) {
   const int depth = input.depth;
   const int nodes = depth + 2;  // `depth` list nodes + fixed_size_list + f64 leaf
-  const int64_t verts = static_cast<int64_t>(input.coords.size() / 2);
+  const int64_t verts = static_cast<int64_t>(input.coords_size() / 2);
   int64_t null_count = 0;
   for (int64_t row = 0; row < input.rows; ++row) {
-    if (!(input.validity[static_cast<size_t>(row) / 8] & (1u << (row % 8)))) {
+    if (!input.is_valid(row)) {
       ++null_count;
     }
   }
@@ -694,13 +695,13 @@ bool build_geoarrow_abi(const GeoArrowColumn& input,
       const int level = depth - 1 - i;
       array.length = (i == 0)
                          ? input.rows
-                         : static_cast<int64_t>(input.level_offsets[level + 1].back());
+                         : static_cast<int64_t>(input.offsets_last(level + 1));
       abi.buffers[i] = {(i == 0) ? reinterpret_cast<const void*>(validity_dev) : nullptr,
                         reinterpret_cast<const void*>(offsets_dev[level])};
     } else if (i == fsl) {
       // fixed_size_list<float64> width 2: one validity buffer.
       array.n_buffers = 1;
-      array.length = (depth == 0) ? input.rows : static_cast<int64_t>(input.level_offsets[0].back());
+      array.length = (depth == 0) ? input.rows : static_cast<int64_t>(input.offsets_last(0));
       abi.buffers[i] = {(depth == 0) ? reinterpret_cast<const void*>(validity_dev) : nullptr};
     } else {
       // float64 leaf: validity + data.
@@ -748,8 +749,8 @@ bool import_geoarrow(const GeoArrowColumn& input,
   const bool blocking = geoarrow_blocking();
 
   if (!device_upload(up.coords,
-                     input.coords.data(),
-                     input.coords.size() * sizeof(double),
+                     input.coords_data(),
+                     input.coords_size() * sizeof(double),
                      stream,
                      error)) {
     return false;
@@ -757,8 +758,8 @@ bool import_geoarrow(const GeoArrowColumn& input,
   std::vector<CUdeviceptr> offsets_dev(3, 0);
   for (int level = 0; level < input.depth; ++level) {
     if (!device_upload(up.offsets[level],
-                       input.level_offsets[level].data(),
-                       input.level_offsets[level].size() * sizeof(int32_t),
+                       input.offsets_data(level),
+                       input.offsets_size(level) * sizeof(int32_t),
                        stream,
                        error)) {
       return false;
@@ -766,8 +767,8 @@ bool import_geoarrow(const GeoArrowColumn& input,
     offsets_dev[level] = up.offsets[level].ptr;
   }
   if (!device_upload(up.validity,
-                     input.validity.data(),
-                     input.validity.size(),
+                     input.validity_data(),
+                     input.validity_size(),
                      stream,
                      error)) {
     return false;
@@ -1723,6 +1724,53 @@ int32_t evaluate_overlay(const GeoArrowColumn& left,
   return run_overlay(left, right, operation, polygons, valid, dropped_parts, error)
              ? 0
              : 1;
+}
+
+
+// G2-B seam entry — marshal+pack for TableFunctionExecutionContext. The
+// blob lives in the query's RowSetMemoryOwner; the TF adopts it zero-copy.
+// CUGEO_PACKED_VERIFY=1: adopt the blob and compare every section against
+// the marshal — the pack/adopt round-trip must be byte-exact.
+const int8_t* pack_geoarrow_column(const SQLTypeInfo& ti,
+                                   const int8_t* col_buf,
+                                   int64_t num_rows,
+                                   RowSetMemoryOwner* owner) {
+  const auto geo_col = flatbuffer_column_to_geoarrow(ti, col_buf, num_rows);
+  int8_t* packed = owner->allocate(geoarrow_packed_size(geo_col));
+  geoarrow_pack(geo_col, packed);
+  static const bool verify = [] {
+    const char* env = std::getenv("CUGEO_PACKED_VERIFY");
+    return env != nullptr && std::string(env) == "1";
+  }();
+  if (verify) {
+    const auto adopted = geoarrow_adopt(packed);
+    const bool ok =
+        adopted.family == geo_col.family && adopted.depth == geo_col.depth &&
+        adopted.rows == geo_col.rows &&
+        adopted.coords_size() == geo_col.coords.size() &&
+        adopted.validity_size() == geo_col.validity.size() &&
+        adopted.empties_size() == geo_col.empties.size() &&
+        std::memcmp(adopted.coords_data(),
+                    geo_col.coords.data(),
+                    geo_col.coords.size() * sizeof(double)) == 0 &&
+        std::memcmp(adopted.validity_data(),
+                    geo_col.validity.data(),
+                    geo_col.validity.size()) == 0 &&
+        std::memcmp(adopted.empties_data(),
+                    geo_col.empties.data(),
+                    geo_col.empties.size()) == 0;
+    bool offs_ok = true;
+    for (int level = 0; level < geo_col.depth; ++level) {
+      offs_ok &= adopted.offsets_size(level) == geo_col.level_offsets[level].size() &&
+                 std::memcmp(adopted.offsets_data(level),
+                             geo_col.level_offsets[level].data(),
+                             geo_col.level_offsets[level].size() * sizeof(int32_t)) == 0;
+    }
+    if (!ok || !offs_ok) {
+      throw std::runtime_error("cuGeo packed column: pack/adopt round-trip mismatch");
+    }
+  }
+  return packed;
 }
 
 }  // namespace cugeo_tf_detail

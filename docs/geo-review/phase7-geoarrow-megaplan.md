@@ -214,11 +214,55 @@ removed from all seven region-pairs TF signatures (16 valid TL×TR
 combos each now) — cursors bind-reject cleanly like MultiPoint.
 Distance/dwithin signatures keep it (measure path support unverified).
 
-**Still open (the deeper half):** the original G2 idea — intermediates
-carrying GeoArrow buffers as a *view* over the D2 slot-pair
-materialization — requires executor-layer work below the TF cursor
-interface: `Column<GeoX>` only ever delivers flatbuffer rows, so a true
-zero-marshal feed needs a new column contract for computed geo, as below.
+**G2-A bulk marshal (DONE, verified 2026-12-05):** `column_to_geoarrow`
+now runs a counting pass over the flatbuffer (header-only `size()`/
+`getRawBuffer` reads — no coord copies, no decompression) then reserves
+every output buffer once (`coords`, all `level_offsets`) before the fill
+pass — the per-row span appends no longer drive `std::vector` doubling on
+multi-thousand-row columns. Verified `install-cugeo-g2a` on maraathi
+:17574: intersects/contains/touches exact across pt/ls/poly/mpoly
+families incl. NULLs, 16384-row self-intersect marshaled clean, point
+distance exact. Polygon distance/dwithin remained GPU-capacity-blocked at
+verify time (environmental — tenants: production 6274+7574, splat-fdw,
+v10, kit python; not a marshal regression — distance consumes the same
+marshal output the predicates verified).
+
+**Executor survey (2026-12-05):** a geo intermediate is one flatbuffer
+blob per column — `ColumnarResults` allocates + `FlatBufferManager`
+serializes header + per-row items; `QueryMemoryDescriptor` slots flagged
+`checkSlotUsesFlatBufferFormat`; `ColumnFetcher::getOneColumnFragment`
+hands TF cursors the single buffer ptr; TF-side `Column<GeoX>` decodes
+items per row. A literal GeoArrow "view" over that blob is structurally
+impossible (per-row items = strided value spans, never contiguous), so
+the remaining G2b options are: (B) marshal at the `ColumnFetcher`/cursor
+seam into an Arrow-packed single-buffer blob + a `GeoArrowColumn` TF-side
+view — marshal hoisted and shareable across chained TFs; or (C) a packed
+Arrow-layout column representation through `ColumnarResults` + producers
+(`fromCoords` outputs, fragmenter) — the true zero-copy T3 state.
+
+**Option B shipped + GPU-verified (2026-12-05):** the seam marshals flatbuffer→GeoArrow
+once per cursor column for `tf_cugeo_*` consumers and hands the TF a
+single packed blob (`"CUGEOA01"` magic + header + coords/offsets/
+validity/empties sections — layout documented in `CuGeoPackedColumn.h`
+comment block; blob lives in `RowSetMemoryOwner`). TF-side
+`column_to_geoarrow` detects the magic and **adopts the buffers zero-copy**
+— `GeoArrowColumn` gained borrowed-view fields (`*_b` pointers) with
+`*_data()`/`*_size()` accessors every consumer routes through.
+`cursor_geo_is_null` is the packed-aware `isNull` shim (SQL NULL ⟺
+validity=0 AND empties=0). Marshal dedup across repeated binds of one
+column via a per-execution `col_buf → blob` map (covers self-pairs);
+cross-TF sharing needs the fetcher-cache lifetime — deferred. Gates:
+default-on, `CUGEO_PACKED_COLUMNS=0` force-off, auto-skipped under
+`CUGEO_INPUT_FORMAT=wkb`. Verified on :17574 `install-cugeo-g2b`:
+`CUGEO_PACKED_VERIFY=1` byte-exact pack/adopt round-trip on live
+queries + full green matrix — distance p×p (GEOINT decompress), dwithin
+incl. NULL rows (the `cursor_geo_is_null` shim), intersects across
+poly×poly / l×mpoly / mpoly×poly exact vs oracle, `st_intersection`
+geometry-out over packed inputs, and `cugeo_big` 16384-row self-join.
+Debugging note: `CuGeoRuntime` is a process-static singleton — an SDK
+init failure (GPU-full at first TF call) latches `ready()=false` and
+every later call reports stale "CUDA status 2"; needs a process
+restart, not a retry. Option C remains the T3 ideal.
 
 - the cuGeo bridge **without any marshal** (buffers already columnar —
   the T3 state for temp columns),
@@ -302,15 +346,43 @@ as a standalone move it is high-cost/low-value. Frame it as *conditional*:
 revisit after G2/G4, or when a second columnar consumer (renderer?
 analytics export?) needs it.
 
-### G6 — Arrow result-set export of geo
+### G6 — Arrow result-set export of geo — IMPLEMENTED
 
-`ArrowResultSetConverter` already serializes results to Arrow IPC.
-Emitting geo columns as GeoArrow extension fields (instead of degraded
-WKT/WKB) makes every Arrow consumer downstream (notebooks, GeoParquet
-export, DuckDB) read geometry natively — and the heavydb→heavydb Arrow
-round-trip keeps geometry typed.
+`ArrowResultSetConverter` previously exported geometry columns as
+`arrow::binary()` carrying ISO WKB with field metadata
+`ARROW:extension:name=geoarrow.wkb` — already a valid (serialized)
+GeoArrow encoding. `HEAVYDB_ARROW_GEO=native` now upgrades each geo
+column to the GeoArrow **nested layout** with per-family extension names:
 
-Effort: small-medium; independent of G0-G5 ordering.
+| SQL type | Arrow type | extension name |
+|---|---|---|
+| POINT | `struct<x:f64,y:f64>` | `geoarrow.point` |
+| MULTIPOINT, LINESTRING | `list<xy>` | `geoarrow.multipoint` / `geoarrow.linestring` |
+| MULTILINESTRING, POLYGON | `list<list<xy>>` | `geoarrow.multilinestring` / `geoarrow.polygon` |
+| MULTIPOLYGON | `list<list<list<xy>>>` | `geoarrow.multipolygon` |
+
+Mechanism (`QueryEngine/ArrowResultSetConverter.cpp`):
+
+- `geoarrow_nested_type`/`geoarrow_extension_name` map the SQL geo family
+  to the canonical separated-coordinate child tree (children named
+  `x`/`y` non-nullable; level names `vertices`/`rings`/`polygons`).
+- `ColumnBuilder.geo_native` set in `initializeColumnBuilder`;
+  `arrow::MakeBuilder` builds the composite builder from the field type.
+- `fetch` stages `std::vector<GeoTargetValue>` (added to the `ValueArray`
+  variant) instead of WKB strings — required because segments fetch on
+  parallel worker threads; direct builder writes would race. Device-side
+  `GeoTargetValuePtr` rows convert through the existing
+  `GeoPtrToTargetValue` visitor (decompression included).
+- `append()` walks the staged values in segment order via
+  `GeoArrowAppender`: per-vertex `StructBuilder.Append + x/y` appends;
+  sizes vectors drive list opens (offset conversion is implicit — Arrow
+  builders emit offsets). NULL rows → `AppendNull` at the root builder;
+  empty parts → empty lists.
+
+Semantics preserved from the WKB path: NULL → Arrow null; EMPTY → empty
+list(s); the `1.2345e-7` computed-empty sentinel passes through as
+literal coords (same as WKB). Env default stays `geoarrow.wkb` — native
+is opt-in per process.
 
 ## Milestones
 
@@ -324,7 +396,7 @@ Effort: small-medium; independent of G0-G5 ordering.
 | G3 | geometry-returning TF via EXPORT_GEOARROW | a real geometry output consumed back as SQL geo |
 | G4 | GeoParquet import → GeoArrow staging | import perf on a real multi-row file vs GDAL loop |
 | G5 | (conditional) physical GeoArrow storage | revisit only after G2+G4 |
-| G6 | Arrow result export emits GeoArrow fields | Arrow IPC consumer reads geometry natively |
+| G6 | Arrow result export emits GeoArrow fields | **VERIFIED** — `HEAVYDB_ARROW_GEO=native`; all 6 families emit canonical GeoArrow nested layout + per-family extension names; GEOINT decompression, NULL, and values confirmed through `sql_execute_df` → pyarrow (maraathi :17574) |
 
 ## Boundaries & risks
 

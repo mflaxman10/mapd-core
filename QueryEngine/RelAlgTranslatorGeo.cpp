@@ -459,6 +459,7 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                                         "ST_Intersection"sv,
                                         "ST_Difference"sv,
                                         "ST_Union"sv,
+                                        "ST_Collect"sv,
                                         "ST_SymDifference"sv,
                                         "ST_Buffer"sv,
                                         "ST_ConcaveHull"sv,
@@ -998,21 +999,34 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
       arg_ti.set_input_srid(srid);
       arg_ti.set_output_srid(srid);
 
-      // Fold the four bounds to constants, then synthesize the polygon WKT and
-      // take the geo-literal path. Column-driven bounds would need a polygon
-      // constructor codegen that does not exist — error loudly rather than
-      // silently mis-typing.
+      // Fold the four bounds to constants when possible (geo-literal path).
+      // Runtime bounds (post-aggregate doubles from an ST_Extent expansion,
+      // or column-driven envelopes) go through the Geos_4d scalar-args ctor.
       std::shared_ptr<Analyzer::Constant> bounds[4];
+      Analyzer::ExpressionPtrVector bound_exprs;
+      bool all_const{true};
       for (size_t i = 0; i < 4; ++i) {
         auto coord = translateScalarRex(rex_function->getOperand(i));
         auto cast_coord = coord->add_cast(SQLTypeInfo(kDOUBLE, false));
         auto folded = fold_expr(cast_coord.get());
         bounds[i] = std::dynamic_pointer_cast<Analyzer::Constant>(folded);
+        bound_exprs.push_back(folded);
         if (!bounds[i]) {
-          throw QueryNotSupported(
-              rex_function->getName() + " requires constant bounds");
+          all_const = false;
+        } else {
+          CHECK(bounds[i]->get_type_info().get_type() == kDOUBLE);
         }
-        CHECK(bounds[i]->get_type_info().get_type() == kDOUBLE);
+      }
+      if (!all_const) {
+        arg_ti.set_notnull(false);
+        const SQLTypeInfo scalar_ti(kDOUBLE, false);
+        return {makeExpr<Analyzer::GeoBinOper>(
+            Geospatial::GeoBase::GeoOp::kMAKEENVELOPE,
+            arg_ti,
+            scalar_ti,
+            scalar_ti,
+            bound_exprs,
+            Analyzer::ExpressionPtrVector{})};
       }
       const auto& xmin = bounds[0]->get_constval().doubleval;
       const auto& ymin = bounds[1]->get_constval().doubleval;
@@ -1216,6 +1230,7 @@ std::vector<std::shared_ptr<Analyzer::Expr>> RelAlgTranslator::translateGeoFunct
                             "ST_Intersection"sv,
                             "ST_Difference"sv,
                             "ST_Union"sv,
+                            "ST_Collect"sv,
                             "ST_SymDifference"sv,
                             "ST_Buffer"sv,
                             "ST_ConcaveHull"sv,
@@ -1367,6 +1382,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateGeoProjection(
                                       "ST_Intersection"sv,
                                       "ST_Difference"sv,
                                       "ST_Union"sv,
+                                      "ST_Collect"sv,
                                       "ST_SymDifference"sv,
                                       "ST_Buffer"sv,
                                       "ST_ConcaveHull"sv,
@@ -1446,6 +1462,8 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
     op = Geospatial::GeoBase::GeoOp::kDIFFERENCE;
   } else if (rex_function->getName() == "ST_Union"sv) {
     op = Geospatial::GeoBase::GeoOp::kUNION;
+  } else if (rex_function->getName() == "ST_Collect"sv) {
+    op = Geospatial::GeoBase::GeoOp::kCOLLECT;
   } else if (rex_function->getName() == "ST_Buffer"sv) {
     op = Geospatial::GeoBase::GeoOp::kBUFFER;
   } else if (rex_function->getName() == "ST_ConcaveHull"sv) {
@@ -1486,6 +1504,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                    "ST_Intersection"sv,
                    "ST_Difference"sv,
                    "ST_Union"sv,
+                   "ST_Collect"sv,
                    "ST_SymDifference"sv,
                    "ST_Buffer"sv,
                    "ST_ConcaveHull"sv,
@@ -1515,6 +1534,7 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
                    "ST_Intersection"sv,
                    "ST_Difference"sv,
                    "ST_Union"sv,
+                   "ST_Collect"sv,
                    "ST_SymDifference"sv)) {
     // Second arg: geometry
     geoargs1 = translateGeoFunctionArg(rex_function->getOperand(1),
@@ -1583,6 +1603,32 @@ std::shared_ptr<Analyzer::Expr> RelAlgTranslator::translateBinaryGeoConstructor(
     }
   } else if (func_resolve(rex_function->getName(), "ST_InteriorRingN"sv)) {
     arg_ti.set_type(kLINESTRING);
+  } else if (func_resolve(rex_function->getName(), "ST_Collect"sv)) {
+    // Pairwise collect: same geometry family -> flat MULTI* of that family.
+    // Mixed families would need GEOMETRYCOLLECTION output — not
+    // representable in this type system.
+    const auto family = [](SQLTypes t) -> SQLTypes {
+      switch (t) {
+        case kPOINT:
+        case kMULTIPOINT:
+          return kMULTIPOINT;
+        case kLINESTRING:
+        case kMULTILINESTRING:
+          return kMULTILINESTRING;
+        case kPOLYGON:
+        case kMULTIPOLYGON:
+          return kMULTIPOLYGON;
+        default:
+          return kNULLT;
+      }
+    };
+    const auto out_type = family(arg0_ti.get_type());
+    if (out_type == kNULLT || family(arg1_ti.get_type()) != out_type) {
+      throw QueryNotSupported(
+          "ST_Collect requires arguments of the same geometry family "
+          "(GEOMETRYCOLLECTION output is not supported)");
+    }
+    arg_ti.set_type(out_type);
   } else if (func_resolve(rex_function->getName(), "ST_GeometryN"sv)) {
     // Member type follows the input's multi family; single inputs return
     // themselves (n=1) so the input type holds there too. GeometryN is

@@ -869,6 +869,120 @@ def main():
           "SELECT COUNT(*) FROM p32_crash2 WHERE ST_AsText(l) = 'x';", "0")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_crash2;", a.db)
 
+    # Binary ST_Collect(a, b): PostGIS pairwise form — same family -> flat
+    # MULTI*; mixed family -> controlled error (no GEOMETRYCOLLECTION type).
+    probe("collect2-points",
+          "SELECT ST_AsText(ST_Collect(ST_GeomFromText('POINT(0 0)'),"
+          " ST_GeomFromText('POINT(5 5)')));",
+          "MULTIPOINT (0 0,5 5)", False)
+    probe("collect2-lines",
+          "SELECT ST_AsText(ST_Collect(ST_GeomFromText("
+          "'LINESTRING(0 0,1 1)'),ST_GeomFromText('LINESTRING(2 2,3 3)')));",
+          "MULTILINESTRING ((0 0,1 1),(2 2,3 3))", False)
+    probe("collect2-polys",
+          "SELECT ST_AsText(ST_Collect("
+          "ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 1,0 0))'),"
+          " ST_GeomFromText('POLYGON((2 2,3 2,3 3,2 3,2 2))')));",
+          "MULTIPOLYGON (((0 0,1 0,1 1,0 1,0 0)),((2 2,3 2,3 3,2 3,2 2)))",
+          False)
+    probe("collect2-multi-flattens",
+          "SELECT ST_AsText(ST_Collect(ST_GeomFromText("
+          "'MULTIPOINT(0 0,1 1)'),ST_GeomFromText('POINT(2 2)')));",
+          "MULTIPOINT (0 0,1 1,2 2)", False)
+    probe("collect2-mixed-family-error",
+          "SELECT ST_Collect(ST_GeomFromText('POINT(0 0)'),"
+          " ST_GeomFromText('LINESTRING(0 0,1 1)'));",
+          "same geometry family")
+    probe("collect2-mixed-srid-error",
+          "SELECT ST_Collect(ST_GeomFromText('POINT(0 0)',4326),"
+          " ST_GeomFromText('POINT(0 0)',0));",
+          "matching srids")
+    # ST_GeomFromText rejects EMPTY WKT upstream of ST_Collect — the
+    # null-operand path is covered by collect2-col-null-safe below.
+    probe("collect2-empty-wkt-rejected",
+          "SELECT ST_AsText(ST_Collect(ST_GeomFromText('POINT(0 0)'),"
+          " ST_GeomFromText('POINT EMPTY')));",
+          "Could not read geometry from text")
+    # Column path: collect of column x literal over rows
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_col2;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_col2 (id INT, p GEOMETRY(POINT,0)"
+            " ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_col2 VALUES (1,'POINT(0 0)'),"
+            " (2,'POINT(1 1)'),(3,NULL);", a.db)
+    probe("collect2-col-filter",
+          "SELECT COUNT(*) FROM p32_col2 WHERE ST_Equals("
+          "ST_Collect(p, ST_GeomFromText('POINT(9 9)')),"
+          " ST_GeomFromText('MULTIPOINT(0 0,9 9)',0));", "1")
+    probe("collect2-col-null-safe",
+          "SELECT COUNT(*) FROM p32_col2 WHERE "
+          "ST_Collect(p, ST_GeomFromText('POINT(9 9)')) IS NULL;", "1")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_col2;", a.db)
+
+    # ST_Extent aggregate: Calcite rule rewrites to MIN(xmin)/MIN(ymin)/
+    # MAX(xmax)/MAX(ymax) + runtime ST_MakeEnvelope (Geos_4d). Envelope is
+    # an axis-aligned POLYGON (no BOX type in heavydb).
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_extent;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_extent (grp INT, p GEOMETRY(POINT,0)"
+            " ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_extent VALUES (1,'POINT(0 0)'),(1,'POINT(3 3)'),"
+            " (2,'POINT(10 10)'),(2,'POINT(11 11)'),(3,'POINT(5 5)'),"
+            " (3,NULL),(4,NULL);", a.db)
+    probe("extent-bare",
+          "SELECT ST_AsText(ST_Extent(p)) FROM p32_extent;",
+          "POLYGON ((0 0,11 0,11 11,0 11,0 0))", False)
+    probe("extent-grouped-g1",
+          "SELECT grp, ST_AsText(ST_Extent(p)) FROM p32_extent"
+          " GROUP BY grp ORDER BY grp;",
+          "1|POLYGON ((0 0,3 0,3 3,0 3,0 0))")
+    probe("extent-grouped-g2",
+          "SELECT grp, ST_AsText(ST_Extent(p)) FROM p32_extent"
+          " GROUP BY grp ORDER BY grp;",
+          "2|POLYGON ((10 10,11 10,11 11,10 11,10 10))")
+    probe("extent-mixed-aggs",
+          "SELECT grp, COUNT(*), ST_AsText(ST_Extent(p)) FROM p32_extent"
+          " GROUP BY grp ORDER BY grp;",
+          "1|2|POLYGON ((0 0,3 0,3 3,0 3,0 0))")
+    probe("extent-filtered",
+          "SELECT ST_AsText(ST_Extent(p)) FROM p32_extent WHERE grp=2;",
+          "POLYGON ((10 10,11 10,11 11,10 11,10 10))", False)
+    probe("extent-all-null-group",
+          "SELECT ST_Extent(p) IS NULL FROM p32_extent WHERE grp=4;",
+          "true")
+    # POINT nulls store clean NULL_DOUBLE coords, so grp=3 (one point +
+    # one NULL) yields the point's degenerate envelope.
+    probe("extent-nullrow-skipped",
+          "SELECT grp, ST_AsText(ST_Extent(p)) FROM p32_extent"
+          " WHERE grp=3 GROUP BY grp;",
+          "3|POLYGON ((5 5,5 5,5 5,5 5,5 5))", False)
+    # Divergence (documented): a stored NULL POLYGON's coord array
+    # carries {NULL_ARRAY_DOUBLE, NULL_DOUBLE} sentinels. ST_XMin reads
+    # the x sentinel (4.45e-308 = NULL_ARRAY_DOUBLE), which is !=
+    # NULL_DOUBLE so MIN doesn't skip it -> xmin of a group containing a
+    # NULL polygon collapses to the sentinel. ST_YMin's sentinel IS
+    # NULL_DOUBLE and is skipped correctly. ST_Extent inherits
+    # MIN(ST_XMin()) semantics; PostGIS ideal: NULL rows ignored
+    # entirely. Fix in the accessor, not the rewrite — flip expected to
+    # "10" when accessor nulls propagate. POINT nulls do NOT leak.
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_extent_py;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_extent_py (grp INT,"
+            " g GEOMETRY(POLYGON,0) ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_extent_py VALUES"
+            " (1,'POLYGON((10 10,11 10,11 11,10 11,10 10))'),(1,NULL);", a.db)
+    probe("extent-nullrow-xmin-divergence",
+          "SELECT MIN(ST_XMin(g)) FROM p32_extent_py WHERE grp=1;",
+          "4.450147717014403e-308", False)
+    probe("extent-nullrow-ymin-ok",
+          "SELECT MIN(ST_YMin(g)) FROM p32_extent_py WHERE grp=1;",
+          "10", False)
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_extent_py;", a.db)
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_extent;", a.db)
+
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)
 

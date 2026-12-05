@@ -211,7 +211,10 @@ public class HeavyDBPlanner extends PlannerImpl {
   public RelNode optimizeRATree(
           RelNode rootNode, boolean viewOptimizationEnabled, boolean foundView) {
     HepProgramBuilder firstOptPhaseProgram = HepProgram.builder();
-    firstOptPhaseProgram.addRuleInstance(CoreRules.AGGREGATE_MERGE)
+    firstOptPhaseProgram.addRuleInstance(new com.mapd.calcite.parser.STExtentRule())
+            .addRuleInstance(new com.mapd.calcite.parser.STExtentBareRule())
+            .addRuleInstance(CoreRules.PROJECT_MERGE)
+            .addRuleInstance(CoreRules.AGGREGATE_MERGE)
             .addRuleInstance(
                     new OuterJoinOptViaNullRejectionRule(RelFactories.LOGICAL_BUILDER))
             .addRuleInstance(CoreRules.AGGREGATE_UNION_TRANSPOSE)

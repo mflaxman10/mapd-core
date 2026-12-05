@@ -236,17 +236,36 @@ Effort: medium — one more materialization seam in the temp-column
 machinery + the view builder. Unlocks real T3 on the hottest future path
 (computed geo → cuGeo).
 
-### G3 — geometry-returning bridge TFs via `EXPORT_GEOARROW`
+### G3 — geometry-returning bridge TFs via `EXPORT_GEOARROW` — DONE (2026-12-05)
 
-The SDK exports native GeoArrow (`GEOMETRY_EXPORT_GEOARROW`) — for the
-functions that return geometry (future intersection/union/ST_Dump-style
-TFs, the WKB-transport work), the result could land directly as GeoArrow
-buffers → paired with G2, a bridge TF could output a column that flows
-back into SQL as a geo expression with zero WKB round-trip in either
-direction.
+Shipped `tf_cugeo_st_intersection / difference / union / symdifference`
+(polygon × polygon → `Column<GeoMultiPolygon>` out + `dropped_parts` flag).
 
-Effort: medium — needs a GeoArrow output column in the TF return path
-and the G2 view for re-consumption.
+Chain: `decode_input` → `derive_operand` → `geometry_overlay_device`
+(REGION storage; `contacts[i]` flags rows whose result also has lines or
+points — the polygonal part is emitted, flag exposes the truncation) →
+`export_arrow_device` (blocking, GEOARROW encoding, `geometry_type=6`
+forces MultiPolygon layout with Polygon rows as one part, int32 offsets,
+separated x/y children) → DtoH the Arrow tree (root list → poly list →
+ring list → struct{x,y}) → unclose rings → `geom[i].fromCoords(nested)`.
+
+Verified on GPU (`install-cugeo-g3c`): all four ops exact vs hand-computed
+results incl. interior rings (difference producing a hole) and MultiPolygon
+inputs; WKB A/B byte-identical. TF contract additions:
+`set_output_item_values_total_number(1, total_leaf_points)` must precede
+`set_output_row_size` for varlen geo outputs.
+
+Documented divergences: (1) EMPTY results write real `MULTIPOLYGON EMPTY`
+— native `ST_Intersection` emits the `1.2345e-7` sentinel multipolygon
+instead; (2) lower-dimension results (e.g. corner-touch intersection →
+POINT) emit the polygonal part + `dropped_parts=1` — `Column<GeoX>`
+can't carry mixed families; (3) SDK shells are clockwise vs heavydb's
+counterclockwise ring order — same geometry, different vertex order.
+`ASSURANCE_VALID` can't be minted on output identity (bound to the
+version that issued it) — use `ASSURANCE_MISSING`.
+
+Effort was medium; the blocking export syncs internally, stream-ordered
+export (WKB only, per SDK) isn't usable for GeoArrow anyway.
 
 ### G4 — GeoParquet/zarr import straight to GeoArrow
 
@@ -301,6 +320,7 @@ Effort: small-medium; independent of G0-G5 ordering.
 | G1 | stream-ordered zero-borrow import | same matrix + buffer-lifetime stress |
 | G2a | direct-parts marshal (flatbuffer → Arrow buffers, no temp vectors) | DONE — verified on GPU |
 | G2b | GeoArrow view for temp intermediates | computed geo → `tf_cugeo_st_intersects` with no marshal |
+| G3 | geometry-returning TFs via EXPORT_GEOARROW | DONE — intersection/difference/union/symdifference verified on GPU |
 | G3 | geometry-returning TF via EXPORT_GEOARROW | a real geometry output consumed back as SQL geo |
 | G4 | GeoParquet import → GeoArrow staging | import perf on a real multi-row file vs GDAL loop |
 | G5 | (conditional) physical GeoArrow storage | revisit only after G2+G4 |

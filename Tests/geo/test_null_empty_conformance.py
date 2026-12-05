@@ -752,9 +752,8 @@ def main():
     run_sql(a.heavysql, a.port,
             "INSERT INTO p32_rev VALUES (1,'LINESTRING(0 0,5 5)'),"
             " (2,'LINESTRING(1 1,9 9)'),(3,NULL);", a.db)
-    # Note: ST_AsText over a null LINESTRING result is safe in projection
-    # (controlled error) but crashes in filter position — null-result
-    # filtering goes through the predicate path instead.
+    # Null-row safety via the predicate path (covered again directly by the
+    # crash-* probes below now that the filter-position crash is fixed).
     probe("rev-col-flip-count",
           "SELECT COUNT(*) FROM p32_rev WHERE ST_Equals("
           "ST_Reverse(l), ST_GeomFromText('LINESTRING(5 5,0 0)',0));", "1")
@@ -827,6 +826,48 @@ def main():
           "SELECT COUNT(*) FROM p32_llp WHERE "
           "ST_LineLocatePoint(l,ST_GeomFromText('POINT(0 5)')) IS NULL;", "1")
     run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_llp;", a.db)
+
+    # Accessor-of-computed-geometry crash regression: the spatial_type
+    # accessors mixed i64 computed result sizes with i32 constants (LLVM
+    # verify FATAL), and several CHECK'd for column-shaped operands.
+    probe("crash-startpoint-computed",
+          "SELECT ST_AsText(ST_StartPoint(ST_Reverse("
+          "ST_GeomFromText('LINESTRING(0 0,5 5,10 0)'))));",
+          "POINT (10 0)", False)
+    probe("crash-startpoint-linemerge",
+          "SELECT ST_AsText(ST_StartPoint(ST_LineMerge("
+          "ST_GeomFromText('LINESTRING(0 0,5 5)'))));",
+          "POINT (0 0)", False)
+    probe("crash-pointn-computed",
+          "SELECT ST_AsText(ST_PointN(ST_Reverse("
+          "ST_GeomFromText('LINESTRING(0 0,5 5,10 0)')),2));",
+          "POINT (5 5)", False)
+    probe("crash-npoints-computed",
+          "SELECT ST_NPoints(ST_Reverse("
+          "ST_GeomFromText('LINESTRING(0 0,5 5,10 0)')));",
+          "3", False)
+    # ST_AsText over a null computed result: was a compile-time SEGV in
+    # filter position (extractvalue on the buffer-pointer PHI), plus a
+    # missing null-arg check and an uninitialized null-buffer data ptr.
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_crash2;", a.db)
+    run_sql(a.heavysql, a.port,
+            "CREATE TABLE p32_crash2 (id INT, l GEOMETRY(LINESTRING,0)"
+            " ENCODING NONE);", a.db)
+    run_sql(a.heavysql, a.port,
+            "INSERT INTO p32_crash2 VALUES (1,'LINESTRING(0 0,5 5)'),"
+            " (2,NULL);", a.db)
+    probe("crash-astext-null-proj",
+          "SELECT ST_AsText(ST_Reverse(l)) FROM p32_crash2 ORDER BY id;",
+          "NULL")
+    probe("crash-astext-null-isnull",
+          "SELECT COUNT(*) FROM p32_crash2 WHERE "
+          "ST_AsText(ST_Reverse(l)) IS NULL;", "1")
+    probe("crash-astext-null-eq",
+          "SELECT COUNT(*) FROM p32_crash2 WHERE "
+          "ST_AsText(ST_Reverse(l)) = 'LINESTRING (5 5,0 0)';", "1")
+    probe("crash-astext-col-eq",
+          "SELECT COUNT(*) FROM p32_crash2 WHERE ST_AsText(l) = 'x';", "0")
+    run_sql(a.heavysql, a.port, "DROP TABLE IF EXISTS p32_crash2;", a.db)
 
     print(f"=== {green}/{total} green ===")
     sys.exit(0 if green == total else 1)

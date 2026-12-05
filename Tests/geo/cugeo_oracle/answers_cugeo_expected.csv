@@ -531,7 +531,7 @@ pp.reversed_ring.st_relate,ok,2FFF1FFF2
 pp.disjoint.st_relate,ok,FF2FF1212
 pp.contained.st_relate,ok,212FF1FF2
 pp.touch_vertex_edge.st_relate,ok,FF2F01212
-deg.zero_width.st_relate,ok,FFF0FFFF2
+deg.zero_width.st_relate,ok,FF20F1FF2
 deg.zero_area_tri.st_relate,ok,FF20F1FF2
 deg.point_ring.st_relate,ok,FFF0FFFF2
 deg.selftouch.st_relate,ok,FF20F1FF2

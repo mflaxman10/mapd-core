@@ -34,6 +34,18 @@ def main():
     probes = [l.strip() for l in open(sys.argv[1]) if l.strip()]
     outdir, heavysql, port = sys.argv[2], sys.argv[3], int(sys.argv[4])
     os.makedirs(outdir, exist_ok=True)
+    # Fixture setup: load exact-coordinate tables before probing when the
+    # suite ships setup_fixtures.sql beside the probes file.
+    setup_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),
+                              "setup_fixtures.sql")
+    if os.path.exists(setup_path):
+        for stmt in (l.strip() for l in open(setup_path) if l.strip()):
+            p = run_sql(stmt, heavysql, port)
+            if p.returncode != 0:
+                print("SETUP FAILED: %s -> %s"
+                      % (stmt[:80], p.stderr.strip()[-120:]), flush=True)
+                return
+        print("fixtures loaded", flush=True)
     rows, crashed = [], 0
     for i, sql in enumerate(probes):
         key = sql.split("'")[1]

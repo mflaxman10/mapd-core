@@ -1184,8 +1184,21 @@ instance — a config artifact, not a code change.
     `/data/heavyai/run-cugeo-bridge-wt1.sh` (its `C=` var feeds both
     CUGEO_CUDA_LIBRARY and LIBPATH). Do NOT overwrite the shared
     `/data/cugeo-build/native/cugeo-geometry-cuda-sdk/lib/` — other
-    sessions load it. Follow-up issues: #4 line/line, #5 line/poly;
-    #2 = boundary-epsilon snapping defect.
+    sessions load it. Follow-up issues: #4 line/line, #5 line/poly
+    (both in flight on agent/* worktrees); #2 closed — see below.
+  - Issue #2 resolved as a SUITE artifact, not an SDK defect (2026-12-05):
+    **geo literals NEVER carry exact coordinates** — ST_GeomFromText
+    materializes through COMPRESSED(32) storage (POINT(2.5 5) ->
+    2.49999993597157..., POINT(5 1e-9) -> y=0.0), so exact-on-edge and
+    eps-adjacent inputs silently move before the kernel sees them. Every
+    "boundary-epsilon" divergence was the oracle's binary64 expected vs
+    the kernel's exact answer on quantized input. Any exact-comparison
+    test must stage inputs via COPY CSV into `GEOMETRY(...) ENCODING
+    NONE` columns (round-trips losslessly) and select rows by key —
+    cugeo_oracle/gen_probes.py + setup_fixtures.sql implements this.
+    Do NOT trust any geo-literal roundtrip for coordinate equality
+    testing. deg.zero_width's residual is a GEOS 3.11-vs-3.14 reference
+    rule change (documented in the suite README).
   - Phase B tier 2 landed (v11): cugeo agent/3 commit 4341e40d ports
     GEOS RelateNG RelateNode for areal x areal. Lib staged at
     `/data/heavyai/cugeo-wt3-lib/`; bridge commit 12904d0a37 adds

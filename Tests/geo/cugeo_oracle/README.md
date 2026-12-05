@@ -169,3 +169,39 @@ for same-dim A x A — all-F mask; commit 12904d0a37).
   region-pairs build-scratch OOM transiently mid-capture — polluted runs
   read as inflated capability-gaps. This capture ran clean in a quiet
   window; earlier partials kept as answers_cugeo_v11*.csv.
+
+## Sixth full run (install-cugeo-v11 + fixture-fed probes, 2026-12-05):
+## 569/624 green — the "boundary-epsilon defect" was a suite artifact
+
+cugeo issue #2 closed with a surprising verdict (agent/2, commit
+7b5a43b): the SDK has classified edge-adjacent points with the exact
+integer predicate since the initial commit — the 24 divergences were
+never an upstream defect. Root cause found downstream: **heavydb geo
+literals materialize through COMPRESSED(32) geo storage** —
+`ST_GeomFromText('POINT(2.5 5)')` yields `2.49999993597157 4.99999999767169`
+(moves the point off the exact y=2x edge) and `POINT(5 1e-9)` yields
+`y=0.0` (erases the epsilon offset entirely). PostGIS's oracle answers
+were computed on true binary64; cuGeo correctly classified the quantized
+coordinates it actually received.
+
+Suite restructured to feed exact inputs:
+
+- `gen_probes.py` now emits `fixtures/cugeo_fx_<atype>_<btype>.csv`
+  (9 tables by operand-type pair) + `setup_fixtures.sql` — COPY of CSV
+  preserves exact doubles into `GEOMETRY(...,4326) ENCODING NONE`
+  columns (verified: `POINT(5 1e-9)` round-trips losslessly).
+- Probes select their row: `CURSOR(SELECT a, b FROM
+  cugeo_fx_polygon_point WHERE k='<case>')`.
+- `capture_cugeo.py` runs setup_fixtures.sql before the probes.
+- `null.*` cases keep literals — every op on an EMPTY operand is
+  NULL/FALSE regardless of the other side's precision.
+- `geog_distance` keeps literals — 1e-7-relative quantization noise is
+  far inside the numeric-close tolerance at suite distances.
+
+Result: divergences 24 -> 0. The single residual,
+`deg.zero_width.st_relate`, is a GEOS-version reference difference —
+our oracle PostGIS 3.6.4/GEOS 3.11.1 returns `FFF0FFFF2` for the
+collapsed-polygon case while GEOS 3.14.1 (upstream's pin) returns
+`FF20F1FF2`; cuGeo matches the newer reference and the expected row now
+records that value. Remaining 56 capability-gaps: ls.* (~20, issue #5),
+MultiPoint (~22, SDK excludes family 4), deg.* refusals (~14).

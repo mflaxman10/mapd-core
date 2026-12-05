@@ -325,7 +325,14 @@ separators; heavysql splits input on newlines not semicolons.
   "restart", and all probes silently hit the stale binary — the fusion was
   never broken, it was simply never the binary answering. Kill by explicit
   pid from `pgrep -f "heavydb --data"` or by port owner instead, and verify
-  death before relaunching.
+  death before relaunching. **Recurring trap — bit again 2026-12-05**: a
+  `pgrep -f "install-p32-boundary/bin/heavy[d]b"` kill silently matched
+  zero (relative cmdline), the relaunch died on port bind, and the stale
+  jar produced a false "rule doesn't fire" hunt. Canonical recipe:
+  enumerate the port holder with `ss -tlnp 'sport = :26274'` AND any
+  `pgrep -f "data /tmp/p32-data"` pids, kill the explicit list (heavydb
+  pid AND its calcite java child), confirm the port is free, then
+  relaunch and verify `/proc/<newpid>/exe` is the fresh binary.
 - **Killing heavydb does NOT kill its calcite Java child reliably.** The
   orphaned `-jar .../calcite-1.41.0-SNAPSHOT-jar-with-dependencies.jar`
   process keeps port 6279 and the next heavydb silently reuses it, so planner
@@ -1323,6 +1330,9 @@ The Arrow-WKB geo stack was split for upstreaming; catalog work stays internal o
 - Hidden NULL-group consumes one cap slot in grouped row charts: if exactly N
   groups must render and some rows have NULL keys, cap must be N+1 (or filter
   the NULL key explicitly).
+- **`SUM(float)` materially under-accumulates at scale** — over 17M rows the CA
+  population total came back visibly wrong; use `SUM(CAST(x AS DOUBLE))` for any
+  large-N float aggregation (dasymetric totals exposed this, 2026-12-05).
 
 ## Accessibility-workflow operational facts (maraathi, 2026-12-04)
 
@@ -1334,3 +1344,60 @@ The Arrow-WKB geo stack was split for upstreaming; catalog work stays internal o
   (broken tzdata permissions).
 - Physical tables, never views, for anything Immerse geoheat touches —
   geoheat silently fails against SQL views in this stack.
+## Accessibility render backend on maraathi — restart doctrine (2026-12-05, learned from a full outage)
+
+The dashboards' render heavydb (thrift 7574 / binary 7576 / http 7578 / calcite
+7579, data `/data/heavyai/accessibility-render-data`) died silently and recovery
+required archaeology. Canonical restart is now scripted:
+**`/data/heavyai/run-accessibility-render.sh`** — use it, do not hand-assemble.
+Failure chain and traps, in order:
+
+- **Orphaned calcite JVM blocks restart.** When the heavydb parent dies, its
+  calcite java child survives (parented to init) and holds the calcite port —
+  restart fails with a misleading "orphaned Calcite server already running".
+  Identify by `-DLOG_DIR=/data/heavyai/accessibility-render-data` in cmdline,
+  kill by EXPLICIT PID only. Never touch pid-shared instances: the 6274 render
+  instance is a separate live tenant with its own calcite.
+- **The LLVM duplicate-registration crash is environmental, not binary.** Without
+  the pinned nvidia vulkan env, system vulkan pulls a second LLVM into the
+  process: instant death with `LLVM ERROR: inconsistency in registered
+  CommandLine options`. Required env (same as every render instance on this
+  host): `VK_DRIVER_FILES=/data/nvidia-595.84/nvidia_icd.json`,
+  `VK_ICD_FILENAMES` same, `LD_LIBRARY_PATH=/data/nvidia-595.84/lib:<install>/ThirdParty/lib`.
+  When a binary "crashes on startup" but the same binary runs fine elsewhere,
+  diff `/proc/<working-pid>/environ` before suspecting the binary.
+- **`--port 7574` alone does not bring up the HTTP/binary listeners.** The
+  webserver proxies API/render traffic to 7578/7576 — thrift-only startup looks
+  healthy (queries answer!) while dashboards silently fail. Must pass
+  `--http-port 7578 --http-binary-port 7576 --calcite-port 7579` explicitly.
+- **Post-restart verification is three-layered**: ports open AND thrift query
+  answers exact row counts AND a dashboard loads in a browser. The 8578
+  webserver reconnects automatically; if not, restart it with its actual
+  cmdline (`-d /data/heavyai/accessibility-render-data`, NOT the stale
+  run-accessibility-webserver.sh values which point at accessibility-data/8478).
+- Curl on dashboard URLs returns 404 even when healthy (SPA fallback) — never
+  use curl status as a health signal; use the port probe + thrift query.
+- **Repeatable health probe**: `maraathi:/home/mike/mapvenv/bin/python
+  /data/heavyai/check-accessibility-render.py` — layered checks (ports, process
+  identity+vulkan env, orphan calcite scan, exact thrift row counts), exit 0/1.
+  Run after any restart, before any "dashboards are broken" investigation, and
+  as the regression gate after touching the render install. Note: nohup-
+  daemonized heavydb is legitimately ppid 1 — orphan detection keys on java-ness
+  plus absence of the live heavydb, not ppid.
+
+## Terrain flow routing — operational facts (spike-validated 2026-12-05)
+
+- **whitebox CPU flow routing is fast enough — do not build GPU kernels.**
+  Measured on maraathi (48 threads, 4M cells): conditioning+fill 0.24s, D8
+  accumulation 0.25s, D-infinity 0.39s, streams vectorize 0.16s, watersheds
+  0.28s — ~2.1s total. Compute belongs OUTSIDE heavydb (array-native), heavydb
+  ingests results. Full report: maraathi /data/heavyai/terrain-spike/TERRAIN_SPIKE_REPORT.md.
+- **GEM-15 v1 is superseded by v1.1** (vertical datum EGM96→EGM2008). Any new
+  work must use v1.1; the dasymetric service inherits this. Never mix vertical
+  datums within one hydrologic computation.
+- **Hydrologic tiling must respect watershed closure** — arbitrary rectangular
+  tiles produce wrong flow accumulation at edges. Watershed-aware tiling is a
+  hard requirement for scale-out.
+- heavydb raster ingest: flow-accumulation GeoTIFF → 3.97M cells in 0.4s,
+  render_vega warm 83ms. Gotcha: imported band column is `band_1_1` not `band_1`.
+  Whitebox nodata is -32768 and must be normalized before ingest.

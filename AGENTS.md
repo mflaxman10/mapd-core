@@ -1168,9 +1168,22 @@ instance — a config artifact, not a code change.
   - maraathi port map moved: 17274 + shared `/tmp/cugeo-bridge-data` belong
     to other sessions; our instance runs on 17374 (+17376/17378/17379) with
     `DATA_DIR=/tmp/cugeo-bridge-data-v5`. Current install
-    `install-cugeo-v7`. The run script reads `HEAVYAI_INSTALL` — a typo'd
+    `install-cugeo-v10`. The run script reads `HEAVYAI_INSTALL` — a typo'd
     var silently falls back to the default install; verify by
     `readlink /proc/<pid>/exe`.
+  - Phase B tier 1 landed (v10): cugeo agent/1 commit 31579b76 widened
+    relate admission to Point/LineString. Deployed as a private lib copy
+    at `/data/heavyai/cugeo-wt1-lib/libcugeo_geometry_cuda.so` via
+    `/data/heavyai/run-cugeo-bridge-wt1.sh` (its `C=` var feeds both
+    CUGEO_CUDA_LIBRARY and LIBPATH). Do NOT overwrite the shared
+    `/data/cugeo-build/native/cugeo-geometry-cuda-sdk/lib/` — other
+    sessions load it. Follow-up issues: #3 poly/poly, #4 line/line,
+    #5 line/poly; #2 = boundary-epsilon snapping defect.
+  - Shared-worktree build trap: `heavydb-cugeo-src` hosts other sessions'
+    uncommitted diffs; a foreign file that doesn't compile (caught:
+    ArrowResultSetConverter.cpp mid-edit) blocks YOUR build. Preserve
+    their bytes (`cp -p` to /tmp + md5), `git checkout --` the file, build,
+    restore afterward — the package carries binaries, not source.
 
 ## Smoke-host disk + contention traps (2026-12-04)
 
@@ -1297,3 +1310,27 @@ The Arrow-WKB geo stack was split for upstreaming; catalog work stays internal o
 - Verified end-to-end on maraathi: CUDA build of pr/arrow-wkb-geo
   (~/build-pr-cuda on smoke, deps image has nvcc 12.9), instance on
   port 4674, GeoWkbGpu + GeoWkbAllTypes + GeoWkbBinaryLoadAllTypes all green.
+
+## SQL correctness traps found via accessibility dashboards (2026-12-03/04, UNFIXED)
+
+- **ORDER BY silently fails on bare `APPROX_PERCENTILE` aggregates** — even in
+  subqueries and ordinal/expression ORDER BY variants, rows come back unsorted.
+  Workaround: `CAST(APPROX_PERCENTILE(x,p) AS FLOAT)` — preserves semantics,
+  restores ordering. Verified independently of any client. Full diagnosis:
+  /tmp/rw-district-xfilter-evidence/ordering-diagnosis.txt (on mac).
+  In the fork fix queue alongside the sql_execute_df string-literal SIGSEGV.
+- MEDIAN/PERCENTILE_CONT are unsupported — use APPROX_PERCENTILE(x,0.5).
+- Hidden NULL-group consumes one cap slot in grouped row charts: if exactly N
+  groups must render and some rows have NULL keys, cap must be N+1 (or filter
+  the NULL key explicitly).
+
+## Accessibility-workflow operational facts (maraathi, 2026-12-04)
+
+- Spatial join at scale works natively: `ST_Contains(d.geom, ST_Point(b.cx,b.cy))`
+  in a grouped CTAS assigned 13.8M CA buildings to 58 counties in 26.5s on the
+  render instance. Pattern + scripts: maraathi
+  /data/heavyai/accessibility-dashboards/{rw-district-work,us-county-work}/.
+  Use mapvenv python (/home/mike/mapvenv/bin/python), never system python
+  (broken tzdata permissions).
+- Physical tables, never views, for anything Immerse geoheat touches —
+  geoheat silently fails against SQL views in this stack.

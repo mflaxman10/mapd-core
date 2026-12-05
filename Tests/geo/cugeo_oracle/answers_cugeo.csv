@@ -381,40 +381,40 @@ tri.on_slant.st_crosses,ok,FALSE
 tri.on_hyp.st_crosses,ok,FALSE
 tri.hyp_eps_in.st_crosses,ok,FALSE
 tri.hyp_eps_out.st_crosses,ok,FALSE
-pp.corner_touch.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.edge_share.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.overlap.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.identical.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.reversed_ring.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.disjoint.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.contained.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.touch_vertex_edge.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.corner_touch.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.edge_share.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.overlap.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.identical.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.reversed_ring.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.disjoint.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.contained.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.touch_vertex_edge.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 deg.zero_width.st_crosses,ok,FALSE
 deg.zero_area_tri.st_crosses,ok,FALSE
 deg.point_ring.st_crosses,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:1014 tf_cugeo_st_crosses: GeoArrow stream extract failure: cuGeo CUDA status 1: invalid GeoArrow
 deg.selftouch.st_crosses,ok,FALSE
-ls.line_on_edge.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_crosses.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_touch_vertex.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_inside.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-dist.touching.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_on_edge.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_crosses.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_touch_vertex.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_inside.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+dist.touching.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 dist.point_edge.st_crosses,ok,FALSE
 dist.point_vertex.st_crosses,ok,FALSE
-dist.point_slant.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+dist.point_slant.st_crosses,ok,FALSE
 dist.dwithin_boundary.st_crosses,ok,FALSE
 mp.multi.st_crosses,ok,FALSE
 mp.multi_boundary.st_crosses,ok,FALSE
 mag.large_coords.st_crosses,ok,FALSE
 mag.large_on_edge.st_crosses,ok,FALSE
 mag.tiny_coords.st_crosses,ok,FALSE
-null.empty_point.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+null.empty_point.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 null.empty_poly.st_crosses,ok,NULL
 pt.equal.st_crosses,ok,FALSE
 pt.distinct.st_crosses,ok,FALSE
-mpt.contains_pt.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pt_vs_mpt.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.cross.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.equals_rev.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_192(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+mpt.contains_pt.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pt_vs_mpt.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.cross.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.equals_rev.st_crosses,error,"    tf_cugeo_st_crosses__cpu_template_197(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 pip.inside.st_overlaps,ok,FALSE
 pip.outside.st_overlaps,ok,FALSE
 pip.on_edge.st_overlaps,ok,FALSE
@@ -433,40 +433,40 @@ tri.on_slant.st_overlaps,ok,FALSE
 tri.on_hyp.st_overlaps,ok,FALSE
 tri.hyp_eps_in.st_overlaps,ok,FALSE
 tri.hyp_eps_out.st_overlaps,ok,FALSE
-pp.corner_touch.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.edge_share.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.overlap.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.identical.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.reversed_ring.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.disjoint.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.contained.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.touch_vertex_edge.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.corner_touch.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.edge_share.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.overlap.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.identical.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.reversed_ring.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.disjoint.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.contained.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.touch_vertex_edge.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 deg.zero_width.st_overlaps,ok,FALSE
 deg.zero_area_tri.st_overlaps,ok,FALSE
 deg.point_ring.st_overlaps,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:1017 tf_cugeo_st_overlaps: GeoArrow stream extract failure: cuGeo CUDA status 1: invalid GeoArro
 deg.selftouch.st_overlaps,ok,FALSE
-ls.line_on_edge.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_crosses.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_touch_vertex.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_inside.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-dist.touching.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_on_edge.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_crosses.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_touch_vertex.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_inside.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+dist.touching.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 dist.point_edge.st_overlaps,ok,FALSE
 dist.point_vertex.st_overlaps,ok,FALSE
-dist.point_slant.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+dist.point_slant.st_overlaps,ok,FALSE
 dist.dwithin_boundary.st_overlaps,ok,FALSE
 mp.multi.st_overlaps,ok,FALSE
 mp.multi_boundary.st_overlaps,ok,FALSE
 mag.large_coords.st_overlaps,ok,FALSE
 mag.large_on_edge.st_overlaps,ok,FALSE
 mag.tiny_coords.st_overlaps,ok,FALSE
-null.empty_point.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+null.empty_point.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 null.empty_poly.st_overlaps,ok,NULL
 pt.equal.st_overlaps,ok,FALSE
 pt.distinct.st_overlaps,ok,FALSE
-mpt.contains_pt.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pt_vs_mpt.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.cross.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.equals_rev.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_196(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+mpt.contains_pt.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pt_vs_mpt.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.cross.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.equals_rev.st_overlaps,error,"    tf_cugeo_st_overlaps__cpu_template_199(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 pip.inside.st_equals,ok,FALSE
 pip.outside.st_equals,ok,FALSE
 pip.on_edge.st_equals,ok,FALSE
@@ -485,40 +485,40 @@ tri.on_slant.st_equals,ok,FALSE
 tri.on_hyp.st_equals,ok,FALSE
 tri.hyp_eps_in.st_equals,ok,FALSE
 tri.hyp_eps_out.st_equals,ok,FALSE
-pp.corner_touch.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.edge_share.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.overlap.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.identical.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.reversed_ring.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.disjoint.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.contained.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.touch_vertex_edge.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.corner_touch.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.edge_share.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.overlap.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.identical.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.reversed_ring.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.disjoint.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.contained.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.touch_vertex_edge.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 deg.zero_width.st_equals,ok,FALSE
 deg.zero_area_tri.st_equals,ok,FALSE
 deg.point_ring.st_equals,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:1011 tf_cugeo_st_equals: GeoArrow stream extract failure: cuGeo CUDA status 1: invalid GeoArrow 
 deg.selftouch.st_equals,ok,FALSE
-ls.line_on_edge.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_crosses.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_touch_vertex.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.line_inside.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-dist.touching.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_on_edge.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_crosses.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_touch_vertex.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.line_inside.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+dist.touching.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 dist.point_edge.st_equals,ok,FALSE
 dist.point_vertex.st_equals,ok,FALSE
-dist.point_slant.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+dist.point_slant.st_equals,ok,FALSE
 dist.dwithin_boundary.st_equals,ok,FALSE
 mp.multi.st_equals,ok,FALSE
 mp.multi_boundary.st_equals,ok,FALSE
 mag.large_coords.st_equals,ok,FALSE
 mag.large_on_edge.st_equals,ok,FALSE
 mag.tiny_coords.st_equals,ok,FALSE
-null.empty_point.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+null.empty_point.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 null.empty_poly.st_equals,ok,NULL
 pt.equal.st_equals,ok,TRUE
 pt.distinct.st_equals,ok,FALSE
-mpt.contains_pt.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pt_vs_mpt.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-ls.cross.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
-pp.equals_rev.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+mpt.contains_pt.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pt_vs_mpt.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+ls.cross.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
+pp.equals_rev.st_equals,error,"    tf_cugeo_st_equals__cpu_template_187(COLUMN<GEOPOINT>, COLUMN<GEOMULTIPOLYGON>) -> (COLUMN<BIGINT>, COLUMN<BOOLEAN>)"
 pip.inside.st_relate,ok,0F2FF1FF2
 pip.outside.st_relate,ok,FF2FF10F2
 pip.on_edge.st_relate,ok,FF20F1FF2
@@ -537,40 +537,40 @@ tri.on_slant.st_relate,ok,FF20F1FF2
 tri.on_hyp.st_relate,ok,FF2FF10F2
 tri.hyp_eps_in.st_relate,ok,FF2FF10F2
 tri.hyp_eps_out.st_relate,ok,FF2FF10F2
-pp.corner_touch.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.edge_share.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.overlap.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.identical.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.reversed_ring.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.disjoint.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.contained.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.touch_vertex_edge.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.corner_touch.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.edge_share.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.overlap.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.identical.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.reversed_ring.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.disjoint.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.contained.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.touch_vertex_edge.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
 deg.zero_width.st_relate,ok,FF20F1FF2
 deg.zero_area_tri.st_relate,ok,FF20F1FF2
-deg.point_ring.st_relate,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:1145 tf_cugeo_st_relate: GeoArrow stream extract failure: cuGeo CUDA status 1: invalid GeoArrow 
+deg.point_ring.st_relate,error,Error executing table function: CuGeoDistanceTableFunctions.hpp:1157 tf_cugeo_st_relate: GeoArrow stream extract failure: cuGeo CUDA status 1: invalid GeoArrow 
 deg.selftouch.st_relate,ok,FF20F1FF2
-ls.line_on_edge.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-ls.line_crosses.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-ls.line_touch_vertex.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-ls.line_inside.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-dist.touching.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+ls.line_on_edge.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+ls.line_crosses.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+ls.line_touch_vertex.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+ls.line_inside.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+dist.touching.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
 dist.point_edge.st_relate,ok,FF2FF10F2
 dist.point_vertex.st_relate,ok,FF2FF10F2
-dist.point_slant.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+dist.point_slant.st_relate,ok,FF1FF00F2
 dist.dwithin_boundary.st_relate,ok,FF2FF10F2
 mp.multi.st_relate,ok,0F2FF1FF2
 mp.multi_boundary.st_relate,ok,FF20F1FF2
 mag.large_coords.st_relate,ok,0F2FF1FF2
 mag.large_on_edge.st_relate,ok,FF20F1FF2
 mag.tiny_coords.st_relate,ok,FF20F1FF2
-null.empty_point.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+null.empty_point.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
 null.empty_poly.st_relate,ok,NULL
 pt.equal.st_relate,ok,0FFFFFFF2
 pt.distinct.st_relate,ok,FF0FFF0F2
-mpt.contains_pt.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pt_vs_mpt.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-ls.cross.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
-pp.equals_rev.st_relate,error,"    tf_cugeo_st_relate__cpu_template_203(COLUMN<GEOMULTIPOLYGON>, COLUMN<GEOPOINT>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+mpt.contains_pt.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pt_vs_mpt.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+ls.cross.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
+pp.equals_rev.st_relate,error,"    tf_cugeo_st_relate__cpu_template_206(COLUMN<GEOPOINT>, COLUMN<GEOLINESTRING>) -> (COLUMN<BIGINT>, COLUMN<TEXT ENCODING NONE>)"
 pip.inside.geog_distance,ok,0
 pip.outside.geog_distance,ok,554488.1639470017
 pip.on_edge.geog_distance,ok,0

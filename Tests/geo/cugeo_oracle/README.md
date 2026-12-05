@@ -126,3 +126,23 @@ equals(poly,pt) FALSE). Fixes ~95 signature-refusal gaps.
 - Remaining 23 divergences = the boundary-epsilon snapping class only
   (cugeo issue #2). Remaining 103 capability-gaps: Line/poly-poly/
   MultiPoint relate-domain pairs (Phase B) + honest deg.* refusals.
+
+## Fourth full run (install-cugeo-v10, 2026-12-05): 502/624 green
+
+Phase B tier 1 integrated end-to-end: cugeo-geometry agent/1
+(commit 31579b76) widened `selected-relate` admission to Point/LineString,
+deployed as a private lib copy at `/data/heavyai/cugeo-wt1-lib/` via
+`run-cugeo-bridge-wt1.sh` (CUGEO_CUDA_LIBRARY override — the shared SDK
+lib is untouched). Bridge instantiations widened: Point↔Line positions in
+all four relate TFs.
+
+- `st_relate` on Line/Point returns PostGIS-exact matrices including the
+  boundary-dim cells (on-interior `0F1FF0FF2`, on-endpoint `FF10F0FF2`,
+  disjoint `FF1FF00F2`). `dist.point_slant` rows flipped gap → match.
+- Zero new divergences: the 23 remaining are still the boundary-epsilon
+  class only. PostGIS defines crosses FALSE for every Point/Line pair
+  (a point has no "some but not all interior" against a line), so the
+  operand-order masks stay correct on the new domain.
+- Remaining 99 gaps: poly/poly relate (~36, cugeo issue #3), poly/line
+  (~20, issue #5), line/line (issue #4), MultiPoint family (SDK excludes
+  family 4 everywhere), deg.* honest refusals.

@@ -86,10 +86,10 @@ constexpr std::array<uint8_t, 9> kCugeoRelateEquals{
     14, 15, 1, 15, 15, 1, 1, 1, 15};
 // Crosses masks are operand-order-dependent (PostGIS: T*T****** when the
 // left operand is the lower dimension, T**T***** when it is the higher).
-// On the admitted domain every pair evaluates FALSE — crossings need a
-// line — which is the correct PostGIS answer for these families. When the
-// relate domain admits lines and polygonal/polygonal pairs, mask selection
-// must read both row families, not just the operand order.
+// LineString joins the domain upstream (agent/1-widen-relate-admission):
+// Point/LineString pairs can genuinely cross (point on the line's
+// interior). Same-dim pairs still need upstream widening; mask selection
+// will then have to read both row families, not just the operand order.
 constexpr std::array<uint8_t, 9> kCugeoRelateCrossesLowHigh{
     14, 15, 14, 15, 15, 15, 15, 15, 15};
 constexpr std::array<uint8_t, 9> kCugeoRelateCrossesHighLow{
@@ -658,48 +658,48 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_equals__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_relate__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<TextEncodingNone> relate,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_relate__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<TextEncodingNone> relate,
-  TL=[GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_intersection__cpu_template(TableFunctionManager mgr,

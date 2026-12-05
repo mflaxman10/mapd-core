@@ -156,6 +156,10 @@ struct CuGeoApi {
   decltype(&cugeo_geometry_cuda_result_release) result_release{nullptr};
   decltype(&cugeo_geometry_cuda_geometry_derive_device) geometry_derive_device{
       nullptr};
+  decltype(&cugeo_geometry_cuda_geometry_overlay_device) geometry_overlay_device{
+      nullptr};
+  decltype(&cugeo_geometry_cuda_geometry_export_arrow_device) export_arrow_device{
+      nullptr};
 };
 
 std::string diagnostic_message(const cugeo_geometry_cuda_status status,
@@ -303,7 +307,11 @@ class CuGeoRuntime {
         {"cugeo_geometry_cuda_result_release",
          reinterpret_cast<void**>(&api_.result_release)},
         {"cugeo_geometry_cuda_geometry_derive_device",
-         reinterpret_cast<void**>(&api_.geometry_derive_device)}};
+         reinterpret_cast<void**>(&api_.geometry_derive_device)},
+        {"cugeo_geometry_cuda_geometry_overlay_device",
+         reinterpret_cast<void**>(&api_.geometry_overlay_device)},
+        {"cugeo_geometry_cuda_geometry_export_arrow_device",
+         reinterpret_cast<void**>(&api_.export_arrow_device)}};
     for (const auto& spec : specs) {
       if (!load_symbol(api_.library, spec.name, spec.target, error_)) {
         status_ = CUGEO_GEOMETRY_CUDA_UNSUPPORTED;
@@ -1314,6 +1322,271 @@ bool run_selected_relate(const ColumnT& left,
   return true;
 }
 
+// G3: overlay two geometries row-by-row (INTERSECTION / DIFFERENCE / UNION /
+// SYM_DIFFERENCE). The SDK overlay emits every result row's polygonal part in
+// REGION storage when contacts is supplied (contacts[i]==1 marks rows whose
+// full result also carried lines or points — those parts are dropped, the TF
+// reports them in dropped_parts). The output is exported as GeoArrow with the
+// declared MultiPolygon type (Polygon rows write as one part), int32 offsets
+// and separated float64 x/y children — the blocking call leaves the buffers
+// ready on every stream, we DtoH each level and assemble the nested
+// vector<vector<vector<double>>> shape Column<GeoMultiPolygon>::fromCoords
+// takes (open rings: the SDK exports XY-closed rings, so a repeated first
+// vertex is dropped).
+template <typename ColumnT>
+bool run_overlay(const ColumnT& left,
+                 const ColumnT& right,
+                 const uint32_t operation,
+                 std::vector<std::vector<std::vector<std::vector<double>>>>& polygons,
+                 std::vector<uint8_t>& valid,
+                 std::vector<uint8_t>& dropped_parts,
+                 std::string& error) {
+  auto& runtime = CuGeoRuntime::instance();
+  if (!runtime.ready(error)) {
+    return false;
+  }
+
+  const uint64_t rows = column_rows(left);
+  std::vector<uint64_t> row_ids(rows);
+  for (uint64_t i = 0; i < rows; ++i) {
+    row_ids[i] = i;
+  }
+
+  CuContextScope context_scope(runtime.cuda_context());
+  if (!context_scope.ok(error)) {
+    return false;
+  }
+
+  CUstream stream = nullptr;
+  if (!cuda_check(cuStreamCreate(&stream, CU_STREAM_NON_BLOCKING), "cuStreamCreate", error)) {
+    return false;
+  }
+  struct StreamGuard {
+    CUstream stream;
+    ~StreamGuard() {
+      if (stream != nullptr) {
+        cuStreamDestroy(stream);
+      }
+    }
+  } stream_guard{stream};
+
+  DeviceBuffer d_rows;
+  DeviceBuffer d_contacts;
+  if (!device_upload(d_rows, row_ids.data(), rows * sizeof(uint64_t), stream, error) ||
+      !device_alloc(d_contacts, rows, error) ||
+      !device_clear(d_contacts, stream, error) ||
+      !cuda_check(cuStreamSynchronize(stream), "cuStreamSynchronize", error)) {
+    return false;
+  }
+
+  GeometryHandle left_decoded;
+  GeometryHandle right_decoded;
+  GeoArrowUpload left_upload;
+  GeoArrowUpload right_upload;
+  if (!decode_input(left, 0x4845415659ULL, stream, left_upload, left_decoded, error) ||
+      !decode_input(right, 0x484541565AULL, stream, right_upload, right_decoded, error)) {
+    return false;
+  }
+  GeometryHandle left_geometry;
+  GeometryHandle right_geometry;
+  if (!derive_operand(left_decoded, stream, left_geometry, error) ||
+      !derive_operand(right_decoded, stream, right_geometry, error)) {
+    return false;
+  }
+
+  auto overlay = cugeo_descriptor<cugeo_geometry_cuda_cuda_geometry_overlay_desc>();
+  overlay.operation = static_cast<cugeo_geometry_cuda_geometry_overlay>(operation);
+  overlay.count = rows;
+  overlay.left_rows = reinterpret_cast<const uint64_t*>(d_rows.ptr);
+  overlay.right_rows = reinterpret_cast<const uint64_t*>(d_rows.ptr);
+  overlay.left_rows_bytes = rows * sizeof(uint64_t);
+  overlay.right_rows_bytes = rows * sizeof(uint64_t);
+  overlay.contacts = reinterpret_cast<uint8_t*>(d_contacts.ptr);
+  overlay.contacts_bytes = rows;
+  overlay.identity.hi = 0x484541565FULL;
+  overlay.identity.lo = 0x4845415660ULL;
+  // ASSURANCE_MISSING: a VALID assurance binds to the specific geometry
+  // version the tag was issued for — minting one here is rejected.
+  overlay.identity.assurance = CUGEO_GEOMETRY_CUDA_ASSURANCE_MISSING;
+  overlay.identity.srid = 4326;
+  overlay.identity.srid_mode = CUGEO_GEOMETRY_CUDA_SRID_UNIFORM;
+  overlay.cuda_context = runtime.cuda_context();
+  overlay.producer_stream = stream;
+  overlay.device_ordinal = runtime.device_ordinal();
+
+  cugeo_geometry_cuda_geometry* out_geometry = nullptr;
+  auto diagnostic = cugeo_descriptor<cugeo_geometry_cuda_diagnostic>();
+  const auto overlay_status = runtime.api().geometry_overlay_device(
+      runtime.context(),
+      left_geometry.value,
+      right_geometry.value,
+      &overlay,
+      &out_geometry,
+      nullptr,
+      &diagnostic);
+  if (overlay_status != CUGEO_GEOMETRY_CUDA_SUCCESS) {
+    error = diagnostic_message(overlay_status, diagnostic);
+    return false;
+  }
+  if (out_geometry == nullptr) {
+    error = "cuGeo overlay returned no geometry";
+    return false;
+  }
+  GeometryHandle output_geometry;
+  output_geometry.value = out_geometry;
+  out_geometry = nullptr;
+
+  dropped_parts.assign(rows, 0);
+  if (!device_download(
+          dropped_parts.data(), d_contacts, rows, stream, error)) {
+    return false;
+  }
+
+  // Blocking export (no stream): on return the buffers are ready on every
+  // stream; the array holds a geometry reference so the geometry may be
+  // released once the call returns.
+  auto export_desc = cugeo_descriptor<cugeo_geometry_cuda_cuda_geometry_export_desc>();
+  export_desc.encoding = CUGEO_GEOMETRY_CUDA_GEOMETRY_EXPORT_GEOARROW;
+  export_desc.flags = CUGEO_GEOMETRY_CUDA_GEOMETRY_EXPORT_INT32_OFFSETS;
+  export_desc.first_row = 0;
+  export_desc.row_count = rows;
+  export_desc.geometry_type = 6;  // ISO MultiPolygon: Polygon rows export as one part
+  ArrowSchema export_schema{};
+  ArrowDeviceArray export_array{};
+  auto export_info = cugeo_descriptor<cugeo_geometry_cuda_geometry_export_info>();
+  const auto export_status = runtime.api().export_arrow_device(
+      runtime.context(),
+      output_geometry.value,
+      &export_desc,
+      &export_schema,
+      &export_array,
+      &export_info,
+      nullptr,
+      &diagnostic);
+  struct ExportRelease {
+    ArrowSchema* schema;
+    ArrowDeviceArray* array;
+    ~ExportRelease() {
+      if (schema != nullptr && schema->release != nullptr) {
+        schema->release(schema);
+      }
+      if (array != nullptr && array->array.release != nullptr) {
+        array->array.release(&array->array);
+      }
+    }
+  } export_release{&export_schema, &export_array};
+  if (export_status != CUGEO_GEOMETRY_CUDA_SUCCESS) {
+    error = diagnostic_message(export_status, diagnostic);
+    return false;
+  }
+
+  // Walk the ArrowDeviceArray tree: row list -> poly list -> ring list ->
+  // struct{x, y} vertices. Only the root carries a validity bitmap; nested
+  // levels are non-nullable.
+  const ArrowArray& root = export_array.array;
+  const ArrowArray* polys_level = root.n_children >= 1 ? root.children[0] : nullptr;
+  const ArrowArray* rings_level =
+      polys_level != nullptr && polys_level->n_children >= 1 ? polys_level->children[0]
+                                                             : nullptr;
+  const ArrowArray* verts_struct =
+      rings_level != nullptr && rings_level->n_children >= 1 ? rings_level->children[0]
+                                                             : nullptr;
+  const ArrowArray* x_child =
+      verts_struct != nullptr && verts_struct->n_children >= 1 ? verts_struct->children[0]
+                                                               : nullptr;
+  const ArrowArray* y_child =
+      verts_struct != nullptr && verts_struct->n_children >= 2 ? verts_struct->children[1]
+                                                               : nullptr;
+  if (polys_level == nullptr || rings_level == nullptr || verts_struct == nullptr ||
+      x_child == nullptr || y_child == nullptr || root.n_buffers < 2 ||
+      polys_level->n_buffers < 2 || rings_level->n_buffers < 2 ||
+      x_child->n_buffers < 2 || y_child->n_buffers < 2) {
+    error = "cuGeo GeoArrow export tree is malformed";
+    return false;
+  }
+
+  const int64_t npolys = polys_level->length;
+  const int64_t nrings = rings_level->length;
+  const int64_t nverts = verts_struct->length;
+  std::vector<int32_t> poly_offsets(static_cast<size_t>(rows) + 1);
+  std::vector<int32_t> ring_offsets(static_cast<size_t>(npolys) + 1);
+  std::vector<int32_t> vert_offsets(static_cast<size_t>(nrings) + 1);
+  std::vector<double> xs(static_cast<size_t>(nverts));
+  std::vector<double> ys(static_cast<size_t>(nverts));
+  std::vector<uint8_t> validity(static_cast<size_t>((rows + 7) / 8), 0);
+  // The export buffers live inside the SDK allocation — borrow pointers, do
+  // not wrap them in DeviceBuffer (whose destructor would cuMemFree them).
+  auto borrow_download = [&](void* dst, const void* src, uint64_t bytes) -> bool {
+    if (bytes == 0) {
+      return true;
+    }
+    return cuda_check(
+        cuMemcpyDtoHAsync(dst, reinterpret_cast<CUdeviceptr>(src), bytes, stream),
+        "cuMemcpyDtoHAsync",
+        error);
+  };
+  if (!borrow_download(poly_offsets.data(),
+                       root.buffers[1],
+                       static_cast<uint64_t>((rows + 1) * sizeof(int32_t))) ||
+      !borrow_download(ring_offsets.data(),
+                       polys_level->buffers[1],
+                       static_cast<uint64_t>((npolys + 1) * sizeof(int32_t))) ||
+      !borrow_download(vert_offsets.data(),
+                       rings_level->buffers[1],
+                       static_cast<uint64_t>((nrings + 1) * sizeof(int32_t))) ||
+      !borrow_download(
+          xs.data(), x_child->buffers[1], static_cast<uint64_t>(nverts * sizeof(double))) ||
+      !borrow_download(
+          ys.data(), y_child->buffers[1], static_cast<uint64_t>(nverts * sizeof(double)))) {
+    return false;
+  }
+  if (root.null_count > 0 && root.n_buffers >= 1 && root.buffers[0] != nullptr) {
+    if (!borrow_download(validity.data(),
+                         root.buffers[0],
+                         static_cast<uint64_t>((rows + 7) / 8))) {
+      return false;
+    }
+  } else {
+    std::fill(validity.begin(), validity.end(), 0xFF);
+  }
+  if (!cuda_check(cuStreamSynchronize(stream), "cuStreamSynchronize", error)) {
+    return false;
+  }
+
+  polygons.assign(rows, {});
+  valid.assign(rows, 0);
+  for (uint64_t i = 0; i < rows; ++i) {
+    const bool row_valid = (validity[static_cast<size_t>(i / 8)] >> (i % 8)) & 1;
+    if (!row_valid) {
+      continue;
+    }
+    valid[i] = 1;
+    auto& row_polys = polygons[static_cast<size_t>(i)];
+    for (int32_t p = poly_offsets[i]; p < poly_offsets[i + 1]; ++p) {
+      std::vector<std::vector<double>> poly;
+      for (int32_t r = ring_offsets[p]; r < ring_offsets[p + 1]; ++r) {
+        std::vector<double> ring;
+        const int32_t v0 = vert_offsets[r];
+        const int32_t v1 = vert_offsets[r + 1];
+        ring.reserve(static_cast<size_t>(2 * (v1 - v0)));
+        for (int32_t v = v0; v < v1; ++v) {
+          ring.push_back(xs[static_cast<size_t>(v)]);
+          ring.push_back(ys[static_cast<size_t>(v)]);
+        }
+        // Unclose: heavydb rings are open (closing vertex implied).
+        const size_t n = ring.size() / 2;
+        if (n > 1 && ring[0] == ring[ring.size() - 2] &&
+            ring[1] == ring[ring.size() - 1]) {
+          ring.resize(ring.size() - 2);
+        }
+        poly.push_back(std::move(ring));
+      }
+      row_polys.push_back(std::move(poly));
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 int32_t measure_distance_pairs(const WkbColumn& left,
@@ -1420,6 +1693,36 @@ int32_t evaluate_relate_cells(const GeoArrowColumn& left,
 
 #endif  // HAVE_CUDA
 
-}  // namespace cugeo_tf_detail
+
 
 #endif  // __CUDACC__
+
+int32_t evaluate_overlay(const WkbColumn& left,
+                         const WkbColumn& right,
+                         const uint32_t operation,
+                         std::vector<std::vector<std::vector<std::vector<double>>>>& polygons,
+                         std::vector<uint8_t>& valid,
+                         std::vector<uint8_t>& dropped_parts,
+                         std::string& error) {
+  static std::mutex mutex;
+  std::lock_guard<std::mutex> lock(mutex);
+  return run_overlay(left, right, operation, polygons, valid, dropped_parts, error)
+             ? 0
+             : 1;
+}
+
+int32_t evaluate_overlay(const GeoArrowColumn& left,
+                         const GeoArrowColumn& right,
+                         const uint32_t operation,
+                         std::vector<std::vector<std::vector<std::vector<double>>>>& polygons,
+                         std::vector<uint8_t>& valid,
+                         std::vector<uint8_t>& dropped_parts,
+                         std::string& error) {
+  static std::mutex mutex;
+  std::lock_guard<std::mutex> lock(mutex);
+  return run_overlay(left, right, operation, polygons, valid, dropped_parts, error)
+             ? 0
+             : 1;
+}
+
+}  // namespace cugeo_tf_detail

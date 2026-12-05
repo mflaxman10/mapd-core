@@ -1066,6 +1066,18 @@ int32_t cugeo_overlay_tf(TableFunctionManager& mgr,
       return mgr.ERROR_MESSAGE(error);
     }
     const auto rows = left_geo.size();
+    // Varlen output contract: declare the total leaf point count before
+    // sizing rows — geom is output column index 1 (row_id, geom,
+    // dropped_parts).
+    int64_t total_points = 0;
+    for (const auto& row : polygons) {
+      for (const auto& poly : row) {
+        for (const auto& ring : poly) {
+          total_points += static_cast<int64_t>(ring.size() / 2);
+        }
+      }
+    }
+    mgr.set_output_item_values_total_number(1, total_points);
     mgr.set_output_row_size(rows);
     auto* parts_bytes = reinterpret_cast<int8_t*>(dropped_parts.getPtr());
     for (int64_t i = 0; i < rows; ++i) {

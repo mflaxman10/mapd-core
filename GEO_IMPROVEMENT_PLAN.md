@@ -769,8 +769,8 @@ non-spatial namespace collisions.
 | 1 | ST_Dump | 73,728 | unnest collection->rows | via GetGeometryN | no | DONE — tf_geo_dump SRF shipped + member-ordinal col (item 5) |
 | 2 | ST_Multi | 53,696 | wrap -> MULTI* | trivial | no | cheap coercion |
 | 3 | ST_Reverse | 117,504+ | reverse vertex order | GEOSReverse | no | DONE — unary _double arm (item 7) |
-| 4 | ST_Extent | 27,040 | aggregate bbox | n/a (agg) | no | bbox-union aggregate |
-| 5 | ST_Collect | 24,992 | aggregate/pairwise collect | createCollection | no | |
+| 4 | ST_Extent | 27,040 | aggregate bbox | n/a (agg) | no | DONE — Calcite rule -> 4xMIN/MAX + Geos_4d envelope (item 9) |
+| 5 | ST_Collect | 24,992 | aggregate/pairwise collect | createCollection | no | DONE — binary pairwise form via Geos_Wkb_Wkb (item 9) |
 | 6 | ST_PointFromText | 20,256 | WKT ctor (MySQL name) | n/a | no | alias to GeomFromText |
 | 7 | ST_LineFromText | 19,072 | WKT ctor (MySQL name) | n/a | no | alias to GeomFromText |
 | 8 | ST_Force2D | 16,400 | drop Z/M | trivial | no | cheap coercion |
@@ -802,7 +802,8 @@ non-spatial namespace collisions.
 - The top is surface plumbing, not geometry math: set-returning
   TF machinery (ST_Dump — SHIPPED as tf_geo_dump, item 5), trivial
   coercions (ST_Multi, ST_Force2D, ST_CollectionExtract — all DONE),
-  aggregates (ST_Extent, ST_Collect), and name aliases (PointFromText/LineFromText
+  aggregates (ST_Extent, ST_Collect — both DONE, item 9), and name
+  aliases (PointFromText/LineFromText
   et al. — MySQL spellings; alias to GeomFromText for ~40k files of
   convention coverage).
 - The GEOS-backed cluster is the real capability gap: ST_MakeValid
@@ -994,3 +995,50 @@ linework) vs PostGIS's set-returning aggregate.
    arm (both fixed in ExtensionsIR). Full details in AGENTS.md
    "Computed-geo crash root causes". Validation: 199/199 conformance
    (8 new crash-* regression probes), 12/12 d15, 34/34 TF.
+
+9. **ST_Extent + ST_Collect aggregates — DONE, validated (2026-12-05,
+   layer2 `1c41470850`).**
+   **ST_Extent** is a real aggregate via Calcite-layer rewrite, not a
+   runtime aggregate: two HepPlanner rules in
+   `com.mapd.calcite.parser` registered in `firstOptPhaseProgram`
+   (`STExtentRule` + `STExtentBareRule` + `CoreRules.PROJECT_MERGE`)
+   rewrite `ST_Extent(g)` to `ST_MakeEnvelope(MIN(ST_XMin(g)),
+   MIN(ST_YMin(g)), MAX(ST_XMax(g)), MAX(ST_YMax(g)))`. Two critical
+   shape requirements, each crash-found: (a) accessor calls must merge
+   INTO the aggregate's input project so geo operands bind `$0` to the
+   scan — a projected POLYGON ColumnVar hits `codegenFixedLengthColVar`'s
+   `CHECK(false)` (ColumnIR.cpp:108 only expands geo when
+   `column_key.table_id > 0`); (b) the fused rule substitutes
+   MakeEnvelope inside the PARENT project's exprs via a RexShuttle —
+   sql2rel emits `ST_AsText(MakeEnvelope)` as one project, and
+   `input_can_be_coalesced` (RelAlgDag.cpp:2055) only folds
+   project-over-project when the parent's first rex is a bare input, so
+   a stacked rewrite leaves a temp-bound geo ColumnVar. Runtime: new
+   `Geos_4d` extern (hand-built polygon WKB, no GEOS call) behind a
+   `kMAKEENVELOPE` GeoBinOper arm — `needs_geos` stays true so
+   GeosRuntime.bc links; `ST_MakeEnvelope` now accepts non-literal
+   bounds and infers nullable GEOMETRY. `Geos_4d`'s null guard accepts
+   BOTH sentinels (`NULL_DOUBLE` + `NULL_ARRAY_DOUBLE`) so all-null
+   groups -> NULL. All forms validated: bare, `ST_AsText(...)`,
+   grouped, grouped+COUNT(*), `GROUP BY ()`, filtered, all-null.
+   **ST_Collect**: binary `ST_Collect(a,b)` (PostGIS pairwise form) via
+   `kCOLLECT` + `GEOSGeom_createCollection` arm in `Geos_Wkb_Wkb`;
+   same-family args -> flat MULTI*, mixed family/SRID -> controlled
+   errors (no GEOMETRYCOLLECTION type); `op_bypasses_postprocess` so
+   MULTIPOINT/MLINE output isn't polygon-buffered — `Geos_Wkb_Wkb`
+   calls `postprocess` unconditionally, the bypass is inlined at the
+   call site (declaring the helper at global scope collides with the
+   anonymous-namespace original). **TF coverage**: new `tf_geo_extent`
+   (all 6 geo column types -> GeoPolygon bbox envelope) and
+   `tf_geo_collect` generalized to typed pt/ln/py multi outputs via the
+   tf_geo_dump multi-column trick. TF gotcha: stored polygon rings are
+   OPEN (reader closes on render) — emit the 4-vertex open ring, a
+   pre-closed 5-vertex ring renders a duplicated closing point.
+   Known divergence (documented, pre-existing accessor wrinkle NOT
+   introduced here): a stored NULL POLYGON's coords are
+   `{NULL_ARRAY_DOUBLE, NULL_DOUBLE}` — `MIN(ST_XMin())` leaks
+   `4.45e-308` (x-sentinel != NULL_DOUBLE) while `ST_YMin` skips
+   correctly; POINT nulls store clean sentinels and skip correctly.
+   Fix belongs in the accessor, not the rewrite. Validation: 217/217
+   conformance (collect2-* + extent-* probes), TF suite green,
+   hand-written-equivalent plan parity verified via EXPLAIN CALCITE.

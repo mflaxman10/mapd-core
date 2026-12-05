@@ -1175,7 +1175,7 @@ instance — a config artifact, not a code change.
   - maraathi port map moved: 17274 + shared `/tmp/cugeo-bridge-data` belong
     to other sessions; our instance runs on 17374 (+17376/17378/17379) with
     `DATA_DIR=/tmp/cugeo-bridge-data-v5`. Current install
-    `install-cugeo-v10`. The run script reads `HEAVYAI_INSTALL` — a typo'd
+    `install-cugeo-v11`. The run script reads `HEAVYAI_INSTALL` — a typo'd
     var silently falls back to the default install; verify by
     `readlink /proc/<pid>/exe`.
   - Phase B tier 1 landed (v10): cugeo agent/1 commit 31579b76 widened
@@ -1184,8 +1184,26 @@ instance — a config artifact, not a code change.
     `/data/heavyai/run-cugeo-bridge-wt1.sh` (its `C=` var feeds both
     CUGEO_CUDA_LIBRARY and LIBPATH). Do NOT overwrite the shared
     `/data/cugeo-build/native/cugeo-geometry-cuda-sdk/lib/` — other
-    sessions load it. Follow-up issues: #3 poly/poly, #4 line/line,
-    #5 line/poly; #2 = boundary-epsilon snapping defect.
+    sessions load it. Follow-up issues: #4 line/line, #5 line/poly;
+    #2 = boundary-epsilon snapping defect.
+  - Phase B tier 2 landed (v11): cugeo agent/3 commit 4341e40d ports
+    GEOS RelateNG RelateNode for areal x areal. Lib staged at
+    `/data/heavyai/cugeo-wt3-lib/`; bridge commit 12904d0a37 adds
+    TL/TR=[GeoPolygon, GeoMultiPolygon] relate stanzas +
+    kCugeoRelateCrossesNever (A x A crosses is always FALSE — never-mask,
+    not the order dispatch). Verified: 40-probe subset all PostGIS-exact;
+    full recapture pending GPU contention (see below).
+  - GPU co-tenancy pollutes captures: with splat-stream + production
+    instances resident, free VRAM drops to ~3.8GiB and region-pairs
+    build-scratch OOMs TRANSIENTLY mid-capture (status 2/3, "retained
+    input/index ... exceed capacity", cuMemAlloc OOM) — identical probes
+    pass interactively seconds later. A polluted capture reads as
+    inflated capability-gaps (would-be numeric-close rows error out).
+    Check free VRAM (cuMemGetInfo via driver API — nvidia-smi/NVML is
+    broken) before trusting a capture score; relate calls are small and
+    survive pressure that kills region-pairs.
+  - heavysql traps: one statement per connection; `result` is a reserved
+    word — quote as `t."result"`.
   - Shared-worktree build trap: `heavydb-cugeo-src` hosts other sessions'
     uncommitted diffs; a foreign file that doesn't compile (caught:
     ArrowResultSetConverter.cpp mid-edit) blocks YOUR build. Preserve

@@ -970,11 +970,27 @@ linework) vs PostGIS's set-returning aggregate.
    shifts every trailing arg slot (arg2_type received a heap pointer →
    false → GEOS_OR_H3). Accessor-ABI ops (ST_X etc.) want the opposite
    form — GeoColumnVar IS their shape. Two pre-existing crashes
-   surfaced during probing (documented, unfixed): accessor-of-computed-
-   LINESTRING segfaults (ST_StartPoint over ctor result; ST_LineMerge
-   identical), and ST_AsText over a null LINESTRING result crashes in
-   filter position (projection throws a controlled
-   vector::_M_default_append; predicate-path filtering works).
+   surfaced during probing — accessor-of-computed-LINESTRING segfaults
+   (ST_StartPoint over ctor result; ST_LineMerge identical), and
+   ST_AsText over a null LINESTRING result crashing in filter position.
+   **Both fixed at the source — see item 8.**
    Validation: 191/191 conformance (rev-* WKT-discrimination + llp-*
    probes incl. locate(interpolate(f))==f round-trip), 12/12 d15,
    34/34 TF.
+
+8. **Computed-geometry crash fixes — DONE, validated (2026-12-04, layer2
+   `4817441674`).** Both pre-existing shared crashes root-caused and
+   fixed: (a) the accessor family mixed i64 computed-result size lvs
+   with i32 constants → LLVM module-verify `LOG(FATAL)` (`sdiv i64 %x,
+   i32 8`) — StartEndPoint emits typed constants, PointN truncates the
+   size at the boundary, and NRings/NumGeometries/NPoints gained
+   computed-operand branches in place of CHECK FATALs; (b)
+   `ST_AsText(<computed>)` over a null row was a COMPILE-TIME SEGV —
+   `codegen(FunctionOper)` returns a pointer to the {ptr,size,is_null}
+   buffer struct and `unpack_none_encoded_string` emitted extractvalue
+   on the pointer → invalid IR → `llvm::Value::setName` SEGV in
+   codegenCmp — plus a missing null-arg probe on GeoUOper/GeoBinOper
+   operands and an uninitialized field-0 data ptr in the null-buffer
+   arm (both fixed in ExtensionsIR). Full details in AGENTS.md
+   "Computed-geo crash root causes". Validation: 199/199 conformance
+   (8 new crash-* regression probes), 12/12 d15, 34/34 TF.

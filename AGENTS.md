@@ -1049,15 +1049,10 @@ instance — a config artifact, not a code change.
   `NULL_DOUBLE` on null inputs (a real SQL NULL, unlike computed-geo).
   Codegen `codegenGeosScalarCall` clones the predicate status/fail block
   with a double alloca; dispatch via `is_binary_scalar` suffix list.
-- **Accessor-of-computed-LINESTRING SIGSEGVs** (pre-existing, shared):
-  `ST_StartPoint`/`ST_PointN` over a ctor-result LINESTRING crashes the
-  server — ST_LineMerge affected identically, so it predates ST_Reverse.
-  ST_AsText over the same computed LINESTRING works — use WKT text to
-  discriminate vertex order in tests.
-- **`ST_AsText` over a null LINESTRING result crashes in FILTER position**
-  (WHERE) but throws a controlled `vector::_M_default_append` in
-  projection. Filter null-geo results through predicates (ST_Equals
-  handles null inputs via is_null_geo_input) — validated working.
+- **Accessor-of-computed-geo crashes FIXED** (layer2 `4817441674`, see the
+  crash root-cause section below): accessors over computed LINESTRING
+  results and `ST_AsText(<computed>)` null-filter both work now — the
+  workaround bullets this used to carry are obsolete.
 
 ## Shared build-render cross-session traps (2026-12-04)
 
@@ -1192,6 +1187,47 @@ instance — a config artifact, not a code change.
 - `ST_Azimuth` is an RA rewrite (CASE + Atan2/Floor ext-fns over ST_X/ST_Y
   GeoOperator exprs), not a GEOS arm — no runtime ABI needed for
   geo×geo→scalar when it decomposes into existing accessors.
+
+## Computed-geo crash root causes (2026-12-04, layer2 4817441674, VALIDATED)
+
+Two pre-existing shared crashes, both fixed at the source (199/199
+conformance incl. crash-* probes, 12/12 d15, 34/34 tf suite):
+
+- **i64/i32 accessor family**: `spatial_type::Codegen` accessors emit i32
+  constants, but computed-geo operands (GeoUOper/GeoBinOper results) carry
+  i64 size lvs -> `sdiv i64 %x, i32 8` -> "Both operands to a binary
+  operator are not of the same type" -> module-verify `LOG(FATAL)` (an
+  abort, NOT a SIGSEGV — signature is in heavydb.FATAL, not a crash log).
+  Fix pattern: emit `llvm::ConstantInt` in `args.back()->getType()`
+  (StartEndPoint), or `CreateZExtOrTrunc` the computed size to i32 at the
+  boundary (PointN — NULL_INT is sign-extended INT32_MIN so the sentinel
+  survives truncation). Several headers also had `CHECK_EQ(arg_lvs.size(),1)`
+  / `CHECK(child_geo_oper)` FATALs on any non-column operand — now computed
+  branches or controlled throws (NRings/NumGeometries/NPoints; note
+  ST_NRings/ST_NumGeometries still reject non-columns at operand rewrite,
+  so those branches are defensive dead code).
+- **ST_AsText(computed-geo) null-filter SEGV was COMPILE-TIME**, not
+  runtime — cost most of a session because no glog signature appears.
+  Three compounding defects: (a) `codegenFunctionOperNullArg` skipped null
+  checks on computed-geo operands (their lvs are LoadInst/alloca/PHI ->
+  `continue`), so the UDF ran on `{nullptr,NULL_INT}` coords -> a coords
+  `==nullptr` icmp is now emitted (set_null_geo_result guarantees it);
+  (b) `endArgsNullcheck`'s null-buffer arm initialized is_null+size but
+  left field 0 (data ptr) as alloca garbage -> now stores a real nullptr;
+  (c) the actual SEGV: `codegen(FunctionOper)` for a text-encoding-none
+  buffer result returns the buffer-struct POINTER (1 lv), and
+  `unpack_none_encoded_string` (CompareIR) emitted `extractvalue` on it —
+  invalid IR -> `llvm::Value::setName` SEGV inside `codegenCmp` during
+  query compilation. Load through the pointer first.
+- **`orig_arg_lvs` marshalling fact** (cost cycles to learn): for
+  GeoUOper/GeoBinOper/GeoExpr args, `codegenFunctionOper` pushes ONLY the
+  coords ptr into `orig_arg_lvs` — the (i32-truncated) size goes into the
+  `const_arr_size[ptr]` side map, so geo args show `nlvs=1`. Null-ness of a
+  computed-geo result lives in the coords ptr itself (null input ->
+  coords=nullptr, EXCEPT POINT-declared results which get a malloc'd
+  sentinel coord pair `{NULL_ARRAY_DOUBLE,NULL_DOUBLE}` because accessors
+  load coords eagerly). `NullCheckCodegen` narrows probe lvs itself via
+  CreateTruncOrBitCast — returning a raw i64 size as the null-lv is fine.
 
 ## GeoArrow WKB upstream split (2026-12-04, PRs open)
 

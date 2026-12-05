@@ -147,7 +147,7 @@ all four relate TFs.
   (~20, issue #5), line/line (issue #4), MultiPoint family (SDK excludes
   family 4 everywhere), deg.* honest refusals.
 
-## Fifth deploy (install-cugeo-v11, 2026-12-05): tier 2 verified by subset
+## Fifth full run (install-cugeo-v11, 2026-12-05): 546/624 green
 
 Phase B tier 2 integrated: cugeo-geometry agent/3 (commit 4341e40d)
 lands areal x areal relate (GEOS RelateNG RelateNode port). Deployed via
@@ -156,15 +156,16 @@ Bridge gained TL/TR=[GeoPolygon, GeoMultiPolygon] instantiations on all
 four relate TFs plus kCugeoRelateCrossesNever (PostGIS defines no cross
 for same-dim A x A — all-F mask; commit 12904d0a37).
 
-- 40-probe targeted subset (all pp.* relate ops + dist.point_slant):
-  every returned matrix PostGIS-exact incl. boundary-dim cells
-  (edge_share FF2F11212, corner_touch FF2F01212), equals/overlaps/crosses
-  all correct.
-- Full 624 recapture NOT yet clean: maraathi GPU co-tenancy
-  (splat-stream + production instances + g2c1) leaves ~3.8GiB free;
-  region-pairs build-scratch allocations OOM transiently mid-capture.
-  v11c partial capture scored 499 green with 104 polluted gaps.
-  Rerun capture_cugeo.py on v11 when the GPU clears; expected
-  ~538/624 (v10's 502 + ~36 pp.* relate rows).
-- answers_cugeo.csv remains the v10 capture (last clean full run).
-  answers_cugeo_v11c.csv = best partial v11 capture, kept untracked.
+- 500 match + 46 numeric-close. All pp.* rows green: every areal relate
+  matrix PostGIS-exact incl. boundary-dim cells (edge_share FF2F11212,
+  corner_touch FF2F01212, contained 212FF1FF2, ring-rotation equals
+  2FFF1FFF2); equals/overlaps/crosses masks all correct.
+- Divergences 23 -> 24 count is a recount artifact — the set is
+  unchanged, all boundary-epsilon class (cugeo issue #2).
+- Remaining 56 gaps: ls.* poly/line relate (~20, issue #5), MultiPoint
+  family (~22, SDK excludes family 4), deg.* honest refusals (~13),
+  null.* computed-empty (~1).
+- Contention note: maraathi GPU co-tenancy (~3.8GiB free) makes
+  region-pairs build-scratch OOM transiently mid-capture — polluted runs
+  read as inflated capability-gaps. This capture ran clean in a quiet
+  window; earlier partials kept as answers_cugeo_v11*.csv.

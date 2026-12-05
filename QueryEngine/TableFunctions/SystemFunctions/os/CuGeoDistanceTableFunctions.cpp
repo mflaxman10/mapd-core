@@ -1736,8 +1736,9 @@ const int8_t* pack_geoarrow_column(const SQLTypeInfo& ti,
                                    int64_t num_rows,
                                    RowSetMemoryOwner* owner) {
   const auto geo_col = flatbuffer_column_to_geoarrow(ti, col_buf, num_rows);
-  int8_t* packed = owner->allocate(geoarrow_packed_size(geo_col));
-  geoarrow_pack(geo_col, packed);
+  const size_t size = geoarrow_packed_size(geo_col);
+  int8_t* packed = owner->allocate(size);
+  geoarrow_pack(geo_col, packed, static_cast<int64_t>(size));
   static const bool verify = [] {
     const char* env = std::getenv("CUGEO_PACKED_VERIFY");
     return env != nullptr && std::string(env) == "1";

@@ -262,7 +262,48 @@ geometry-out over packed inputs, and `cugeo_big` 16384-row self-join.
 Debugging note: `CuGeoRuntime` is a process-static singleton — an SDK
 init failure (GPU-full at first TF call) latches `ready()=false` and
 every later call reports stale "CUDA status 2"; needs a process
-restart, not a retry. Option C remains the T3 ideal.
+restart, not a retry.
+
+**Option C1 shipped + GPU-verified (2026-12-05):** packed `CUGEOA01` as an
+opt-in TF *output* format (`CUGEO_PACKED_OUTPUT=1`). Wire contract v2 adds
+`allocated_size` (80-byte header) so the post-launch column stride in
+`launchCpuCode` can skip a packed column without `FlatBufferManager`
+(`geoarrow_packed_alloc_size`). `GeoArrowColumn` + the pack/adopt codec +
+env gates moved to the light `CuGeoPackedColumn.h` (no `heavydbTypes.h`
+dep — that header defines a second global `TableFunctionManager` that
+collides with the QueryEngine one) so `ResultSetIteration.cpp` can decode
+packed without it. Overlay TFs (`cugeo_overlay_tf`) assemble a
+`GeoArrowColumn` straight from the SDK result `polygons` (span appenders
+`geoarrow_append_ring`/`geoarrow_row` in `CuGeoArrowColumn.h` — packed
+rings are XY-closed, flatbuffer items open, so the decoder un-closes) and
+`geoarrow_pack` into `geom.flatbuffer_` — no `fromCoords` round-trip.
+Reader coverage: (a) chained cuGeo TF input — the exec-context seam sees
+`geoarrow_is_packed(col_buf)` and passes the blob through un-marshaled
+(zero marshal in both directions on the emit→consume chain); (b) display /
+`ColumnarResults` materialization — `PackedGeoArrowToTargetValue` in
+`ResultSetIteration.cpp` decodes packed rows into
+GeoTargetValue/GeoTargetValuePtr shapes, dispatched at all 5 lazy-fetch
+sites via `isFlatBuffer(ptr) || geoarrow_is_packed(ptr)`; (c)
+`column_to_wkb` throws a clear error on packed input. Verified on
+:17574 `install-cugeo-g2c1` (`CUGEO_PACKED_OUTPUT=1` +
+`CUGEO_PACKED_VERIFY=1`): `SELECT geom` returns real multipolygons + NULL
+through the packed decode; self-pair chains
+`st_intersects(intersection(mpoly,mpoly))` = 2 and
+`st_intersects(union(mpoly,mpoly))` = 2 — packed emit → packed consume
+with zero marshals; `cugeo_big` 16384-row chain all-true at scale.
+Known limits of the opt-in gate: scalar codegen reads (`ST_AsText(col)`)
+return NULL on packed temps (flatbuffer-only path — un-closed-item
+reader), and MULTIPOLYGON-in-temp-table is a pre-existing plan-level
+restriction so JOIN-form chains are rejected at plan time, not in
+iteration. Debugging notes: a mid-sync `ResultSetIteration.cpp`
+(overwritten during the parallel session's detached-HEAD work on the same
+smoke worktree) produced a stale binary whose lazy-fetch had no packed
+dispatch — symptom was `CHECK(!is_end)` in `lazy_fetch_chunk`; rule of
+thumb for this shared worktree: the parallel session commits on detached
+HEAD at `b36e86955`-lineage, so **every file sync must be diffed against
+smoke `git diff HEAD` for dropped committed hunks**, not just applied
+wholesale (clobbered `fetchLazyColumnValue`/`getKeyInfo` tail and the
+`tf_geo_*`/`tf_h3_*` whitelist registrations were restored this way).
 
 - the cuGeo bridge **without any marshal** (buffers already columnar —
   the T3 state for temp columns),

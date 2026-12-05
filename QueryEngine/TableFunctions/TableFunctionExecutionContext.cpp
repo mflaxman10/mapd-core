@@ -217,14 +217,18 @@ ResultSetPtr TableFunctionExecutionContext::execute(
         if (ti.is_geometry() && is_packed_geoarrow_consumer(exe_unit.table_func)) {
           // G2-B: marshal flatbuffer→GeoArrow here, once per cursor column;
           // the TF-side column_to_geoarrow adopts the packed blob zero-copy.
-          auto packed_it = packed_geoarrow_cols.find(col_buf);
-          if (packed_it != packed_geoarrow_cols.end()) {
-            col_buf = packed_it->second;
-          } else {
-            const int8_t* packed = cugeo_tf_detail::pack_geoarrow_column(
-                ti, col_buf, buf_elem_count, executor->getRowSetMemoryOwner().get());
-            packed_geoarrow_cols.emplace(col_buf, packed);
-            col_buf = packed;
+          // G2-C intermediates (packed overlay outputs) arrive already
+          // packed and ride through as-is — zero marshal in both directions.
+          if (!cugeo_tf_detail::geoarrow_is_packed(col_buf)) {
+            auto packed_it = packed_geoarrow_cols.find(col_buf);
+            if (packed_it != packed_geoarrow_cols.end()) {
+              col_buf = packed_it->second;
+            } else {
+              const int8_t* packed = cugeo_tf_detail::pack_geoarrow_column(
+                  ti, col_buf, buf_elem_count, executor->getRowSetMemoryOwner().get());
+              packed_geoarrow_cols.emplace(col_buf, packed);
+              col_buf = packed;
+            }
           }
         }
         col_buf_ptrs.push_back(col_buf);
@@ -660,7 +664,13 @@ ResultSetPtr TableFunctionExecutionContext::launchCpuCode(
       // TODO: implement flatbuffer resize when output_row_count < mgr->get_nrows()
       CHECK_EQ(mgr->get_nrows(), output_row_count);
       FlatBufferManager m{src};
-      const size_t allocated_column_size = m.getBufferSize();
+      // G2-C: cuGeo TFs may emit a packed GeoArrow blob instead of a
+      // flatbuffer column (CUGEO_PACKED_OUTPUT=1) — stride by its
+      // recorded arena size.
+      const size_t allocated_column_size =
+          cugeo_tf_detail::geoarrow_is_packed(src)
+              ? static_cast<size_t>(cugeo_tf_detail::geoarrow_packed_alloc_size(src))
+              : static_cast<size_t>(m.getBufferSize());
       const size_t actual_column_size = allocated_column_size;
       src = align_to_int64(src + allocated_column_size);
       dst = align_to_int64(dst + actual_column_size);

@@ -650,6 +650,11 @@ class ResultSet {
 
   CUstream getCudaStream() const;
 
+  template <typename T>
+  void fetchLazyColumnValue(const size_t global_entry_idx,
+                            const size_t col_index,
+                            T* output_ptr) const;
+
  private:
   void advanceCursorToNextEntry(ResultSetRowIterator& iter) const;
 
@@ -954,6 +959,17 @@ class ResultSet {
 
   int64_t getDistinctBufferRefFromBufferRowwise(int8_t* rowwise_target_ptr,
                                                 const TargetInfo& target_info) const;
+
+  struct KeyInfo {
+    const int8_t* key_ptr;
+    const size_t key_width;
+    KeyInfo(const int8_t* ptr, const size_t width) : key_ptr(ptr), key_width(width) {}
+  };
+
+  KeyInfo getKeyInfo(const ResultSetStorage* storage,
+                     const int8_t* buff,
+                     const size_t col_idx,
+                     const size_t local_entry_idx) const;
 
   const std::vector<TargetInfo> targets_;
   const ExecutorDeviceType device_type_;

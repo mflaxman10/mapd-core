@@ -25,6 +25,7 @@
 #include "Geospatial/Types.h"
 #include "ParserNode.h"
 #include "QueryEngine/QueryEngine.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/CuGeoPackedColumn.h"
 #include "QueryEngine/TargetValue.h"
 #include "QueryEngine/Utils/FlatBuffer.h"
 #include "ResultSet.h"
@@ -1505,6 +1506,135 @@ bool ResultSet::isGeoColOnGpu(const size_t col_idx) const {
   return device_type_ == ExecutorDeviceType::GPU;
 }
 
+// G2-C: decode a packed GeoArrow column (the CUGEO_PACKED_OUTPUT blob) into
+// the same TargetValue shapes the flatbuffer path produces. Packed coords
+// are always float64/decompressed. Rings in packed columns are XY-closed
+// (the marshal appends the closing vertex) while flatbuffer items are open,
+// so a polygon ring whose first vertex repeats at the end loses it here.
+// Rows with validity=0 read as NULL, matching the flatbuffer item's is_null
+// flag (heavydb already collapses EMPTY to NULL at this layer).
+template <size_t NDIM,
+          typename GeospatialGeoType,
+          typename GeoTypeTargetValue,
+          typename GeoTypeTargetValuePtr>
+TargetValue PackedGeoArrowToTargetValue(
+    const int8_t* buf,
+    const int64_t index,
+    const ResultSet::GeoReturnType return_type) {
+  const auto col = cugeo_tf_detail::geoarrow_adopt(buf);
+  const bool is_null = !col.is_valid(index);
+  std::vector<double> coords;
+  std::vector<int32_t> sizes[2];
+  if (!is_null) {
+    const double* cdata = col.coords_data();
+    const auto* leaf_offs = col.offsets_data(0);
+    const bool rings_closed = col.family == cugeo_tf_detail::GeoArrowFamily::Polygon ||
+                              col.family == cugeo_tf_detail::GeoArrowFamily::MultiPolygon;
+    const auto append_leaf = [&](const int32_t leaf) {
+      const int32_t v_lo = leaf_offs[leaf];
+      const int32_t v_hi = leaf_offs[leaf + 1];
+      const size_t npts = static_cast<size_t>(v_hi - v_lo);
+      const bool closed = rings_closed && npts > 1 &&
+                          cdata[2 * v_lo] == cdata[2 * v_hi - 2] &&
+                          cdata[2 * v_lo + 1] == cdata[2 * v_hi - 1];
+      const size_t kept = closed ? npts - 1 : npts;
+      coords.insert(coords.end(), cdata + 2 * v_lo, cdata + 2 * v_lo + 2 * kept);
+      return kept;
+    };
+    if constexpr (NDIM == 1) {
+      if (col.depth == 0) {
+        // points occupy a fixed slot per row
+        coords.assign(cdata + 2 * index, cdata + 2 * index + 2);
+      } else {
+        const int32_t lo = leaf_offs[index];
+        const int32_t hi = leaf_offs[index + 1];
+        coords.assign(cdata + 2 * lo, cdata + 2 * hi);
+      }
+    } else if constexpr (NDIM == 2) {
+      const auto* top_offs = col.offsets_data(col.depth - 1);
+      for (int32_t e = top_offs[index]; e < top_offs[index + 1]; ++e) {
+        sizes[0].push_back(static_cast<int32_t>(append_leaf(e)));
+      }
+    } else if constexpr (NDIM == 3) {
+      const auto* top_offs = col.offsets_data(2);
+      const auto* mid_offs = col.offsets_data(1);
+      for (int32_t p = top_offs[index]; p < top_offs[index + 1]; ++p) {
+        sizes[1].push_back(mid_offs[p + 1] - mid_offs[p]);
+        for (int32_t r = mid_offs[p]; r < mid_offs[p + 1]; ++r) {
+          sizes[0].push_back(static_cast<int32_t>(append_leaf(r)));
+        }
+      }
+    } else {
+      UNREACHABLE();
+    }
+  }
+  switch (return_type) {
+    case ResultSet::GeoReturnType::WktString: {
+      if (is_null) {
+        return NullableString(nullptr);
+      }
+      if constexpr (NDIM == 1) {
+        GeospatialGeoType obj(coords);
+        return NullableString(obj.getWktString());
+      } else if constexpr (NDIM == 2) {
+        GeospatialGeoType obj(coords, sizes[0]);
+        return NullableString(obj.getWktString());
+      } else {
+        GeospatialGeoType obj(coords, sizes[0], sizes[1]);
+        return NullableString(obj.getWktString());
+      }
+    }
+    case ResultSet::GeoReturnType::GeoTargetValue: {
+      if (is_null) {
+        return GeoTargetValue();
+      }
+      if constexpr (NDIM == 1) {
+        return GeoTargetValue(GeoTypeTargetValue(coords));
+      } else if constexpr (NDIM == 2) {
+        return GeoTargetValue(GeoTypeTargetValue(coords, sizes[0]));
+      } else {
+        return GeoTargetValue(GeoTypeTargetValue(coords, sizes[0], sizes[1]));
+      }
+    }
+    case ResultSet::GeoReturnType::GeoTargetValuePtr:
+    case ResultSet::GeoReturnType::GeoTargetValueGpuPtr: {
+      if (is_null) {
+        return GeoTypeTargetValuePtr();
+      }
+      // VarlenDatum borrows its pointer — materialize owned copies.
+      const auto make_owned = [](const void* data, const size_t bytes) {
+        auto* copy = new int8_t[bytes];
+        std::memcpy(copy, data, bytes);
+        return std::shared_ptr<VarlenDatum>(
+            new VarlenDatum(bytes, copy, false),
+            [](VarlenDatum* p) {
+              delete[] p->pointer;
+              delete p;
+            });
+      };
+      auto coords_vd =
+          make_owned(coords.data(), coords.size() * sizeof(double));
+      if constexpr (NDIM == 1) {
+        return GeoTypeTargetValuePtr({std::move(coords_vd)});
+      } else if constexpr (NDIM == 2) {
+        auto rings_vd =
+            make_owned(sizes[0].data(), sizes[0].size() * sizeof(int32_t));
+        return GeoTypeTargetValuePtr({std::move(coords_vd), std::move(rings_vd)});
+      } else {
+        auto poly_rings_vd =
+            make_owned(sizes[1].data(), sizes[1].size() * sizeof(int32_t));
+        auto rings_vd =
+            make_owned(sizes[0].data(), sizes[0].size() * sizeof(int32_t));
+        return GeoTypeTargetValuePtr(
+            {std::move(coords_vd), std::move(rings_vd), std::move(poly_rings_vd)});
+      }
+    }
+    default:
+      UNREACHABLE();
+  }
+  return NullableString(nullptr);
+}
+
 template <size_t NDIM,
           typename GeospatialGeoType,
           typename GeoTypeTargetValue,
@@ -1513,6 +1643,15 @@ TargetValue NestedArrayToGeoTargetValue(const int8_t* buf,
                                         const int64_t index,
                                         const SQLTypeInfo& ti,
                                         const ResultSet::GeoReturnType return_type) {
+  // G2-C: packed GeoArrow intermediates decode through their columnar
+  // sections instead of flatbuffer items.
+  if (cugeo_tf_detail::geoarrow_is_packed(buf)) {
+    return PackedGeoArrowToTargetValue<NDIM,
+                                       GeospatialGeoType,
+                                       GeoTypeTargetValue,
+                                       GeoTypeTargetValuePtr>(
+        buf, index, return_type);
+  }
   FlatBufferManager m{const_cast<int8_t*>(buf)};
   const SQLTypeInfoLite* ti_lite =
       reinterpret_cast<const SQLTypeInfoLite*>(m.get_user_data_buffer());
@@ -1802,7 +1941,8 @@ TargetValue ResultSet::makeGeoTargetValue(const int8_t* geo_target_ptr,
         const auto& frag_col_buffers = getFragColBuffers();
 
         auto ptr = frag_col_buffers[col_lazy_fetch->local_col_id];
-        if (FlatBufferManager::isFlatBuffer(ptr)) {
+        if (FlatBufferManager::isFlatBuffer(ptr) ||
+            cugeo_tf_detail::geoarrow_is_packed(ptr)) {
           int64_t index = getCoordsDataPtr(geo_target_ptr);
           return NestedArrayToGeoTargetValue<1,
                                              Geospatial::GeoMultiPoint,
@@ -1848,7 +1988,8 @@ TargetValue ResultSet::makeGeoTargetValue(const int8_t* geo_target_ptr,
         const auto& frag_col_buffers = getFragColBuffers();
 
         auto ptr = frag_col_buffers[col_lazy_fetch->local_col_id];
-        if (FlatBufferManager::isFlatBuffer(ptr)) {
+        if (FlatBufferManager::isFlatBuffer(ptr) ||
+            cugeo_tf_detail::geoarrow_is_packed(ptr)) {
           int64_t index = getCoordsDataPtr(geo_target_ptr);
           return NestedArrayToGeoTargetValue<1,
                                              Geospatial::GeoLineString,
@@ -1898,7 +2039,8 @@ TargetValue ResultSet::makeGeoTargetValue(const int8_t* geo_target_ptr,
         const auto& frag_col_buffers = getFragColBuffers();
 
         auto ptr = frag_col_buffers[col_lazy_fetch->local_col_id];
-        if (FlatBufferManager::isFlatBuffer(ptr)) {
+        if (FlatBufferManager::isFlatBuffer(ptr) ||
+            cugeo_tf_detail::geoarrow_is_packed(ptr)) {
           int64_t index = getCoordsDataPtr(geo_target_ptr);
           return NestedArrayToGeoTargetValue<2,
                                              Geospatial::GeoMultiLineString,
@@ -1952,7 +2094,8 @@ TargetValue ResultSet::makeGeoTargetValue(const int8_t* geo_target_ptr,
       } else if (col_lazy_fetch && col_lazy_fetch->is_lazily_fetched) {
         const auto& frag_col_buffers = getFragColBuffers();
         auto ptr = frag_col_buffers[col_lazy_fetch->local_col_id];
-        if (FlatBufferManager::isFlatBuffer(ptr)) {
+        if (FlatBufferManager::isFlatBuffer(ptr) ||
+            cugeo_tf_detail::geoarrow_is_packed(ptr)) {
           int64_t index = getCoordsDataPtr(geo_target_ptr);
           return NestedArrayToGeoTargetValue<2,
                                              Geospatial::GeoPolygon,
@@ -2010,7 +2153,8 @@ TargetValue ResultSet::makeGeoTargetValue(const int8_t* geo_target_ptr,
       } else if (col_lazy_fetch && col_lazy_fetch->is_lazily_fetched) {
         const auto& frag_col_buffers = getFragColBuffers();
         auto ptr = frag_col_buffers[col_lazy_fetch->local_col_id];
-        if (FlatBufferManager::isFlatBuffer(ptr)) {
+        if (FlatBufferManager::isFlatBuffer(ptr) ||
+            cugeo_tf_detail::geoarrow_is_packed(ptr)) {
           int64_t index = getCoordsDataPtr(geo_target_ptr);
           return NestedArrayToGeoTargetValue<3,
                                              Geospatial::GeoMultiPolygon,
@@ -2616,3 +2760,106 @@ bool ResultSet::isNull(const SQLTypeInfo& ti,
   CHECK(val.isNull());
   return true;
 }
+
+namespace {
+
+template <typename T>
+inline T convert_value(int64_t ival) {
+  if constexpr (std::is_same_v<T, float>) {
+    double temp_double;
+    std::memcpy(&temp_double, &ival, sizeof(double));
+    return static_cast<float>(temp_double);
+  } else if constexpr (std::is_same_v<T, double>) {
+    double temp_double;
+    std::memcpy(&temp_double, &ival, sizeof(double));
+    return temp_double;
+  } else if constexpr (std::is_same_v<T, bool>) {
+    return ival != 0;
+  } else {
+    return static_cast<T>(ival);
+  }
+}
+
+}  // anonymous namespace
+
+ResultSet::KeyInfo ResultSet::getKeyInfo(const ResultSetStorage* storage,
+                                         const int8_t* buff,
+                                         const size_t col_idx,
+                                         const size_t local_entry_idx) const {
+  const auto& query_mem_desc = storage->query_mem_desc_;
+  if (query_mem_desc.targetGroupbyIndicesSize() == 0 ||
+      query_mem_desc.getTargetGroupbyIndex(col_idx) < 0) {
+    const auto crt_col_ptr = get_cols_ptr(buff, query_mem_desc);
+    const auto col_ptr = col_idx == size_t(0) ? crt_col_ptr
+                                              : advance_to_next_columnar_target_buff(
+                                                    crt_col_ptr, query_mem_desc, col_idx);
+    const auto key_width = query_mem_desc.getPaddedSlotWidthBytes(col_idx);
+    const auto key_ptr = columnar_elem_ptr(local_entry_idx, col_ptr, key_width);
+    return KeyInfo{key_ptr, static_cast<size_t>(key_width)};
+  } else {
+    const auto key_width = query_mem_desc.getEffectiveKeyWidth();
+    const auto key_idx = query_mem_desc.getTargetGroupbyIndex(col_idx);
+    const auto key_col_ptr = buff + key_idx * query_mem_desc.getEntryCount() * key_width;
+    const auto key_ptr = columnar_elem_ptr(local_entry_idx, key_col_ptr, key_width);
+    return KeyInfo{key_ptr, static_cast<size_t>(key_width)};
+  }
+}
+
+
+template <typename T>
+void ResultSet::fetchLazyColumnValue(const size_t global_entry_idx,
+                                     const size_t col_idx,
+                                     T* output_ptr) const {
+  // Assumptions made in this function, originally we had CHECKs but removed them for
+  // performance
+  // 1. Global_entry_idx < entryCount()
+  // 2. col_idx < lazy_fetch_info.size()
+  // 3. The column is lazily fetched, i.e. col_lazy_fetch.is_lazily_fetched()
+  // 4. The column is not stored in flat buffer storage, i.e.
+  // !col_lazy_fetch.type.usesFlatBuffer() To use flat buffer storage, use slower getRowAt
+  // path
+  // 5. Columnar output, i.e. query_mem_desc_.didOutputColumnar()
+
+  const auto& col_lazy_fetch = lazy_fetch_info_[col_idx];
+
+  const auto storage_lookup_result = findStorage(global_entry_idx);
+  const auto storage = storage_lookup_result.storage_ptr;
+  const auto local_entry_idx = storage_lookup_result.fixedup_entry_idx;
+
+  const auto buff = storage->buff_;
+  CHECK(buff);
+
+  const auto key_info = getKeyInfo(storage, buff, col_idx, local_entry_idx);
+
+  auto ival = read_int_from_buff(key_info.key_ptr, key_info.key_width);
+  CHECK_GE(ival, 0);
+  const auto storage_idx = getStorageIndex(global_entry_idx);
+  CHECK_LT(storage_idx.first, col_buffers_.size());
+  const auto& frag_col_buffers = getColumnFrag(storage_idx.first, col_idx, ival);
+  ival = result_set::lazy_decode(
+      col_lazy_fetch, frag_col_buffers[col_lazy_fetch.local_col_id], ival);
+
+  *output_ptr = convert_value<T>(ival);
+}
+
+template void ResultSet::fetchLazyColumnValue<bool>(const size_t,
+                                                    const size_t,
+                                                    bool*) const;
+template void ResultSet::fetchLazyColumnValue<int8_t>(const size_t,
+                                                      const size_t,
+                                                      int8_t*) const;
+template void ResultSet::fetchLazyColumnValue<int16_t>(const size_t,
+                                                       const size_t,
+                                                       int16_t*) const;
+template void ResultSet::fetchLazyColumnValue<int32_t>(const size_t,
+                                                       const size_t,
+                                                       int32_t*) const;
+template void ResultSet::fetchLazyColumnValue<int64_t>(const size_t,
+                                                       const size_t,
+                                                       int64_t*) const;
+template void ResultSet::fetchLazyColumnValue<float>(const size_t,
+                                                     const size_t,
+                                                     float*) const;
+template void ResultSet::fetchLazyColumnValue<double>(const size_t,
+                                                      const size_t,
+                                                      double*) const;

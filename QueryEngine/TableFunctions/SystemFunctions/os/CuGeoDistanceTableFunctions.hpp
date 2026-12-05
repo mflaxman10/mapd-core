@@ -311,6 +311,11 @@ int32_t evaluate_overlay(
 
 template <typename T>
 WkbColumn column_to_wkb(const Column<T>& column) {
+  if (geoarrow_is_packed(column.flatbuffer_)) {
+    throw std::runtime_error(
+        "cuGeo WKB input path cannot read a packed GeoArrow column "
+        "(CUGEO_PACKED_OUTPUT produces GeoArrow-only intermediates)");
+  }
   WkbColumn result;
   const int64_t rows = column.size();
   result.offsets.reserve(static_cast<size_t>(rows) + 1);
@@ -837,12 +842,69 @@ int32_t cugeo_overlay_tf(TableFunctionManager& mgr,
     // sizing rows — geom is output column index 1 (row_id, geom,
     // dropped_parts).
     int64_t total_points = 0;
+    int64_t npolys_total = 0;
+    int64_t nrings_total = 0;
     for (const auto& row : polygons) {
+      npolys_total += static_cast<int64_t>(row.size());
       for (const auto& poly : row) {
+        nrings_total += static_cast<int64_t>(poly.size());
         for (const auto& ring : poly) {
           total_points += static_cast<int64_t>(ring.size() / 2);
         }
       }
+    }
+    if (cugeo_tf_detail::geoarrow_packed_output_enabled()) {
+      // G2-C: emit the packed GeoArrow blob straight into the output
+      // arena — chained cuGeo consumers adopt it zero-copy and no
+      // flatbuffer items are ever written. The arena is flatbuffer-sized
+      // by contract, so pad the declared value count to cover the packed
+      // header + offsets + bitmaps as well as the coords.
+      mgr.set_output_item_values_total_number(
+          1, total_points + npolys_total + nrings_total + rows + 16);
+      mgr.set_output_row_size(rows);
+      auto* parts_bytes = reinterpret_cast<int8_t*>(dropped_parts.getPtr());
+      cugeo_tf_detail::GeoArrowColumn packed_col;
+      packed_col.family = cugeo_tf_detail::GeoArrowFamily::MultiPolygon;
+      packed_col.depth = 3;
+      packed_col.rows = rows;
+      packed_col.coords.reserve(2 * (total_points + npolys_total));
+      packed_col.level_offsets[0].reserve(nrings_total + 1);
+      packed_col.level_offsets[0].push_back(0);
+      packed_col.level_offsets[1].reserve(npolys_total + 1);
+      packed_col.level_offsets[1].push_back(0);
+      packed_col.level_offsets[2].reserve(rows + 1);
+      packed_col.level_offsets[2].push_back(0);
+      const size_t bitmap_bytes = static_cast<size_t>((rows + 7) / 8);
+      packed_col.validity.assign(bitmap_bytes, 0);
+      packed_col.empties.assign(bitmap_bytes, 0);
+      for (int64_t i = 0; i < rows; ++i) {
+        row_id[i] = i;
+        parts_bytes[i] = parts[static_cast<size_t>(i)] ? 1 : 0;
+        if (valid[static_cast<size_t>(i)] &&
+            !cugeo_tf_detail::cursor_geo_is_null(left_geo, i) &&
+            !cugeo_tf_detail::cursor_geo_is_null(right_geo, i) &&
+            !cugeo_tf_detail::bitmap_bit(left_empties, i) &&
+            !cugeo_tf_detail::bitmap_bit(right_empties, i)) {
+          if (polygons[static_cast<size_t>(i)].empty()) {
+            packed_col.empties[static_cast<size_t>(i) / 8] |=
+                static_cast<uint8_t>(1u << (i % 8));
+            cugeo_tf_detail::geoarrow_null(packed_col);
+          } else {
+            packed_col.validity[static_cast<size_t>(i) / 8] |=
+                static_cast<uint8_t>(1u << (i % 8));
+            cugeo_tf_detail::geoarrow_row(packed_col, polygons[static_cast<size_t>(i)]);
+          }
+        } else {
+          cugeo_tf_detail::geoarrow_null(packed_col);
+        }
+      }
+      const size_t payload = cugeo_tf_detail::geoarrow_packed_size(packed_col);
+      const int64_t arena = FlatBufferManager::getBufferSize(geom.flatbuffer_);
+      if (arena < static_cast<int64_t>(payload)) {
+        return mgr.ERROR_MESSAGE("cuGeo packed output: arena smaller than payload");
+      }
+      cugeo_tf_detail::geoarrow_pack(packed_col, geom.flatbuffer_, arena);
+      return rows;
     }
     mgr.set_output_item_values_total_number(1, total_points);
     mgr.set_output_row_size(rows);

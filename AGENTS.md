@@ -1154,6 +1154,11 @@ instance — a config artifact, not a code change.
     Upstream widening tracked as cugeo tracker issue #1 (tier 1 =
     Point/LineString, in progress on branch agent/1-widen-relate-admission);
     the boundary-epsilon snapping defect is cugeo tracker issue #2.
+  - DE-9IM boolean masks (T=14, *=15, bits F=1,0=2,1=4,2=8): crosses is
+    operand-ORDER-dependent — T*T****** for lower→higher dim left, T**T*****
+    for higher→lower. Equals and overlaps masks are symmetric. Dispatch on
+    the left family (`relate_crosses_mask<TL>()`); when the domain widens
+    to lines it must read BOTH row families.
   - RELATE implementation traps: WKB/GeoArrow decode produces deferred
     storage — relate needs `cugeo_geometry_cuda_geometry_derive_device`
     with `DERIVE_INTERSECTS_OPERAND=5` first (status 5 "relation requires

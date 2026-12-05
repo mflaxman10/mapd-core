@@ -106,3 +106,23 @@ value (PostGIS's per-edge answer), flips divergence → match. Cross-checks:
 (5,5)→(5,4) meridional = 110581.14 (both engines), edge distances
 right/left 110898.66, top 110684.84 — PostGIS's ring answer matches its
 side-edge answers, not the minimum.
+
+## Third full run (install-cugeo-v9, 2026-12-05): 498/624 green
+
+`st_crosses`/`st_overlaps` shipped over the admitted relate domain and
+`st_equals` widened from P/P to the full domain — correct PostGIS answers
+(crosses/overlaps are defined-FALSE on Point/Point and Point/polygonal;
+equals(poly,pt) FALSE). Fixes ~95 signature-refusal gaps.
+
+- **Crosses masks are operand-order-dependent**: `T*T******` for
+  lower→higher dimension, `T**T*****` for higher→lower — a `poly,pt`
+  instantiation passed the wrong mask as TRUE for inside points (caught by
+  the suite on first run). `relate_crosses_mask<TL>()` dispatches on the
+  left family. Equals and overlaps masks are symmetric — safe.
+- `hole.in_hole.geog_distance` reclassified a REFERENCE DEFECT: PostGIS's
+  circ-tree geography distance to a closed ring overshoots (110898 vs its
+  own 110513 per-edge answer); cuGeo returns the true minimum. Expected
+  updated to the exact value.
+- Remaining 23 divergences = the boundary-epsilon snapping class only
+  (cugeo issue #2). Remaining 103 capability-gaps: Line/poly-poly/
+  MultiPoint relate-domain pairs (Phase B) + honest deg.* refusals.

@@ -65,6 +65,12 @@ constexpr uint32_t kCugeoOpCovers = 4;
 constexpr uint32_t kCugeoOpCoveredBy = 5;
 constexpr uint32_t kCugeoOpTouches = 7;
 
+// cugeo_geometry_cuda_geometry_overlay operation codes (geometry_operations.h).
+constexpr uint32_t kCugeoOverlayIntersection = 1;
+constexpr uint32_t kCugeoOverlayDifference = 2;
+constexpr uint32_t kCugeoOverlayUnion = 3;
+constexpr uint32_t kCugeoOverlaySymDifference = 4;
+
 int32_t evaluate_region_pairs(const WkbColumn& left,
                               const WkbColumn& right,
                               uint32_t operation,
@@ -78,13 +84,25 @@ int32_t evaluate_region_pairs(const WkbColumn& left,
 // (see CUGEO_RELATE_MEGAPLAN.md). PostGIS equals mask T*F**FFF*.
 constexpr std::array<uint8_t, 9> kCugeoRelateEquals{
     14, 15, 1, 15, 15, 1, 1, 1, 15};
-// Crosses T*T****** and overlaps T*T***T**. On the admitted domain every
-// pair evaluates FALSE — crossings and overlaps need a line or same-dim
-// non-point pair — which is the correct PostGIS answer for these families.
-// Masks are per-dimension: when the relate domain admits lines and
-// polygonal/polygonal pairs, mask selection must read both row families.
-constexpr std::array<uint8_t, 9> kCugeoRelateCrosses{
+// Crosses masks are operand-order-dependent (PostGIS: T*T****** when the
+// left operand is the lower dimension, T**T***** when it is the higher).
+// On the admitted domain every pair evaluates FALSE — crossings need a
+// line — which is the correct PostGIS answer for these families. When the
+// relate domain admits lines and polygonal/polygonal pairs, mask selection
+// must read both row families, not just the operand order.
+constexpr std::array<uint8_t, 9> kCugeoRelateCrossesLowHigh{
     14, 15, 14, 15, 15, 15, 15, 15, 15};
+constexpr std::array<uint8_t, 9> kCugeoRelateCrossesHighLow{
+    14, 15, 15, 14, 15, 15, 15, 15, 15};
+template <typename TL>
+constexpr const std::array<uint8_t, 9>& relate_crosses_mask() {
+  if constexpr (std::is_same_v<TL, GeoPoint>) {
+    return kCugeoRelateCrossesLowHigh;
+  }
+  return kCugeoRelateCrossesHighLow;
+}
+// Overlaps T*T***T** — symmetric under operand swap, always FALSE on the
+// admitted domain (overlaps needs equal nonzero dimensions).
 constexpr std::array<uint8_t, 9> kCugeoRelateOverlaps{
     14, 15, 14, 15, 15, 15, 14, 15, 15};
 
@@ -104,6 +122,19 @@ int32_t evaluate_relate_cells(const WkbColumn& left,
                               std::vector<uint8_t>& cells,
                               std::vector<uint8_t>& valid,
                               std::string& error);
+
+// Per-row MultiPolygon results: polygons[row][poly][ring][interleaved xy].
+// valid[row] is 0 for NULL results (NULL operand or SDK-invalid row);
+// dropped_parts[row] is 1 when the true result also had lines or points
+// (only the polygonal part is emitted).
+int32_t evaluate_overlay(
+    const WkbColumn& left,
+    const WkbColumn& right,
+    uint32_t operation,
+    std::vector<std::vector<std::vector<std::vector<double>>>>& polygons,
+    std::vector<uint8_t>& valid,
+    std::vector<uint8_t>& dropped_parts,
+    std::string& error);
 
 inline void append_u8(std::vector<uint8_t>& out, const uint8_t value) {
   out.push_back(value);
@@ -526,6 +557,15 @@ int32_t evaluate_relate_cells(const GeoArrowColumn& left,
                               std::vector<uint8_t>& valid,
                               std::string& error);
 
+int32_t evaluate_overlay(
+    const GeoArrowColumn& left,
+    const GeoArrowColumn& right,
+    uint32_t operation,
+    std::vector<std::vector<std::vector<std::vector<double>>>>& polygons,
+    std::vector<uint8_t>& valid,
+    std::vector<uint8_t>& dropped_parts,
+    std::string& error);
+
 template <typename T>
 WkbColumn column_to_wkb(const Column<T>& column) {
   WkbColumn result;
@@ -661,6 +701,30 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   Column<int64_t> row_id, Column<TextEncodingNone> relate,
   TL=[GeoPolygon, GeoMultiPolygon],
   TR=[GeoPoint]
+
+  UDTF: tf_cugeo_st_intersection__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<GeoMultiPolygon> geom, Column<bool> dropped_parts,
+  TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPolygon, GeoMultiPolygon]
+
+  UDTF: tf_cugeo_st_difference__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<GeoMultiPolygon> geom, Column<bool> dropped_parts,
+  TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPolygon, GeoMultiPolygon]
+
+  UDTF: tf_cugeo_st_union__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<GeoMultiPolygon> geom, Column<bool> dropped_parts,
+  TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPolygon, GeoMultiPolygon]
+
+  UDTF: tf_cugeo_st_symdifference__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<GeoMultiPolygon> geom, Column<bool> dropped_parts,
+  TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoPolygon, GeoMultiPolygon]
 */
 // clang-format on
 
@@ -948,13 +1012,99 @@ CUGEO_RELATE_MASK_TF(tf_cugeo_st_equals__cpu_template,
                      cugeo_tf_detail::kCugeoRelateEquals, "cuGeo equals",
                      result)
 CUGEO_RELATE_MASK_TF(tf_cugeo_st_crosses__cpu_template,
-                     cugeo_tf_detail::kCugeoRelateCrosses, "cuGeo crosses",
-                     result)
+                     cugeo_tf_detail::relate_crosses_mask<TL>(),
+                     "cuGeo crosses", result)
 CUGEO_RELATE_MASK_TF(tf_cugeo_st_overlaps__cpu_template,
                      cugeo_tf_detail::kCugeoRelateOverlaps, "cuGeo overlaps",
                      result)
 
 #undef CUGEO_RELATE_MASK_TF
+
+// Shared body for the overlay TFs (G3): SDK overlay → GeoArrow export →
+// Column<GeoMultiPolygon>. Every result row is written as a MultiPolygon;
+// rows whose true result also has lines or points emit the polygonal part
+// and set dropped_parts. EMPTY results (e.g. disjoint intersection) decode
+// as zero-part multipolygons; NULL results (NULL operand / invalid row)
+// come out NULL.
+template <typename TL, typename TR>
+int32_t cugeo_overlay_tf(TableFunctionManager& mgr,
+                         const Column<TL>& left_geo,
+                         const Column<TR>& right_geo,
+                         const uint32_t operation,
+                         const char* op_name,
+                         Column<int64_t>& row_id,
+                         Column<GeoMultiPolygon>& geom,
+                         Column<bool>& dropped_parts) {
+  if (left_geo.size() != right_geo.size()) {
+    return mgr.ERROR_MESSAGE(std::string("cuGeo ") + op_name +
+                             " inputs have different row counts");
+  }
+  try {
+    std::vector<std::vector<std::vector<std::vector<double>>>> polygons;
+    std::vector<uint8_t> valid;
+    std::vector<uint8_t> parts;
+    std::vector<uint8_t> left_empties;
+    std::vector<uint8_t> right_empties;
+    std::string error;
+    int32_t status;
+    if (cugeo_tf_detail::input_format_is_wkb()) {
+      const auto left = cugeo_tf_detail::column_to_wkb(left_geo);
+      const auto right = cugeo_tf_detail::column_to_wkb(right_geo);
+      left_empties = left.empties;
+      right_empties = right.empties;
+      status = cugeo_tf_detail::evaluate_overlay(
+          left, right, operation, polygons, valid, parts, error);
+    } else {
+      const auto left = cugeo_tf_detail::column_to_geoarrow(left_geo);
+      const auto right = cugeo_tf_detail::column_to_geoarrow(right_geo);
+      left_empties = left.empties;
+      right_empties = right.empties;
+      status = cugeo_tf_detail::evaluate_overlay(
+          left, right, operation, polygons, valid, parts, error);
+    }
+    if (status != 0) {
+      return mgr.ERROR_MESSAGE(error);
+    }
+    const auto rows = left_geo.size();
+    mgr.set_output_row_size(rows);
+    auto* parts_bytes = reinterpret_cast<int8_t*>(dropped_parts.getPtr());
+    for (int64_t i = 0; i < rows; ++i) {
+      row_id[i] = i;
+      parts_bytes[i] = parts[static_cast<size_t>(i)] ? 1 : 0;
+      if (valid[static_cast<size_t>(i)] && !left_geo.isNull(i) &&
+          !right_geo.isNull(i) &&
+          !cugeo_tf_detail::bitmap_bit(left_empties, i) &&
+          !cugeo_tf_detail::bitmap_bit(right_empties, i)) {
+        const auto from_status = geom[i].fromCoords(polygons[static_cast<size_t>(i)]);
+        if (from_status != FlatBufferManager::Status::Success) {
+          geom.setNull(i);
+        }
+      } else {
+        geom.setNull(i);
+      }
+    }
+    return rows;
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(std::string("cuGeo ") + op_name +
+                             " bridge: " + e.what());
+  } catch (...) {
+    return mgr.ERROR_MESSAGE(std::string("cuGeo ") + op_name +
+                             " bridge: unknown exception");
+  }
+}
+
+#define CUGEO_OVERLAY_TF(func_name, operation, op_name)                          template <typename TL, typename TR>                                          TEMPLATE_NOINLINE int32_t func_name(TableFunctionManager& mgr,                                                   const Column<TL>& left_geo,                                                  const Column<TR>& right_geo,                                                 Column<int64_t>& row_id,                                                     Column<GeoMultiPolygon>& geom,                                               Column<bool>& dropped_parts) {             return cugeo_overlay_tf(                                                         mgr, left_geo, right_geo, operation, op_name, row_id, geom,                  dropped_parts);                                                        }
+
+CUGEO_OVERLAY_TF(tf_cugeo_st_intersection__cpu_template,
+                 cugeo_tf_detail::kCugeoOverlayIntersection, "intersection")
+CUGEO_OVERLAY_TF(tf_cugeo_st_difference__cpu_template,
+                 cugeo_tf_detail::kCugeoOverlayDifference, "difference")
+CUGEO_OVERLAY_TF(tf_cugeo_st_union__cpu_template,
+                 cugeo_tf_detail::kCugeoOverlayUnion, "union")
+CUGEO_OVERLAY_TF(tf_cugeo_st_symdifference__cpu_template,
+                 cugeo_tf_detail::kCugeoOverlaySymDifference, "symdifference")
+
+#undef CUGEO_OVERLAY_TF
 
 // st_relate via matrix-mode relate: one 9-char row-major DE-9IM per pair,
 // NULL for masked rows. Instantiated only for the SDK relate domain

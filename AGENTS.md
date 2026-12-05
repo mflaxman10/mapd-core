@@ -1385,6 +1385,27 @@ Failure chain and traps, in order:
   daemonized heavydb is legitimately ppid 1 — orphan detection keys on java-ness
   plus absence of the live heavydb, not ppid.
 
+## Accessibility CPU backend (7474) — restart doctrine (2026-12-05)
+
+The nanfix/GeoParquet CPU instance (thrift 7474 / http 7478 / calcite 7479,
+data `/data/heavyai/accessibility-data`, install-nanfix build 862ff36dfe-cpu)
+died silently — no fatal in its log, memory pressure the unproven suspect.
+Canonical restart: **`/data/heavyai/run-accessibility-cpu.sh`**. Traps:
+- `--allowed-export-paths` requires JSON-list syntax `["/data/heavyai"]` —
+  a bare path fails startup with "malformed" before any listener comes up.
+- CPU binary needs NO vulkan/nvidia env (that's render-only).
+- Same orphaned-calcite restart trap as the render instance.
+- Dasymetric service (7577) depends on this instance, not the render one.
+
+## Dasymetric cache is NOT free space (2026-12-05, learned by breaking the service)
+
+`/data/heavyai/dasymetric-v2/cache/` holds the WorldCover-masked GHS-POP grids
+(`masked_pop_{region}.{npy,json}`) the live service reads per request. Deleting
+it breaks all compute requests with FileNotFoundError. Regeneration path:
+`prepare_inputs.py rw de ca` (~minutes for rw/de, tens of minutes for ca
+worldcover). The re-downloadable bulk was the GEM calibration tiles, which are
+only needed for recalibration — but the directory as a whole is load-bearing.
+
 ## Terrain flow routing — operational facts (spike-validated 2026-12-05)
 
 - **whitebox CPU flow routing is fast enough — do not build GPU kernels.**

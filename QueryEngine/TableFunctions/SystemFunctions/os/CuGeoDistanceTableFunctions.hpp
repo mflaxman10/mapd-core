@@ -97,7 +97,7 @@ constexpr std::array<uint8_t, 9> kCugeoRelateCrossesLowHigh{
     14, 15, 14, 15, 15, 15, 15, 15, 15};
 constexpr std::array<uint8_t, 9> kCugeoRelateCrossesHighLow{
     14, 15, 15, 14, 15, 15, 15, 15, 15};
-constexpr std::array<uint8_t, 9> kCugeoRelateCrossesNever{
+constexpr std::array<uint8_t, 9> kCugeoRelateNever{
     1, 1, 1, 1, 1, 1, 1, 1, 1};
 template <typename TL, typename TR>
 constexpr const std::array<uint8_t, 9>& relate_crosses_mask() {
@@ -113,12 +113,29 @@ constexpr const std::array<uint8_t, 9>& relate_crosses_mask() {
   if constexpr (std::is_same_v<TR, GeoLineString>) {
     return kCugeoRelateCrossesHighLow;
   }
-  return kCugeoRelateCrossesNever;
+  return kCugeoRelateNever;
 }
-// Overlaps T*T***T** — symmetric under operand swap, always FALSE on the
-// admitted domain (overlaps needs equal nonzero dimensions).
+// Overlaps T*T***T** — symmetric under operand swap. PostGIS overlaps
+// requires equal dimensions, so a mixed-dimension pair takes the never
+// mask: without it a crossing line x area matrix (1F20F1102) matches the
+// raw pattern and wrongly reports TRUE.
 constexpr std::array<uint8_t, 9> kCugeoRelateOverlaps{
     14, 15, 14, 15, 15, 15, 14, 15, 15};
+template <typename TL, typename TR>
+constexpr const std::array<uint8_t, 9>& relate_overlaps_mask() {
+  if constexpr (std::is_same_v<TL, GeoPoint> ||
+                std::is_same_v<TL, GeoLineString>) {
+    if constexpr (std::is_same_v<TR, TL>) {
+      return kCugeoRelateOverlaps;
+    }
+    return kCugeoRelateNever;
+  }
+  if constexpr (std::is_same_v<TR, GeoPolygon> ||
+                std::is_same_v<TR, GeoMultiPolygon>) {
+    return kCugeoRelateOverlaps;
+  }
+  return kCugeoRelateNever;
+}
 
 // Boolean-mode relate: booleans[i] set when the pair's matrix matches the
 // per-cell admit-sets; valid[i]==0 marks suppressed pairs (missing/NULL rows).
@@ -843,8 +860,8 @@ CUGEO_RELATE_MASK_TF(tf_cugeo_st_crosses__cpu_template,
                      (cugeo_tf_detail::relate_crosses_mask<TL, TR>()),
                      "cuGeo crosses", result)
 CUGEO_RELATE_MASK_TF(tf_cugeo_st_overlaps__cpu_template,
-                     cugeo_tf_detail::kCugeoRelateOverlaps, "cuGeo overlaps",
-                     result)
+                     (cugeo_tf_detail::relate_overlaps_mask<TL, TR>()),
+                     "cuGeo overlaps", result)
 
 #undef CUGEO_RELATE_MASK_TF
 
@@ -914,9 +931,9 @@ int32_t cugeo_overlay_tf(TableFunctionManager& mgr,
       // arena — chained cuGeo consumers adopt it zero-copy and no
       // flatbuffer items are ever written. The arena is flatbuffer-sized
       // by contract, so pad the declared value count to cover the packed
-      // header + offsets + bitmaps as well as the coords.
+      // header + offsets + bitmaps + counts sections as well as the coords.
       mgr.set_output_item_values_total_number(
-          1, total_points + npolys_total + nrings_total + rows + 16);
+          1, total_points + 2 * npolys_total + 2 * nrings_total + rows + 16);
       mgr.set_output_row_size(rows);
       auto* parts_bytes = reinterpret_cast<int8_t*>(dropped_parts.getPtr());
       cugeo_tf_detail::GeoArrowColumn packed_col;

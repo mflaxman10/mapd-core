@@ -26,6 +26,8 @@
 #include <future>
 #include <thread>
 
+#include <boost/numeric/conversion/cast.hpp>
+
 template <typename T>
 T get_fixed_array_null_value() {
   if (std::is_floating_point<T>::value) {

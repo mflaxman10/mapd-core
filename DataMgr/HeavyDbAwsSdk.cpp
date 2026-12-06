@@ -20,6 +20,8 @@
 #include <arrow/status.h>
 #include <boost/filesystem.hpp>
 
+#include <list>
+
 #ifdef ARROW_HAS_PRIVATE_AWS_SDK
 #include <aws/core/Aws.h>
 #endif

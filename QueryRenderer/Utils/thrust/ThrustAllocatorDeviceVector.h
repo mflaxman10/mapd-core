@@ -15,7 +15,7 @@ template <typename T, typename... Targs>
 auto make_device_vector_from_context(DataMgrThrustContext& context, Targs&&... Fargs) {
   using DeviceAllocator = Data_Namespace::TypedThrustAllocator<T>;
   return ::thrust::device_vector<T, DeviceAllocator>(std::forward<Targs>(Fargs)...,
-                                                     DeviceAllocator(context.allocator));
+                                                     DeviceAllocator(context.getAllocator()));
 }
 
 }  // namespace QueryRenderer

@@ -44,13 +44,13 @@ struct MissingEval {
       auto zip_end = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->end(), state.key_col->end()));
       val = ::thrust::count_if(
-          execution_context.device_policy,
+          execution_context.getDevicePolicy(),
           zip_begin,
           zip_end,
           is_key_null(state.interop_buffer_info.invalid_key, null_val));
     } else {
       val = ::thrust::count_if(
-          execution_context.device_policy, col->begin(), col->end(), is_null(null_val));
+          execution_context.getDevicePolicy(), col->begin(), col->end(), is_null(null_val));
     }
     return {std::make_shared<AnyDataType>(QueryDataType::UINT, val)};
   }

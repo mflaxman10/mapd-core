@@ -82,7 +82,7 @@ struct DistinctHistogramEval {
     uint32_t num_items = 0;
     if (state.key_col) {
       num_items =
-          ::thrust::count_if(execution_context.device_policy,
+          ::thrust::count_if(execution_context.getDevicePolicy(),
                              state.key_col->begin(),
                              state.key_col->end(),
                              detail::is_valid(state.interop_buffer_info.invalid_key));
@@ -118,23 +118,23 @@ struct DistinctHistogramEval {
         state.input_info.attr_name,
         state.input_info.buffer_layout);
     if (state.key_col) {
-      ::thrust::copy_if(execution_context.device_policy,
+      ::thrust::copy_if(execution_context.getDevicePolicy(),
                         col->begin(),
                         col->end(),
                         state.key_col->begin(),
                         distinct_vec.begin(),
                         detail::is_valid(state.interop_buffer_info.invalid_key));
     } else {
-      ::thrust::copy(execution_context.device_policy,
+      ::thrust::copy(execution_context.getDevicePolicy(),
                      col->begin(),
                      col->end(),
                      distinct_vec.begin());
     }
 
     ::thrust::sort(
-        execution_context.device_policy, distinct_vec.begin(), distinct_vec.end());
+        execution_context.getDevicePolicy(), distinct_vec.begin(), distinct_vec.end());
 
-    auto const num_results = ::thrust::inner_product(execution_context.device_policy,
+    auto const num_results = ::thrust::inner_product(execution_context.getDevicePolicy(),
                                                      distinct_vec.begin(),
                                                      distinct_vec.end() - 1,
                                                      distinct_vec.begin() + 1,
@@ -147,7 +147,7 @@ struct DistinctHistogramEval {
     auto result_vec = make_device_vector_from_context<T>(execution_context, num_results);
     auto result_cnt_vec =
         make_device_vector_from_context<uint32_t>(execution_context, num_results);
-    auto new_ends = ::thrust::reduce_by_key(execution_context.device_policy,
+    auto new_ends = ::thrust::reduce_by_key(execution_context.getDevicePolicy(),
                                             distinct_vec.begin(),
                                             distinct_vec.end(),
                                             ::thrust::make_constant_iterator(1),
@@ -186,7 +186,7 @@ struct DistinctHistogramEval {
       //
       // after inclusive_scan:
       // result_cnt_vec = [ 3, 5, 7, 8, 9, 10, 12]
-      ::thrust::inclusive_scan(execution_context.device_policy,
+      ::thrust::inclusive_scan(execution_context.getDevicePolicy(),
                                result_cnt_vec.begin(),
                                result_cnt_vec.end(),
                                result_cnt_vec.begin());
@@ -206,7 +206,7 @@ struct DistinctHistogramEval {
       // Example 2:
       // bin_indices = [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ]
       ::thrust::sequence(
-          execution_context.device_policy, bin_indices.begin(), bin_indices.end());
+          execution_context.getDevicePolicy(), bin_indices.begin(), bin_indices.end());
 
       // Example 1:
       // quantile_diff = 12 - 1 / 2 = 5.5
@@ -215,7 +215,7 @@ struct DistinctHistogramEval {
       // Example 2:
       // quantile_diff = 12 - 1 / 10 = 1.1
       // bin_indices = [ 1, 2, 3, 4, 5, 7, 8, 9, 10, 11 ]
-      ::thrust::transform(execution_context.device_policy,
+      ::thrust::transform(execution_context.getDevicePolicy(),
                           bin_indices.begin(),
                           bin_indices.end(),
                           bin_indices.begin(),
@@ -226,7 +226,7 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // input_indices = [ 0, 0, 1, 1, 2, 3, 4, 5, 6, 6]
-      ::thrust::upper_bound(execution_context.device_policy,
+      ::thrust::upper_bound(execution_context.getDevicePolicy(),
                             result_cnt_vec.begin(),
                             result_cnt_vec.end(),
                             bin_indices.begin(),
@@ -243,7 +243,7 @@ struct DistinctHistogramEval {
       // Example 2:
       // bin_indices = [ 2, 4, 5, 7, 8, 9, 11]
       // input_indices = [ 0, 1, 2, 3, 4, 5, 6]
-      auto new_ends = ::thrust::unique_by_key(execution_context.device_policy,
+      auto new_ends = ::thrust::unique_by_key(execution_context.getDevicePolicy(),
                                               input_indices.rbegin(),
                                               input_indices.rend(),
                                               bin_indices.rbegin());
@@ -267,7 +267,7 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // reduced_vals = [ 1, 3, 5, 6, 7, 8, 10 ]
-      ::thrust::gather(execution_context.device_policy,
+      ::thrust::gather(execution_context.getDevicePolicy(),
                        lstart,
                        lend,
                        result_vec.begin(),
@@ -281,7 +281,7 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // bin_indices = [3, 5, 6, 8, 9, 10, 11]
-      ::thrust::transform(execution_context.device_policy,
+      ::thrust::transform(execution_context.getDevicePolicy(),
                           qstart,
                           qend,
                           qstart,
@@ -294,7 +294,7 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // input_indices = [ 0, 1, 2, 3, 4, 5, 6 ]
-      ::thrust::lower_bound(execution_context.device_policy,
+      ::thrust::lower_bound(execution_context.getDevicePolicy(),
                             result_cnt_vec.begin(),
                             result_cnt_vec.end(),
                             qstart,
@@ -307,7 +307,7 @@ struct DistinctHistogramEval {
       //
       // Example 2
       // reduce_cnts = [ 3, 5, 7, 8, 9, 10, 12]
-      ::thrust::gather(execution_context.device_policy,
+      ::thrust::gather(execution_context.getDevicePolicy(),
                        lstart,
                        lend,
                        result_cnt_vec.begin(),
@@ -315,7 +315,7 @@ struct DistinctHistogramEval {
 
       // Because of the initial histogram, again we can have duplicates here, so we need
       // to clear those out. This should be ok for approximates
-      auto reduced_new_ends = ::thrust::unique_by_key(execution_context.device_policy,
+      auto reduced_new_ends = ::thrust::unique_by_key(execution_context.getDevicePolicy(),
                                                       reduced_cnts.begin(),
                                                       reduced_cnts.end(),
                                                       reduced_vals.begin());
@@ -332,7 +332,7 @@ struct DistinctHistogramEval {
       // Example 2:
       // reduced_cnts = [3, 2, 2, 1, 1, 1, 2]
       ::thrust::adjacent_difference(
-          execution_context.device_policy, red_cnts_start, red_cnts_end, red_cnts_start);
+          execution_context.getDevicePolicy(), red_cnts_start, red_cnts_end, red_cnts_start);
 
       // So in the end
       // Example 1:

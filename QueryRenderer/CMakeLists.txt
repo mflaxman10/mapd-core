@@ -233,7 +233,8 @@ list(APPEND QUERY_RENDERER_SOURCES
   Utils/TimeUtils.cpp
   Utils/TypeUtils.cpp
   Utils/NumericUtils.cpp
-  Utils/AnalyzerUtils.cpp)
+  Utils/AnalyzerUtils.cpp
+  Utils/thrust/ThrustExecutionContext.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES
   Interop/Enums.cpp

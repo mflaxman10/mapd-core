@@ -604,7 +604,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
 
     auto get_sort_value_per_row = [&] {
       ::thrust::counting_iterator<uint32_t> row_index_it(0);
-      ::thrust::for_each(thrust_context.device_policy,
+      ::thrust::for_each(thrust_context.getDevicePolicy(),
                          ::thrust::make_zip_iterator(::thrust::make_tuple(
                              row_index_it, state_->d_rowids.begin())),
                          ::thrust::make_zip_iterator(::thrust::make_tuple(
@@ -626,10 +626,10 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
     // all the invalid rows will be sorted to the end
 
     auto create_index_array_and_sort_by_rowid = [&] {
-      ::thrust::sequence(thrust_context.device_policy,
+      ::thrust::sequence(thrust_context.getDevicePolicy(),
                          state_->d_sorted_row_index.begin(),
                          state_->d_sorted_row_index.end());
-      ::thrust::sort_by_key(thrust_context.device_policy,
+      ::thrust::sort_by_key(thrust_context.getDevicePolicy(),
                             state_->d_rowids.begin(),
                             state_->d_rowids.end(),
                             state_->d_sorted_row_index.begin());
@@ -651,7 +651,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
     // and hence the number of groups is this plus one
 
     auto get_row_count = [&] {
-      auto firstInvalidRowIt = ::thrust::lower_bound(thrust_context.device_policy,
+      auto firstInvalidRowIt = ::thrust::lower_bound(thrust_context.getDevicePolicy(),
                                                      state_->d_rowids.begin(),
                                                      state_->d_rowids.end(),
                                                      UINT32_MAX);
@@ -699,7 +699,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
 
       if (rings_sizes_buffer_base_ptr) {
         ::thrust::for_each(
-            thrust_context.device_policy,
+            thrust_context.getDevicePolicy(),
             start_itr,
             end_itr,
             detail_polys::GetNumVertsAndPolysFunctor<false>(
@@ -708,7 +708,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
                 detail_polys::PolyBufferAccessor<int32_t, false>(
                     rings_sizes_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx)));
       } else {
-        ::thrust::for_each(thrust_context.device_policy,
+        ::thrust::for_each(thrust_context.getDevicePolicy(),
                            start_itr,
                            end_itr,
                            detail_polys::GetNumVertsAndPolysFunctor<true>(
@@ -733,7 +733,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
     // the final total, so we have to add back on the num of the last row
 
     auto get_vert_count = [&] {
-      ::thrust::exclusive_scan(thrust_context.device_policy,
+      ::thrust::exclusive_scan(thrust_context.getDevicePolicy(),
                                state_->d_num_verts_per_row.begin(),
                                state_->d_num_verts_per_row.end(),
                                state_->d_first_vert_per_row.begin());
@@ -746,7 +746,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
         "get vert count", get_vert_count, clean_up_on_error, row_count);
 
     auto get_poly_count = [&] {
-      ::thrust::exclusive_scan(thrust_context.device_policy,
+      ::thrust::exclusive_scan(thrust_context.getDevicePolicy(),
                                state_->d_num_polys_per_row.begin(),
                                state_->d_num_polys_per_row.end(),
                                state_->d_first_poly_per_row.begin());
@@ -807,7 +807,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
         auto const separator_value = -std::numeric_limits<int32_t>::max();
         if (coords_buffer_base_ptr) {
           ::thrust::for_each(
-              thrust_context.device_policy,
+              thrust_context.getDevicePolicy(),
               start_copy_itr,
               end_copy_itr,
               detail_polys::CopyVertexDataFunctor<int32_t, false>(
@@ -820,7 +820,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
                   ::thrust::raw_pointer_cast(pd_vertex_data),
                   separator_value));
         } else {
-          ::thrust::for_each(thrust_context.device_policy,
+          ::thrust::for_each(thrust_context.getDevicePolicy(),
                              start_copy_itr,
                              end_copy_itr,
                              detail_polys::CopyVertexDataFunctor<int32_t, true>(
@@ -839,7 +839,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
         auto const separator_value = -std::numeric_limits<double>::max();
         if (coords_buffer_base_ptr) {
           ::thrust::for_each(
-              thrust_context.device_policy,
+              thrust_context.getDevicePolicy(),
               start_copy_itr,
               end_copy_itr,
               detail_polys::CopyVertexDataFunctor<double, false>(
@@ -852,7 +852,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
                   ::thrust::raw_pointer_cast(pd_vertex_data),
                   separator_value));
         } else {
-          ::thrust::for_each(thrust_context.device_policy,
+          ::thrust::for_each(thrust_context.getDevicePolicy(),
                              start_copy_itr,
                              end_copy_itr,
                              detail_polys::CopyVertexDataFunctor<double, true>(
@@ -895,7 +895,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
 
       if (ring_sizes_buffer_base_ptr) {
         ::thrust::for_each(
-            thrust_context.device_policy,
+            thrust_context.getDevicePolicy(),
             start_cnt_itr,
             end_cnt_itr,
             detail_polys::PPLLBuildDrawDataFunctor<false>(
@@ -907,7 +907,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
                 ::thrust::raw_pointer_cast(pd_poly_draw_data),
                 ::thrust::raw_pointer_cast(pd_poly_rowids_data)));
       } else {
-        ::thrust::for_each(thrust_context.device_policy,
+        ::thrust::for_each(thrust_context.getDevicePolicy(),
                            start_cnt_itr,
                            end_cnt_itr,
                            detail_polys::PPLLBuildDrawDataFunctor<true>(
@@ -952,7 +952,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
     auto build_per_row_data = [&] {
       ::thrust::counting_iterator<uint32_t> output_index_it2(0);
       ::thrust::for_each(
-          thrust_context.device_policy,
+          thrust_context.getDevicePolicy(),
           ::thrust::make_zip_iterator(
               ::thrust::make_tuple(output_index_it2, state_->d_sorted_row_index.begin())),
           ::thrust::make_zip_iterator(::thrust::make_tuple(
@@ -1015,7 +1015,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
 
       if (ring_sizes_buffer_base_ptr) {
         ::thrust::for_each(
-            thrust_context.device_policy,
+            thrust_context.getDevicePolicy(),
             start_batch_itr,
             end_batch_itr,
             detail_polys::GetBatchInfoFunctor<false>(
@@ -1028,7 +1028,7 @@ class PolygonDataConverterImpl final : public PolygonDataConverterInterface {
                 ::thrust::raw_pointer_cast(&state_->d_sorted_row_index[0])));
       } else {
         ::thrust::for_each(
-            thrust_context.device_policy,
+            thrust_context.getDevicePolicy(),
             start_batch_itr,
             end_batch_itr,
             detail_polys::GetBatchInfoFunctor<true>(

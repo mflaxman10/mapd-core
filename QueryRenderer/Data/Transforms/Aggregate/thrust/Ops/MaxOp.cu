@@ -59,7 +59,7 @@ struct MaximumEval {
       auto zip_end = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->end(), state.key_col->end()));
       auto max_elem = ::thrust::max_element(
-          execution_context.device_policy,
+          execution_context.getDevicePolicy(),
           zip_begin,
           zip_end,
           tupleCompare(state.interop_buffer_info.invalid_key, null_val));
@@ -70,7 +70,7 @@ struct MaximumEval {
         val = ::thrust::get<0>(*max_elem);
       }
     } else {
-      auto max_elem = ::thrust::max_element(execution_context.device_policy,
+      auto max_elem = ::thrust::max_element(execution_context.getDevicePolicy(),
                                             col->begin(),
                                             col->end(),
                                             nullCompare(null_val));

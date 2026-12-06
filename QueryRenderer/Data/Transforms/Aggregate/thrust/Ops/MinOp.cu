@@ -61,7 +61,7 @@ struct MinimumEval {
       auto zip_end = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->end(), state.key_col->end()));
       auto min_elem = ::thrust::min_element(
-          execution_context.device_policy,
+          execution_context.getDevicePolicy(),
           zip_begin,
           zip_end,
           tupleCompare(state.interop_buffer_info.invalid_key, null_val));
@@ -72,7 +72,7 @@ struct MinimumEval {
         val = ::thrust::get<0>(*min_elem);
       }
     } else {
-      auto min_elem = ::thrust::min_element(execution_context.device_policy,
+      auto min_elem = ::thrust::min_element(execution_context.getDevicePolicy(),
                                             col->begin(),
                                             col->end(),
                                             nullCompare(null_val));

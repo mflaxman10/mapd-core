@@ -1,10 +1,18 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2020-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #pragma once
+
+#include <memory>
 
 #include <boost/noncopyable.hpp>
 
 #include "DataMgr/Allocators/ThrustAllocator.h"
-
 #include "DataMgr/Allocators/thrust/DataMgrAllocationPolicy.h"
+
+class ThrustAllocator;
 
 namespace QueryRenderer {
 
@@ -16,23 +24,26 @@ namespace QueryRenderer {
  * ThrustExecutionContext<Allocator, DeviceExecutionPolicy>
  * thrust_context(std::move(allocator));
  * ...
- * thrust::sort(thrust_context.device_policy, ...);
+ * thrust::sort(thrust_context.getDevicePolicy(), ...);
  * @endcode
  */
-template <typename Allocator = ThrustAllocator,
-          typename DeviceExecutionPolicy = Data_Namespace::DataMgrAllocationPolicy>
-struct ThrustExecutionContext : private boost::noncopyable {
-  ThrustExecutionContext(Allocator&& in_allocator)
-      : allocator(std::move(in_allocator)), device_policy(allocator) {}
-  ThrustExecutionContext(ThrustExecutionContext<Allocator, DeviceExecutionPolicy>&& other)
-      : allocator(std::move(other.allocator)), device_policy(allocator) {}
-  Allocator allocator;
-  const DeviceExecutionPolicy device_policy;
-};
+class DataMgrThrustContext {
+ public:
+  DataMgrThrustContext(ThrustAllocator&& in_allocator);
+  DataMgrThrustContext(DataMgrThrustContext&& other);
+  ~DataMgrThrustContext();
 
-/**
- * @brief a simple redefine of the context defaults for readability
- */
-using DataMgrThrustContext = ThrustExecutionContext<>;  // use template defaults
+  DataMgrThrustContext(const DataMgrThrustContext&) = delete;
+  DataMgrThrustContext& operator=(const DataMgrThrustContext&) = delete;
+
+  const Data_Namespace::DataMgrAllocationPolicy& getDevicePolicy() const;
+
+  ThrustAllocator& getAllocator();
+
+ private:
+  ThrustAllocator allocator_;
+  class details;
+  std::unique_ptr<details> details_;
+};
 
 }  // namespace QueryRenderer

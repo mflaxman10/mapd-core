@@ -28,9 +28,9 @@ void find_quantiles(DataMgrThrustContext& execution_context,
                cnts.size() * sizeof(TT));
 #else
   ::thrust::copy(
-      execution_context.device_policy, cnts.begin(), cnts.end(), thrust_cnts.begin());
+      execution_context.getDevicePolicy(), cnts.begin(), cnts.end(), thrust_cnts.begin());
 #endif  // HAVE_CUDA
-  ::thrust::inclusive_scan(execution_context.device_policy,
+  ::thrust::inclusive_scan(execution_context.getDevicePolicy(),
                            thrust_cnts.begin(),
                            thrust_cnts.end(),
                            thrust_cnts.begin());
@@ -45,7 +45,7 @@ void find_quantiles(DataMgrThrustContext& execution_context,
     for (decltype(props.num_quantiles) i = 0; i < props.num_quantiles - 1;
          ++i, curr_quantile += quantile_diff) {
       auto const quantile_idx = static_cast<TT>(std::ceil(curr_quantile));
-      auto const range = ::thrust::equal_range(execution_context.device_policy,
+      auto const range = ::thrust::equal_range(execution_context.getDevicePolicy(),
                                                thrust_cnts.begin(),
                                                thrust_cnts.end(),
                                                quantile_idx);
@@ -91,7 +91,7 @@ struct QuantileEval {
                    vals.size() * sizeof(T));
 #else
       ::thrust::copy(
-          execution_context.device_policy, vals.begin(), vals.end(), thrust_vals.begin());
+          execution_context.getDevicePolicy(), vals.begin(), vals.end(), thrust_vals.begin());
 #endif  // HAVE_CUDA
       if (distinct_cnts.getType() == QueryDataType::UINT) {
         find_quantiles<T, uint32_t>(

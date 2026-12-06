@@ -496,7 +496,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
       // pull array of either valid or invalid indices
       ::thrust::counting_iterator<uint32_t> row_index_it(0);
       ::thrust::for_each(
-          thrust_context.device_policy,
+          thrust_context.getDevicePolicy(),
           ::thrust::make_zip_iterator(
               ::thrust::make_tuple(row_index_it, state_->d_valid_row_indices.begin())),
           ::thrust::make_zip_iterator(::thrust::make_tuple(
@@ -515,7 +515,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
 
     auto sort_row_indices = [&] {
       // sort (invalid sorted to the end)
-      ::thrust::sort(thrust_context.device_policy,
+      ::thrust::sort(thrust_context.getDevicePolicy(),
                      state_->d_valid_row_indices.begin(),
                      state_->d_valid_row_indices.end());
     };
@@ -525,7 +525,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
 
     auto find_row_count = [&] {
       // valid count is index of first invalid
-      auto firstInvalidRowIt = ::thrust::lower_bound(thrust_context.device_policy,
+      auto firstInvalidRowIt = ::thrust::lower_bound(thrust_context.getDevicePolicy(),
                                                      state_->d_valid_row_indices.begin(),
                                                      state_->d_valid_row_indices.end(),
                                                      UINT32_MAX);
@@ -561,7 +561,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
 
     auto get_num_verts_and_lines_per_row = [&] {
       // run the functor
-      ::thrust::for_each(thrust_context.device_policy,
+      ::thrust::for_each(thrust_context.getDevicePolicy(),
                          ::thrust::make_zip_iterator(::thrust::make_tuple(
                              state_->d_valid_row_indices.begin(),
                              state_->d_num_verts_per_valid_row.begin(),
@@ -592,7 +592,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
     // the final total, so we have to add back on the num of the last row
 
     auto get_vert_count = [&] {
-      ::thrust::exclusive_scan(thrust_context.device_policy,
+      ::thrust::exclusive_scan(thrust_context.getDevicePolicy(),
                                state_->d_num_verts_per_valid_row.begin(),
                                state_->d_num_verts_per_valid_row.end(),
                                state_->d_first_vert_per_valid_row.begin());
@@ -605,7 +605,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
         "get vert count", get_vert_count, clean_up_on_error, row_count);
 
     auto get_line_count = [&] {
-      ::thrust::exclusive_scan(thrust_context.device_policy,
+      ::thrust::exclusive_scan(thrust_context.getDevicePolicy(),
                                state_->d_num_lines_per_valid_row.begin(),
                                state_->d_num_lines_per_valid_row.end(),
                                state_->d_first_line_per_valid_row.begin());
@@ -661,7 +661,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
         auto pd_vertex_data = ::thrust::device_pointer_cast(
             reinterpret_cast<int32_t*>(buffer_memory_descriptors.vbo_descriptor.handle));
         auto const separator_value = -std::numeric_limits<int32_t>::max();
-        ::thrust::for_each(thrust_context.device_policy,
+        ::thrust::for_each(thrust_context.getDevicePolicy(),
                            ::thrust::make_zip_iterator(::thrust::make_tuple(
                                state_->d_valid_row_indices.begin(),
                                state_->d_first_vert_per_valid_row.begin(),
@@ -682,7 +682,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
         auto pd_vertex_data = ::thrust::device_pointer_cast(
             reinterpret_cast<double*>(buffer_memory_descriptors.vbo_descriptor.handle));
         auto const separator_value = -std::numeric_limits<double>::max();
-        ::thrust::for_each(thrust_context.device_policy,
+        ::thrust::for_each(thrust_context.getDevicePolicy(),
                            ::thrust::make_zip_iterator(::thrust::make_tuple(
                                state_->d_valid_row_indices.begin(),
                                state_->d_first_vert_per_valid_row.begin(),
@@ -711,7 +711,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
 
     auto build_indirect_draw_data = [&] {
       ::thrust::counting_iterator<uint32_t> output_row_index_it1(0);
-      ::thrust::for_each(thrust_context.device_policy,
+      ::thrust::for_each(thrust_context.getDevicePolicy(),
                          ::thrust::make_zip_iterator(::thrust::make_tuple(
                              output_row_index_it1,
                              state_->d_first_vert_per_valid_row.begin(),
@@ -755,7 +755,7 @@ class LineDataConverterImpl final : public LineDataConverterInterface {
     auto build_per_row_data = [&] {
       ::thrust::counting_iterator<uint32_t> output_row_index_it2(0);
       ::thrust::for_each(
-          thrust_context.device_policy,
+          thrust_context.getDevicePolicy(),
           ::thrust::make_zip_iterator(::thrust::make_tuple(
               state_->d_valid_row_indices.begin(), output_row_index_it2)),
           ::thrust::make_zip_iterator(::thrust::make_tuple(

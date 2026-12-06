@@ -55,14 +55,14 @@ struct SumEval {
       auto zip_end = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->end(), state.key_col->end()));
       val = ::thrust::transform_reduce(
-          execution_context.device_policy,
+          execution_context.getDevicePolicy(),
           zip_begin,
           zip_end,
           keySum(state.interop_buffer_info.invalid_key, null_val),
           T(0),
           ::thrust::plus<T>());
     } else {
-      val = ::thrust::transform_reduce(execution_context.device_policy,
+      val = ::thrust::transform_reduce(execution_context.getDevicePolicy(),
                                        col->begin(),
                                        col->end(),
                                        nullTransform(null_val),

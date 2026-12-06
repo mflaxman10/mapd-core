@@ -11,7 +11,7 @@ AggDataList ThrustOpExecutorImpl<active_device_system>::executeCountOp(
     ThrustOpExecutionState state) {
   uint32_t val{0};
   if (state.key_col) {
-    val = ::thrust::count_if(thrust_context_.device_policy,
+    val = ::thrust::count_if(thrust_context_.getDevicePolicy(),
                              state.key_col->begin(),
                              state.key_col->end(),
                              detail::is_valid(state.interop_buffer_info.invalid_key));

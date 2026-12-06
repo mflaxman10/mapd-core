@@ -30,7 +30,7 @@ struct TopBottomKEval {
                  vals.size() * sizeof(T));
 #else
     ::thrust::copy(
-        execution_context.device_policy, vals.begin(), vals.end(), thrust_vals.begin());
+        execution_context.getDevicePolicy(), vals.begin(), vals.end(), thrust_vals.begin());
 #endif  // HAVE_CUDA
 
     if (distinct_cnts.getType() == QueryDataType::UINT) {
@@ -43,16 +43,16 @@ struct TopBottomKEval {
                    cnts.size() * sizeof(uint32_t));
 #else
       ::thrust::copy(
-          execution_context.device_policy, cnts.begin(), cnts.end(), thrust_cnts.begin());
+          execution_context.getDevicePolicy(), cnts.begin(), cnts.end(), thrust_cnts.begin());
 #endif  // HAVE_CUDA
       if (ascending) {
-        ::thrust::sort_by_key(execution_context.device_policy,
+        ::thrust::sort_by_key(execution_context.getDevicePolicy(),
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),
                               ::thrust::less<uint32_t>());
       } else {
-        ::thrust::sort_by_key(execution_context.device_policy,
+        ::thrust::sort_by_key(execution_context.getDevicePolicy(),
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),
@@ -68,16 +68,16 @@ struct TopBottomKEval {
                    cnts.size() * sizeof(int));
 #else
       ::thrust::copy(
-          execution_context.device_policy, cnts.begin(), cnts.end(), thrust_cnts.begin());
+          execution_context.getDevicePolicy(), cnts.begin(), cnts.end(), thrust_cnts.begin());
 #endif  // HAVE_CUDA
       if (ascending) {
-        ::thrust::sort_by_key(execution_context.device_policy,
+        ::thrust::sort_by_key(execution_context.getDevicePolicy(),
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),
                               ::thrust::less<int>());
       } else {
-        ::thrust::sort_by_key(execution_context.device_policy,
+        ::thrust::sort_by_key(execution_context.getDevicePolicy(),
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),

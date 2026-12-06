@@ -44,7 +44,7 @@ struct DistinctEval {
     uint32_t num_items = 0;
     if (state.key_col) {
       num_items =
-          ::thrust::count_if(execution_context.device_policy,
+          ::thrust::count_if(execution_context.getDevicePolicy(),
                              state.key_col->begin(),
                              state.key_col->end(),
                              detail::is_valid(state.interop_buffer_info.invalid_key));
@@ -64,23 +64,23 @@ struct DistinctEval {
         state.input_info.attr_name,
         state.input_info.buffer_layout);
     if (state.key_col) {
-      ::thrust::copy_if(execution_context.device_policy,
+      ::thrust::copy_if(execution_context.getDevicePolicy(),
                         col->begin(),
                         col->end(),
                         state.key_col->begin(),
                         distinct_vec.begin(),
                         detail::is_valid(state.interop_buffer_info.invalid_key));
     } else {
-      ::thrust::copy(execution_context.device_policy,
+      ::thrust::copy(execution_context.getDevicePolicy(),
                      col->begin(),
                      col->end(),
                      distinct_vec.begin());
     }
 
     ::thrust::sort(
-        execution_context.device_policy, distinct_vec.begin(), distinct_vec.end());
+        execution_context.getDevicePolicy(), distinct_vec.begin(), distinct_vec.end());
     auto new_end = ::thrust::unique(
-        execution_context.device_policy, distinct_vec.begin(), distinct_vec.end());
+        execution_context.getDevicePolicy(), distinct_vec.begin(), distinct_vec.end());
 
     auto const num_results = new_end - distinct_vec.begin();
     return getReturnVal(state.input_info.type_info, distinct_vec.data(), num_results);

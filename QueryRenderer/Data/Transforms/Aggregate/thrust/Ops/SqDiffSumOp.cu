@@ -74,7 +74,7 @@ struct SqDiffSumEval {
         auto zip_end = ::thrust::make_zip_iterator(
             ::thrust::make_tuple(col->end(), state.key_col->end()));
         val = ::thrust::transform_reduce(
-            execution_context.device_policy,
+            execution_context.getDevicePolicy(),
             zip_begin,
             zip_end,
             keysquareddiff<OutType>(
@@ -82,7 +82,7 @@ struct SqDiffSumEval {
             OutType(0),
             ::thrust::plus<OutType>());
       } else {
-        val = ::thrust::transform_reduce(execution_context.device_policy,
+        val = ::thrust::transform_reduce(execution_context.getDevicePolicy(),
                                          col->begin(),
                                          col->end(),
                                          squarediff<OutType>(mean_val, null_val),
@@ -164,7 +164,7 @@ struct SqDiffSumEval<int64_t> {
         auto zip_end = ::thrust::make_zip_iterator(
             ::thrust::make_tuple(col->end(), state.key_col->end()));
         val = ::thrust::transform_reduce(
-            execution_context.device_policy,
+            execution_context.getDevicePolicy(),
             zip_begin,
             zip_end,
             keysquareddiff(state.interop_buffer_info.invalid_key,
@@ -174,7 +174,7 @@ struct SqDiffSumEval<int64_t> {
             ::thrust::plus<double>());
       } else {
         val = ::thrust::transform_reduce(
-            execution_context.device_policy,
+            execution_context.getDevicePolicy(),
             col->begin(),
             col->end(),
             squarediff(mean.getVal<double>(), state.input_info.type_info),

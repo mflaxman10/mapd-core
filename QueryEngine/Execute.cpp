@@ -3683,6 +3683,16 @@ FetchResult Executor::fetchChunks(
         }
       }
     }
+    if (std::getenv("G2CDBG") != nullptr) {
+      for (const auto& [key, lid] : plan_state_->global_to_local_col_ids_) {
+        fprintf(stderr,
+                "G2CDBG fcb: table=%d col=%d local_id=%d buf=%p\n",
+                key.getTableKey().table_id, key.getColId(), (int)lid,
+                (const void*)(lid < frag_col_buffers.size()
+                                  ? frag_col_buffers[lid]
+                                  : nullptr));
+      }
+    }
     all_frag_col_buffers.push_back(frag_col_buffers);
   }
   auto const fragment_info = getAllFragmentInfo(

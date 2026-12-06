@@ -129,7 +129,8 @@ std::vector<llvm::Value*> CodeGenerator::codegenColVar(const Analyzer::ColumnVar
         CHECK(!cd0->isVirtualCol);
         const auto col0_var =
             makeExpr<Analyzer::ColumnVar>(col0_ti, temp_column_key, rte_idx);
-        if (plan_state_->isColumnToFetch(temp_column_key)) {
+        if (plan_state_->isColumnToFetch(temp_column_key) ||
+            plan_state_->isColumnToFetch(column_key)) {
           // sync the fetch status for all physical columns
           fetch_physical_columns = true;
         }
@@ -189,6 +190,12 @@ std::vector<llvm::Value*> CodeGenerator::codegenColVar(const Analyzer::ColumnVar
   if (plan_state_->isLazyFetchColumn(col_var)) {
     if (update_query_plan) {
       plan_state_->addColumnToNotFetch(col_var->getColumnKey());
+    }
+    if (std::getenv("G2CDBG") != nullptr) {
+      fprintf(stderr,
+              "G2CDBG lazyret: table=%d col=%d rte=%d geo=%d\n",
+              column_key.table_id, column_key.column_id, rte_idx,
+              (int)col_var->get_type_info().is_geometry());
     }
     if (rte_idx > 0) {
       const auto offset = cgen_state_->frag_offsets_[rte_idx];

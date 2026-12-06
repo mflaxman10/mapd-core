@@ -558,6 +558,16 @@ extern "C" DEVICE RUNTIME_EXPORT ALWAYS_INLINE int8_t* fast_fixlen_array_buff(
   if (!chunk_iter_) {
     return nullptr;
   }
+#ifndef __CUDACC__
+  if (reinterpret_cast<uintptr_t>(chunk_iter_) < 0x10000) {
+    if (std::getenv("G2CDBG") != nullptr) {
+      fprintf(stderr,
+              "G2CDBG BADBUF fast_fixlen_array_buff iter=%p row_pos=%lld\n",
+              (const void*)chunk_iter_, (long long)row_pos);
+    }
+    return nullptr;
+  }
+#endif
   ChunkIter* it = reinterpret_cast<ChunkIter*>(chunk_iter_);
   auto n = static_cast<int>(row_pos);
   int8_t* current_pos = it->start_pos + n * it->skip_size;

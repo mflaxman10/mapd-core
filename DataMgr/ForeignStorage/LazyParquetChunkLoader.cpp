@@ -1747,7 +1747,7 @@ MaxRowGroupSizeStats validate_column_mapping_and_row_group_metadata(
           // WKB-bearing GeoParquet file unqueryable regardless of writer.
           // Exempting them degrades row-group pruning for that column only —
           // never correctness — matching the all-nulls and list exemptions.
-          const auto* col_schema = file_metadata->schema()->Column(pcol_idx);
+          const auto* col_schema = file_metadata->schema()->Column(i);
           bool is_opaque_binary =
               col_schema->logical_type()->is_none() &&
               (col_schema->physical_type() == parquet::Type::BYTE_ARRAY ||

@@ -38,7 +38,7 @@
 
 bool g_raster_logging{false};
 
-using gdal = Geospatial::GDAL;
+
 using ChunkBoundingBox = import_export::RasterImporter::ChunkBoundingBox;
 using CoordBuffers = import_export::RasterImporter::CoordBuffers;
 
@@ -591,9 +591,9 @@ void RasterDataWrapper::initializeRasterImporter(
 
   auto& server = foreign_table_->foreign_server;
   try {
-    gdal::init();
+    Geospatial::GDAL::init();
     const auto s3_config = get_s3_config(user_mapping_, server);
-    gdal::setAuthorizationTokens(s3_config);
+    Geospatial::GDAL::setAuthorizationTokens(s3_config);
 
     raster_importer.detect(file,
                            raster_filter_bands,  // specified band names

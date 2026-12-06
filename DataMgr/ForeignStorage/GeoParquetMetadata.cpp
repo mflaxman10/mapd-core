@@ -16,6 +16,8 @@
 
 #include "DataMgr/ForeignStorage/GeoParquetMetadata.h"
 
+#include <arrow/util/key_value_metadata.h>
+
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>

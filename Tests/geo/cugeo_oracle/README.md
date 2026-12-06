@@ -205,3 +205,23 @@ collapsed-polygon case while GEOS 3.14.1 (upstream's pin) returns
 `FF20F1FF2`; cuGeo matches the newer reference and the expected row now
 records that value. Remaining 56 capability-gaps: ls.* (~20, issue #5),
 MultiPoint (~22, SDK excludes family 4), deg.* refusals (~14).
+
+## Seventh full run (install-cugeo-v13, 2026-12-05): 585/624 green —
+## line/polygonal relate + a found mask-semantics defect
+
+Two changes stack here. cugeo issue #5 (agent/5, commit 3af785d) admitted
+LineString/polygonal pairs to selected relate upstream; the bridge hpp
+widened all four relate TFs to LxA and AxL and the crosses mask now reads
+both operand families (left-line LowHigh, left-area HighLow, same-dim
+never).
+
+The v12 capture then exposed a real bridge defect:
+`ls.line_crosses.st_overlaps` returned TRUE against PostGIS FALSE —
+PostGIS st_overlaps requires equal dimensions, but the raw `T*T***T**`
+mask matched the crossing matrix `1F20F1102`. Fix: `relate_overlaps_mask`
+dispatches on both families; mixed-dim pairs take the never-mask
+(kCugeoRelateCrossesNever renamed kCugeoRelateNever for reuse).
+
+Result: 537 match + 47 numeric-close, zero divergences. Remaining 40
+capability-gaps: MultiPoint rows (~22, cugeo issue #6), ls.cross.* (4,
+line/line issue #4), deg.* refusals (~14).

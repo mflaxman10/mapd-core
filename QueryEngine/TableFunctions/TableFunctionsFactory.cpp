@@ -373,6 +373,8 @@ bool is_table_function_whitelisted(std::string_view const function_name) {
       "kmeans",
       "linear_reg_coefs",
       "linear_reg_fit",
+      "ml_model_load",
+      "ml_model_save",
       "ml_reg_predict",
       "pca_fit",
       "r2_score",
@@ -443,6 +445,8 @@ bool is_table_function_whitelisted(std::string_view const function_name) {
                                                   "kmeans",
                                                   "linear_reg_coefs",
                                                   "linear_reg_fit",
+                                                  "ml_model_load",
+                                                  "ml_model_save",
                                                   "ml_reg_predict",
                                                   "pca_fit"
                                                   "r2_score",

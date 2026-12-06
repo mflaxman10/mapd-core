@@ -22,6 +22,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstdio>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -1457,6 +1460,113 @@ TEST_P(MLRegressionFunctionsTest, ML_PREDICT_NULLS) {
       EXPECT_EQ(row_wise_non_null_count, int64_t(75));
     }
   }
+}
+
+TEST_P(MLRegressionFunctionsTest, MODEL_SAVE_LOAD_ROUND_TRIP) {
+  const auto model_type = GetParam();
+  const auto model_type_str = get_ml_model_type_str(model_type);
+  const std::string model_name{model_type_str + "_PERSIST_MODEL"};
+  const std::string quoted_model_name{"'" + model_name + "'"};
+  const std::string model_fit_func{model_type_str + "_FIT"};
+
+  const auto supported_ml_frameworks = get_supported_ml_frameworks();
+  for (auto& ml_framework : supported_ml_frameworks) {
+    if (model_type != MLModelType::LINEAR_REG && ml_framework == "'mlpack'") {
+      continue;
+    }
+    // oneAPI does not support boosted trees or decision trees yet
+    if (ml_framework == "'oneapi'" && (model_type == MLModelType::GBT_REG ||
+                                     model_type == MLModelType::DECISION_TREE_REG)) {
+      continue;
+    }
+
+    std::string framework_tag{ml_framework};
+    framework_tag.erase(
+        std::remove(framework_tag.begin(), framework_tag.end(), '\''),
+        framework_tag.end());
+    const std::string model_path =
+        "/tmp/heavydb_" + model_name + "_" + framework_tag + ".hdbml";
+
+    try {
+      const std::string fit_query = generate_query(
+          model_fit_func,
+          {{"model_name", quoted_model_name},
+           {"data",
+            "CURSOR(SELECT CAST(generate_series * 0.001 * 2.0 + 10.0 AS DOUBLE) AS y, "
+            "CAST(generate_series * 0.001 AS DOUBLE) AS x "
+            "FROM TABLE(generate_series(0, 9999)))"},
+           {"preferred_ml_framework", ml_framework}},
+          {"model_name"},
+          true);
+      ASSERT_NO_THROW(run_multiple_agg(fit_query, ExecutorDeviceType::CPU));
+      ASSERT_TRUE(g_ml_models.modelExists(model_name));
+
+      const std::string predict_query = generate_query(
+          "ML_REG_PREDICT",
+          {{"model_name", quoted_model_name},
+           {"data",
+            "CURSOR(SELECT generate_series AS id, "
+            "CAST(generate_series * 0.001 AS DOUBLE) AS x "
+            "FROM TABLE(generate_series(0, 99)))"}},
+          {"id"},
+          true);
+      const auto pre_save_rows =
+          run_multiple_agg(predict_query, ExecutorDeviceType::CPU);
+      std::vector<double> pre_save_preds;
+      for (size_t row_idx = 0; row_idx < pre_save_rows->rowCount(); ++row_idx) {
+        auto crt_row = pre_save_rows->getNextRow(true, true);
+        pre_save_preds.emplace_back(TestHelpers::v<double>(crt_row[1]));
+      }
+
+      const std::string save_query =
+          "SELECT * FROM TABLE(ml_model_save(" + quoted_model_name + ", '" +
+          model_path + "'))";
+      ASSERT_NO_THROW(run_multiple_agg(save_query, ExecutorDeviceType::CPU));
+
+      run_ddl_statement("DROP MODEL " + model_name);
+      ASSERT_FALSE(g_ml_models.modelExists(model_name));
+
+      const std::string load_query =
+          "SELECT * FROM TABLE(ml_model_load(" + quoted_model_name + ", '" +
+          model_path + "'))";
+      ASSERT_NO_THROW(run_multiple_agg(load_query, ExecutorDeviceType::CPU));
+      ASSERT_TRUE(g_ml_models.modelExists(model_name));
+
+      const auto post_load_rows =
+          run_multiple_agg(predict_query, ExecutorDeviceType::CPU);
+      ASSERT_EQ(post_load_rows->rowCount(), pre_save_preds.size());
+      // A serialized model must predict bit-identically to the original.
+      for (size_t row_idx = 0; row_idx < pre_save_preds.size(); ++row_idx) {
+        auto crt_row = post_load_rows->getNextRow(true, true);
+        EXPECT_EQ(TestHelpers::v<double>(crt_row[1]), pre_save_preds[row_idx]);
+      }
+    } catch (...) {
+      std::remove(model_path.c_str());
+      if (g_ml_models.modelExists(model_name)) {
+        g_ml_models.deleteModel(model_name);
+      }
+      throw;
+    }
+    std::remove(model_path.c_str());
+    g_ml_models.deleteModel(model_name);
+  }
+}
+
+TEST_F(MLTableFunctionsTest, ModelSaveLoadErrors) {
+  // Saving an unknown model and loading a corrupt file must error cleanly.
+  EXPECT_ANY_THROW(run_multiple_agg(
+      "SELECT * FROM TABLE(ml_model_save('NO_SUCH_MODEL', '/tmp/nosuch.hdbml'))",
+      ExecutorDeviceType::CPU));
+  const std::string bad_path{"/tmp/heavydb_corrupt_model.hdbml"};
+  {
+    std::ofstream bad_file(bad_path, std::ios::binary | std::ios::trunc);
+    bad_file << "not a model blob";
+  }
+  EXPECT_ANY_THROW(run_multiple_agg(
+      "SELECT * FROM TABLE(ml_model_load('CORRUPT_MODEL', '" + bad_path + "'))",
+      ExecutorDeviceType::CPU));
+  EXPECT_FALSE(g_ml_models.modelExists("CORRUPT_MODEL"));
+  std::remove(bad_path.c_str());
 }
 
 #ifndef HAVE_TSAN

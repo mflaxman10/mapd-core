@@ -2311,4 +2311,34 @@ int32_t get_decision_trees__cpu_2(TableFunctionManager& mgr,
                                   Column<int64_t>& right_child,
                                   Column<double>& value);
 
+// clang-format off
+/*
+  UDTF: ml_model_save__cpu_(TableFunctionManager,
+   TextEncodingNone model_name,
+   TextEncodingNone file_path) ->
+   Column<TextEncodingDict> result | input_id=args<>
+ */
+// clang-format on
+
+EXTENSION_NOINLINE_HOST
+int32_t ml_model_save__cpu_(TableFunctionManager& mgr,
+                            const TextEncodingNone& model_name,
+                            const TextEncodingNone& file_path,
+                            Column<TextEncodingDict>& result);
+
+// clang-format off
+/*
+  UDTF: ml_model_load__cpu_(TableFunctionManager,
+   TextEncodingNone model_name,
+   TextEncodingNone file_path) ->
+   Column<TextEncodingDict> result | input_id=args<>
+ */
+// clang-format on
+
+EXTENSION_NOINLINE_HOST
+int32_t ml_model_load__cpu_(TableFunctionManager& mgr,
+                            const TextEncodingNone& model_name,
+                            const TextEncodingNone& file_path,
+                            Column<TextEncodingDict>& result);
+
 #endif  // #ifndef __CUDACC__

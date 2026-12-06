@@ -1,5 +1,10 @@
 #include "MLTableFunctions.hpp"
 
+#include "QueryEngine/TableFunctions/SystemFunctions/os/ML/MLModelSerialization.h"
+#include "Utils/DdlUtils.h"
+
+#include <fstream>
+
 using namespace TableFunctions_Namespace;
 
 #ifndef __CUDACC__
@@ -375,6 +380,63 @@ void check_model_params(const std::shared_ptr<AbstractMLModel>& model,
               << " categorical features but " << num_cat_features << " were provided.";
     throw std::runtime_error(error_oss.str());
   }
+}
+
+EXTENSION_NOINLINE_HOST
+int32_t ml_model_save__cpu_(TableFunctionManager& mgr,
+                            const TextEncodingNone& model_name,
+                            const TextEncodingNone& file_path,
+                            Column<TextEncodingDict>& result) {
+  try {
+    ddl_utils::validate_allowed_file_path(file_path.getString(),
+                                          ddl_utils::DataTransferType::EXPORT);
+    const auto model = g_ml_models.getModel(model_name);
+    const auto blob = ml_model_serialization::serialize_model(*model);
+    std::ofstream out(file_path.getString(),
+                      std::ios::binary | std::ios::trunc);
+    if (!out) {
+      throw std::runtime_error("Could not open file for writing: " +
+                               file_path.getString());
+    }
+    out.write(blob.data(), static_cast<std::streamsize>(blob.size()));
+    out.close();
+    if (!out) {
+      throw std::runtime_error("Failed writing model file: " +
+                               file_path.getString());
+    }
+    mgr.set_output_row_size(1);
+    result[0] = result.getOrAddTransient("saved " + std::to_string(blob.size()) +
+                                         " bytes to " + file_path.getString());
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+  return 1;
+}
+
+EXTENSION_NOINLINE_HOST
+int32_t ml_model_load__cpu_(TableFunctionManager& mgr,
+                            const TextEncodingNone& model_name,
+                            const TextEncodingNone& file_path,
+                            Column<TextEncodingDict>& result) {
+  try {
+    ddl_utils::validate_allowed_file_path(file_path.getString(),
+                                          ddl_utils::DataTransferType::IMPORT);
+    std::ifstream in(file_path.getString(), std::ios::binary);
+    if (!in) {
+      throw std::runtime_error("Could not open model file: " +
+                               file_path.getString());
+    }
+    const std::string blob{std::istreambuf_iterator<char>(in),
+                           std::istreambuf_iterator<char>()};
+    auto model = ml_model_serialization::deserialize_model(blob);
+    g_ml_models.addModel(model_name.getString(), model);
+    mgr.set_output_row_size(1);
+    result[0] = result.getOrAddTransient("loaded " + model->getModelTypeString() +
+                                         " model as " + model_name.getString());
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+  return 1;
 }
 
 #endif  // #ifndef __CUDACC__

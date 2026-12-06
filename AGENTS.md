@@ -1530,6 +1530,28 @@ patch → build-render binary survives int/string/decimal literals,
 UNION ALL, dict strings, arrays, and the full 11-notebook heavyai
 examples suite.
 
+**Sibling data bug (same class, found by the new regression fixture):**
+the non-nullable `TEXT[] DICT` list-builder branch also never called
+`InsertMemoValues` — indices emitted into an empty Arrow dictionary
+(client sees `ArrowIndexError: Index N out of bounds` at read). Fixed by
+mirroring the nullable branch's `InsertMemoValues(*column_builder.string_array)`.
+
+**Invariant for anyone touching this file:** `is_valid` is a
+`shared_ptr<vector<bool>>` that is NULL whenever `!field->nullable()`
+(`create_or_append_validity` returns early). Rules: (1) never deref
+`is_valid` — including `is_valid->size()` in CHECKs — outside a
+`field->nullable()` guard; (2) non-nullable dict-list branches still
+need `InsertMemoValues` before `AppendIndices`; (3) literal projections
+(`SELECT 'a'`, `SELECT 1.5`) produce NOT NULL columns — always include
+them when testing Arrow conversion.
+
+**Regression tests:** `Tests/ArrowIpcIntegrationTest.cpp` now has a
+`test_data_notnull` fixture (all 8 crash-class column types) +
+`IpcCpuNotNullColumns` / `IpcCpuLiteralProjections`. Every pre-existing
+fixture column was nullable — that's why the bugs survived for years.
+heavyai `tests/test_loaders.py::test_build_row_desc_string_dtype` covers
+the pandas-3 `str` dtype fix (`4d4df55`).
+
 **Smoke traps that burned a day:**
 - `--enable-runtime-udfs` + missing libtorch → server SIGSEGVs ~90s
   post-boot (runtime-lib loader crash). Drop the flag; nb06-style UDF

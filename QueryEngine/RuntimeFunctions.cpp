@@ -2115,6 +2115,7 @@ set_matching_group_value_perfect_hash_columnar(int64_t* groups_buffer,
   }
 }
 
+#include "GeoFlatBufferRuntime.cpp"
 #include "GeoOpsRuntime.cpp"
 #include "GroupByRuntime.cpp"
 #include "JoinHashTable/Runtime/JoinHashTableQueryRuntime.cpp"

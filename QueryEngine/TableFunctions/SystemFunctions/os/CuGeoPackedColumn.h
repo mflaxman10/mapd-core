@@ -47,7 +47,14 @@
 //   [64,72) int64 validity_bytes
 //   [72,80) int64 empties_bytes
 //   [80,..) payload: coords f64 | offsets int32 × depth | validity | empties
+//                | counts int32 × (depth-1)        [CUGEOA02 only]
 // Header is 80 bytes so coords land 8-aligned when the blob is 8-aligned.
+// CUGEOA02 appends one counts section per offsets level l < depth-1:
+// counts[l][g] = offsets[l][g+1] - offsets[l][g] (offs_n[l]-1 entries),
+// laid out in ascending l after empties. Scalar geo codegen needs counts
+// (ring_sizes/poly_rings element counts), not prefix-sum offsets — storing
+// them at pack time keeps reads pointer-into-blob zero-copy. A01 blobs
+// simply lack the trailing sections; adopters never read past empties.
 class RowSetMemoryOwner;
 class SQLTypeInfo;
 
@@ -160,11 +167,20 @@ struct GeoArrowColumn {
 
 // Packed-blob codec (layout documented at the top of this file).
 inline constexpr char kGeoArrowPackedMagic[8] = {'C', 'U', 'G', 'E', 'O', 'A', '0', '1'};
+inline constexpr char kGeoArrowPackedMagicV2[8] = {'C', 'U', 'G', 'E', 'O', 'A', '0', '2'};
 inline constexpr size_t kGeoArrowPackedHeaderSize = 80;
 
 inline bool geoarrow_is_packed(const int8_t* buf) {
   return buf != nullptr &&
-         std::memcmp(buf, kGeoArrowPackedMagic, sizeof(kGeoArrowPackedMagic)) == 0;
+         (std::memcmp(buf, kGeoArrowPackedMagic, sizeof(kGeoArrowPackedMagic)) == 0 ||
+          std::memcmp(buf, kGeoArrowPackedMagicV2, sizeof(kGeoArrowPackedMagicV2)) == 0);
+}
+
+// True when the blob carries the trailing per-level counts sections
+// (CUGEOA02) that scalar geo codegen reads directly.
+inline bool geoarrow_packed_has_counts(const int8_t* buf) {
+  return buf != nullptr &&
+         std::memcmp(buf, kGeoArrowPackedMagicV2, sizeof(kGeoArrowPackedMagicV2)) == 0;
 }
 
 template <typename T>
@@ -187,6 +203,10 @@ inline size_t geoarrow_packed_size(const GeoArrowColumn& c) {
   for (int level = 0; level < c.depth; ++level) {
     size += c.offsets_size(level) * sizeof(int32_t);
   }
+  // CUGEOA02 trailing counts sections: offs_n[l]-1 int32 per level.
+  for (int level = 0; level + 1 < c.depth; ++level) {
+    size += (c.offsets_size(level) ? c.offsets_size(level) - 1 : 0) * sizeof(int32_t);
+  }
   return size;
 }
 
@@ -197,7 +217,7 @@ inline size_t geoarrow_packed_size(const GeoArrowColumn& c) {
 inline void geoarrow_pack(const GeoArrowColumn& c,
                           int8_t* dst,
                           const int64_t allocated_size) {
-  std::memcpy(dst, kGeoArrowPackedMagic, sizeof(kGeoArrowPackedMagic));
+  std::memcpy(dst, kGeoArrowPackedMagicV2, sizeof(kGeoArrowPackedMagicV2));
   int8_t* p = dst + sizeof(kGeoArrowPackedMagic);
   pack_scalar(p, allocated_size);
   pack_scalar(p, static_cast<int32_t>(c.family));
@@ -218,6 +238,18 @@ inline void geoarrow_pack(const GeoArrowColumn& c,
   std::memcpy(p, c.validity_data(), c.validity_size());
   p += c.validity_size();
   std::memcpy(p, c.empties_data(), c.empties_size());
+  p += c.empties_size();
+  // CUGEOA02 trailing counts sections: diffs of each non-top offsets
+  // level, so scalar geo codegen gets (ptr,size) reads with no unpack.
+  for (int level = 0; level + 1 < c.depth; ++level) {
+    const size_t n = c.offsets_size(level);
+    const int32_t* offs = c.offsets_data(level);
+    for (size_t g = 0; g + 1 < n; ++g) {
+      const int32_t count = offs[g + 1] - offs[g];
+      std::memcpy(p, &count, sizeof(count));
+      p += sizeof(count);
+    }
+  }
 }
 
 // Borrow a packed blob — the returned column's views point INTO buf; buf

@@ -1416,6 +1416,18 @@ Failure chain and traps, in order:
   daemonized heavydb is legitimately ppid 1 — orphan detection keys on java-ness
   plus absence of the live heavydb, not ppid.
 
+## CUDA OOM is FATAL and trivially reachable on the co-tenanted 4090 (2026-12-05)
+
+A scalar `SELECT A5_LonLatToCell(...)` probe — one row, trivial compute —
+crashed the render backend (7574) with CUDA_ERROR_OUT_OF_MEMORY → abort.
+The GPU is co-tenanted with training jobs; even small query-time allocations
+can fail, and the server treats CUDA OOM as fatal (signal 6). Operational
+consequences: (a) never probe UDFs/ad-hoc GPU queries against the production
+render instance casually — measure headroom first (ctypes cuInit/cuMemGetInfo);
+(b) DGGS dynamic groupby at scale is real GPU work — validate rw before ca;
+(c) the positive forensic: the query reaching execution proves the DGGS UDFs
+ARE registered in the production-render 862ff36dfe binary.
+
 ## Accessibility CPU backend (7474) — restart doctrine (2026-12-05)
 
 The nanfix/GeoParquet CPU instance (thrift 7474 / http 7478 / calcite 7479,

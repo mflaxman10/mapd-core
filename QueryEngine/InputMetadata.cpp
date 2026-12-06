@@ -16,6 +16,7 @@
 
 #include "InputMetadata.h"
 #include "Execute.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/CuGeoPackedColumn.h"
 
 #include "../Fragmenter/Fragmenter.h"
 
@@ -261,7 +262,21 @@ ChunkMetadataMap synthesize_metadata_table_function(const ResultSet* rows) {
 
     const int8_t* values_buffer{nullptr};
     size_t values_count{0};
-    if (FlatBufferManager::isFlatBuffer(columnar_buffer)) {
+    if (cugeo_tf_detail::geoarrow_is_packed(columnar_buffer)) {
+      // G2-C: packed GeoArrow output column (CUGEO_PACKED_OUTPUT=1) — the
+      // arena size is recorded in the header; the interleaved f64 coords
+      // section follows it and is the right shape for coord stats.
+      CHECK(is_geometry);
+      chunk_metadata->numBytes = static_cast<size_t>(
+          cugeo_tf_detail::geoarrow_packed_alloc_size(columnar_buffer));
+      int64_t coords_count{0};
+      std::memcpy(&coords_count,
+                  columnar_buffer + 32 /* coords_count header field */,
+                  sizeof(coords_count));
+      values_count = static_cast<size_t>(coords_count);
+      values_buffer =
+          columnar_buffer + cugeo_tf_detail::kGeoArrowPackedHeaderSize;
+    } else if (FlatBufferManager::isFlatBuffer(columnar_buffer)) {
       CHECK(FlatBufferManager::isFlatBuffer(columnar_buffer));
       FlatBufferManager m{const_cast<int8_t*>(columnar_buffer)};
       chunk_metadata->numBytes = m.getBufferSize();
@@ -406,6 +421,13 @@ ChunkMetadataMap synthesize_metadata(const ResultSet* rows) {
   for (size_t i = 0; i < rows->colCount(); i++) {
     auto const col_ti = rows->getColType(i);
     row_col_ti.push_back(col_ti);
+    if (col_ti.is_geometry()) {
+      // G2-C: geometry columns in a temporary-table ResultSet carry a
+      // flatbuffer/packed blob per row — skip per-value stats (no scalar
+      // TargetValue to feed the encoder, and geo intermediates are never
+      // pruned) and emit trivial metadata below.
+      continue;
+    }
     if (uses_int_meta(col_ti)) {
       col_null_vals[i].as_int64 = inline_int_null_val(col_ti);
     } else if (col_ti.is_fp()) {
@@ -422,6 +444,9 @@ ChunkMetadataMap synthesize_metadata(const ResultSet* rows) {
                            std::vector<std::unique_ptr<Encoder>>& dummy_encoders) {
     for (size_t i = 0; i < rows->colCount(); ++i) {
       const auto& col_ti = row_col_ti[i];
+      if (col_ti.is_geometry()) {
+        continue;
+      }
       const auto& col_val = crt_row[i];
       const auto scalar_col_val = boost::get<ScalarTargetValue>(&col_val);
       CHECK(scalar_col_val);
@@ -461,9 +486,20 @@ ChunkMetadataMap synthesize_metadata(const ResultSet* rows) {
         [&do_work, &rows, &dummy_encoders](const tbb::blocked_range<size_t>& range) {
           const size_t worker_idx = tbb::this_task_arena::current_thread_index();
           for (size_t i = range.begin(); i < range.end(); ++i) {
-            const auto crt_row = rows->getRowAtNoTranslations(i);
-            if (!crt_row.empty()) {
-              do_work(crt_row, dummy_encoders[worker_idx]);
+            try {
+              const auto crt_row = rows->getRowAtNoTranslations(i);
+              if (!crt_row.empty()) {
+                do_work(crt_row, dummy_encoders[worker_idx]);
+              }
+            } catch (const std::exception& e) {
+              fprintf(stderr,
+                      "G2CDBG synthesize_metadata row %zu threw: %s\n",
+                      i,
+                      e.what());
+              throw;
+            } catch (...) {
+              fprintf(stderr, "G2CDBG synthesize_metadata row %zu non-std throw\n", i);
+              throw;
             }
           }
         });
@@ -475,7 +511,12 @@ ChunkMetadataMap synthesize_metadata(const ResultSet* rows) {
       if (crt_row.empty()) {
         break;
       }
-      do_work(crt_row, dummy_encoders[0]);
+      try {
+        do_work(crt_row, dummy_encoders[0]);
+      } catch (const std::exception& e) {
+        fprintf(stderr, "G2CDBG synthesize_metadata seq threw: %s\n", e.what());
+        throw;
+      }
     }
   }
   rows->moveToBegin();

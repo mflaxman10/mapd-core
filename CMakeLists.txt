@@ -850,7 +850,10 @@ if(ENABLE_IMPORT_PARQUET)
   endif()
 endif()
 
-list(APPEND Arrow_LIBRARIES ${Snappy_LIBRARIES})
+find_library(lz4_LIBRARY lz4 REQUIRED)
+find_library(bz2_LIBRARY bz2 REQUIRED)
+
+list(APPEND Arrow_LIBRARIES ${Snappy_LIBRARIES} ${lz4_LIBRARY} ${bz2_LIBRARY})
 if(ENABLE_AWS_S3)
   list(INSERT Arrow_LIBRARIES 0 ${LibAwsS3_LIBRARIES})
 endif()
@@ -889,9 +892,13 @@ endif()
 find_package(RdKafka REQUIRED)
 include_directories(${RdKafka_INCLUDE_DIRS})
 
+# Message Digest functions used by libarchive
+find_library(MD_LIBRARY md REQUIRED)
+
 # libarchive
 find_package(LibArchive REQUIRED)
 include_directories(${LibArchive_INCLUDE_DIRS})
+list(APPEND LibArchive_LIBRARIES ${MD_LIBRARY})
 
 # Go — optional; ThirdParty/generate_cert self-gates on GO_EXECUTABLE
 find_program(GO_EXECUTABLE NAMES go)

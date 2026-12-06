@@ -3363,10 +3363,7 @@ void DBHandler::get_geo_catalog_impl(
                         -1,
                         /*just_validate=*/true,
                         /*find_push_down_candidates=*/false,
-                        ExplainInfo(),
-                        Executor::UNITARY_EXECUTOR_ID,
-                        /*query_session_id=*/"",
-                        /*query_submitted_time_str=*/"");
+                        ExplainInfo());
         TQueryResult result;
         DBHandler::convertData(result, ex_result, query_state_proxy, true, -1, -1);
         for (const auto& col : result.row_set.row_desc) {

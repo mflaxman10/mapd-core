@@ -80,7 +80,14 @@ if(PREFER_STATIC_LIBS)
     find_static_lib(LCMS2 lcms2)
     find_static_lib(WEBP webp)
     find_static_lib(SHARPYUV sharpyuv)
-    list(APPEND GDALExtra_LIBRARIES ${OPENJPEG_LIBRARY} ${GEOTIFF_LIBRARY} ${TIFF_LIBRARY} ${LZMA_LIBRARY} ${LCMS2_LIBRARY} ${WEBP_LIBRARY} ${SHARPYUV_LIBRARY})
+    find_static_lib(JPEG jpeg)
+    find_static_lib(XML2 xml2)
+    find_static_lib(ZSTD zstd)
+    find_static_lib(LERC Lerc lerc)
+    list(APPEND GDALExtra_LIBRARIES ${OPENJPEG_LIBRARY} ${GEOTIFF_LIBRARY} ${TIFF_LIBRARY} ${LZMA_LIBRARY} ${LCMS2_LIBRARY} ${WEBP_LIBRARY} ${SHARPYUV_LIBRARY} ${JPEG_LIBRARY} ${XML2_LIBRARY} ${ZSTD_LIBRARY} ${LERC_LIBRARY})
+    # static libgdal.a carries OpenMP pragmas (gdaldataset matrix paths) —
+    # without libgomp the final link fails on GOMP_parallel/omp_get_num_threads
+    list(APPEND GDALExtra_LIBRARIES gomp)
   endif()
 
   if(APPLE)

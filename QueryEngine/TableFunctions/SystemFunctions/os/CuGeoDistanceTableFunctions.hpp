@@ -90,17 +90,25 @@ constexpr std::array<uint8_t, 9> kCugeoRelateEquals{
 // LineString/polygonal pairs join the domain upstream
 // (agent/5-widen-relate-line-polygonal): line x area is the canonical
 // crosses quadrant — the line is the lower dimension, so left-line takes
-// LowHigh and left-area takes HighLow. Same-dim pairs never cross:
-// areal/areal is all-F, as is any point-right pair. Line/line crossing
-// (mask 0********) still needs its own upstream tier.
+// LowHigh and left-area takes HighLow. Line/line takes the dim-0 mask
+// below (a proper point crossing); same-dim areal pairs and any
+// point-right pair take the never mask.
 constexpr std::array<uint8_t, 9> kCugeoRelateCrossesLowHigh{
     14, 15, 14, 15, 15, 15, 15, 15, 15};
 constexpr std::array<uint8_t, 9> kCugeoRelateCrossesHighLow{
     14, 15, 15, 14, 15, 15, 15, 15, 15};
+// Line/line crossing: PostGIS admits only a zero-dimensional
+// interior/interior meet (mask 0********).
+constexpr std::array<uint8_t, 9> kCugeoRelateCrossesDim0{
+    2, 15, 15, 15, 15, 15, 15, 15, 15};
 constexpr std::array<uint8_t, 9> kCugeoRelateNever{
     1, 1, 1, 1, 1, 1, 1, 1, 1};
 template <typename TL, typename TR>
 constexpr const std::array<uint8_t, 9>& relate_crosses_mask() {
+  if constexpr (std::is_same_v<TL, GeoLineString> &&
+                std::is_same_v<TR, GeoLineString>) {
+    return kCugeoRelateCrossesDim0;
+  }
   if constexpr (std::is_same_v<TL, GeoPoint>) {
     return kCugeoRelateCrossesLowHigh;
   }
@@ -121,10 +129,19 @@ constexpr const std::array<uint8_t, 9>& relate_crosses_mask() {
 // raw pattern and wrongly reports TRUE.
 constexpr std::array<uint8_t, 9> kCugeoRelateOverlaps{
     14, 15, 14, 15, 15, 15, 14, 15, 15};
+// Same mask with a one-dimensional interior meet for line/line
+// (PostGIS 1*T***T**): collinear-overlap lines overlap.
+constexpr std::array<uint8_t, 9> kCugeoRelateOverlapsDim1{
+    4, 15, 14, 15, 15, 15, 14, 15, 15};
 template <typename TL, typename TR>
 constexpr const std::array<uint8_t, 9>& relate_overlaps_mask() {
-  if constexpr (std::is_same_v<TL, GeoPoint> ||
-                std::is_same_v<TL, GeoLineString>) {
+  if constexpr (std::is_same_v<TL, GeoLineString>) {
+    if constexpr (std::is_same_v<TR, GeoLineString>) {
+      return kCugeoRelateOverlapsDim1;
+    }
+    return kCugeoRelateNever;
+  }
+  if constexpr (std::is_same_v<TL, GeoPoint>) {
     if constexpr (std::is_same_v<TR, TL>) {
       return kCugeoRelateOverlaps;
     }
@@ -550,6 +567,12 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   TL=[GeoPolygon, GeoMultiPolygon],
   TR=[GeoLineString]
 
+  UDTF: tf_cugeo_st_equals__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoLineString],
+  TR=[GeoLineString]
+
   UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
@@ -578,6 +601,12 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoLineString]
+
+  UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoLineString],
   TR=[GeoLineString]
 
   UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
@@ -610,6 +639,12 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   TL=[GeoPolygon, GeoMultiPolygon],
   TR=[GeoLineString]
 
+  UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<bool> result,
+  TL=[GeoLineString],
+  TR=[GeoLineString]
+
   UDTF: tf_cugeo_st_relate__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<TextEncodingNone> relate,
@@ -638,6 +673,12 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<TextEncodingNone> relate,
   TL=[GeoPolygon, GeoMultiPolygon],
+  TR=[GeoLineString]
+
+  UDTF: tf_cugeo_st_relate__cpu_template(TableFunctionManager mgr,
+  Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
+  Column<int64_t> row_id, Column<TextEncodingNone> relate,
+  TL=[GeoLineString],
   TR=[GeoLineString]
 
   UDTF: tf_cugeo_st_intersection__cpu_template(TableFunctionManager mgr,

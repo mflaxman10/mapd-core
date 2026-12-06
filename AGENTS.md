@@ -1466,3 +1466,39 @@ only needed for recalibration — but the directory as a whole is load-bearing.
 - heavydb raster ingest: flow-accumulation GeoTIFF → 3.97M cells in 0.4s,
   render_vega warm 83ms. Gotcha: imported band column is `band_1_1` not `band_1`.
   Whitebox nodata is -32768 and must be normalized before ingest.
+
+## ML model file persistence (ml_model_save/ml_model_load, 2026-12-06)
+
+Landed: `MLModelSerialization.{h,cpp}` + `ml_model_save`/`ml_model_load` UDTFs
++ MODEL_SAVE_LOAD_ROUND_TRIP gtest (66/66 green on smoke). Commit
+`5563594fec` here; upstream mirror `mflaxman10/mapd-core` branch
+`pr/ml-model-persistence` (`a030fbf40`).
+
+Hard-won traps:
+
+- **New compile-time TFs are silently dropped** unless the function name is
+  in `whitelisted_table_functions[]` in
+  `QueryEngine/TableFunctions/TableFunctionsFactory.cpp` (alphabetical,
+  compile-time sorted+distinct check). `add()` returns early with no error —
+  symptom is calcite "No match found for function signature" at query time,
+  not a registration error. ML-gated functions also need `ml_table_functions`.
+- **`AbstractMLModel`'s ctor base64-decodes its metadata arg** —
+  `getModelMetadataStr()` returns the DECODED JSON; feeding it back to a ctor
+  throws "attempt to decode a value not in base64 char set". Serialization
+  must `shared::encode_base64()` the stored JSON before reconstruction
+  (`Shared/base64.h`).
+- **Classic DAAL deserialization**: `OutputDataArchive::setSharedPtrObj(ptr)`
+  (factory reconstructs the concrete class via serTag in the stream) — the
+  model classes are abstract, `new Model()` and most `Model::create()` don't
+  exist (decision_forest regression has no create at all). DAAL naming is
+  inverted: InputDataArchive serializes, OutputDataArchive deserializes.
+- **oneAPI archives** (`binary_output_archive`/`binary_input_archive`) live in
+  `oneapi/dal/detail/archives.hpp` — NOT pulled in by
+  `detail/serialization.hpp` (which only declares the generic
+  `output_archive`/`input_archive` wrappers).
+- **`AbstractMLModel` is a virtual base of the tree models** — static_cast
+  downcasts are illegal, use `dynamic_cast`.
+- DAAL archives are NOT self-delimiting — length-prefix them when other
+  fields trail in the blob.
+- Port path map: internal `SystemFunctions/os/ML/` ⇄ upstream
+  `SystemFunctions/ML/` (and `os/MLTableFunctions.*` ⇄ `SystemFunctions/MLTableFunctions.*`).

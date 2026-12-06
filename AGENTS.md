@@ -1536,6 +1536,25 @@ the non-nullable `TEXT[] DICT` list-builder branch also never called
 (client sees `ArrowIndexError: Index N out of bounds` at read). Fixed by
 mirroring the nullable branch's `InsertMemoValues(*column_builder.string_array)`.
 
+**Union dict-id namespaces (third bug class, fixed 2026-12-06):**
+`SELECT dictcol UNION ALL SELECT 'lit'` SIGABRT'd the Arrow path in
+`StringDictionary::getString` (`string_id < str_count_ (0 < 0)`). UNION
+results live in `appended_storage_` per branch; raw row-buffer ids are in
+the dict space of the *storage that produced the row* (post
+`translateDictEncodedColumns` = branch-0's dict key), while the merged
+`ResultSet::targets_` column type can advertise a different key
+(`(0,0)` literal). `getUniqueStringsForDictEncodedTargetCol` resolved all
+raw ids on `getColType`'s key → wrong proxy → CHECK abort. Row mode
+survived because `getString`/`makeTargetValue` read `storage->targets_`
+per row. **Rule: dict-encoded ids in a ResultSet are namespaced by the
+producing storage's `targets_[col].sql_type` dict key — never resolve raw
+ids through the merged/output column type.** The pluck now groups ids by
+`findStorage(row).storage_ptr->targets_[col].getStringDictKey()` and
+routes dict_id==0 to `getLiteralStringDictProxy` (like `getString`).
+Residual risk: if storages ever coexist with *different* dict keys for
+one column (translation skipped), the flat `int32→pos` string_remapping
+collides — CHECK(.second) fails rather than silent corruption.
+
 **Invariant for anyone touching this file:** `is_valid` is a
 `shared_ptr<vector<bool>>` that is NULL whenever `!field->nullable()`
 (`create_or_append_validity` returns early). Rules: (1) never deref
@@ -1547,7 +1566,8 @@ them when testing Arrow conversion.
 
 **Regression tests:** `Tests/ArrowIpcIntegrationTest.cpp` now has a
 `test_data_notnull` fixture (all 8 crash-class column types) +
-`IpcCpuNotNullColumns` / `IpcCpuLiteralProjections`. Every pre-existing
+`IpcCpuNotNullColumns` / `IpcCpuLiteralProjections` /
+`IpcCpuUnionDictColumns`. Every pre-existing
 fixture column was nullable — that's why the bugs survived for years.
 heavyai `tests/test_loaders.py::test_build_row_desc_string_dtype` covers
 the pandas-3 `str` dtype fix (`4d4df55`).

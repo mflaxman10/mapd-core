@@ -640,7 +640,7 @@ int
   LOG(INFO) << "Starting string dictionary server on port " << options.port;
 
   if (!g_enable_thrift_logs) {
-    apache::thrift::GlobalOutput.setOutputFunction([](const char* msg) {});
+    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
   }
 
   start_string_dictionary_server(

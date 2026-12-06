@@ -504,7 +504,7 @@ int startHeavyDBServer(CommandLineOptions& prog_config_opts,
   server_threads.insert(std::make_unique<std::thread>(heartbeat));
 
   if (!g_enable_thrift_logs) {
-    apache::thrift::GlobalOutput.setOutputFunction([](const char* msg) {});
+    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
   }
 
   // Thrift event handler for database server setup.

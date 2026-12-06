@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
 
   LOG(INFO) << "Starting License Server on port " << options.getPort();
   if (!options.isThriftLogsEnabled()) {
-    apache::thrift::GlobalOutput.setOutputFunction([](const char* msg) {});
+    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
   }
 
   Licensing::License license;

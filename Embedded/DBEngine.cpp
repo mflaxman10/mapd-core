@@ -133,7 +133,7 @@ class DBEngineImpl : public DBEngine {
     }
 
     if (!g_enable_thrift_logs) {
-      apache::thrift::GlobalOutput.setOutputFunction([](const char* msg) {});
+      apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
     }
 
     auto base_path = prog_config_opts.base_path;

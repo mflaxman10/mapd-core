@@ -219,7 +219,7 @@ int main(int argc, char* argv[]) {
   }
 
   if (!g_enable_thrift_logs) {
-    apache::thrift::GlobalOutput.setOutputFunction([](const char* msg) {});
+    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
   }
 
   if (!boost::filesystem::exists(base_path)) {

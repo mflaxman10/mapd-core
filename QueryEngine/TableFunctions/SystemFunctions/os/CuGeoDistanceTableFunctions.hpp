@@ -388,55 +388,55 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   UDTF: tf_cugeo_st_intersects__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> intersects,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_contains__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_within__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_covers__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_coveredby__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_touches__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_disjoint__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TL=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_equals__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_equals__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_equals__cpu_template(TableFunctionManager mgr,
@@ -461,12 +461,12 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_crosses__cpu_template(TableFunctionManager mgr,
@@ -491,12 +491,12 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<bool> result,
-  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_overlaps__cpu_template(TableFunctionManager mgr,
@@ -521,12 +521,12 @@ WkbColumn column_to_wkb(const Column<T>& column) {
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<TextEncodingNone> relate,
   TL=[GeoPoint],
-  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPolygon]
+  TR=[GeoPoint, GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon]
 
   UDTF: tf_cugeo_st_relate__cpu_template(TableFunctionManager mgr,
   Cursor<Column<TL> left_geo, Column<TR> right_geo> geoms) ->
   Column<int64_t> row_id, Column<TextEncodingNone> relate,
-  TL=[GeoLineString, GeoPolygon, GeoMultiPolygon],
+  TL=[GeoLineString, GeoPolygon, GeoMultiPoint, GeoMultiPolygon],
   TR=[GeoPoint]
 
   UDTF: tf_cugeo_st_relate__cpu_template(TableFunctionManager mgr,

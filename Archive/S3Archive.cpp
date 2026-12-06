@@ -68,13 +68,16 @@ void log_client_config(const Aws::Client::ClientConfiguration& client_config,
           << "caPath: " << client_config.caPath << "caFile: " << client_config.caFile
           << "writeRateLimiter: " << client_config.writeRateLimiter << std::endl
           << "readRateLimiter: " << client_config.readRateLimiter
-          << "followRedirects: " << client_config.followRedirects
+          << "followRedirects: " << static_cast<int>(client_config.followRedirects)
           << "disableExpectHeader: " << client_config.disableExpectHeader
           << "enableClockSkewAdjustment: " << client_config.enableClockSkewAdjustment
           << std::endl
           << "enableClockSkewAdjustment: " << client_config.enableClockSkewAdjustment
           << "enableHostPrefixInjection: " << client_config.enableHostPrefixInjection
-          << "enableEndpointDiscovery: " << client_config.enableEndpointDiscovery;
+          << "enableEndpointDiscovery: "
+          << (client_config.enableEndpointDiscovery.has_value()
+                  ? *client_config.enableEndpointDiscovery
+                  : false);
 }
 
 };  // namespace

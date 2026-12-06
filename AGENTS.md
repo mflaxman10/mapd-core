@@ -1512,6 +1512,31 @@ Hard-won traps:
 - Port path map: internal `SystemFunctions/os/ML/` ⇄ upstream
   `SystemFunctions/ML/` (and `os/MLTableFunctions.*` ⇄ `SystemFunctions/MLTableFunctions.*`).
 
+## Unified port/build flow for smoke (adopted 2026-12-06)
+
+The internal and smoke-host (`~/heavydb`) repos are DISJOINT git DAGs (no
+merge base — file-level near-identical, ~5.4k differing files). Unify at the
+remote level, not the branch level:
+
+- Source of truth: this repo, branch `feat/geo-catalog-rpc`, pushed to
+  `mapd-fork` (github `mflaxman10/mapd-core`).
+- Smoke build branch: `arrowfix` in the host repo — geo-literal-test base
+  (`b36e86955`) + ported fixes; checked out in worktree
+  `/home/ubuntu/heavydb-arrowfix-src`; ALSO pushed to `mapd-fork/arrowfix`
+  so the mirror preserves both lineages.
+- Port path (no more scp patching): commit+push here, then on the host:
+  `cd /home/ubuntu/heavydb-arrowfix-src && git fetch fork feat/geo-catalog-rpc
+  && git cherry-pick <sha>` — cherry-pick across disjoint DAGs = the same
+  patch-application semantics as git am, minus file shuffling. Conflicts
+  happen only where the lineages legitimately diverge (AGENTS.md is
+  per-tree: resolve --ours + append the new section).
+- Host cannot push to github (https, no creds) — capture host-side work by
+  `git fetch smoke-host <branch>` here + `git push mapd-fork`. The
+  `smoke-host` remote = `ssh://heavydb-smoke/home/ubuntu/heavydb`.
+- Build: `/tmp/build_arrowfix.sh` (docker mounts worktree→/workspace,
+  build-render object dir — CMakeCache is path-agnostic). ENABLE_TESTS
+  lives in build-render/CMakeCache.txt — flip OFF when done.
+
 ## ArrowResultSetConverter NOT NULL crash + smoke instance traps (2026-12-06)
 
 **The bug (fixed, internal `c4985e5173`):** `sql_execute_df` SIGSEGV'd ~0.5s
@@ -1590,3 +1615,72 @@ the pandas-3 `str` dtype fix (`4d4df55`).
   fails at TF-factory gen). For isolated builds: `git worktree add` a
   clean tree and reuse `/home/ubuntu/heavydb/build-render` (CMakeCache
   is `/workspace`-relative, so any mounted worktree shares objects).
+
+## Temp-geo join/predicate crash classes — fixes + rules (2026-12-06, cugeo worktree)
+
+Three crash classes fixed and regression-tested on the cugeo worktree
+(`~/heavydb-cugeo-src`, detached HEAD chain `aba511bdb` → `3dee71690` →
+`655b551ef` → `c9f93859e` → `7443e74fb`). Rules that generalize:
+
+- **`tf_geo_collect` / `tf_geo_dump` are the GPU-free temp-geo repro path.**
+  Both are pure coordinate repacks (no cuGeo, no GEOS), so a
+  `TABLE(tf_geo_collect(CURSOR(SELECT poly FROM t)))` produces a real
+  flatbuffer temp-geo column on ANY cpu-only instance. This exercises the
+  flatbuffer intermediates, join-fetch, cursor seam, and count-op codegen
+  with zero VRAM — the unlock when the co-tenanted 4090 is full. Output
+  column names: `collected` (collect), `pts|lns|polys` (dump).
+- **Lazy-fetch logical-vs-physical key asymmetry (issue class, watch for
+  recurrences).** `PlanState::registerNonLazyFetchExpression` marks only
+  LOGICAL column keys to-fetch when any target usesFlatBuffer. Any codegen
+  path that expands a marked column into physical encoding parts (geo
+  coords/sizes cols, varlen, arrays) must propagate the logical
+  marked-to-fetch state to part keys — else parts codegen lazy, return the
+  row-position lv, and a consumer that treats lv as a buffer pointer
+  segfaults (iter=0x1 → `fast_fixlen_array_buff` → SIGSEGV). Fixed for
+  physical-geo expansion in `codegenColVar` (3dee71690).
+- **`condition_` is not always a `RexOperator*`.** After the left-deep
+  inner-join fold, a bare `RexInput` (a boolean column used directly:
+  `WHERE y.flag`) is a legal `condition_`. Never
+  `CHECK(dynamic_cast<const RexOperator*>)` — resolve notnull via
+  `getSourceNode()->getOutputMetainfo()[getIndex()]` for RexInput, else
+  conservatively nullable. Fix: 655b551ef in `RelLeftDeepInnerJoin.cpp`.
+- **Env-gated debug prints must NEVER read column-buffer contents.**
+  Buffers can be `cudaMalloc` device pointers on the GPU path (managed vs
+  device-only varies by column class — temp-geo flatbuffers were managed
+  and readable; a bool TF output col was device-only and a host memcpy
+  SEGV'd the server). Print pointer values and sizes only; buffer bytes
+  only under an explicit `mem_level == CPU_LEVEL` check. This cost a full
+  false-bug chase — the "GPU kernel SEGV" on bare-bool filters was
+  entirely self-inflicted instrumentation. All G2CDBG sites stripped in
+  c9f93859e.
+- **`GROUP BY` over geometry is unsupported** ("Group by geometry not
+  supported") — group by a scalar sibling column instead when testing
+  mixed-projection aggregate paths.
+
+## maraathi heavysql + build traps (2026-12-06)
+
+- heavysql runs ON maraathi at `/data/heavyai/<install>/bin/heavysql`
+  with `-q -u admin -p HyperInteractive --port <port>`. The positional
+  arg is the DATABASE name — `heavysql localhost:17574` parses it as a
+  db name and fails with "Database name localhost:17574 does not exist".
+- nvcc `Error 1` with NO diagnostics at high make parallelism is a
+  transient resource kill (seen at load≈13) — retry before suspecting
+  source. Verified: identical tree built clean on retry.
+- Killing instances: `pgrep -f <pattern>` inside a remote command
+  matches the remote shell's own cmdline (the pattern is in the ssh
+  command string) and kills the session — hit twice this session.
+  Enumerate `/proc/<pid>/exe`, kill explicit PIDs, verify both
+  directions (global rule 4).
+- Port-collision zombie: launching a second instance on a held port
+  leaves an ld-cugeo process alive that never serves. Check
+  `ss -tlnp | grep <port>` for actual port ownership, not process
+  existence; orphaned calcite java children also survive heavydb kills
+  and hold the calcite port.
+
+## Temp-geo regression harness (2026-12-06)
+
+`Tests/geo/test_temp_geo_join_predicates.py` (committed 7443e74fb) —
+heavysql battery asserting all three fix classes plus physical-column
+oracles. 19/19 green on g2c1 GPU; fully CPU-instance capable.
+Run: `python3 Tests/geo/test_temp_geo_join_predicates.py --heavysql
+/path/to/bin/heavysql --port <p>`.

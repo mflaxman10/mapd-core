@@ -776,9 +776,16 @@ else()
 endif()
 
 
+# International Components for Unicode (ICU) required by boost_locale
+find_library(ICUUC_LIBRARY icuuc REQUIRED)
+find_library(ICUDATA_LIBRARY icudata REQUIRED)
+find_library(ICUI18N_LIBRARY icui18n REQUIRED)
+set(ICU_LIBRARIES ${ICUUC_LIBRARY} ${ICUDATA_LIBRARY} ${ICUI18N_LIBRARY})
+
 # Boost
 find_package(Boost COMPONENTS log log_setup filesystem program_options regex system thread timer locale iostreams serialization REQUIRED)
 include_directories(${Boost_INCLUDE_DIR})
+list(APPEND Boost_LIBRARIES ${ICU_LIBRARIES})
 
 if(Boost_VERSION LESS 107500)
   # BOOST_PP_VARIADICS is incorrectly set to 0 by <boost/preprocessor/config/config.hpp>

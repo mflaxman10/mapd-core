@@ -3,6 +3,8 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 
+#include <thrust/transform_reduce.h>
+
 namespace QueryRenderer {
 
 namespace {

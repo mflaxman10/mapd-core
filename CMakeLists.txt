@@ -886,11 +886,8 @@ include_directories(${RdKafka_INCLUDE_DIRS})
 find_package(LibArchive REQUIRED)
 include_directories(${LibArchive_INCLUDE_DIRS})
 
-# Go
+# Go — optional; ThirdParty/generate_cert self-gates on GO_EXECUTABLE
 find_program(GO_EXECUTABLE NAMES go)
-if(NOT GO_EXECUTABLE)
-  message(FATAL_ERROR "go not found. Install Go(lang).")
-endif()
 
 # bcrypt
 include_directories(ThirdParty/bcrypt)

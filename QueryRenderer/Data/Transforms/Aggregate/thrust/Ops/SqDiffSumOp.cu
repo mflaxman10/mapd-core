@@ -4,6 +4,8 @@
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/NumericUtils.h"
 
+#include <thrust/transform_reduce.h>
+
 namespace QueryRenderer {
 
 namespace {

@@ -137,6 +137,73 @@ constexpr const std::array<uint8_t, 9>& relate_overlaps_mask() {
   return kCugeoRelateNever;
 }
 
+// PostGIS predicate masks on the (left,right) matrix: 'T' admits any non-F
+// cell, 'F' admits only F, '*' anything. The region index's upload_families
+// admits only Point/LineString/Polygon/MultiPolygon rows, so pairs carrying
+// a MultiPoint operand cannot take evaluate_region_pairs; they route
+// through relate cells instead — MultiPoint/Point predicates are
+// membership, which relate computes exactly.
+constexpr std::array<const char*, 4> kCugeoOpMasksIntersects{
+    "T********", "*T*******", "***T*****", "****T****"};
+constexpr std::array<const char*, 4> kCugeoOpMasksContains{
+    "T*****FF*", nullptr, nullptr, nullptr};
+constexpr std::array<const char*, 4> kCugeoOpMasksWithin{
+    "T*F**F***", nullptr, nullptr, nullptr};
+constexpr std::array<const char*, 4> kCugeoOpMasksCovers{
+    "T*****FF*", "*T***FF*", "***T*FF*", "****TFF*"};
+constexpr std::array<const char*, 4> kCugeoOpMasksCoveredBy{
+    "T*F**F***", "**FT*F***", "*TF***F**", "**F*T*F**"};
+constexpr std::array<const char*, 4> kCugeoOpMasksTouches{
+    "FT*******", "F**T*****", "F***T****", nullptr};
+
+inline const std::array<const char*, 4>& region_pair_op_masks(
+    const uint32_t operation) {
+  switch (operation) {
+    case kCugeoOpIntersects:
+      return kCugeoOpMasksIntersects;
+    case kCugeoOpContains:
+      return kCugeoOpMasksContains;
+    case kCugeoOpWithin:
+      return kCugeoOpMasksWithin;
+    case kCugeoOpCovers:
+      return kCugeoOpMasksCovers;
+    case kCugeoOpCoveredBy:
+      return kCugeoOpMasksCoveredBy;
+    default:
+      return kCugeoOpMasksTouches;
+  }
+}
+
+inline bool de9im_cell_matches(const uint8_t cell, const char mask) {
+  switch (mask) {
+    case 'T':
+      return cell != 'F';
+    case 'F':
+      return cell == 'F';
+    case '*':
+      return true;
+    default:
+      return cell == static_cast<uint8_t>(mask);
+  }
+}
+
+inline bool de9im_matches(const uint8_t* matrix,
+                          const std::array<const char*, 4>& masks) {
+  for (const char* mask : masks) {
+    if (mask == nullptr) {
+      break;
+    }
+    bool hit = true;
+    for (int i = 0; i < 9 && hit; ++i) {
+      hit = de9im_cell_matches(matrix[i], mask[i]);
+    }
+    if (hit) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Boolean-mode relate: booleans[i] set when the pair's matrix matches the
 // per-cell admit-sets; valid[i]==0 marks suppressed pairs (missing/NULL rows).
 int32_t evaluate_relate_booleans(const WkbColumn& left,
@@ -324,6 +391,32 @@ int32_t evaluate_relate_cells(const GeoArrowColumn& left,
                               std::vector<uint8_t>& cells,
                               std::vector<uint8_t>& valid,
                               std::string& error);
+
+// Region-pair predicates over a MultiPoint operand: the region index
+// declines family-4 rows, so these route through relate cells and match
+// the op's PostGIS masks host-side. Pairs relate does not admit (a
+// MultiPoint meeting LineString, polygonal or MultiPoint) still refuse
+// at the SDK with its capability-gap status.
+template <typename ColumnT>
+int32_t evaluate_mp_pairs(const ColumnT& left,
+                          const ColumnT& right,
+                          const uint32_t operation,
+                          std::vector<uint8_t>& booleans,
+                          std::vector<uint8_t>& valid,
+                          std::string& error) {
+  std::vector<uint8_t> cells;
+  const auto status = evaluate_relate_cells(left, right, cells, valid, error);
+  if (status != 0) {
+    return status;
+  }
+  const auto& masks = region_pair_op_masks(operation);
+  const auto rows = valid.size();
+  booleans.assign(rows, 0);
+  for (size_t i = 0; i < rows; ++i) {
+    booleans[i] = valid[i] && de9im_matches(cells.data() + 9 * i, masks);
+  }
+  return 0;
+}
 
 int32_t evaluate_overlay(
     const GeoArrowColumn& left,
@@ -712,21 +805,29 @@ int32_t cugeo_region_pairs_tf(TableFunctionManager& mgr,
     std::vector<uint8_t> left_empties;
     std::vector<uint8_t> right_empties;
     std::string error;
+    constexpr bool mp_operand = std::is_same_v<TL, GeoMultiPoint> ||
+                                std::is_same_v<TR, GeoMultiPoint>;
     int32_t status;
     if (cugeo_tf_detail::input_format_is_wkb()) {
       const auto left = cugeo_tf_detail::column_to_wkb(left_geo);
       const auto right = cugeo_tf_detail::column_to_wkb(right_geo);
       left_empties = left.empties;
       right_empties = right.empties;
-      status = cugeo_tf_detail::evaluate_region_pairs(
-          left, right, operation, booleans, valid, error);
+      status =
+          mp_operand ? cugeo_tf_detail::evaluate_mp_pairs(
+                           left, right, operation, booleans, valid, error)
+                     : cugeo_tf_detail::evaluate_region_pairs(
+                           left, right, operation, booleans, valid, error);
     } else {
       const auto left = cugeo_tf_detail::column_to_geoarrow(left_geo);
       const auto right = cugeo_tf_detail::column_to_geoarrow(right_geo);
       left_empties = left.empties;
       right_empties = right.empties;
-      status = cugeo_tf_detail::evaluate_region_pairs(
-          left, right, operation, booleans, valid, error);
+      status =
+          mp_operand ? cugeo_tf_detail::evaluate_mp_pairs(
+                           left, right, operation, booleans, valid, error)
+                     : cugeo_tf_detail::evaluate_region_pairs(
+                           left, right, operation, booleans, valid, error);
     }
     if (status != 0) {
       return mgr.ERROR_MESSAGE(error);

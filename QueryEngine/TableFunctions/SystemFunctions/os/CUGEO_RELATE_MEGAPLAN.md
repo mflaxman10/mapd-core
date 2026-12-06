@@ -95,3 +95,15 @@ polygonal/polygonal pairs. Then unlock in the bridge:
 Phase A: ~1 build cycle (relate call mirrors existing ~80-line
 `evaluate_region_pairs` plumbing + 2 TF decls). Phase B is upstream
 cugeo-geometry contract+kernel work — separate repo, separate session.
+
+## Operational trap — derive_operand re-images multi families (2026-12-06)
+
+The bridge's `derive_operand(INTERSECTS_OPERAND)` runs
+`intersects_operand.cu`, which copies only WKB families 1,2,3,6
+verbatim (`row.whole = family<=3 || family==6`). Families 4/5/7 are
+*imaged*: a 1-member MultiPoint collapses to Point; multi-member rows
+are wrapped in a synthetic family-6 record. Downstream kernels never
+see the original family — new relate domains (issue #6 MP×P hit this)
+must be verified through the derive seam, not just direct
+`evaluate_selected_relate`. Verify each new family's operand imaging
+before widening bridge stanzas.

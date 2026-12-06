@@ -7,6 +7,10 @@ Classification per key (same contract as boundary_oracle/compare.py):
   divergence       — both answered, values differ
   capability-gap   — bridge errored, expected answered (or reverse)
   both-error       — neither answered
+  invalid-input    — expected status `invalid`: the fixture is not valid
+                     per OGC SFS, so the reference's answer carries no
+                     authority; any engine outcome is accepted. Reported
+                     apart from the scored rows.
   server-down      — instance died during capture
 
 Usage: python3 compare.py answers_cugeo_expected.csv <capture>/answers_cugeo.csv [tol]
@@ -49,6 +53,8 @@ def main():
         gs, gv = got.get(k, ("missing", ""))
         if gs == "server-down":
             c = "server-down"
+        elif es == "invalid":
+            c = "invalid-input"
         elif gs != "ok" and es == "ok":
             c = "capability-gap"
         elif es != "ok" and gs == "ok":
@@ -63,7 +69,7 @@ def main():
         else:
             c = "divergence"
         cats[c] = cats.get(c, 0) + 1
-        if c not in ("match", "numeric-close", "both-error"):
+        if c not in ("match", "numeric-close", "both-error", "invalid-input"):
             detail.append((c, k, ev, gv, gs))
     print("== summary ==")
     for c, n in sorted(cats.items()):

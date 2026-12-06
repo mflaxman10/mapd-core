@@ -32,6 +32,13 @@ st_disjoint` (planar, PostGIS semantics); `st_crosses st_overlaps st_equals`
   Stored-COMPRESSED(32) empties lose the sentinel — engine-level limitation,
   they read back as tiny real polygons.
 - `tf_cugeo_st_coveredby(a,b)` = ST_CoveredBy(a,b) = ST_Within(a,b).
+- Invalid input is out of contract: `deg.*` fixtures are invalid per OGC
+  SFS (collapsed ring, zero-width, zero-area, self-touching). OGC defines
+  no semantics there and PostGIS's computed answers carry no authority
+  (deg.point_ring: touches=TRUE while intersects=FALSE and
+  disjoint=FALSE). Expected status `invalid` classifies `invalid-input`
+  and is counted apart from the scored rows; refusal and computed answers
+  are both acceptable outcomes.
 
 ## Running
 

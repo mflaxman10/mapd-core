@@ -181,6 +181,15 @@ against them:
 - **Rows before aggregates**: join/predicate tests compare full result
   rows including duplicates and NULLs before any count — counts hide
   multiplicity bugs.
+- **OGC over PostGIS on disagreement**: where the reference and the OGC
+  spec disagree, follow OGC. Chiefly invalid input: an invalid fixture
+  (collapsed ring, zero-area, self-touching) is outside the spec's
+  semantics, so PostGIS's computed answers carry no authority — and can
+  be self-contradictory (deg.point_ring: touches=TRUE while
+  intersects=FALSE and disjoint=FALSE). Expected rows for invalid
+  fixtures are tagged `invalid` and classified `invalid-input`, counted
+  apart from scored rows; a refusal or a computed answer are both
+  acceptable outcomes.
 
 ## DGGS computed-geo bounds — SOLVED, in production (2026-11-30)
 

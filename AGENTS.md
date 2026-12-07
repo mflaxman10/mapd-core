@@ -1684,3 +1684,56 @@ heavysql battery asserting all three fix classes plus physical-column
 oracles. 19/19 green on g2c1 GPU; fully CPU-instance capable.
 Run: `python3 Tests/geo/test_temp_geo_join_predicates.py --heavysql
 /path/to/bin/heavysql --port <p>`.
+
+## Internal-lineage build on smoke — CANONICAL (2026-12-07 cutover)
+
+`feat/geo-catalog-rpc` (this repo) now builds AND runs in the deps
+container. The internal worktree is the canonical smoke build going
+forward; `arrowfix`/`~/heavydb` (NVIDIA lineage) is the fallback.
+
+- **Build**: src worktree `/home/ubuntu/heavydb-internal-src` (remote
+  `fork` = github mflaxman10/mapd-core), objects
+  `/home/ubuntu/heavydb/build-render` via `/tmp/build_internal.sh`
+  (docker `heavydb-deps-pdal284-ubuntu22.04`, mounts src→/workspace,
+  build→/workspace/build, `make heavydb -j8`). ~19 port commits to get
+  linking: GDAL CSLConstList/CreateField, thrift TOutput::instance,
+  boost::numeric_cast include, arrow decimal128, AWS-SDK log streaming,
+  QueryPlanDagExtractor adaptors, globalOutput sites, libICU/xerces,
+  FindGDALExtra jpeg/xml2/zstd/gomp, Arrow lz4/bz2, libarchive libmd,
+  rdkafka lz4/CURL, and the `DataMgrThrustContext` pimpl refactor
+  (`aa8e82001c` — nvcc expands `__CUDA_ARCH_LIST__` into thrust's
+  versioned namespace, g++ leaves it literal → cross-TU mangled-name
+  mismatch; fix = NVIDIA's opaque-context refactor).
+- **Build traps**: `-j8` swallows real errors — rerun `make <target>
+  -j1` for the true error. `QueryRenderer/Data` is gitignored (needs
+  `git add -f`). Shared build dirs accumulate STALE generated files
+  from other sessions' builds (TableFunctionsFactory_* with wrong
+  include paths, gen-cpp from other thrifts) — delete and regen, or
+  they fail with phantom missing headers. Root disk is ~1GB free —
+  `docker run --tmpfs /tmp` keeps gcc temps in RAM.
+- **Instance**: `heavydb --data /tmp/internal-data -p 8474 --http-port
+  8478 --calcite-port 8475 "--allowed-import-paths=[\"/tmp\"]"` with
+  `LD_LIBRARY_PATH=/home/ubuntu/cuda-stubs:/home/ubuntu/geoslibs`
+  (cuda stub, libgeos_c). Flags are OLD-STYLE: `-p/--port` for thrift
+  (no `--thrift-port`, no `--enable-thrift-server`); import-paths wants
+  quoted JSON list syntax.
+- **Stale-process trap**: after a relink, a still-running old binary
+  shows `(deleted)` in readlink and `pgrep -f '*bin/heavydb'` misses
+  it — kill by explicit PID. New instance refuses "data directory
+  already in use" while the zombie holds /tmp/internal-data.
+- **Post-edit rebuild trap**: `git checkout <sha> -- <file>` between
+  build-launch and TU-compile can leave the OLD .o (make already
+  passed it) — verify the .o mtime changed, `touch` the file, rebuild.
+- **Do-not-touch fallback**: old arrowfix instance PID-group on
+  :17474 (`/tmp/refdata`, calcite-1.41.0 jar). Internal uses
+  calcite-1.0-SNAPSHOT.
+- **Verified green on :8474** (binary 640343536, 2026-12-07):
+  sanity gauntlet, dict `UNION ALL 'zz_notindict'` (bug-#7 repro),
+  boundary_oracle byte-identical to canonical capture (242 match /
+  3 numeric-close / 32 cataloged divergence / 12 capability-gap of
+  289), cugeo_oracle 624 clean capability-gaps (libcugeo is
+  CUDA-only, maraathi), zarr raster 17/17, geo literal nesting
+  44/44. `ST_AsText(ST_GeomFromText(...))` + geodesic
+  `ST_GeogFromText` distance verified (needed `7fd9271864` =
+  ports of upstream PRs #960/#979, plus `2f445dcd60` ExtensionsIR
+  i32 marshal fix for a LLVM FATAL the typing fix exposed).

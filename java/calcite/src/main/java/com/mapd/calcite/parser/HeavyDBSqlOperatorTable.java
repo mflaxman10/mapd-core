@@ -199,6 +199,16 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
     listOpTab.add(op);
   }
 
+  private static RelDataType geometryReturnType(SqlOperatorBinding opBinding) {
+    final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
+    boolean nullable = false;
+    for (int i = 0; i < opBinding.getOperandCount(); i++) {
+      nullable |= opBinding.getOperandType(i).isNullable();
+    }
+    return typeFactory.createTypeWithNullability(
+            typeFactory.createSqlType(SqlTypeName.GEOMETRY), nullable);
+  }
+
   public void addUDF(final Map<String, ExtensionFunction> extSigs) {
     // Don't use anonymous inner classes. They can't be instantiated
     // using reflection when we are deserializing from JSON.
@@ -2350,9 +2360,8 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
 
     @Override
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
-      assert opBinding.getOperandCount() == 1;
-      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      assert opBinding.getOperandCount() >= 1 && opBinding.getOperandCount() <= 2;
+      return geometryReturnType(opBinding);
     }
   }
 
@@ -2369,9 +2378,8 @@ public class HeavyDBSqlOperatorTable extends ChainedSqlOperatorTable {
 
     @Override
     public RelDataType inferReturnType(SqlOperatorBinding opBinding) {
-      assert opBinding.getOperandCount() == 1;
-      final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
-      return typeFactory.createSqlType(SqlTypeName.INTEGER);
+      assert opBinding.getOperandCount() >= 1 && opBinding.getOperandCount() <= 2;
+      return geometryReturnType(opBinding);
     }
   }
 

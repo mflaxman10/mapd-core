@@ -237,7 +237,13 @@ QueryRunner::QueryRunner(const char* db_path,
   std::unique_ptr<CudaMgr_Namespace::CudaMgr> cuda_mgr;
 #ifdef HAVE_CUDA
   if (uses_gpus) {
-    cuda_mgr = std::make_unique<CudaMgr_Namespace::CudaMgr>(-1, 0);
+    try {
+      cuda_mgr = std::make_unique<CudaMgr_Namespace::CudaMgr>(-1, 0);
+    } catch (const CudaMgr_Namespace::CudaErrorException& e) {
+      LOG(ERROR) << "Unable to initialize CUDA for query-runner tests; using CPU only: "
+                 << e.what();
+      uses_gpus = false;
+    }
   }
 #else
   uses_gpus = false;

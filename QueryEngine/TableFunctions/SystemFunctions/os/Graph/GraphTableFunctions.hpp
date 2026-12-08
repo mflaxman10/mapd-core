@@ -256,7 +256,7 @@ struct AttrIdxMap {
   }
 
   void add_column(const Column<T>& col) {
-    auto timer = DEBUG_TIMER(__func__);
+    auto timer = DEBUG_TIMER("Graph key inventory fallback");
     const int64_t num_rows = col.size();
     if (idx_to_attr_map.empty()) {
       // Only reserve space for the first batch, with the logic being
@@ -325,14 +325,14 @@ struct GraphTraversalResults {
                                         boost::directedS,
                                         boost::no_property,
                                         boost::property<boost::edge_weight_t, D>>;
-  using vertex_descriptor = boost::graph_traits<graph_t>::vertex_descriptor;
+  using vertex_descriptor = typename boost::graph_traits<graph_t>::vertex_descriptor;
   AttrIdxMap<N> attr_idx_map;
   int32_t start_node_idx, end_node_idx;
   graph_t edge_graph;
   std::vector<vertex_descriptor> parents;
   std::vector<D> graph_distances;
   int64_t num_vertices{0};
-  boost::graph_traits<graph_t>::vertex_iterator vi, vend;
+  typename boost::graph_traits<graph_t>::vertex_iterator vi, vend;
 
   GraphTraversalResults() : attr_idx_map(false) {}
 
@@ -362,7 +362,7 @@ GraphTraversalResults<N, D> graph_shortest_path_impl(
                                         boost::directedS,
                                         boost::no_property,
                                         boost::property<boost::edge_weight_t, D>>;
-  using vertex_descriptor = boost::graph_traits<graph_t>::vertex_descriptor;
+  using vertex_descriptor = typename boost::graph_traits<graph_t>::vertex_descriptor;
   const int64_t num_edges = node1.size();
   auto new_node2 = Column<N>(node2);
   std::vector<N> translated_node2_data;

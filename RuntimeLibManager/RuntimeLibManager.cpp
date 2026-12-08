@@ -8,6 +8,7 @@
 
 #include <boost/dll/shared_library.hpp>
 
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <unordered_map>
@@ -52,6 +53,10 @@ boost::filesystem::path get_runtime_test_lib_path() {
 void RuntimeLibManager::loadRuntimeLibs(const std::string& torch_lib_path) {
   is_libtorch_loaded_ = false;
 #ifdef HAVE_TORCH_TFS
+  if (std::getenv("HEAVYAI_DISABLE_TORCH_TFS") != nullptr) {
+    LOG(INFO) << "LibTorch table functions disabled by HEAVYAI_DISABLE_TORCH_TFS.";
+    return;
+  }
   // Third party libraries must be loaded with the RTLD_GLOBAL flag set, so their symbols
   // can be available for resolution by further dynamic loads
   // They must also be loaded using RTLD_DEEPBIND, in case they have statically linked

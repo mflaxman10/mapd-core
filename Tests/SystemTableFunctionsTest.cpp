@@ -1353,6 +1353,37 @@ TEST_F(SystemTFs, GraphShortestPathsDistances) {
                   TestHelpers::v<int64_t>(crt_row[3]));
       }
     }
+    {
+      const std::string graph_values_sql =
+          "CURSOR(SELECT CAST(node1 AS INT) AS node1, CAST(node2 AS INT) AS node2, "
+          "CAST(distance AS FLOAT) as distance FROM (VALUES (10, 20, 0.5), "
+          "(20, 5000, 0.5), (10, 5000, 4.0), (5000, 7000, 1.0)) AS "
+          "t(node1, node2, distance))";
+      const std::string query =
+          "SELECT * FROM TABLE(tf_graph_shortest_paths_distances("
+          "edge_list => " +
+          graph_values_sql +
+          ", origin_node => 10)) ORDER BY origin_node, destination_node ASC;";
+      const auto rows = run_multiple_agg(query, dt);
+      const std::vector<int32_t> expected_origin_nodes = {10, 10, 10, 10};
+      const std::vector<int32_t> expected_destination_nodes = {10, 20, 5000, 7000};
+      const std::vector<float> expected_distances = {0.0, 0.5, 1.0, 2.0};
+      const std::vector<int32_t> expected_num_edges_traversed = {0, 1, 2, 3};
+      ASSERT_EQ(rows->rowCount(), 4UL);
+      ASSERT_EQ(rows->colCount(), 4UL);
+      for (size_t row_idx = 0; row_idx < rows->rowCount(); ++row_idx) {
+        auto crt_row = rows->getNextRow(false, false);
+        EXPECT_EQ(expected_origin_nodes[row_idx], TestHelpers::v<int64_t>(crt_row[0]));
+        EXPECT_EQ(expected_destination_nodes[row_idx],
+                  TestHelpers::v<int64_t>(crt_row[1]));
+        EXPECT_GE(TestHelpers::v<float>(crt_row[2]),
+                  expected_distances[row_idx] - max_epsilon);
+        EXPECT_LE(TestHelpers::v<float>(crt_row[2]),
+                  expected_distances[row_idx] + max_epsilon);
+        EXPECT_EQ(expected_num_edges_traversed[row_idx],
+                  TestHelpers::v<int64_t>(crt_row[3]));
+      }
+    }
   }
 }
 

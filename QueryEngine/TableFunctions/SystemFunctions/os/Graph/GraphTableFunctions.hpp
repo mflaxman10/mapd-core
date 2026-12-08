@@ -20,6 +20,7 @@
 #ifdef HAVE_TBB
 
 #include <tbb/parallel_for.h>
+#include <tbb/parallel_reduce.h>
 
 #include <boost/config.hpp>
 #include <boost/graph/adjacency_list.hpp>
@@ -28,6 +29,11 @@
 #include <boost/property_map/property_map.hpp>
 
 #include "ThirdParty/robin_hood/robin_hood.h"
+
+#include <atomic>
+#include <limits>
+#include <memory>
+#include <type_traits>
 
 #include "QueryEngine/TableFunctions/SystemFunctions/os/GeoRasterTableFunctions.hpp"
 
@@ -58,15 +64,62 @@ struct AttrIdxMap {
   // std::map<T, int32_t> attr_to_idx_map;
   AttrMap attr_to_idx_map;
   int32_t unique_idx = 0;
+  bool use_rank_map{false};
+  T2 rank_min_key{};
+  uint64_t rank_range{0};
+  std::unique_ptr<std::atomic<uint64_t>[]> rank_presence_bits;
+  size_t rank_num_words{0};
+  std::vector<uint32_t> rank_word_base;
+
+  static inline int popcount64(const uint64_t x) { return __builtin_popcountll(x); }
+
+  template <typename I>
+  static inline uint64_t key_offset(const I key, const I min_key) {
+    using U = std::make_unsigned_t<I>;
+    return static_cast<uint64_t>(static_cast<U>(key) - static_cast<U>(min_key));
+  }
+
+  template <typename I>
+  static inline I key_at_offset(const I min_key, const uint64_t offset) {
+    using U = std::make_unsigned_t<I>;
+    return static_cast<I>(static_cast<U>(min_key) + static_cast<U>(offset));
+  }
+
+  inline bool rank_contains_key(const T2& key) const {
+    const uint64_t offset = key_offset(key, rank_min_key);
+    if (offset >= rank_range) {
+      return false;
+    }
+    const size_t word_idx = offset >> 6;
+    const uint64_t bit = uint64_t(1) << (offset & 63);
+    return (rank_presence_bits[word_idx].load(std::memory_order_relaxed) & bit) != 0;
+  }
+
+  inline int32_t rank_idx_for_key(const T2& key) const {
+    const uint64_t offset = key_offset(key, rank_min_key);
+    const size_t word_idx = offset >> 6;
+    const unsigned bit_idx = offset & 63;
+    const uint64_t bits =
+        rank_presence_bits[word_idx].load(std::memory_order_relaxed);
+    const uint64_t lower_mask = bit_idx == 0 ? 0 : ((uint64_t(1) << bit_idx) - 1);
+    return static_cast<int32_t>(rank_word_base[word_idx] +
+                                popcount64(bits & lower_mask));
+  }
 
   inline int32_t size() const { return static_cast<int64_t>(idx_to_attr_map.size()); }
 
   inline int32_t get_idx_for_key(const T2& key) const {
+    if (use_rank_map) {
+      return rank_idx_for_key(key);
+    }
     // Note this is not safe if key doesn't exist
     return attr_to_idx_map.at(key);
   }
 
   inline int64_t get_idx_for_key_safe(const T2& key) const {
+    if (use_rank_map) {
+      return rank_contains_key(key) ? rank_idx_for_key(key) : -1;
+    }
     // Note this is not safe if key doesn't exist
     const auto key_itr = attr_to_idx_map.find(key);
     if (key_itr == attr_to_idx_map.end()) {
@@ -81,6 +134,126 @@ struct AttrIdxMap {
   }
 
   AttrIdxMap(const bool must_be_unique) : must_be_unique(must_be_unique) {}
+
+  bool initialize_integer_rank_map(const Column<T>& node1, const Column<T>& node2) {
+    if constexpr (!std::is_integral_v<T>) {
+      return false;
+    } else {
+      auto inventory_timer = DEBUG_TIMER("Graph integer key inventory");
+      const int64_t num_edges = node1.size();
+      if (num_edges != node2.size() || num_edges == 0) {
+        return false;
+      }
+      struct KeyStats {
+        bool any_null{false};
+        T min_key{std::numeric_limits<T>::max()};
+        T max_key{std::numeric_limits<T>::lowest()};
+        KeyStats() = default;
+        KeyStats(KeyStats& other, tbb::split)
+            : any_null(other.any_null),
+              min_key(std::numeric_limits<T>::max()),
+              max_key(std::numeric_limits<T>::lowest()) {}
+        void join(const KeyStats& other) {
+          any_null = any_null || other.any_null;
+          min_key = std::min(min_key, other.min_key);
+          max_key = std::max(max_key, other.max_key);
+        }
+      };
+      KeyStats stats;
+      {
+        auto scan_timer = DEBUG_TIMER("Graph integer key scan");
+        stats = tbb::parallel_reduce(
+            tbb::blocked_range<int64_t>(0, num_edges),
+            KeyStats(),
+            [&](const tbb::blocked_range<int64_t>& r, KeyStats local) {
+              for (int64_t row_idx = r.begin(); row_idx < r.end(); ++row_idx) {
+                if (node1.isNull(row_idx) || node2.isNull(row_idx)) {
+                  local.any_null = true;
+                  continue;
+                }
+                const T key1 = node1[row_idx];
+                const T key2 = node2[row_idx];
+                local.min_key = std::min(local.min_key, std::min(key1, key2));
+                local.max_key = std::max(local.max_key, std::max(key1, key2));
+              }
+              return local;
+            },
+            [](KeyStats left, const KeyStats& right) {
+              left.join(right);
+              return left;
+            });
+      }
+      if (stats.any_null) {
+        return false;
+      }
+      const uint64_t key_span = key_offset(stats.max_key, stats.min_key);
+      if (key_span == std::numeric_limits<uint64_t>::max()) {
+        return false;
+      }
+      const uint64_t range = key_span + 1;
+      const uint64_t edge_scaled_limit =
+          std::max<uint64_t>(uint64_t(64) * 1024 * 1024, uint64_t(num_edges) * 8);
+      const uint64_t hard_limit = uint64_t(512) * 1024 * 1024;
+      if (range > std::min(edge_scaled_limit, hard_limit)) {
+        return false;
+      }
+      rank_min_key = stats.min_key;
+      rank_range = range;
+      rank_num_words = static_cast<size_t>((range + 63) >> 6);
+      {
+        auto mark_timer = DEBUG_TIMER("Graph integer key bitmap construction");
+        rank_presence_bits = std::make_unique<std::atomic<uint64_t>[]>(rank_num_words);
+        for (size_t word_idx = 0; word_idx < rank_num_words; ++word_idx) {
+          rank_presence_bits[word_idx].store(0, std::memory_order_relaxed);
+        }
+        tbb::parallel_for(
+            tbb::blocked_range<int64_t>(0, num_edges),
+            [&](const tbb::blocked_range<int64_t>& r) {
+              for (int64_t row_idx = r.begin(); row_idx < r.end(); ++row_idx) {
+                const uint64_t offset1 = key_offset(node1[row_idx], stats.min_key);
+                const uint64_t offset2 = key_offset(node2[row_idx], stats.min_key);
+                rank_presence_bits[offset1 >> 6].fetch_or(
+                    uint64_t(1) << (offset1 & 63), std::memory_order_relaxed);
+                rank_presence_bits[offset2 >> 6].fetch_or(
+                    uint64_t(1) << (offset2 & 63), std::memory_order_relaxed);
+              }
+            });
+      }
+      uint64_t unique_count{0};
+      {
+        auto rank_timer = DEBUG_TIMER("Graph integer key rank construction");
+        rank_word_base.assign(rank_num_words, 0);
+        for (size_t word_idx = 0; word_idx < rank_num_words; ++word_idx) {
+          rank_word_base[word_idx] = static_cast<uint32_t>(unique_count);
+          unique_count += popcount64(
+              rank_presence_bits[word_idx].load(std::memory_order_relaxed));
+          if (unique_count > uint64_t(std::numeric_limits<int32_t>::max())) {
+            throw std::runtime_error("Graph node count exceeds int32 vertex index range.");
+          }
+        }
+        idx_to_attr_map.resize(static_cast<size_t>(unique_count));
+        tbb::parallel_for(
+            tbb::blocked_range<size_t>(0, rank_num_words),
+            [&](const tbb::blocked_range<size_t>& r) {
+              for (size_t word_idx = r.begin(); word_idx < r.end(); ++word_idx) {
+                const uint64_t bits =
+                    rank_presence_bits[word_idx].load(std::memory_order_relaxed);
+                uint32_t local_idx = rank_word_base[word_idx];
+                for (unsigned bit_idx = 0; bit_idx < 64; ++bit_idx) {
+                  if ((bits >> bit_idx) & 1) {
+                    idx_to_attr_map[local_idx++] = key_at_offset(
+                        stats.min_key, (uint64_t(word_idx) << 6) + bit_idx);
+                  }
+                }
+              }
+            });
+      }
+      attr_to_idx_map.clear();
+      unique_idx = static_cast<int32_t>(unique_count);
+      use_rank_map = true;
+      return true;
+    }
+  }
 
   void add_column(const Column<T>& col) {
     auto timer = DEBUG_TIMER(__func__);
@@ -116,7 +289,7 @@ std::vector<std::pair<N, N>> construct_key_normalized_edge_list(
     const Column<N>& node1,
     const Column<N>& node2,
     const AttrIdxMap<N>& attr_idx_map) {
-  auto timer = DEBUG_TIMER(__func__);
+  auto timer = DEBUG_TIMER("Graph edge key normalization");
   const int32_t num_edges = node1.size();
   std::vector<std::pair<N, N>> key_normalized_edge_list(num_edges);
   tbb::parallel_for(
@@ -151,7 +324,7 @@ struct GraphTraversalResults {
                                         boost::vecS,
                                         boost::directedS,
                                         boost::no_property,
-                                        boost::property<boost::edge_weight_t, int32_t>>;
+                                        boost::property<boost::edge_weight_t, D>>;
   using vertex_descriptor = boost::graph_traits<graph_t>::vertex_descriptor;
   AttrIdxMap<N> attr_idx_map;
   int32_t start_node_idx, end_node_idx;
@@ -165,7 +338,7 @@ struct GraphTraversalResults {
 
   void buildEdgeGraph(const std::vector<std::pair<N, N>>& edge_list,
                       const Column<D>& distance) {
-    auto timer = DEBUG_TIMER(__func__);
+    auto timer = DEBUG_TIMER("Graph construction");
     edge_graph = graph_t(edge_list.data(),
                          edge_list.data() + edge_list.size(),
                          distance.ptr_,
@@ -188,7 +361,7 @@ GraphTraversalResults<N, D> graph_shortest_path_impl(
                                         boost::vecS,
                                         boost::directedS,
                                         boost::no_property,
-                                        boost::property<boost::edge_weight_t, int32_t>>;
+                                        boost::property<boost::edge_weight_t, D>>;
   using vertex_descriptor = boost::graph_traits<graph_t>::vertex_descriptor;
   const int64_t num_edges = node1.size();
   auto new_node2 = Column<N>(node2);
@@ -238,8 +411,15 @@ GraphTraversalResults<N, D> graph_shortest_path_impl(
   }
 
   GraphTraversalResults<N, D> graph_traversal_results;
-  graph_traversal_results.attr_idx_map.add_column(node1);
-  graph_traversal_results.attr_idx_map.add_column(new_node2);
+  bool rank_map_initialized = false;
+  if constexpr (std::is_integral_v<N>) {
+    rank_map_initialized =
+        graph_traversal_results.attr_idx_map.initialize_integer_rank_map(node1, new_node2);
+  }
+  if (!rank_map_initialized) {
+    graph_traversal_results.attr_idx_map.add_column(node1);
+    graph_traversal_results.attr_idx_map.add_column(new_node2);
+  }
 
   const auto edge_list = construct_key_normalized_edge_list(
       node1, new_node2, graph_traversal_results.attr_idx_map);
@@ -260,7 +440,7 @@ GraphTraversalResults<N, D> graph_shortest_path_impl(
   vertex_descriptor start_vertex = boost::vertex(graph_traversal_results.start_node_idx,
                                                  graph_traversal_results.edge_graph);
   {
-    auto shortest_paths_timer = DEBUG_TIMER("Djikstra Shortest Paths");
+    auto shortest_paths_timer = DEBUG_TIMER("Dijkstra shortest paths");
     boost::dijkstra_shortest_paths(
         graph_traversal_results.edge_graph,
         start_vertex,

@@ -5328,12 +5328,30 @@ void DBHandler::detect_column_types(TDetectResult& _return,
         col.col_type.scale = ti.get_scale();
         col.col_type.comp_param = ti.get_comp_param();
         if (ti.is_geometry()) {
-          // set this so encoding_to_thrift does the right thing
-          ti.set_compression(copy_params.geo_coords_encoding);
-          // fill in these directly
-          col.col_type.precision = static_cast<int>(copy_params.geo_coords_type);
-          col.col_type.scale = copy_params.geo_coords_srid;
-          col.col_type.comp_param = copy_params.geo_coords_comp_param;
+          const int detected_srid = ti.get_output_srid();
+          if (detected_srid > 0) {
+            // Detection recovered a declared SRID (GeoParquet footer crs):
+            // it is authoritative over copy-param defaults. GEOINT32
+            // quantization is a lon/lat grid — allow it only for 4326; any
+            // other SRID must stay uncompressed or projected coordinates are
+            // silently rejected at import time.
+            col.col_type.precision = static_cast<int>(copy_params.geo_coords_type);
+            col.col_type.scale = detected_srid;
+            if (detected_srid == 4326) {
+              ti.set_compression(copy_params.geo_coords_encoding);
+              col.col_type.comp_param = copy_params.geo_coords_comp_param;
+            } else {
+              ti.set_compression(kENCODING_NONE);
+              col.col_type.comp_param = 0;
+            }
+          } else {
+            // set this so encoding_to_thrift does the right thing
+            ti.set_compression(copy_params.geo_coords_encoding);
+            // fill in these directly
+            col.col_type.precision = static_cast<int>(copy_params.geo_coords_type);
+            col.col_type.scale = copy_params.geo_coords_srid;
+            col.col_type.comp_param = copy_params.geo_coords_comp_param;
+          }
         }
         col.col_type.type = type_to_thrift(ti);
         col.col_type.encoding = encoding_to_thrift(ti);

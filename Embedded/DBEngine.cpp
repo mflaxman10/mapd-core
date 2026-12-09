@@ -26,6 +26,7 @@
 #include "QueryEngine/ExtensionFunctionsWhitelist.h"
 #include "QueryEngine/TableFunctions/TableFunctionsFactory.h"
 #include "Shared/SysDefinitions.h"
+#include "Shared/ThriftOutput.h"
 #include "ThriftHandler/CommandLineOptions.h"
 #include "ThriftHandler/DBHandler.h"
 
@@ -133,7 +134,7 @@ class DBEngineImpl : public DBEngine {
     }
 
     if (!g_enable_thrift_logs) {
-      apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
+      heavyai::set_thrift_output_function([](const char* msg) {});
     }
 
     auto base_path = prog_config_opts.base_path;

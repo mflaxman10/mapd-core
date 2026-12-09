@@ -23,6 +23,7 @@
 #include "Logger/Logger.h"
 #include "MapDRelease.h"
 #include "SDSProgramOptions.hpp"
+#include "Shared/ThriftOutput.h"
 #include "Shared/file_delete.h"
 #include "Shared/measure.h"
 
@@ -640,7 +641,7 @@ int
   LOG(INFO) << "Starting string dictionary server on port " << options.port;
 
   if (!g_enable_thrift_logs) {
-    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
+    heavyai::set_thrift_output_function([](const char* msg) {});
   }
 
   start_string_dictionary_server(

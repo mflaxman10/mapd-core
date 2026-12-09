@@ -27,6 +27,7 @@
 #include "Logger/Logger.h"
 #include "OSDependent/heavyai_path.h"
 #include "Shared/SysDefinitions.h"
+#include "Shared/ThriftOutput.h"
 #include "ThriftHandler/DBHandler.h"
 
 #define CALCITEPORT 3279
@@ -219,7 +220,7 @@ int main(int argc, char* argv[]) {
   }
 
   if (!g_enable_thrift_logs) {
-    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
+    heavyai::set_thrift_output_function([](const char* msg) {});
   }
 
   if (!boost::filesystem::exists(base_path)) {

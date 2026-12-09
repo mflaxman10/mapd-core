@@ -10,6 +10,7 @@
 #include "CommandLineOptions.h"
 #include "LicenseServerHandler.h"
 #include "Licensing/Licensing.h"
+#include "Shared/ThriftOutput.h"
 #include "Logger/Logger.h"
 
 int main(int argc, char** argv) {
@@ -23,7 +24,7 @@ int main(int argc, char** argv) {
 
   LOG(INFO) << "Starting License Server on port " << options.getPort();
   if (!options.isThriftLogsEnabled()) {
-    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
+    heavyai::set_thrift_output_function([](const char* msg) {});
   }
 
   Licensing::License license;

@@ -24,6 +24,7 @@
 #endif
 #ifdef HAVE_THRIFT_MESSAGE_LIMIT
 #include "Shared/ThriftConfig.h"
+#include "Shared/ThriftOutput.h"
 #endif
 
 #ifdef HAVE_THRIFT_THREADFACTORY
@@ -504,7 +505,7 @@ int startHeavyDBServer(CommandLineOptions& prog_config_opts,
   server_threads.insert(std::make_unique<std::thread>(heartbeat));
 
   if (!g_enable_thrift_logs) {
-    apache::thrift::TOutput::instance().setOutputFunction([](const char* msg) {});
+    heavyai::set_thrift_output_function([](const char* msg) {});
   }
 
   // Thrift event handler for database server setup.

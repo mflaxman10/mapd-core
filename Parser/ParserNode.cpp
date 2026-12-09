@@ -32,8 +32,11 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include <algorithm>
 #include <cassert>
+#include <cctype>
 #include <cmath>
+#include <ctime>
 #include <limits>
 #include <random>
 #include <regex>
@@ -63,6 +66,7 @@
 #include "QueryEngine/ExtensionFunctionsWhitelist.h"
 #include "QueryEngine/JsonAccessors.h"
 #include "QueryEngine/RelAlgExecutor.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Graph/GraphStore.h"
 #include "QueryEngine/TableFunctions/SystemFunctions/os/ML/MLModel.h"
 #include "QueryEngine/TableOptimizer.h"
 #include "ReservedKeywords.h"
@@ -3496,6 +3500,215 @@ void CreateDataframeStmt::execute(const Catalog_Namespace::SessionInfo& session,
   // privileges
   SysCatalog::instance().createDBObject(
       session.get_currentUser(), df_td.tableName, TableDBObjectType, catalog);
+}
+
+namespace {
+
+void validate_graph_identifier(const std::string& identifier,
+                               const std::string& object_type) {
+  if (identifier.empty() || identifier.find('.') != std::string::npos) {
+    throw std::runtime_error("Invalid " + object_type + " identifier for CREATE GRAPH: " +
+                             identifier);
+  }
+  const bool valid_start = std::isalpha(static_cast<unsigned char>(identifier[0])) ||
+                           identifier[0] == '_';
+  const bool valid_chars = std::all_of(identifier.begin(), identifier.end(), [](char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-';
+  });
+  if (!valid_start || !valid_chars) {
+    throw std::runtime_error(
+        "CREATE GRAPH currently requires unquoted alphanumeric " + object_type +
+        " identifiers: " + identifier);
+  }
+}
+
+int64_t target_value_as_int64(const TargetValue& value) {
+  const auto scalar = boost::get<ScalarTargetValue>(&value);
+  CHECK(scalar);
+  if (const auto int_value = boost::get<int64_t>(scalar)) {
+    return *int_value;
+  }
+  throw std::runtime_error("Expected BIGINT node key while materializing graph.");
+}
+
+double target_value_as_double(const TargetValue& value) {
+  const auto scalar = boost::get<ScalarTargetValue>(&value);
+  CHECK(scalar);
+  if (const auto double_value = boost::get<double>(scalar)) {
+    return *double_value;
+  }
+  if (const auto float_value = boost::get<float>(scalar)) {
+    return static_cast<double>(*float_value);
+  }
+  if (const auto int_value = boost::get<int64_t>(scalar)) {
+    return static_cast<double>(*int_value);
+  }
+  throw std::runtime_error("Expected numeric edge weight while materializing graph.");
+}
+
+void validate_graph_column_type(const ColumnDescriptor* cd,
+                                const std::string& column_name,
+                                const bool node_column) {
+  if (!cd) {
+    throw std::runtime_error("Graph source column does not exist: " + column_name);
+  }
+  if (node_column) {
+    if (!cd->columnType.is_integer()) {
+      throw std::runtime_error("CREATE GRAPH node column must be integer typed: " +
+                               column_name);
+    }
+  } else if (!cd->columnType.is_number()) {
+    throw std::runtime_error("CREATE GRAPH weight column must be numeric: " +
+                             column_name);
+  }
+}
+
+}  // namespace
+
+CreateGraphStmt::CreateGraphStmt(const rapidjson::Value& payload) {
+  CHECK(payload.HasMember("name"));
+  graph_name_ = json_str(payload["name"]);
+  CHECK(payload.HasMember("sourceTable"));
+  source_table_ = json_str(payload["sourceTable"]);
+  CHECK(payload.HasMember("sourceColumn"));
+  source_column_ = json_str(payload["sourceColumn"]);
+  CHECK(payload.HasMember("targetColumn"));
+  target_column_ = json_str(payload["targetColumn"]);
+  CHECK(payload.HasMember("weightColumn"));
+  weight_column_ = json_str(payload["weightColumn"]);
+  if (payload.HasMember("ifNotExists")) {
+    if_not_exists_ = json_bool(payload["ifNotExists"]);
+  }
+}
+
+void CreateGraphStmt::execute(const Catalog_Namespace::SessionInfo& session,
+                              bool read_only_mode) {
+  if (read_only_mode) {
+    throw std::runtime_error("CREATE GRAPH invalid in read only mode.");
+  }
+  validate_graph_identifier(graph_name_, "graph name");
+  validate_graph_identifier(source_table_, "source table");
+  validate_graph_identifier(source_column_, "source column");
+  validate_graph_identifier(target_column_, "target column");
+  validate_graph_identifier(weight_column_, "weight column");
+
+  auto& catalog = session.getCatalog();
+  if (catalog.getGraph(graph_name_)) {
+    if (if_not_exists_) {
+      return;
+    }
+    throw std::runtime_error("Graph " + graph_name_ + " already exists.");
+  }
+
+  const auto td = catalog.getMetadataForTable(source_table_);
+  if (!td) {
+    throw std::runtime_error("Graph source table does not exist: " + source_table_);
+  }
+  validate_graph_column_type(
+      catalog.getMetadataForColumn(td->tableId, source_column_), source_column_, true);
+  validate_graph_column_type(
+      catalog.getMetadataForColumn(td->tableId, target_column_), target_column_, true);
+  validate_graph_column_type(
+      catalog.getMetadataForColumn(td->tableId, weight_column_), weight_column_, false);
+
+  const std::string select_query =
+      "SELECT CAST(" + source_column_ + " AS BIGINT), CAST(" + target_column_ +
+      " AS BIGINT), CAST(" + weight_column_ + " AS DOUBLE) FROM " + source_table_ +
+      " WHERE " + source_column_ + " IS NOT NULL AND " + target_column_ +
+      " IS NOT NULL AND " + weight_column_ + " IS NOT NULL";
+
+  auto session_copy = session;
+  auto session_ptr = std::shared_ptr<Catalog_Namespace::SessionInfo>(
+      &session_copy, boost::null_deleter());
+  auto query_state = query_state::QueryState::create(session_ptr, select_query);
+  LocalQueryConnector local_connector;
+  auto result = local_connector.query(
+      query_state->createQueryStateProxy(), select_query, {}, false, false);
+  auto rows = result.rs;
+  CHECK(rows);
+
+  const auto num_rows = rows->rowCount();
+  if (num_rows == 0) {
+    throw std::runtime_error("Cannot create graph " + graph_name_ +
+                             " from an empty edge set.");
+  }
+  std::vector<int64_t> source_keys;
+  std::vector<int64_t> target_keys;
+  std::vector<double> weights;
+  source_keys.reserve(num_rows);
+  target_keys.reserve(num_rows);
+  weights.reserve(num_rows);
+
+  while (true) {
+    const auto row = rows->getNextRow(false, true);
+    if (row.empty()) {
+      break;
+    }
+    CHECK_EQ(row.size(), size_t(3));
+    source_keys.push_back(target_value_as_int64(row[0]));
+    target_keys.push_back(target_value_as_int64(row[1]));
+    weights.push_back(target_value_as_double(row[2]));
+  }
+  CHECK_EQ(source_keys.size(), target_keys.size());
+  CHECK_EQ(source_keys.size(), weights.size());
+  if (source_keys.empty()) {
+    throw std::runtime_error("Cannot create graph " + graph_name_ +
+                             " from an empty edge set.");
+  }
+
+  auto graph = heavydb_graph::GraphStore::instance().createGraph(
+      catalog.getDatabaseId(),
+      catalog.name(),
+      graph_name_,
+      source_keys,
+      target_keys,
+      weights);
+
+  auto graph_descriptor = std::make_unique<Catalog_Namespace::GraphDescriptor>();
+  graph_descriptor->name = graph_name_;
+  graph_descriptor->user_id = session.get_currentUser().userId;
+  graph_descriptor->source_table = source_table_;
+  graph_descriptor->source_column = source_column_;
+  graph_descriptor->target_column = target_column_;
+  graph_descriptor->weight_column = weight_column_;
+  graph_descriptor->options = "{}";
+  graph_descriptor->edge_count = graph->numEdges();
+  graph_descriptor->node_count = graph->numVertices();
+  graph_descriptor->artifact_bytes = graph->artifact_bytes;
+  graph_descriptor->artifact_path =
+      heavydb_graph::GraphStore::artifactPath(catalog.getDatabaseId(), graph_name_);
+  graph_descriptor->creation_time = std::time(nullptr);
+
+  try {
+    catalog.createGraph(std::move(graph_descriptor), if_not_exists_);
+  } catch (...) {
+    heavydb_graph::GraphStore::instance().dropGraph(catalog.getDatabaseId(), graph_name_);
+    throw;
+  }
+}
+
+DropGraphStmt::DropGraphStmt(const rapidjson::Value& payload) {
+  CHECK(payload.HasMember("name"));
+  graph_name_ = json_str(payload["name"]);
+  if (payload.HasMember("ifExists")) {
+    if_exists_ = json_bool(payload["ifExists"]);
+  }
+}
+
+void DropGraphStmt::execute(const Catalog_Namespace::SessionInfo& session,
+                            bool read_only_mode) {
+  if (read_only_mode) {
+    throw std::runtime_error("DROP GRAPH invalid in read only mode.");
+  }
+  auto& catalog = session.getCatalog();
+  if (!catalog.getGraph(graph_name_)) {
+    if (if_exists_) {
+      return;
+    }
+    throw std::runtime_error("Graph " + graph_name_ + " does not exist.");
+  }
+  heavydb_graph::GraphStore::instance().dropGraph(catalog.getDatabaseId(), graph_name_);
+  catalog.dropGraph(graph_name_);
 }
 
 CreateModelStmt::CreateModelStmt(const rapidjson::Value& payload) {
@@ -7575,6 +7788,10 @@ std::unique_ptr<Parser::Stmt> create_stmt_for_json(const std::string& query_json
     stmt = new Parser::RevokePrivilegesStmt(payload);
   } else if (ddl_command == "CREATE_DATAFRAME") {
     stmt = new Parser::CreateDataframeStmt(payload);
+  } else if (ddl_command == "CREATE_GRAPH") {
+    stmt = new Parser::CreateGraphStmt(payload);
+  } else if (ddl_command == "DROP_GRAPH") {
+    stmt = new Parser::DropGraphStmt(payload);
   } else if (ddl_command == "CREATE_MODEL") {
     stmt = new Parser::CreateModelStmt(payload);
   } else if (ddl_command == "DROP_MODEL") {

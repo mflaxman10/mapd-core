@@ -29,6 +29,7 @@
 #include "Catalog/ee/UserMapping.h"
 #endif  // defined(MAPD_EDITION_EE)
 #include "Catalog/ForeignServer.h"
+#include "Catalog/GraphDescriptor.h"
 #include "Catalog/LinkDescriptor.h"
 #include "Catalog/TableDescriptor.h"
 
@@ -59,4 +60,6 @@ using UserMappingMap =
     std::map<UserMappingKey, std::unique_ptr<foreign_storage::UserMapping>>;
 #endif  // defined(MAPD_EDITION_EE)
 using CustomExpressionMapById = std::map<int, std::unique_ptr<CustomExpression>>;
+using GraphDescriptorMap = std::map<std::string, std::shared_ptr<GraphDescriptor>>;
+using GraphDescriptorMapById = std::map<int32_t, std::shared_ptr<GraphDescriptor>>;
 }  // namespace Catalog_Namespace

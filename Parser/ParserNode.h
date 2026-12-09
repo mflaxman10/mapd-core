@@ -1943,6 +1943,40 @@ class DropDBStmt : public DDLStmt {
 };
 
 /*
+ * @type CreateGraphStmt
+ * @brief CREATE GRAPH statement
+ */
+class CreateGraphStmt : public DDLStmt {
+ public:
+  CreateGraphStmt(const rapidjson::Value& payload);
+  void execute(const Catalog_Namespace::SessionInfo& session,
+               bool read_only_mode) override;
+
+ private:
+  std::string graph_name_;
+  std::string source_table_;
+  std::string source_column_;
+  std::string target_column_;
+  std::string weight_column_;
+  bool if_not_exists_{false};
+};
+
+/*
+ * @type DropGraphStmt
+ * @brief DROP GRAPH statement
+ */
+class DropGraphStmt : public DDLStmt {
+ public:
+  DropGraphStmt(const rapidjson::Value& payload);
+  void execute(const Catalog_Namespace::SessionInfo& session,
+               bool read_only_mode) override;
+
+ private:
+  std::string graph_name_;
+  bool if_exists_{false};
+};
+
+/*
  * @type CreateModelStmt
  * @brief CREATE MODEL statement
  */

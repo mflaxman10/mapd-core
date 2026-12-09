@@ -818,6 +818,27 @@ const std::string Catalog::getCustomExpressionsSchema(bool if_not_exists) {
          "data_source_id integer, is_deleted boolean)";
 }
 
+
+const std::string Catalog::getGraphSchema(bool if_not_exists) {
+  return "CREATE TABLE " + (if_not_exists ? std::string{"IF NOT EXISTS "} : "") +
+         "omnisci_graphs(id integer primary key autoincrement, name text unique, " +
+         "userid integer, source_table text, source_column text, target_column text, " +
+         "weight_column text, options text, edge_count integer, node_count integer, " +
+         "artifact_bytes integer, artifact_path text, creation_time integer)";
+}
+
+void Catalog::updateGraphSchema() {
+  cat_sqlite_lock sqlite_lock(this);
+  sqliteConnector_.query("BEGIN TRANSACTION");
+  try {
+    sqliteConnector_.query(getGraphSchema(true));
+  } catch (const std::exception& e) {
+    sqliteConnector_.query("ROLLBACK TRANSACTION");
+    throw;
+  }
+  sqliteConnector_.query("END TRANSACTION");
+}
+
 void Catalog::recordOwnershipOfObjectsInObjectPermissions() {
   cat_sqlite_lock sqlite_lock(this);
   sqliteConnector_.query("BEGIN TRANSACTION");
@@ -1055,6 +1076,7 @@ void Catalog::CheckAndExecuteMigrations() {
     renameLegacyDataWrappers();
   }
   updateCustomExpressionsSchema();
+  updateGraphSchema();
   updateDefaultColumnValues();
 }
 
@@ -1632,7 +1654,106 @@ void Catalog::buildMaps(const std::map<int32_t, std::string>& user_name_by_user_
   buildDashboardsMapUnlocked(user_name_by_user_id);
   buildLinksMapUnlocked();
   buildLogicalToPhysicalMapUnlocked();
+  buildGraphsMapUnlocked();
   buildCustomExpressionsMapUnlocked();
+}
+
+void Catalog::buildGraphsMapUnlocked() {
+  graphDescriptorMap_.clear();
+  graphDescriptorMapById_.clear();
+  sqliteConnector_.query(
+      "SELECT id, name, userid, source_table, source_column, target_column, "
+      "weight_column, options, edge_count, node_count, artifact_bytes, artifact_path, "
+      "creation_time FROM omnisci_graphs");
+  const auto num_rows = sqliteConnector_.getNumRows();
+  for (size_t row = 0; row < num_rows; ++row) {
+    auto graph = std::make_shared<GraphDescriptor>();
+    graph->id = sqliteConnector_.getData<int32_t>(row, 0);
+    graph->name = sqliteConnector_.getData<std::string>(row, 1);
+    graph->user_id = sqliteConnector_.getData<int32_t>(row, 2);
+    graph->source_table = sqliteConnector_.getData<std::string>(row, 3);
+    graph->source_column = sqliteConnector_.getData<std::string>(row, 4);
+    graph->target_column = sqliteConnector_.getData<std::string>(row, 5);
+    graph->weight_column = sqliteConnector_.getData<std::string>(row, 6);
+    graph->options = sqliteConnector_.getData<std::string>(row, 7);
+    graph->edge_count = sqliteConnector_.getData<int64_t>(row, 8);
+    graph->node_count = sqliteConnector_.getData<int64_t>(row, 9);
+    graph->artifact_bytes = sqliteConnector_.getData<int64_t>(row, 10);
+    graph->artifact_path = sqliteConnector_.getData<std::string>(row, 11);
+    graph->creation_time = sqliteConnector_.getData<int64_t>(row, 12);
+    graphDescriptorMap_[to_upper(graph->name)] = graph;
+    graphDescriptorMapById_[graph->id] = graph;
+  }
+}
+
+void Catalog::createGraph(std::unique_ptr<GraphDescriptor> graph, bool if_not_exists) {
+  cat_write_lock write_lock(this);
+  cat_sqlite_lock sqlite_lock(this);
+  const auto upper_name = to_upper(graph->name);
+  if (graphDescriptorMap_.find(upper_name) != graphDescriptorMap_.end()) {
+    if (if_not_exists) {
+      return;
+    }
+    throw std::runtime_error("Graph " + graph->name + " already exists.");
+  }
+
+  sqliteConnector_.query_with_text_params(
+      "INSERT INTO omnisci_graphs(name, userid, source_table, source_column, "
+      "target_column, weight_column, options, edge_count, node_count, artifact_bytes, "
+      "artifact_path, creation_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      std::vector<std::string>{graph->name,
+                               std::to_string(graph->user_id),
+                               graph->source_table,
+                               graph->source_column,
+                               graph->target_column,
+                               graph->weight_column,
+                               graph->options,
+                               std::to_string(graph->edge_count),
+                               std::to_string(graph->node_count),
+                               std::to_string(graph->artifact_bytes),
+                               graph->artifact_path,
+                               std::to_string(graph->creation_time)});
+  sqliteConnector_.query_with_text_params(
+      "SELECT id FROM omnisci_graphs WHERE name = ?",
+      std::vector<std::string>{graph->name});
+  CHECK_EQ(sqliteConnector_.getNumRows(), size_t(1));
+  graph->id = sqliteConnector_.getData<int32_t>(0, 0);
+  std::shared_ptr<GraphDescriptor> shared_graph = std::move(graph);
+  graphDescriptorMap_[upper_name] = shared_graph;
+  graphDescriptorMapById_[shared_graph->id] = shared_graph;
+}
+
+const GraphDescriptor* Catalog::getGraph(const std::string& graph_name) const {
+  cat_read_lock read_lock(this);
+  const auto it = graphDescriptorMap_.find(to_upper(graph_name));
+  return it == graphDescriptorMap_.end() ? nullptr : it->second.get();
+}
+
+std::vector<const GraphDescriptor*> Catalog::getGraphs() const {
+  cat_read_lock read_lock(this);
+  std::vector<const GraphDescriptor*> graphs;
+  graphs.reserve(graphDescriptorMap_.size());
+  for (const auto& [name, graph] : graphDescriptorMap_) {
+    graphs.push_back(graph.get());
+  }
+  return graphs;
+}
+
+bool Catalog::dropGraph(const std::string& graph_name) {
+  cat_write_lock write_lock(this);
+  cat_sqlite_lock sqlite_lock(this);
+  const auto upper_name = to_upper(graph_name);
+  const auto it = graphDescriptorMap_.find(upper_name);
+  if (it == graphDescriptorMap_.end()) {
+    return false;
+  }
+  const auto graph_id = it->second->id;
+  sqliteConnector_.query_with_text_params(
+      "DELETE FROM omnisci_graphs WHERE name = ?",
+      std::vector<std::string>{it->second->name});
+  graphDescriptorMap_.erase(it);
+  graphDescriptorMapById_.erase(graph_id);
+  return true;
 }
 
 void Catalog::buildCustomExpressionsMapUnlocked() {

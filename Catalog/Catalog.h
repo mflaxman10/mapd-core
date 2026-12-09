@@ -388,6 +388,23 @@ class Catalog final {
   static const std::string getForeignServerSchema(bool if_not_exists = false);
 
   /**
+   * Gets the DDL statement used to create the graph metadata schema.
+   */
+  static const std::string getGraphSchema(bool if_not_exists = false);
+
+  /** Creates catalog metadata for a materialized immutable graph object. */
+  void createGraph(std::unique_ptr<GraphDescriptor> graph, bool if_not_exists);
+
+  /** Gets graph metadata, or nullptr when no graph exists with the given name. */
+  const GraphDescriptor* getGraph(const std::string& graph_name) const;
+
+  /** Lists graph metadata for this catalog. Returned pointers remain catalog-owned. */
+  std::vector<const GraphDescriptor*> getGraphs() const;
+
+  /** Drops catalog metadata for a graph. Returns true when a graph was dropped. */
+  bool dropGraph(const std::string& graph_name);
+
+  /**
    * Creates a new foreign server DB object.
    *
    * @param foreign_server - unique pointer to struct containing foreign server details
@@ -762,6 +779,7 @@ class Catalog final {
   void updateDefaultColumnValues();
   void updateFrontendViewsToDashboards();
   void updateCustomExpressionsSchema();
+  void updateGraphSchema();
   void updateFsiSchemas();
   void renameLegacyDataWrappers();
   void recordOwnershipOfObjectsInObjectPermissions();
@@ -832,6 +850,8 @@ class Catalog final {
   UserMappingMap userMappingMap_;
 #endif  // defined(MAPD_EDITION_EE)
   CustomExpressionMapById custom_expr_map_by_id_;
+  GraphDescriptorMap graphDescriptorMap_;
+  GraphDescriptorMapById graphDescriptorMapById_;
   TableDictColumnsMap dict_columns_by_table_id_;
 
   SqliteConnector sqliteConnector_;
@@ -936,6 +956,7 @@ class Catalog final {
 
   void removeChunks(const int table_id) const;
 
+  void buildGraphsMapUnlocked();
   void buildCustomExpressionsMapUnlocked();
   std::unique_ptr<CustomExpression> getCustomExpressionFromConnector(size_t row);
 

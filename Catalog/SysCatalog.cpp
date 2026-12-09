@@ -1803,6 +1803,7 @@ void SysCatalog::createDatabase(const string& name, int owner) {
 #endif  //  defined(MAPD_EDITION_EE)
     }
     dbConn->query(Catalog::getCustomExpressionsSchema());
+    dbConn->query(Catalog::getGraphSchema());
   } catch (const std::exception&) {
     dbConn->query("ROLLBACK TRANSACTION");
     boost::filesystem::remove(basePath_ + "/" + shared::kCatalogDirectoryName + "/" +

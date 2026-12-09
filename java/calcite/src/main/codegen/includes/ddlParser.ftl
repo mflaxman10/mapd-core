@@ -623,6 +623,8 @@ SqlDdl SqlCustomCreate(Span s) :
         |
         LOOKAHEAD(1) create = SqlCreateServer(s)
         |
+        LOOKAHEAD(1) create = SqlCreateGraph(s)
+        |
         LOOKAHEAD(1) create = SqlCreateForeignTable(s)
         |
         LOOKAHEAD(2) create = SqlCreateUserMapping(s)
@@ -656,6 +658,8 @@ SqlDdl SqlCustomDrop(Span s) :
         LOOKAHEAD(1) drop = SqlDropView(s)
         |
         LOOKAHEAD(1) drop = SqlDropModel(s)
+        |
+        LOOKAHEAD(1) drop = SqlDropGraph(s)
         |
         LOOKAHEAD(1) drop = SqlDropServer(s)
         |
@@ -1026,6 +1030,60 @@ SqlDdl SqlDropModel(Span s) :
     modelName = CompoundIdentifier()
     {
         return new SqlDropModel(s.end(this), ifExists, modelName.toString());
+    }
+}
+
+/*
+ * Create an immutable named graph snapshot using the following syntax:
+ *
+ * CREATE GRAPH [ IF NOT EXISTS ] <graph_name>
+ * FROM <table_name>(<source_column>, <target_column>, <weight_column>)
+ */
+SqlDdl SqlCreateGraph(Span s) :
+{
+    final boolean ifNotExists;
+    final SqlIdentifier graphName;
+    final SqlIdentifier tableName;
+    final SqlIdentifier sourceColumn;
+    final SqlIdentifier targetColumn;
+    final SqlIdentifier weightColumn;
+}
+{
+    <GRAPH>
+    ifNotExists = IfNotExistsOpt()
+    graphName = CompoundIdentifier()
+    <FROM>
+    tableName = CompoundIdentifier()
+    <LPAREN>
+    sourceColumn = CompoundIdentifier()
+    <COMMA>
+    targetColumn = CompoundIdentifier()
+    <COMMA>
+    weightColumn = CompoundIdentifier()
+    <RPAREN>
+    {
+        return new SqlCreateGraph(s.end(this), ifNotExists, graphName.toString(),
+            tableName.toString(), sourceColumn.toString(), targetColumn.toString(),
+            weightColumn.toString());
+    }
+}
+
+/*
+ * Drop a named graph using the following syntax:
+ *
+ * DROP GRAPH [ IF EXISTS ] <graph_name>
+ */
+SqlDdl SqlDropGraph(Span s) :
+{
+    final boolean ifExists;
+    final SqlIdentifier graphName;
+}
+{
+    <GRAPH>
+    ifExists = IfExistsOpt()
+    graphName = CompoundIdentifier()
+    {
+        return new SqlDropGraph(s.end(this), ifExists, graphName.toString());
     }
 }
 

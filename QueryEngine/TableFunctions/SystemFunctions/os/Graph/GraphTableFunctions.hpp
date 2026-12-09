@@ -36,6 +36,7 @@
 #include <type_traits>
 
 #include "QueryEngine/TableFunctions/SystemFunctions/os/GeoRasterTableFunctions.hpp"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Graph/GraphStore.h"
 
 template <class T>
 struct get_mapped;
@@ -582,6 +583,78 @@ int64_t tf_graph_shortest_paths_distances__cpu_template(TableFunctionManager& mg
       });
 
   return graph_traversal_results.num_vertices;
+}
+
+// clang-format off
+/*
+  UDTF: tf_graph_shortest_paths_distances_named__cpu_template(TableFunctionManager,
+  TextEncodingNone graph_name, int64_t origin_node) ->
+  Column<int64_t> destination_node, Column<double> distance,
+  Column<int32_t> num_edges_traversed
+*/
+// clang-format on
+
+inline int64_t tf_graph_shortest_paths_distances_named__cpu_template(
+    TableFunctionManager& mgr,
+    const TextEncodingNone& graph_name,
+    const int64_t start_node,
+    Column<int64_t>& out_node,
+    Column<double>& out_distance,
+    Column<int32_t>& out_num_hops) {
+  auto func_timer = DEBUG_TIMER(__func__);
+  std::shared_ptr<const heavydb_graph::PersistentGraph> graph;
+  try {
+    graph = heavydb_graph::GraphStore::instance().getGraph(graph_name.getString());
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+
+  const int32_t start_node_idx = graph->getNodeIndex(start_node);
+  if (start_node_idx < 0) {
+    return mgr.ERROR_MESSAGE("Starting node not found.");
+  }
+
+  const auto num_vertices = graph->numVertices();
+  std::vector<boost::graph_traits<heavydb_graph::PersistentGraph::GraphT>::vertex_descriptor>
+      parents(static_cast<size_t>(num_vertices));
+  std::vector<double> distances(static_cast<size_t>(num_vertices));
+  try {
+    auto shortest_paths_timer = DEBUG_TIMER("Dijkstra shortest paths");
+    boost::dijkstra_shortest_paths(
+        graph->graph,
+        boost::vertex(start_node_idx, graph->graph),
+        boost::predecessor_map(boost::make_iterator_property_map(
+                                   parents.begin(), boost::get(boost::vertex_index, graph->graph)))
+            .distance_map(boost::make_iterator_property_map(
+                distances.begin(), boost::get(boost::vertex_index, graph->graph))));
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+
+  auto output_timer = DEBUG_TIMER("Output named shortest paths results");
+  mgr.set_output_row_size(num_vertices);
+  tbb::parallel_for(
+      tbb::blocked_range<int64_t>(0, num_vertices),
+      [&](const tbb::blocked_range<int64_t>& r) {
+        for (int64_t vertex_idx = r.begin(); vertex_idx < r.end(); ++vertex_idx) {
+          out_node[vertex_idx] = graph->getNodeKey(static_cast<int32_t>(vertex_idx));
+          out_distance[vertex_idx] = distances[static_cast<size_t>(vertex_idx)];
+          if (distances[static_cast<size_t>(vertex_idx)] ==
+              std::numeric_limits<double>::max()) {
+            out_distance.setNull(vertex_idx);
+            out_num_hops.setNull(vertex_idx);
+          } else {
+            int32_t num_hops = 0;
+            int32_t current_node_idx = static_cast<int32_t>(vertex_idx);
+            while (current_node_idx != start_node_idx) {
+              current_node_idx = static_cast<int32_t>(parents[static_cast<size_t>(current_node_idx)]);
+              num_hops++;
+            }
+            out_num_hops[vertex_idx] = num_hops;
+          }
+        }
+      });
+  return num_vertices;
 }
 
 template <typename Z>

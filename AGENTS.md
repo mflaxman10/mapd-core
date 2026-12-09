@@ -1737,3 +1737,10 @@ forward; `arrowfix`/`~/heavydb` (NVIDIA lineage) is the fallback.
   `ST_GeogFromText` distance verified (needed `7fd9271864` =
   ports of upstream PRs #960/#979, plus `2f445dcd60` ExtensionsIR
   i32 marshal fix for a LLVM FATAL the typing fix exposed).
+
+## maraathi graph-opt build/runtime notes (2026-12-09)
+
+- Configure internal CPU-only builds with `-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold`; the default GNU linker fails final links because PDAL references libunwind symbols. The deps image includes mold at `/usr/local/mapd-deps/bin/mold`.
+- The runtime image lacks `libunwind.so.8`. The graph-opt runner copies host Ubuntu `libunwind*.so*` into `/data/heavyai/graph-opt-build/runtime-lib` and prepends that mounted directory to `LD_LIBRARY_PATH`.
+- Isolated validation server: container `heavydb-graphopt-smoke`, host thrift `9474`, HTTP `9478`, data `/data/heavyai/graph-opt-build/smoke-data`. Do not disturb production heavydb or the separate internal smoke instance.
+- Persistent graph artifact root inside the server data dir is `data/graph_artifacts/`; artifacts use versioned `HGRAPH01` files.

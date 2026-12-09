@@ -39,6 +39,7 @@
 
 #include "Catalog/Catalog.h"
 #include "Catalog/DdlCommandExecutor.h"
+#include <rapidjson/document.h>
 #include "DataMgr/ForeignStorage/ArrowForeignStorage.h"
 #include "DataMgr/ForeignStorage/DummyForeignStorage.h"
 #include "DataMgr/ForeignStorage/PassThroughBuffer.h"
@@ -9119,10 +9120,35 @@ void DBHandler::alterSession(const std::string& session_id,
   }
 }
 
+
+namespace {
+
+bool is_graph_ddl_command(const std::string& query_ra) {
+  rapidjson::Document ddl_query;
+  ddl_query.Parse(query_ra);
+  if (!ddl_query.IsObject() || !ddl_query.HasMember("payload") ||
+      !ddl_query["payload"].IsObject()) {
+    return false;
+  }
+  const auto& payload = ddl_query["payload"].GetObject();
+  if (!payload.HasMember("command") || !payload["command"].IsString()) {
+    return false;
+  }
+  const std::string command = payload["command"].GetString();
+  return command == "CREATE_GRAPH" || command == "DROP_GRAPH";
+}
+
+}  // namespace
+
 void DBHandler::executeDdl(
     TQueryResult& _return,
     const std::string& query_ra,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr) {
+  if (is_graph_ddl_command(query_ra)) {
+    _return.execution_time_ms += measure<>::execution(
+        [&]() { Parser::execute_stmt_for_json(query_ra, session_ptr, read_only_); });
+    return;
+  }
   DdlCommandExecutor executor = DdlCommandExecutor(query_ra, session_ptr);
   std::string commandStr = executor.commandStr();
 
@@ -9180,6 +9206,12 @@ void DBHandler::executeDdl(
     ExecutionResult& _return,
     const std::string& query_ra,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr) {
+  if (is_graph_ddl_command(query_ra)) {
+    const auto execution_time_ms = measure<>::execution(
+        [&]() { Parser::execute_stmt_for_json(query_ra, session_ptr, read_only_); });
+    _return.setExecutionTime(execution_time_ms);
+    return;
+  }
   DdlCommandExecutor executor = DdlCommandExecutor(query_ra, session_ptr);
   std::string commandStr = executor.commandStr();
 

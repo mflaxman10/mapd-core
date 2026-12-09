@@ -116,6 +116,30 @@ int32_t evaluate_relate_cells(const GeoArrowColumn&,
   return 1;
 }
 
+int32_t evaluate_overlay(
+    const WkbColumn&,
+    const WkbColumn&,
+    uint32_t,
+    std::vector<std::vector<std::vector<std::vector<double>>>>&,
+    std::vector<uint8_t>&,
+    std::vector<uint8_t>&,
+    std::string& error) {
+  error = "the cuGeo geometry bridge requires a CUDA-enabled HeavyDB build";
+  return 1;
+}
+
+int32_t evaluate_overlay(
+    const GeoArrowColumn&,
+    const GeoArrowColumn&,
+    uint32_t,
+    std::vector<std::vector<std::vector<std::vector<double>>>>&,
+    std::vector<uint8_t>&,
+    std::vector<uint8_t>&,
+    std::string& error) {
+  error = "the cuGeo geometry bridge requires a CUDA-enabled HeavyDB build";
+  return 1;
+}
+
 #else
 
 namespace {
@@ -1698,6 +1722,8 @@ int32_t evaluate_relate_cells(const GeoArrowColumn& left,
 
 #endif  // __CUDACC__
 
+#ifdef HAVE_CUDA
+
 int32_t evaluate_overlay(const WkbColumn& left,
                          const WkbColumn& right,
                          const uint32_t operation,
@@ -1726,6 +1752,8 @@ int32_t evaluate_overlay(const GeoArrowColumn& left,
              : 1;
 }
 
+
+#endif  // HAVE_CUDA
 
 // G2-B seam entry — marshal+pack for TableFunctionExecutionContext. The
 // blob lives in the query's RowSetMemoryOwner; the TF adopts it zero-copy.

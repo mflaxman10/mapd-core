@@ -3611,7 +3611,7 @@ void CreateGraphStmt::execute(const Catalog_Namespace::SessionInfo& session,
   validate_graph_column_type(
       catalog.getMetadataForColumn(td->tableId, weight_column_), weight_column_, false);
 
-  const std::string select_query =
+  std::string select_query =
       "SELECT CAST(" + source_column_ + " AS BIGINT), CAST(" + target_column_ +
       " AS BIGINT), CAST(" + weight_column_ + " AS DOUBLE) FROM " + source_table_ +
       " WHERE " + source_column_ + " IS NOT NULL AND " + target_column_ +

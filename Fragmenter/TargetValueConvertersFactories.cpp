@@ -244,7 +244,11 @@ struct ArraysConverterFactory {
 template <typename CONVERTER, class Enable = void>
 struct GeoConverterFactory {
   std::unique_ptr<TargetValueConverter> operator()(ConverterCreateParameter param) {
-    return std::make_unique<CONVERTER>(param.target_cat, param.num_rows, param.target);
+    return std::make_unique<CONVERTER>(param.target_cat,
+                                             param.num_rows,
+                                             param.target,
+                                             param.source,
+                                             param.literals_dictionary);
   }
 };
 
@@ -254,7 +258,11 @@ struct GeoConverterFactory<
     typename std::enable_if_t<std::is_same_v<GeoPolygonValueConverter, CONVERTER> ||
                               std::is_same_v<GeoMultiPolygonValueConverter, CONVERTER>>> {
   std::unique_ptr<TargetValueConverter> operator()(ConverterCreateParameter param) {
-    return std::make_unique<CONVERTER>(param.target_cat, param.num_rows, param.target);
+    return std::make_unique<CONVERTER>(param.target_cat,
+                                             param.num_rows,
+                                             param.target,
+                                             param.source,
+                                             param.literals_dictionary);
   }
 };
 
@@ -280,12 +288,12 @@ std::unique_ptr<TargetValueConverter> TargetValueConverterFactory::create(
           {kCHAR, TextConverterFactory()},
           {kVARCHAR, TextConverterFactory()},
           {kARRAY, ArraysConverterFactory()},
-          {kPOINT, GeoConverterFactory<GeoPointValueConverter>()},
-          {kMULTIPOINT, GeoConverterFactory<GeoMultiPointValueConverter>()},
-          {kLINESTRING, GeoConverterFactory<GeoLinestringValueConverter>()},
-          {kMULTILINESTRING, GeoConverterFactory<GeoMultiLinestringValueConverter>()},
-          {kPOLYGON, GeoConverterFactory<GeoPolygonValueConverter>()},
-          {kMULTIPOLYGON, GeoConverterFactory<GeoMultiPolygonValueConverter>()}};
+          {kPOINT, GeoConverterFactory<WktGeoPointValueConverter>()},
+          {kMULTIPOINT, GeoConverterFactory<WktGeoMultiPointValueConverter>()},
+          {kLINESTRING, GeoConverterFactory<WktGeoLinestringValueConverter>()},
+          {kMULTILINESTRING, GeoConverterFactory<WktGeoMultiLinestringValueConverter>()},
+          {kPOLYGON, GeoConverterFactory<WktGeoPolygonValueConverter>()},
+          {kMULTIPOLYGON, GeoConverterFactory<WktGeoMultiPolygonValueConverter>()}};
 
   auto factory = factories.find(param.target->columnType.get_type());
 

@@ -19,6 +19,7 @@
 
 #include "Fragmenter/TargetValueConverters.h"
 #include "Geospatial/Compression.h"
+#include "Geospatial/Types.h"
 #include "Shared/checked_alloc.h"
 #include "StringDictionary/StringDictionary.h"
 
@@ -1115,5 +1116,133 @@ struct GeoMultiPolygonValueConverter : public GeoPointValueConverter {
     insertData.columnIds.emplace_back(bounds_column_descriptor_->columnId);
   }
 };
+
+
+// Text-to-geometry conversion used by INSERT INTO ... SELECT when the target
+// column is a concrete geometry type. Query execution still treats the source
+// as TEXT; conversion happens only at the target-directed ingestion boundary,
+// mirroring COPY/import semantics instead of inventing a dynamically typed
+// geometry expression.
+inline GeoTargetValue make_geo_target_value(const GeoPointTargetValue*,
+                                            const std::vector<double>& coords,
+                                            const std::vector<int>&,
+                                            const std::vector<int>&) {
+  return GeoTargetValue(GeoTargetValue::value_type(GeoPointTargetValue(coords)));
+}
+
+inline GeoTargetValue make_geo_target_value(const GeoMultiPointTargetValue*,
+                                            const std::vector<double>& coords,
+                                            const std::vector<int>&,
+                                            const std::vector<int>&) {
+  return GeoTargetValue(GeoTargetValue::value_type(GeoMultiPointTargetValue(coords)));
+}
+
+inline GeoTargetValue make_geo_target_value(const GeoLineStringTargetValue*,
+                                            const std::vector<double>& coords,
+                                            const std::vector<int>&,
+                                            const std::vector<int>&) {
+  return GeoTargetValue(GeoTargetValue::value_type(GeoLineStringTargetValue(coords)));
+}
+
+inline GeoTargetValue make_geo_target_value(const GeoMultiLineStringTargetValue*,
+                                            const std::vector<double>& coords,
+                                            const std::vector<int>& ring_sizes,
+                                            const std::vector<int>&) {
+  return GeoTargetValue(GeoTargetValue::value_type(
+      GeoMultiLineStringTargetValue(coords, ring_sizes)));
+}
+
+inline GeoTargetValue make_geo_target_value(const GeoPolyTargetValue*,
+                                            const std::vector<double>& coords,
+                                            const std::vector<int>& ring_sizes,
+                                            const std::vector<int>&) {
+  return GeoTargetValue(
+      GeoTargetValue::value_type(GeoPolyTargetValue(coords, ring_sizes)));
+}
+
+inline GeoTargetValue make_geo_target_value(const GeoMultiPolyTargetValue*,
+                                            const std::vector<double>& coords,
+                                            const std::vector<int>& ring_sizes,
+                                            const std::vector<int>& poly_rings) {
+  return GeoTargetValue(GeoTargetValue::value_type(
+      GeoMultiPolyTargetValue(coords, ring_sizes, poly_rings)));
+}
+
+template <typename BASE_CONVERTER, typename GEO_TARGET_VALUE_TYPE>
+struct WktGeoValueConverter : public BASE_CONVERTER {
+  StringValueConverter wkt_text_converter_;
+
+  WktGeoValueConverter(const Catalog_Namespace::Catalog& cat,
+                       size_t num_rows,
+                       const ColumnDescriptor* logicalColumnDescriptor,
+                       const TargetMetaInfo& source,
+                       StringDictionaryProxy* literals_dict)
+      : BASE_CONVERTER(cat, num_rows, logicalColumnDescriptor)
+      , wkt_text_converter_(logicalColumnDescriptor,
+                            1,
+                            source.get_type_info().is_dict_encoded_string(),
+                            source.get_type_info().getStringDictKey(),
+                            literals_dict) {}
+
+  void convertToColumnarFormat(size_t row, const TargetValue* value) override {
+    if (boost::get<GeoTargetValue>(value)) {
+      BASE_CONVERTER::convertToColumnarFormat(row, value);
+      return;
+    }
+
+    // Reuse the ordinary string converter so TEXT ENCODING NONE, table
+    // dictionaries, and literal dictionaries all decode through the same path.
+    wkt_text_converter_.convertToColumnarFormat(0, value);
+    const auto& wkt = (*wkt_text_converter_.column_data_)[0];
+    if (wkt.empty() || wkt == "NULL") {
+      GeoTargetValue null_geo;
+      BASE_CONVERTER::convertToColumnarFormat(row, &null_geo);
+      return;
+    }
+
+    std::vector<double> coords;
+    std::vector<double> bounds;
+    std::vector<int> ring_sizes;
+    std::vector<int> poly_rings;
+    SQLTypeInfo import_ti{this->column_descriptor_->columnType};
+    const bool validate_with_geos_if_available = false;
+    if (!Geospatial::GeoTypesFactory::getGeoColumns(wkt,
+                                                    import_ti,
+                                                    coords,
+                                                    bounds,
+                                                    ring_sizes,
+                                                    poly_rings,
+                                                    validate_with_geos_if_available)) {
+      throw std::runtime_error("Cannot read geometry from text for column " +
+                               this->column_descriptor_->columnName + " at row " +
+                               std::to_string(row));
+    }
+    if (!geo_promoted_type_match(import_ti.get_type(),
+                                 this->column_descriptor_->columnType.get_type())) {
+      throw std::runtime_error(
+          "Imported geometry type " + import_ti.get_type_name() +
+          " doesn't match the type of column " + this->column_descriptor_->columnName +
+          " at row " + std::to_string(row));
+    }
+
+    const GEO_TARGET_VALUE_TYPE* tag = nullptr;
+    GeoTargetValue geo_value =
+        make_geo_target_value(tag, coords, ring_sizes, poly_rings);
+    BASE_CONVERTER::convertToColumnarFormat(row, &geo_value);
+  }
+};
+
+using WktGeoPointValueConverter =
+    WktGeoValueConverter<GeoPointValueConverter, GeoPointTargetValue>;
+using WktGeoMultiPointValueConverter =
+    WktGeoValueConverter<GeoMultiPointValueConverter, GeoMultiPointTargetValue>;
+using WktGeoLinestringValueConverter =
+    WktGeoValueConverter<GeoLinestringValueConverter, GeoLineStringTargetValue>;
+using WktGeoMultiLinestringValueConverter =
+    WktGeoValueConverter<GeoMultiLinestringValueConverter, GeoMultiLineStringTargetValue>;
+using WktGeoPolygonValueConverter =
+    WktGeoValueConverter<GeoPolygonValueConverter, GeoPolyTargetValue>;
+using WktGeoMultiPolygonValueConverter =
+    WktGeoValueConverter<GeoMultiPolygonValueConverter, GeoMultiPolyTargetValue>;
 
 #endif

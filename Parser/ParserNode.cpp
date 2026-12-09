@@ -4222,9 +4222,12 @@ void InsertIntoTableAsSelectStmt::populateData(QueryStateProxy query_state_proxy
           return (col_type.is_time() || col_type.is_geometry() || col_type.is_array() ||
                   col_type.is_boolean());
         };
+        const bool text_to_geometry =
+            source_cd->columnType.is_string() && target_cd->columnType.is_geometry();
 
-        if (type_cannot_be_cast(source_cd->columnType) ||
-            type_cannot_be_cast(target_cd->columnType)) {
+        if (!text_to_geometry &&
+            (type_cannot_be_cast(source_cd->columnType) ||
+             type_cannot_be_cast(target_cd->columnType))) {
           throw std::runtime_error("Source '" + source_cd->columnName + " " +
                                    source_cd->columnType.get_type_name() +
                                    "' and target '" + target_cd->columnName + " " +
@@ -4270,15 +4273,17 @@ void InsertIntoTableAsSelectStmt::populateData(QueryStateProxy query_state_proxy
       }
 
       if (source_cd->columnType.is_string()) {
-        if (!target_cd->columnType.is_string()) {
+        const bool text_to_geometry = target_cd->columnType.is_geometry();
+        if (!target_cd->columnType.is_string() && !text_to_geometry) {
           throw std::runtime_error("Source '" + source_cd->columnName + " " +
                                    source_cd->columnType.get_type_name() +
                                    "' and target '" + target_cd->columnName + " " +
                                    target_cd->columnType.get_type_name() +
                                    "' column types do not match.");
         }
-        if (source_cd->columnType.get_compression() !=
-            target_cd->columnType.get_compression()) {
+        if (target_cd->columnType.is_string() &&
+            source_cd->columnType.get_compression() !=
+                target_cd->columnType.get_compression()) {
           throw std::runtime_error("Source '" + source_cd->columnName + " " +
                                    source_cd->columnType.get_type_name() +
                                    "' and target '" + target_cd->columnName + " " +

@@ -416,6 +416,8 @@ bool is_table_function_whitelisted(std::string_view const function_name) {
       "tf_graph_shortest_path",
       "tf_graph_shortest_paths_distances",
       "tf_graph_shortest_paths_distances_named",
+      "tf_graph_shortest_paths_distances_named_cutoff",
+      "tf_graph_shortest_paths_distances_named_cutoff_lite",
       "tf_load_point_cloud",
       "tf_mandelbrot",
       "tf_mandelbrot_cuda",

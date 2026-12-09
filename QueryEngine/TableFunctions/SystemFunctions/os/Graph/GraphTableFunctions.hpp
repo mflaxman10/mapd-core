@@ -657,6 +657,214 @@ inline int64_t tf_graph_shortest_paths_distances_named__cpu_template(
   return num_vertices;
 }
 
+
+namespace heavydb_graph_cutoff {
+
+struct CutoffReached {};
+
+class DijkstraCutoffVisitor : public boost::default_dijkstra_visitor {
+ public:
+  DijkstraCutoffVisitor(const std::vector<double>& distances, const double max_distance)
+      : distances(distances), max_distance(max_distance) {}
+
+  template <typename Vertex, typename Graph>
+  void examine_vertex(const Vertex vertex, const Graph&) {
+    if (distances[static_cast<size_t>(vertex)] > max_distance) {
+      throw CutoffReached();
+    }
+  }
+
+ private:
+  const std::vector<double>& distances;
+  const double max_distance;
+};
+
+inline std::vector<int32_t> collect_vertices_within_cutoff(
+    const std::vector<double>& distances,
+    const double max_distance) {
+  const int64_t num_vertices = static_cast<int64_t>(distances.size());
+  const int64_t num_within = tbb::parallel_reduce(
+      tbb::blocked_range<int64_t>(0, num_vertices),
+      int64_t(0),
+      [&](const tbb::blocked_range<int64_t>& r, int64_t count) {
+        for (int64_t idx = r.begin(); idx < r.end(); ++idx) {
+          if (distances[static_cast<size_t>(idx)] <= max_distance) {
+            ++count;
+          }
+        }
+        return count;
+      },
+      std::plus<int64_t>());
+  std::vector<int32_t> vertices;
+  vertices.reserve(static_cast<size_t>(num_within));
+  for (int64_t idx = 0; idx < num_vertices; ++idx) {
+    if (distances[static_cast<size_t>(idx)] <= max_distance) {
+      vertices.push_back(static_cast<int32_t>(idx));
+    }
+  }
+  return vertices;
+}
+
+template <typename ParentsT>
+inline int64_t run_named_dijkstra_with_cutoff(
+    const std::shared_ptr<const heavydb_graph::PersistentGraph>& graph,
+    const int32_t start_node_idx,
+    const double max_distance,
+    ParentsT* parents,
+    std::vector<double>& distances) {
+  const auto vertex_index_map = boost::get(boost::vertex_index, graph->graph);
+  DijkstraCutoffVisitor visitor(distances, max_distance);
+  try {
+    auto shortest_paths_timer = DEBUG_TIMER("Dijkstra shortest paths with cutoff");
+    if constexpr (std::is_same_v<ParentsT, std::nullptr_t>) {
+      boost::dijkstra_shortest_paths(
+          graph->graph,
+          boost::vertex(start_node_idx, graph->graph),
+          boost::distance_map(boost::make_iterator_property_map(
+                                  distances.begin(), vertex_index_map))
+              .visitor(visitor));
+    } else {
+      boost::dijkstra_shortest_paths(
+          graph->graph,
+          boost::vertex(start_node_idx, graph->graph),
+          boost::predecessor_map(boost::make_iterator_property_map(
+                                     parents->begin(), vertex_index_map))
+              .distance_map(boost::make_iterator_property_map(
+                                distances.begin(), vertex_index_map))
+              .visitor(visitor));
+    }
+  } catch (const CutoffReached&) {
+    return 1;
+  }
+  return 0;
+}
+
+}  // namespace heavydb_graph_cutoff
+
+// clang-format off
+/*
+  UDTF: tf_graph_shortest_paths_distances_named_cutoff__cpu_template(TableFunctionManager,
+  TextEncodingNone graph_name, int64_t origin_node, double max_distance) ->
+  Column<int64_t> destination_node, Column<double> distance,
+  Column<int32_t> num_edges_traversed
+*/
+// clang-format on
+
+inline int64_t tf_graph_shortest_paths_distances_named_cutoff__cpu_template(
+    TableFunctionManager& mgr,
+    const TextEncodingNone& graph_name,
+    const int64_t start_node,
+    const double max_distance,
+    Column<int64_t>& out_node,
+    Column<double>& out_distance,
+    Column<int32_t>& out_num_hops) {
+  auto func_timer = DEBUG_TIMER(__func__);
+  if (!(max_distance >= 0.0)) {
+    return mgr.ERROR_MESSAGE("max_distance must be non-negative.");
+  }
+  std::shared_ptr<const heavydb_graph::PersistentGraph> graph;
+  try {
+    graph = heavydb_graph::GraphStore::instance().getGraph(graph_name.getString());
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+
+  const int32_t start_node_idx = graph->getNodeIndex(start_node);
+  if (start_node_idx < 0) {
+    return mgr.ERROR_MESSAGE("Starting node not found.");
+  }
+
+  const auto num_vertices = graph->numVertices();
+  std::vector<boost::graph_traits<heavydb_graph::PersistentGraph::GraphT>::vertex_descriptor>
+      parents(static_cast<size_t>(num_vertices));
+  std::vector<double> distances(static_cast<size_t>(num_vertices));
+  try {
+    heavydb_graph_cutoff::run_named_dijkstra_with_cutoff(
+        graph, start_node_idx, max_distance, &parents, distances);
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+
+  const auto output_vertices = heavydb_graph_cutoff::collect_vertices_within_cutoff(
+      distances, max_distance);
+  const int64_t num_output_rows = static_cast<int64_t>(output_vertices.size());
+  auto output_timer = DEBUG_TIMER("Output cutoff shortest paths results");
+  mgr.set_output_row_size(num_output_rows);
+  tbb::parallel_for(
+      tbb::blocked_range<int64_t>(0, num_output_rows),
+      [&](const tbb::blocked_range<int64_t>& r) {
+        for (int64_t out_idx = r.begin(); out_idx < r.end(); ++out_idx) {
+          const int32_t vertex_idx = output_vertices[static_cast<size_t>(out_idx)];
+          out_node[out_idx] = graph->getNodeKey(vertex_idx);
+          out_distance[out_idx] = distances[static_cast<size_t>(vertex_idx)];
+          int32_t num_hops = 0;
+          int32_t current_node_idx = vertex_idx;
+          while (current_node_idx != start_node_idx) {
+            current_node_idx = static_cast<int32_t>(parents[static_cast<size_t>(current_node_idx)]);
+            ++num_hops;
+          }
+          out_num_hops[out_idx] = num_hops;
+        }
+      });
+  return num_output_rows;
+}
+
+// clang-format off
+/*
+  UDTF: tf_graph_shortest_paths_distances_named_cutoff_lite__cpu_template(TableFunctionManager,
+  TextEncodingNone graph_name, int64_t origin_node, double max_distance) ->
+  Column<int64_t> destination_node, Column<double> distance
+*/
+// clang-format on
+
+inline int64_t tf_graph_shortest_paths_distances_named_cutoff_lite__cpu_template(
+    TableFunctionManager& mgr,
+    const TextEncodingNone& graph_name,
+    const int64_t start_node,
+    const double max_distance,
+    Column<int64_t>& out_node,
+    Column<double>& out_distance) {
+  auto func_timer = DEBUG_TIMER(__func__);
+  if (!(max_distance >= 0.0)) {
+    return mgr.ERROR_MESSAGE("max_distance must be non-negative.");
+  }
+  std::shared_ptr<const heavydb_graph::PersistentGraph> graph;
+  try {
+    graph = heavydb_graph::GraphStore::instance().getGraph(graph_name.getString());
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+
+  const int32_t start_node_idx = graph->getNodeIndex(start_node);
+  if (start_node_idx < 0) {
+    return mgr.ERROR_MESSAGE("Starting node not found.");
+  }
+
+  std::vector<double> distances(static_cast<size_t>(graph->numVertices()));
+  try {
+    heavydb_graph_cutoff::run_named_dijkstra_with_cutoff<std::nullptr_t>(
+        graph, start_node_idx, max_distance, nullptr, distances);
+  } catch (const std::exception& e) {
+    return mgr.ERROR_MESSAGE(e.what());
+  }
+
+  const auto output_vertices = heavydb_graph_cutoff::collect_vertices_within_cutoff(
+      distances, max_distance);
+  const int64_t num_output_rows = static_cast<int64_t>(output_vertices.size());
+  auto output_timer = DEBUG_TIMER("Output lite cutoff shortest paths results");
+  mgr.set_output_row_size(num_output_rows);
+  tbb::parallel_for(
+      tbb::blocked_range<int64_t>(0, num_output_rows),
+      [&](const tbb::blocked_range<int64_t>& r) {
+        for (int64_t out_idx = r.begin(); out_idx < r.end(); ++out_idx) {
+          const int32_t vertex_idx = output_vertices[static_cast<size_t>(out_idx)];
+          out_node[out_idx] = graph->getNodeKey(vertex_idx);
+          out_distance[out_idx] = distances[static_cast<size_t>(vertex_idx)];
+        }
+      });
+  return num_output_rows;
+}
+
 template <typename Z>
 struct RasterGraphEdges {
   std::vector<int32_t> bins_1;

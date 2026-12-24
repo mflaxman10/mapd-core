@@ -3844,6 +3844,17 @@ create_parquet_s3_detect_filesystem_config(const foreign_storage::ForeignServer*
   config.s3_region = shared::get_from_map(
       server->options, foreign_storage::AbstractFileStorageDataWrapper::AWS_REGION_KEY);
 
+  const auto bucket_itr =
+      server->options.find(foreign_storage::AbstractFileStorageDataWrapper::S3_BUCKET_KEY);
+  if (bucket_itr != server->options.end()) {
+    config.s3_bucket = bucket_itr->second;
+  }
+  const auto endpoint_itr =
+      server->options.find(foreign_storage::AbstractFileStorageDataWrapper::S3_ENDPOINT);
+  if (endpoint_itr != server->options.end()) {
+    config.s3_endpoint = endpoint_itr->second;
+  }
+
   return config;
 }
 #endif

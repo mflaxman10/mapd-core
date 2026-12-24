@@ -16,6 +16,7 @@
 #include <aws/core/auth/AWSCredentialsProviderChain.h>
 
 #include "Catalog/ForeignServer.h"
+#include "DataMgr/ForeignStorage/S3RegionResolver.h"
 #include "Catalog/UserMapping.h"
 
 extern bool g_allow_s3_server_privileges;
@@ -59,14 +60,22 @@ class ParquetS3FileSystem {
         }
       }
     }
-    s3_options.region =
-        foreign_server->options.find(AbstractFileStorageDataWrapper::AWS_REGION_KEY)
+    const auto& configured_region =
+        foreign_server->options
+            .find(AbstractFileStorageDataWrapper::AWS_REGION_KEY)
             ->second;
-    if (foreign_server->options.find(AbstractFileStorageDataWrapper::S3_ENDPOINT) !=
-        foreign_server->options.end()) {
-      s3_options.endpoint_override =
-          foreign_server->options.find(AbstractFileStorageDataWrapper::S3_ENDPOINT)
-              ->second;
+    const auto bucket_itr =
+        foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY);
+    const auto endpoint_itr =
+        foreign_server->options.find(AbstractFileStorageDataWrapper::S3_ENDPOINT);
+    const std::string endpoint_override =
+        endpoint_itr != foreign_server->options.end() ? endpoint_itr->second : "";
+    s3_options.region = resolve_s3_bucket_region(
+        configured_region,
+        bucket_itr != foreign_server->options.end() ? bucket_itr->second : "",
+        endpoint_override);
+    if (!endpoint_override.empty()) {
+      s3_options.endpoint_override = endpoint_override;
     }
 
 #ifdef HAVE_TSAN

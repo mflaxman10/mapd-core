@@ -144,7 +144,7 @@ include(${Aws_LIBRARY_DIR}/cmake/AWSSDK/AWSSDKConfigVersion.cmake)
 # Extra  libraries needed for linking version 1.9.335
 #
 
-if("${PACKAGE_VERSION}" VERSION_EQUAL "1.9.335")
+if("${PACKAGE_VERSION}" VERSION_GREATER_EQUAL "1.9.335")
   find_library(libAwsCrt_LIBRARY
     NAMES aws-crt-cpp
     HINTS ENV LD_LIBRARY_PATH
